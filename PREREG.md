@@ -37,3 +37,18 @@ ordered by hops then number of paths. Dev complete@10: embedding 0.023, v1 0.227
 Edges carry kind (parameter / precondition / state_read), required flag and reason. Dev complete@10: v2 0.323,
 v3 (all edges, same 2-hop closure) 0.415, v3 required-only 0.170. Chosen: v3, all edges. This is the second
 look at the test split (the first was v2); both are reported.
+
+## Agent test (2026-12-02, before any run)
+An agent with a real tool-calling loop works each request; ToolLinkOS tools are fictional, so every call returns the
+same generic success JSON in both arms. Requests the agent asks the user about get "Proceed with reasonable
+assumptions." Max 15 turns, temperature 0.
+- Queries: 200 from the test split (seed 13; main tools never seen during builder work).
+- Required chain: the main tool plus its transitive DIRECTLY-depends-on prerequisites from the dataset labels
+  (TOOL_DIRECTLY_DEPENDS_ON, PARAMETER_DIRECTLY_DEPENDS_ON). Optional (indirect) dependencies are not required.
+- Arms, same model, same system prompt base:
+  A. the 10 tools from embedding top-10 are loaded as functions.
+  B. the 10 tools from Toolgraph (graph v3) are loaded as functions, and the system prompt lists them in run order
+     with the graph's reason for each prerequisite (what find_tools returns).
+- Metric: chain done = the agent called every tool of the required chain. Secondary: main tool called.
+- Models: qwen3.6-35b-a3b (primary), gpt-oss-120b.
+- Go: B beats A by >= 15 points chain done on both models.
