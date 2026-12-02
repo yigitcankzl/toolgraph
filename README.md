@@ -71,10 +71,14 @@ that touch the labelled tools (on held-out test only: recall 0.873, mAP 0.794).
 of requests where the agent called the main tool and every required prerequisite. ToolLinkOS tools don't run, so in
 the latest run another LLM writes each tool's result (realistic JSON, the same for every arm):
 
-| Model | Embedding top 10 | **Toolgraph, final graph + run plan** |
-|---|---|---|
-| qwen3.6-35b-a3b | 5.5% | **47.0%** |
-| gpt-oss-120b | 5.0% | **38.5%** |
+| Model | Embedding top 10 | **Toolgraph, final graph + run plan** | **Toolgraph, code mode** |
+|---|---|---|---|
+| qwen3.6-35b-a3b | 5.5% | **47.0%** (re-run 45.0%) | **48.5%** |
+| gpt-oss-120b | 5.0% | **38.5%** (re-run 38.0%) | **49.0%** |
+
+Code mode gives the agent one `run_code` tool and the plan as a Python template (what `plan_code` returns). It
+finishes more chains, but the program is written before any result exists, so values from earlier calls reach the
+next call less often (20-28% of parameter hand-offs vs 54-71% when the agent calls tools one by one).
 
 When the whole chain is among the 10 tools (59% of requests), the agents finish 80% (qwen) and 65% (gpt-oss) of
 them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed successfully" result: embedding

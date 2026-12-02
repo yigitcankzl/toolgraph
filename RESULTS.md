@@ -179,3 +179,19 @@ falls); a majority vote over the four (an edge kept if >= 2 graphs have it) give
 below 40 labels. The choice of the 20 matters: four random sets of 20 give dev 0.658 (seed 3, the one behind every
 "20 labels" number in this repo), 0.582, 0.587 and 0.587. Choosing them by committee (the tools the gpt-oss and qwen
 graphs disagree on most) gives 0.470: those are the odd tools, and they make poor examples.
+
+## Agent test, fourth run: code mode (PREREG "Agent test, fourth run"; ninth test look)
+
+Same 200 test requests, SIM=1, graph f5e. "Data flow": for each dataset parameter edge a -> b of the chain where b
+ran before a, a value from b's result appears in a's arguments (share of such pairs).
+
+| Arm | qwen chain done | main called | data flow | gpt-oss chain done | main called | data flow |
+|---|---|---|---|---|---|---|
+| Plan (re-run with call trace) | 0.450 | 0.860 | 0.543 | 0.380 | 0.635 | 0.710 |
+| **Code mode + keep** | **0.485** | 0.945 | 0.202 | **0.490** | 0.845 | 0.279 |
+
+Code mode (one run_code tool, a Python template in run order, "keep every call of the template") finishes more chains,
+most of all for gpt-oss (+11 points), which in plan mode often stops after the prerequisites. But the program is
+written before any result exists, so it passes far fewer earlier results on (data flow 0.20-0.28 vs 0.54-0.71).
+The plan re-run matches the third run (0.470 / 0.385). Dev only, not adopted: code mode + keep with 15 tools
+(qwen 0.660, gpt-oss 0.640 vs 0.646 / 0.630 with 10). Files: results/agent-*-sim.jsonl.

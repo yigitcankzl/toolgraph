@@ -165,3 +165,5 @@ so values are guessed rather than taken from earlier results). 15 tools: not ado
 Test run (ninth look): same 200 test requests (seed 13), SIM=1, f5e, both models, arms plan-code-keep and plan again
 (the third run kept no call trace, so plan is re-run to get data flow; the third run's numbers stay reported).
 Reported: chain done, main called, data flow, whatever they show.
+Result (2026-12-03, 03:10): code-keep qwen 0.485 / gpt-oss 0.490 chain done vs plan re-run 0.450 / 0.380; data flow
+0.202 / 0.279 vs 0.543 / 0.710. plan-code-keep-k15 on dev 0.660 / 0.640: not adopted.
