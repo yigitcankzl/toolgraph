@@ -56,7 +56,20 @@ send_text, 2. send_text (the main tool). You call get_contact_id(name="Sam"), re
 send_text(contact_id=<that id>, message="I'm late"), then reply. Every step is a real tool call."""
 
 
-def plans(qs, store, var=False):
+CODE = """You have one tool, run_code. It runs Python in which call(name, arguments) calls one of the tools below and
+returns its JSON result as text (import json to read it). Fill in the template from the tool graph (replace each
+ARG(...) with a value, using earlier results in r where they hold it), run it with run_code, then reply to the user.
+
+Tools:
+{tools}
+
+Template:
+```python
+{code}
+```"""
+
+
+def plans(qs, store, var=False, k=10, code=False):
     """Arm "plan": the final graph's tools, and a run order for the main tool's chain (LLM main pick + closure)."""
     from graphlib import TopologicalSorter, CycleError
     import os
@@ -64,6 +77,7 @@ def plans(qs, store, var=False):
     picks = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
     db = relate.connect(str(tg.ROOT / store), read_only=True)
     tg.V = "f5" if "-f" in store else "v5"
+    tg.K = k
     out = {}
     for q in qs:
         main = picks[q["user_query"]]
@@ -101,7 +115,17 @@ def plans(qs, store, var=False):
                  if len(order) > 1 else "")
         if var and guide:
             guide += "\n\n" + EXAMPLE
+        if code:
+            args = lambda n: "{" + ", ".join(f'"{p["name"]}": ARG("{p["name"]}")' for p in RAW[n].get("parameters", []) if p.get("required")) + "}"
+            lines = ["import json", "r = {}"]
+            for n in order:
+                lines.append(f'r["{n}"] = call("{n}", {args(n)})' + ("  # main tool" if n == main else ""))
+                lines += [f'# if r["{n}"] reports a problem: r["{x}"] = call("{x}", {args(x)})' for x in fix.get(n, [])]
+            lines.append(f'print(r["{main}"])')
+            sig = lambda n: f"- {n}(" + ", ".join(p["name"] for p in RAW[n].get("parameters", [])) + f"): {RAW[n]['description'][:160]}"
+            guide = CODE.format(tools="\n".join(sig(n) for n in tools), code="\n".join(lines))
         out[q["user_query"]] = (tools, guide, main)
+    tg.K = 10
     return out
 
 
@@ -148,13 +172,24 @@ def simulate(name, args):
     return text
 
 
-def run_one(model, q, tools, extra, main=None, require=None):
+RUN = {"type": "function", "function": {"name": "run_code", "description": "Run a Python program; call(name, arguments) "
+       "calls a tool and returns its result text. Returns what the program printed, the tool calls and any error.",
+       "parameters": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}}
+
+
+def tool_result(name, args):
+    if not SIM:
+        return json.dumps({"status": "ok", "tool": name, "result": f"{name} completed successfully"})
+    return simulate(name, args if isinstance(args, str) else json.dumps(args))
+
+
+def run_one(model, q, tools, extra, main=None, require=None, code=False):
     """main: the tool Toolgraph picked as the main one; if given, an agent that stops before calling it is told once to
     finish the plan (arm "plan-nudge"). require: tool_choice "required" until this tool has been called (arm "-req")."""
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
-    called = []
+    called, trace = [], []
     for _ in range(15):
-        body = {"model": model, "temperature": 0, "messages": msgs, "tools": [schema(t) for t in tools]}
+        body = {"model": model, "temperature": 0, "messages": msgs, "tools": [RUN] if code else [schema(t) for t in tools]}
         if require and require not in called:
             body["tool_choice"] = "required"
         r = tg.api("/chat/completions", body)
@@ -170,21 +205,42 @@ def run_one(model, q, tools, extra, main=None, require=None):
                     continue
             break
         for c in m["tool_calls"]:
-            called.append(c["function"]["name"])
-            n = c["function"]["name"]
-            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": simulate(n, c["function"].get("arguments") or "{}")
-                         if SIM and n in RAW else json.dumps({"status": "ok", "tool": n, "result": f"{n} completed successfully"})})
+            n, a = c["function"]["name"], c["function"].get("arguments") or "{}"
+            if code and n == "run_code":
+                import serve
+                try:
+                    src = json.loads(a).get("code", "")
+                except Exception:
+                    src = ""
+
+                def call_tool(name, arguments):
+                    if name not in tools:
+                        return {"isError": True, "content": [{"type": "text", "text": f"unknown tool {name}"}]}
+                    res = tool_result(name, arguments or {})
+                    called.append(name)
+                    trace.append({"tool": name, "args": arguments or {}, "result": res[:1500]})
+                    return {"content": [{"type": "text", "text": res}]}
+                content = json.dumps(serve.run_code(src, call_tool))[:6000]
+            else:
+                called.append(n)
+                content = tool_result(n, a) if n in RAW else tool_result(n, "{}")
+                try:
+                    trace.append({"tool": n, "args": json.loads(a), "result": content[:1500]})
+                except Exception:
+                    trace.append({"tool": n, "args": a, "result": content[:1500]})
+            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": content})
     chain = required_chain(q["main_golden_function_name"])
     return {"query": q["user_query"], "main": q["main_golden_function_name"], "loaded": tools, "called": called,
-            "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called}
+            "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called,
+            "trace": trace}
 
 
 def run(arm, model, part="test"):
     qs = queries(part)
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
-        flags, stem = re.match(r"plan((?:-(?:nudge|req|var))*)-(.+)", arm).groups()
-        sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None)}
-                for k, v in plans(qs, stem + ".rl", var="var" in flags).items()}
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code))*)-(.+)", arm).groups()
+        sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
+                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
@@ -205,12 +261,51 @@ def run(arm, model, part="test"):
                     fh.write(json.dumps(r) + "\n")
 
 
+def values(x):
+    """Scalar leaves of a JSON value or JSON text (strings of 2+ characters, lower-cased; numbers), for data flow."""
+    if isinstance(x, str):
+        try:
+            x = json.loads(x)
+        except Exception:
+            pass
+    todo, out = [x], set()
+    while todo:
+        x = todo.pop()
+        if isinstance(x, dict):
+            todo += x.values()
+        elif isinstance(x, list):
+            todo += x
+        elif isinstance(x, str) and len(x.strip()) >= 2:
+            out.add(x.strip().lower())
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):
+            out.add(str(x))
+    return out
+
+
+def data_flow(r):
+    """(passed, pairs): for each dataset parameter edge a -> b of the required chain where b ran before a, did a value
+    from b's result appear in a's arguments?"""
+    passed = pairs = 0
+    for i, t in enumerate(r.get("trace", [])):
+        for d in RAW[t["tool"]].get("depends_on", []) if t["tool"] in RAW else []:
+            if d["dependence_type"] != "PARAMETER_DIRECTLY_DEPENDS_ON":
+                continue
+            before = [u for u in r["trace"][:i] if u["tool"] == d["name"]]
+            if before:
+                pairs += 1
+                passed += bool(values(t["args"]) & set().union(*(values(u["result"]) for u in before)))
+    return passed, pairs
+
+
 def score():
     for f in sorted(OUT.glob("agent-*.jsonl")):
         rs = [json.loads(l) for l in open(f)]
+        flow = [data_flow(r) for r in rs if "trace" in r]
+        p, n = sum(x[0] for x in flow), sum(x[1] for x in flow)
         print(f"{f.stem:40} n={len(rs):3}  chain done {sum(r['chain_done'] for r in rs) / len(rs):.3f}  "
               f"main called {sum(r['main_called'] for r in rs) / len(rs):.3f}  "
-              f"chain tools loaded {sum(set(r['chain']) <= set(r['loaded']) for r in rs) / len(rs):.3f}")
+              f"chain tools loaded {sum(set(r['chain']) <= set(r['loaded']) for r in rs) / len(rs):.3f}"
+              + (f"  data flow {p / n:.3f} of {n}" if n else ""))
 
 
 if __name__ == "__main__":

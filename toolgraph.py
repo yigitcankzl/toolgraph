@@ -350,14 +350,31 @@ def refine(ts, edges, store, prefix, prompt=REFINE, cand_of=None):
     return {**edges, **added}
 
 
-def examples(n=20, seed=3, spread=False):
+def qbc_pick(n=20):
+    """Query by committee: the n dev main tools (outside the first 20 labelled ones) whose prerequisite lists differ
+    most between the two builder models' graphs (f5: gpt-oss, f5q: qwen)."""
+    import split
+    out = {}
+    for part in ("f5", "f5q"):
+        db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+        for r in db.execute("MATCH (a:Tool)-[:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b", {}):
+            out.setdefault(r["a"], [set(), set()])[part == "f5q"].add(r["b"])
+        db.close()
+    raw = {t["name"] for t in json.load(open(ROOT / "data/tl_regular_tools.json"))}
+    pool = sorted(({q["main_golden_function_name"] for q in split.split()[0]} & raw) - set(examples(20, 3)[0]))
+    return sorted(pool, key=lambda n: (-len(out.get(n, [set(), set()])[0] ^ out.get(n, [set(), set()])[1]), n))[:n]
+
+
+def examples(n=20, seed=3, spread=False, picked=None):
     """Hand-labelled examples for the builder: n regular tools that are main tools on the DEV split only, with their
-    dataset labels (the labels of every other tool stay hidden)."""
+    dataset labels (the labels of every other tool stay hidden). picked: use these tools instead."""
     import random
     import split
     raw = {t["name"]: t for t in json.load(open(ROOT / "data/tl_regular_tools.json"))}
     dev_mains = sorted({q["main_golden_function_name"] for q in split.split()[0]} & set(raw))
-    if spread:  # one tool per k-means cluster of the tool embeddings, so every kind of tool has an example
+    if picked:
+        pass
+    elif spread:  # one tool per k-means cluster of the tool embeddings, so every kind of tool has an example
         import numpy as np
         names = [t["name"] for t in tools()]
         e = np.array(embed(None, "tools"))[[names.index(m) for m in dev_mains]]
@@ -487,6 +504,11 @@ def infer_edges(ts, prompt, prefix, shots=None):
                 for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
 
 
+LABELSETS = {"f5q": lambda: examples(20, 3), "f5g": lambda: examples(20, 3), "f5d": lambda: examples(20, 3),
+             "f5b": lambda: examples(20, 4), "f5s5": lambda: examples(20, 5), "f5s6": lambda: examples(20, 6),
+             "f5n10": lambda: examples(10, 3), "f5qbc": lambda: examples(20, picked=qbc_pick())}
+
+
 def build():
     global LLM  # some builders set their own model
     ts = tools()
@@ -523,9 +545,10 @@ def build():
                                 "d.required AS required, d.reason AS reason", {}):
                 edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})
             db.close()
-    elif V in ("f5q", "f5g", "f5d", "f5b"):  # f5 recipe; same 20 labels with another builder model, or 20 other labels
+    elif V in ("f5q", "f5g", "f5d", "f5b", "f5n10", "f5s5", "f5s6", "f5qbc"):  # f5 recipe; same 20 labels with another
+        # builder model, or other labels: f5b/f5s5/f5s6 20 random (seed 4/5/6), f5n10 10 random, f5qbc 20 by committee
         LLM = {"f5q": "qwen3.6-35b-a3b", "f5g": "gemma-4-26b", "f5d": "qwen3.8-27b"}.get(V, LLM)
-        shots = examples(20, seed=4 if V == "f5b" else 3)[1].replace("{", "{{").replace("}", "}}")
+        shots = LABELSETS[V]()[1].replace("{", "{{").replace("}", "}}")
         edges = infer_edges(ts, BUILD_FEW.replace("{examples}", shots), f"dep{V}")
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed(None, "tools"))

@@ -139,3 +139,16 @@ complete@K for K = 5, 10, 15, 20, 30 with the final retrieval (LLM main pick + c
 dataset's graph. Dev (705 requests without labelled tools): f5e 0.248 / 0.670 / 0.733 / 0.762 / 0.817; embedding
 0.016 / 0.024 / 0.027 / 0.033 / 0.047. Seventh look at test: the same table on all 786 test requests. The headline
 metric stays complete@10. An agent arm with 15 tools is tried on dev first (separate amendment before any test run).
+
+## Label curve and which tools to label (2026-12-03, written before the builds finished)
+Builder gpt-oss-120b, f5 recipe (few-shot row pass, refine, check -> fix). Points: 0 labels (v5), 10 (f5n10, a subset
+of f5's 20), 20 (f5), 40 (union f5 + f5b), and the union of four 20-label graphs (seeds 3-6, about 74 distinct tools).
+Scored (curve_eval.py) on dev requests touching none of the labelled tools (one set for every point) and, as the
+eighth test look, on all 786 test requests with each labelled tool's prerequisites taken from its labels (how the
+product uses labels). Descriptive: no point is "chosen".
+Which 20 to label, dev only: query by committee (f5qbc: the 20 dev main tools, outside f5's 20, whose prerequisite
+lists differ most between the gpt-oss and qwen graphs) vs four random sets (f5, f5b, f5s5, f5s6). If committee
+beats the best random set on dev by >= 3 points, it is run on test in a separate amendment; otherwise reported only.
+Agent trials on dev (100 requests, seed 17, SIM=1, f5e): plan vs plan-k15 (15 tools) vs plan-code (one run_code tool
+and a code template from the graph's run order) vs plan-code-k15; new metric "data flow": for each dataset parameter
+edge a -> b of the chain where b ran before a, a value from b's result appears in a's arguments.
