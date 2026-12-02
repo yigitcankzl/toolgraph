@@ -40,3 +40,16 @@ prerequisites. The graph adds +18 and +15 points complete@10, above the pre-regi
 | Graph v1 | 0.200 | 0.684 |
 | Graph v2 | 0.249 | 0.727 |
 | **Graph v3** | **0.380** | **0.781** |
+
+## Agent test (200 held-out test queries, real tool-calling loop, mock tool results)
+
+| Model | Arm | Chain done (main + all required prerequisites called) | Main tool called | Required tools loaded |
+|---|---|---|---|---|
+| qwen3.6-35b-a3b | embedding top-10 | 0.055 | 0.900 | 0.090 |
+| qwen3.6-35b-a3b | **Toolgraph** | **0.281** (n=196, 4 API 503s) | 0.893 | 0.429 |
+| gpt-oss-120b | embedding top-10 | 0.050 | 0.685 | 0.090 |
+| gpt-oss-120b | **Toolgraph** | **0.260** | 0.515 | 0.435 |
+
+Go rule (>= +15 points chain done on both models) is met: +22.6 and +21.0.
+Caveat: with Toolgraph, gpt-oss called the main tool less often (0.515 vs 0.685): in 47 runs it called
+prerequisites and then stopped before the main tool. Qwen did not show this.
