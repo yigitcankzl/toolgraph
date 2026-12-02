@@ -92,3 +92,6 @@ Same 200 test queries (seed 13), loop, mock results and metric as the first agen
 - Compared with arm A (embedding top-10, first run) and arm B (graph v3 notes, first run).
 - Dev smoke test before this (30 dev queries, seed 99, qwen): B 0.267 chain done, C 0.467.
 - Go: C beats A by >= 15 points chain done on both models (as before); C vs B reported.
+Rejected on dev before any test run of it: arm "plan-nudge" (an agent that stops before the picked main tool is told
+once "Finish the plan: call X"). 30 dev queries: qwen chain done 0.400 -> 0.467, gpt-oss 0.433 -> 0.400 (main called
++7 to +10 points, chain done within noise). Not run on test.

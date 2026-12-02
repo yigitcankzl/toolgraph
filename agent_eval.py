@@ -87,8 +87,9 @@ def plans(qs, store):
         for i, n in enumerate(order, 1):
             steps.append(f"{i}. {n}" + (" (the main tool)" if n == main else f": {why.get(n) or 'needed first'}"))
             steps += [f"   if {n} reports a problem, call {x} to fix it, then continue" for x in fix.get(n, [])]
-        out[q["user_query"]] = (tools, "Plan from the tool graph. Call these tools in this order, then reply to the "
-                                "user:\n" + "\n".join(steps) if len(order) > 1 else "")
+        guide = ("Plan from the tool graph. Call these tools in this order, then reply to the user:\n" + "\n".join(steps)
+                 if len(order) > 1 else "")
+        out[q["user_query"]] = (tools, guide, main)
     return out
 
 
@@ -108,7 +109,9 @@ def toolsets(qs):
     return out
 
 
-def run_one(model, q, tools, extra):
+def run_one(model, q, tools, extra, main=None):
+    """main: the tool Toolgraph picked as the main one; if given, an agent that stops before calling it is told once to
+    finish the plan (arm "plan-nudge")."""
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
     called = []
     for _ in range(15):
@@ -116,6 +119,9 @@ def run_one(model, q, tools, extra):
         m = r["choices"][0]["message"]
         msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls") and v is not None})
         if not m.get("tool_calls"):
+            if main and main not in called and not any(x["role"] == "user" and x["content"].startswith("Finish the plan") for x in msgs):
+                msgs.append({"role": "user", "content": f"Finish the plan: call {main}, the last step, then reply."})
+                continue
             if len(called) == 0 or "?" in (m.get("content") or "")[-200:]:
                 if sum(1 for x in msgs if x["role"] == "user") < 3:
                     msgs.append({"role": "user", "content": "Proceed with reasonable assumptions."})
@@ -132,9 +138,10 @@ def run_one(model, q, tools, extra):
 
 def run(arm, model):
     qs = queries()
-    if arm.startswith("plan"):  # plan or plan-<store stem>, e.g. plan-toollinkos-f6
-        store = (arm[5:] or "toollinkos-f6") + ".rl"
-        sets = {k: {arm: v} for k, v in plans(qs, store).items()}
+    if arm.startswith("plan"):  # plan-<store stem> or plan-nudge-<store stem>, e.g. plan-nudge-toollinkos-f5
+        nudge = arm.startswith("plan-nudge-")
+        store = arm[len("plan-nudge-" if nudge else "plan-"):] + ".rl"
+        sets = {k: {arm: v if nudge else v[:2]} for k, v in plans(qs, store).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
@@ -143,9 +150,8 @@ def run(arm, model):
     todo = [q for q in qs if q["user_query"] not in done]
 
     def go(q):
-        tools, extra = sets[q["user_query"]][arm]
         try:
-            return run_one(model, q, tools, extra)
+            return run_one(model, q, *sets[q["user_query"]][arm])
         except Exception as e:
             print("failed:", str(e)[:150], flush=True)
 
