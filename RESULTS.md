@@ -159,3 +159,23 @@ complete@K, final retrieval (LLM main pick + closure). Test, all 786 requests:
 
 Dev (705 without labelled tools) f5e: 0.248 / 0.670 / 0.733 / 0.762 / 0.817. Even 30 embedding hits rarely hold a
 whole chain; with the hand-made graph 15 tools almost always do.
+
+## Label curve (curve_eval.py, no key; eighth test look, descriptive)
+
+Builder gpt-oss, f5 recipe; more labels = union of graphs each built from a different set of 20 labelled tools.
+Dev: 462 requests touching none of the 89 labelled tools (same set for every row). Test: all 786 requests, labelled
+tools' prerequisites taken from their labels.
+
+| Labelled tools | Graph | dev complete@10 | test complete@10 |
+|---|---|---|---|
+| 0 | v5 | 0.476 | 0.463 |
+| 10 | f5n10 (a subset of f5's 20) | 0.600 | 0.527 |
+| 20 | f5 | 0.658 | 0.597 |
+| 40 | f5 + f5b | 0.703 | 0.620 |
+| 73 | f5 + f5b + f5s5 + f5s6 | 0.587 | 0.519 |
+
+The first 10-40 labels buy most of the gain. Past 40, the union of four graphs collects their mistakes (precision
+falls); a majority vote over the four (an edge kept if >= 2 graphs have it) gives dev 0.662, >= 3 gives 0.602, both
+below 40 labels. The choice of the 20 matters: four random sets of 20 give dev 0.658 (seed 3, the one behind every
+"20 labels" number in this repo), 0.582, 0.587 and 0.587. Choosing them by committee (the tools the gpt-oss and qwen
+graphs disagree on most) gives 0.470: those are the odd tools, and they make poor examples.

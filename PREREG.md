@@ -152,3 +152,6 @@ beats the best random set on dev by >= 3 points, it is run on test in a separate
 Agent trials on dev (100 requests, seed 17, SIM=1, f5e): plan vs plan-k15 (15 tools) vs plan-code (one run_code tool
 and a code template from the graph's run order) vs plan-code-k15; new metric "data flow": for each dataset parameter
 edge a -> b of the chain where b ran before a, a value from b's result appears in a's arguments.
+Result (2026-12-03): label curve reported in RESULTS. Query by committee 0.470 vs random sets 0.582-0.658 on dev:
+rejected, not run on test. Note for every "20 labels" claim: seed 3 was the first set drawn (examples() default since
+the f3 builder), not picked among several, but it is the best of the four random sets on dev.

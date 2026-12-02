@@ -50,8 +50,10 @@ def main():
           "labelled tools' prerequisites taken from their labels")
     for spec, lab in POINTS:
         labelled = sorted(set(lab()))
+        tg.V = "v5" if spec == "v5" else "f5"  # each graph with its own closure (v5: 2 hops, few-shot graphs: 4)
         print(f"  {len(labelled):3} labels  {spec:18} dev {complete(store(spec), dev, picks, rk):.3f}   "
               f"test {complete(store(spec, labelled), test, picks, rk):.3f}")
+    tg.V = "f5"
     print("Which 20 to label (same dev requests): four random sets vs query by committee")
     for spec, seed in COMMITTEE:
         print(f"  {spec:6} {'random seed ' + str(seed) if seed else 'committee':14} dev {complete(store(spec), dev, picks, rk):.3f}")
