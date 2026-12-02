@@ -197,6 +197,53 @@ def fixes(ts, edges, prefix):
     return {**added, **edges}
 
 
+HUB = """In an AI agent's tool catalog, this tool runs before other tools:
+{hub}
+
+Which of the tools below must run it first, because it produces or validates a value one of their parameters needs,
+or checks a condition they need (connectivity, a setting, a login, an app installed...)? Include tools that usually
+need it, not ones that merely could use it.
+
+Tools (name(parameters): description):
+{chunk}
+
+Reply with JSON only: {{"tools": [{{"tool": "name", "reason": "short reason"}}]}}. Empty list if none."""
+
+
+def hub_pass(ts, edges, prefix, chunk=96):
+    """Column-wise pass: for each tool that 3+ tools depend on, ask which tools of the catalog need it, a chunk at a time."""
+    names = {t["name"] for t in ts}
+    incoming = {}
+    for a, b in edges:
+        incoming[b] = incoming.get(b, 0) + 1
+    hubs = [t for t in ts if incoming.get(t["name"], 0) >= 3]
+    line = lambda t: f"- {t['name']}({', '.join(p['name'] for p in t['parameters'])}): {t['description'][:110]}"
+    jobs = [(h, i) for h in hubs for i in range(0, len(ts), chunk)]
+
+    def ask(job):
+        h, i = job
+        f = CACHE / f"{prefix}-{h['name']}-{i}.json"
+        if f.exists():
+            return json.load(open(f))
+        part = [t for t in ts[i:i + chunk] if t["name"] != h["name"]]
+        text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": HUB.format(
+            hub=json.dumps(h), chunk="\n".join(map(line, part)))}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tools", [])
+        except Exception:
+            got = []
+        got = [{"tool": d["tool"], "reason": d.get("reason") or ""} for d in got
+               if isinstance(d, dict) and d.get("tool") in names and d["tool"] != h["name"]]
+        json.dump(got, open(f, "w"))
+        return got
+
+    with ThreadPoolExecutor(8) as pool:
+        added = {(d["tool"], h["name"]): {"kind": "needed_by", "required": True, "reason": d["reason"]}
+                 for (h, _), ds in zip(jobs, pool.map(ask, jobs)) for d in ds}
+    print(f"{len(hubs)} hubs, {len(added)} edges from the hub pass, {len(set(added) - set(edges))} new")
+    return {**added, **edges}
+
+
 def add_vectors(store, ts, embs):
     db = relate.connect(str(store))
     db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.emb = t.emb",
@@ -206,7 +253,46 @@ def add_vectors(store, ts, embs):
     db.close()
 
 
-def refine(ts, edges, store, prefix):
+SERVERS = """Tool names start with their MCP server ("server.tool"). Servers are separate programs that do not check
+each other's state, so a tool from ANOTHER server is a prerequisite only if it produces a value this tool takes as
+input. Never list another server's tool to validate, check or confirm something.
+"""
+BUILD_MCP = BUILD_V3.replace("Mark required=true", SERVERS + "Mark required=true")
+REFINE_MCP = REFINE.replace("pick candidates that apply to this tool itself.", "pick candidates that apply to this tool itself.\n" + SERVERS)
+
+
+PRODUCES = """Tool A:
+{a}
+
+Tool B:
+{b}
+
+Does tool B return a value that tool A takes as one of its input parameters (not a check, validation or
+confirmation)? Reply with JSON only: {{"produces": true}} or {{"produces": false}}."""
+
+
+def cross_server_check(ts, edges, prefix):
+    """MCP servers are separate programs: keep an edge to another server's tool only if that tool produces an input."""
+    by = {t["name"]: t for t in ts}
+    cross = [e for e in edges if e[0].split(".")[0] != e[1].split(".")[0]]
+
+    def ask(e):
+        f = CACHE / f"{prefix}-{e[0]}--{e[1]}.json"
+        if f.exists():
+            return json.load(open(f))
+        text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": PRODUCES.format(
+            a=json.dumps(by[e[0]]), b=json.dumps(by[e[1]]))}]})["choices"][0]["message"]["content"] or ""
+        ok = '"produces": true' in text.replace("\n", " ").replace('"produces":true', '"produces": true')
+        json.dump(ok, open(f, "w"))
+        return ok
+
+    with ThreadPoolExecutor(8) as pool:
+        drop = {e for e, ok in zip(cross, pool.map(ask, cross)) if not ok}
+    print(f"{len(cross)} cross-server edges, {len(drop)} dropped")
+    return {e: m for e, m in edges.items() if e not in drop}
+
+
+def refine(ts, edges, store, prefix, prompt=REFINE):
     """Second pass: Relate proposes what similar tools depend on (vector index + graph), the LLM keeps what applies."""
     db = relate.connect(str(store), read_only=True)  # connections are thread-affine: query here, call the LLM in threads
     cand_of = {t["name"]: {r["p"]: r for r in db.execute(NEIGHBORS, {"n": t["name"]}) if r["votes"] >= 2} for t in ts}
@@ -222,7 +308,7 @@ def refine(ts, edges, store, prefix):
         cands = cand_of[t["name"]]
         got = []
         if cands:
-            text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": REFINE.format(
+            text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": prompt.format(
                 tool=json.dumps(t), have=", ".join(have.get(t["name"], [])) or "none",
                 cands="\n".join(f"- {n}: {r['d'][:110]} ({r['votes']})" for n, r in cands.items()))}]})["choices"][0]["message"]["content"] or ""
             try:
@@ -273,8 +359,10 @@ def build():
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed([f"{t['name']}: {t['description']}" for t in ts], "tools"))
         edges = refine(ts, edges, STORE, "depv4")
-    if V == "v5":  # then check -> fix edges
+    if V in ("v5", "v6"):  # then check -> fix edges
         edges = fixes(ts, edges, "fixv5b")
+    if V == "v6":  # then the column-wise hub pass
+        edges = hub_pass(ts, edges, "hubv6")
     load(ts, edges, STORE)
     g = gold_edges()
     e = set(edges)
@@ -356,10 +444,11 @@ def index(catalog_path, store_path):
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
     store = Path(store_path)
     embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
-    edges = infer_edges(ts, BUILD_V3, f"idx3-{store.stem}")
+    edges = infer_edges(ts, BUILD_MCP, f"idxm3-{store.stem}")
     load(ts, edges, store)
     add_vectors(store, ts, embs)
-    edges = fixes(ts, refine(ts, edges, store, f"idx4-{store.stem}"), f"idx5-{store.stem}")
+    edges = fixes(ts, refine(ts, edges, store, f"idxm4-{store.stem}", REFINE_MCP), f"idxm5-{store.stem}")
+    edges = cross_server_check(ts, edges, f"idxmx-{store.stem}")
     load(ts, edges, store)
     add_vectors(store, ts, embs)
     db = relate.connect(str(store))

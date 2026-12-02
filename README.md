@@ -145,7 +145,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 | Path | What |
 |---|---|
-| `demo.rl` | Relate store: 43 real MCP tools, 105 dependencies, vector + full-text index |
+| `demo.rl` | Relate store: 43 real MCP tools, 62 dependencies, vector + full-text index |
 | `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph (573 tools, 1797 dependencies) |
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
@@ -165,8 +165,10 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 ## Limitations
 
-- The builder over-links sometimes. On the demo servers it makes git tools depend on filesystem checks they don't
-  need. Every edge carries its reason and is one Cypher `DELETE` away; the page shows why each edge exists.
+- The builder can over-link. On real MCP catalogs a server rule limits this: servers are separate programs, so an
+  edge to another server's tool is kept only if that tool produces one of the inputs (the LLM checks each one).
+  On the demo servers, this dropped all 31 cross-server edges ("validate repo_path with filesystem tools").
+  Every edge carries its reason and is one Cypher `DELETE` away.
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs. The
   agent test uses mock tool results, because ToolLinkOS tools are fictional.
 - Hand-labelled edges still score higher (76.5%). Most of the gap is optional dependencies the builder misses.
