@@ -34,13 +34,17 @@ tools are excluded from its score. The method was pre-registered ([PREREG.md](PR
 chosen on a dev split, and the scores below are on held-out requests whose main tool was never seen during that work.
 Full tables: [RESULTS.md](RESULTS.md).
 
-| Retrieval, 10 tools returned per request | All needed tools returned |
-|---|---|
-| Embedding search (held-out test, 786 requests) | 4.6% |
-| Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% |
-| **Toolgraph**, no labels at all (held-out test, 786 requests) | **46.3%** |
-| **Toolgraph**, plus 20 hand-labelled example tools, two builder models (held-out test, 786 requests) | **61.8%** |
-| Fully hand-labelled graph, upper bound (held-out test, 786 requests) | 76.2% |
+| Retrieval: all needed tools returned (held-out test, 786 requests unless noted) | 10 tools | **15 tools** |
+|---|---|---|
+| Embedding search | 4.6% | 5.0% |
+| Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% | – |
+| **Toolgraph**, no labels at all | **46.3%** | **59.2%** |
+| **Toolgraph**, plus 20 hand-labelled example tools, two builder models | **61.8%** | **70.5%** |
+| Fully hand-labelled graph, upper bound | 76.2% | 98.1% |
+
+The pre-registered metric is 10 tools; 15 is the product default (`find_tools`), because a chain that is cut off
+after 10 tools is still a failed chain. More labels: 10 labelled tools 52.7%, 40 labelled tools 62.0% (10 tools
+returned; [RESULTS.md](RESULTS.md#label-curve-curve_evalpy-no-key-eighth-test-look-descriptive)).
 
 **Against the paper that made the benchmark.** ToolLinkOS comes from
 [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223) (GRTF), which retrieves the same way (vector search, then a

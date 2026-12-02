@@ -744,7 +744,7 @@ def search(db, task, n=20):
     return {r["n"]: r["d"] or "" for r in rows}
 
 
-def find(db, task, k=K):
+def find(db, task, k=15):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
     """The main tool for a task, then its prerequisites from the graph (nearest first)."""
     hits = search(db, task)
     if not hits:

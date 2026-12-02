@@ -15,7 +15,7 @@ export const QUERIES = {
   // 2. its prerequisites, two hops deep, nearest and most-needed first (toolgraph.closure)
   prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..2]->(d:Tool) WHERE d <> t\n" +
                  "RETURN d.name AS tool, min(length(p)) AS hops, count(p) AS paths\n" +
-                 "ORDER BY hops, paths DESC, tool LIMIT 9",
+                 "ORDER BY hops, paths DESC, tool LIMIT 14",
   // 3. run order: a tool's step is 1 + its longest chain of prerequisites inside the result; fix edges order nothing
   steps: "MATCH (t:Tool) WHERE t.name IN $chain\n" +
          "OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)\n" +
