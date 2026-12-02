@@ -1,4 +1,4 @@
-"""Web page for a Toolgraph store: the dependency graph, and what find_tools returns for a task.
+"""Web page for a Toolgraph store: the dependency graph, and what find_tools and plan_code return for a task.
 
   .venv/bin/python app.py demo.rl      # http://127.0.0.1:8000
 """
@@ -34,6 +34,9 @@ def main(store, port=8000):
             elif url.path == "/api/find":
                 task = parse_qs(url.query).get("task", [""])[0][:500]
                 body, kind = json.dumps(serve.find_tools(db, task) if task.strip() else []).encode(), "application/json"
+            elif url.path == "/api/code":
+                task = parse_qs(url.query).get("task", [""])[0][:500]
+                body, kind = serve.plan_code(db, task).encode() if task.strip() else b"", "text/plain; charset=utf-8"
             else:
                 return self.send_error(404)
             self.send_response(200)

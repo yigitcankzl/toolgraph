@@ -1,12 +1,20 @@
-"""Toolgraph MCP server: the agent sees two tools instead of every tool of every server.
+"""Toolgraph MCP server: the agent sees a few tools instead of every tool of every server.
 
-  find_tools(task)            -> the tools for the task, prerequisites first, with why each is needed (from Relate)
+  find_tools(task)            -> the tools for the task, prerequisites first, with why each is needed (from Relate);
+                                 tools with the same `step` don't depend on each other and can run at the same time
+  plan_code(task)             -> the same subgraph as a Python program (one block per step, parallel where possible)
+  run_code(code)              -> runs such a program; its call("server.tool", {...}) goes to the real MCP servers
   call_tool(name, arguments)  -> runs "server.tool" on the real MCP server
 
   .venv/bin/python serve.py servers.json demo.rl
 """
+import builtins
+import io
 import json
 import sys
+import threading
+import time
+import traceback
 from graphlib import CycleError, TopologicalSorter
 
 import relate
@@ -15,15 +23,47 @@ import toolgraph as tg
 from mcp_tools import Session
 
 tg.V = "v5"  # final retrieval settings (two-hop closure)
+RUN_TIMEOUT = 60  # seconds for run_code
 
+TASK = {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}}, "required": ["task"]}
 FIND = {"name": "find_tools", "description": (
     "Find the tools needed for a task. Returns them in the order to run them: prerequisites (lookups, checks, "
-    "validations) first, each with its input schema and why it is needed. Call this before call_tool."),
-        "inputSchema": {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}},
-                        "required": ["task"]}}
+    "validations) first, each with its input schema and why it is needed. Tools with the same step number don't "
+    "depend on each other and can be called at the same time. Call this before call_tool."), "inputSchema": TASK}
+PLAN = {"name": "plan_code", "description": (
+    "Like find_tools, but returns a Python program that calls the tools in dependency order, running independent "
+    "tools of a step in parallel. Fill in its ARG(...) placeholders, then run it with run_code."), "inputSchema": TASK}
+RUN = {"name": "run_code", "description": (
+    "Run a Python program such as plan_code returns. call(\"server.tool\", {...}) runs a tool and returns its text. "
+    "Returns what the program printed and the log of tool calls."),
+       "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}
 CALL = {"name": "call_tool", "description": "Run a tool returned by find_tools, by its full name (server.tool).",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
                         "required": ["name"]}}
+
+
+def steps(main, needs):
+    """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
+
+    Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
+    check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
+    fix_only = {p for ds in needs.values() for p, k in ds if k == "fix"} - \
+               {p for ds in needs.values() for p, k in ds if k != "fix"} - {main}
+    ordered = [n for n in needs if n not in fix_only]
+    ts = TopologicalSorter({n: [p for p, k in needs[n] if k != "fix" and p in needs] for n in ordered})
+    step, level = {}, 0
+    try:
+        ts.prepare()
+        while ts.is_active():
+            ready, level = ts.get_ready(), level + 1
+            step.update(dict.fromkeys(ready, level))
+            ts.done(*ready)
+    except CycleError:  # no levels in a cycle: one tool per step, main tool last
+        step = {n: i for i, n in enumerate(reversed(ordered), 1)}
+    step[main] = max([s for n, s in step.items() if n != main], default=0) + 1
+    checks = {f: [c for c in ordered if (f, "fix") in needs[c]] for f in fix_only}
+    step.update({f: max([step[c] for c in cs], default=1) for f, cs in checks.items()})
+    return step, checks
 
 
 def find_tools(db, task):
@@ -31,42 +71,141 @@ def find_tools(db, task):
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, "
-        "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, reason: d.reason} END) AS needs", {"n": names})}
-    try:  # prerequisites before the tools that need them
-        order = list(TopologicalSorter({n: [x["tool"] for x in rows[n]["needs"] if x] for n in names if n in rows}).static_order())
-    except CycleError:
-        order = list(reversed(names))
-    return [{"name": n, "role": "main" if n == names[0] else "prerequisite", "description": rows[n]["description"][:300],
-             "input_schema": json.loads(rows[n]["schema"] or "{}"), "needs": [x for x in rows[n]["needs"] if x]}
-            for n in order if n in rows]
+        "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason} END) AS needs", {"n": names})}
+    names = [n for n in names if n in rows]
+    if not names:
+        return []
+    needs = {n: [x for x in rows[n]["needs"] if x] for n in names}
+    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n]] for n in names})
+    order = sorted(names, key=lambda n: (n == names[0], step[n], n in checks))  # stable: nearest prerequisites first
+    return [{"name": n, "role": "main" if n == names[0] else "prerequisite", "step": step[n],
+             **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
+             "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
+             "needs": needs[n]} for n in order]
+
+
+def plan_code(db, task):
+    """find_tools as a program: one block per step, a step's tools in parallel, fixes as if-branches after their check."""
+    tools = find_tools(db, task)
+    task = " ".join(task.split())
+    if not tools:
+        return f"# No tools found for: {task}\n"
+    short = lambda n: n.split(".")[-1]
+    one = lambda s: " ".join(str(s or "").split())
+    why = {}
+    for t in tools:
+        for x in t["needs"]:
+            why.setdefault(x["tool"], []).append((t["name"], x["kind"], one(x["reason"])))
+    args = lambda t: "{" + ", ".join(f'{json.dumps(k)}: ARG({json.dumps(k)})' for k in t["input_schema"].get("required", [])) + "}"
+    notes = lambda t: [f"# {short(u)} needs {short(t['name'])}: {r}" for u, k, r in why.get(t["name"], []) if k != "fix"]
+    out = [f"# Toolgraph plan for: {task}",
+           "# One block per step of the dependency graph; the tools inside a step don't depend on each other.",
+           "# Before running: replace each ARG(...) with a value (earlier results are in r), and each problem(...)",
+           "# with a test on the check's result. call() returns the tool's text output.",
+           "from concurrent.futures import ThreadPoolExecutor", "", "r = {}  # tool name -> result text"]
+    for s in sorted({t["step"] for t in tools}):
+        group = [t for t in tools if t["step"] == s and "only_if" not in t]
+        out += ["", f"# Step {s}" + (", in parallel" if len(group) > 1 else "") + (" (main tool)" if group and group[-1]["role"] == "main" else "")]
+        if len(group) == 1:
+            out += notes(group[0]) + [f'r["{group[0]["name"]}"] = call("{group[0]["name"]}", {args(group[0])})']
+        elif group:
+            out.append("with ThreadPoolExecutor() as ex:\n    jobs = {")
+            for t in group:
+                out += ["        " + c for c in notes(t)] + [f'        "{t["name"]}": ex.submit(call, "{t["name"]}", {args(t)}),']
+            out += ["    }", "r.update({name: job.result() for name, job in jobs.items()})"]
+        for t in tools:
+            if t["step"] == s and "only_if" in t:
+                cs = [u for u, k, _ in why[t["name"]] if k == "fix"]
+                out += [f"# fix: {short(t['name'])} runs only if {' or '.join(map(short, cs))} reports a problem: "
+                        + "; ".join(r for _, k, r in why[t["name"]] if k == "fix"),
+                        "if " + " or ".join(f'problem(r["{c}"])' for c in cs) + ":",
+                        f'    r["{t["name"]}"] = call("{t["name"]}", {args(t)})']
+    return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
+
+
+def run_code(code, call_tool):
+    """Runs a plan_code-style program. call() forwards to call_tool and is logged; print() goes to a buffer."""
+    # Trust model: the code runs in this process with the same reach as call_tool (any tool of the configured servers,
+    # plus Python itself). The MCP host already lets the agent use call_tool and decides whether to allow run_code;
+    # this is not a sandbox. The timeout only stops waiting: a stuck program is left running in its daemon thread.
+    printed, log, t0 = io.StringIO(), [], time.time()
+
+    def call(name, arguments=None):
+        entry = {"tool": name, "arguments": arguments or {}, "start_s": round(time.time() - t0, 2)}
+        log.append(entry)
+        try:
+            res = call_tool(name, arguments)
+        except Exception as e:
+            entry["error"] = str(e)[:300]
+            raise
+        text = "\n".join(c.get("text", "") for c in res.get("content", []) if c.get("type") == "text")
+        entry.update(end_s=round(time.time() - t0, 2), result=text[:300])
+        if res.get("isError"):
+            entry["error"] = entry.pop("result")
+            raise RuntimeError(f"{name}: {text[:300]}")
+        return text
+
+    def ARG(name):
+        raise ValueError(f'ARG("{name}") is a placeholder: put the value in the code')
+
+    def problem(result):
+        raise ValueError("problem(...) is a placeholder: replace it with a test on the check's result")
+
+    env = {"call": call, "ARG": ARG, "problem": problem,
+           "print": lambda *a, **k: builtins.print(*a, **{**k, "file": printed})}
+    error = []
+
+    def run():
+        try:
+            exec(compile(code, "<plan>", "exec"), env)
+        except Exception as e:
+            at = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == "<plan>"]
+            error.append(f"line {at[-1] if at else '?'}: {type(e).__name__}: {str(e)[:500]}")
+
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    th.join(RUN_TIMEOUT)
+    if th.is_alive():
+        error.append(f"timed out after {RUN_TIMEOUT}s")
+    return {"printed": printed.getvalue()[-4000:], "calls": list(log), **({"error": error[0]} if error else {})}
 
 
 def main(servers_path, store):
     db = relate.connect(store, read_only=True)
     specs = json.load(open(servers_path))["mcpServers"]
-    sessions = {}
+    sessions, locks = {}, {s: threading.Lock() for s in specs}
 
     def call(name, arguments):
         server, tool = name.split(".", 1)
-        if server not in sessions:
-            sessions[server] = Session(server, specs[server])
-        return sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+        if server not in specs:
+            raise ValueError(f"unknown server {server}")
+        with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
+            if server not in sessions:
+                sessions[server] = Session(server, specs[server])
+            return sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
 
+    text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
         msg = json.loads(line)
         if "id" not in msg:
             continue
         try:
             m, p = msg["method"], msg.get("params") or {}
+            a = p.get("arguments") or {}
             if m == "initialize":
                 result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
                           "serverInfo": {"name": "toolgraph", "version": "0.1"}}
             elif m == "tools/list":
-                result = {"tools": [FIND, CALL]}
+                result = {"tools": [FIND, PLAN, RUN, CALL]}
             elif m == "tools/call" and p["name"] == "find_tools":
-                result = {"content": [{"type": "text", "text": json.dumps(find_tools(db, p["arguments"]["task"]), indent=1)}]}
+                result = text(json.dumps(find_tools(db, a["task"]), indent=1))
+            elif m == "tools/call" and p["name"] == "plan_code":
+                result = text(plan_code(db, a["task"]))
+            elif m == "tools/call" and p["name"] == "run_code":
+                out = run_code(a["code"], call)
+                result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
-                result = call(p["arguments"]["name"], p["arguments"].get("arguments"))
+                result = call(a["name"], a.get("arguments"))
             elif m == "ping":
                 result = {}
             else:

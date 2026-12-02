@@ -5,7 +5,8 @@ in Relate, so asking for a task returns the tool for it plus every lookup, check
 before it, in run order, with the reason for each.**
 
 An LLM reads plain tool definitions (any MCP server) and writes the dependency graph into a Relate store.
-An MCP server then gives the agent two tools, `find_tools` and `call_tool`, in place of every tool of every server.
+An MCP server then gives the agent `find_tools` and `call_tool` in place of every tool of every server, plus
+`plan_code` and `run_code` for agents that write code instead of making one tool call at a time.
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
 
@@ -82,6 +83,85 @@ set_wifi_status`). `reason` is the builder's one-line explanation, shown to the 
   ```
 - **Full-text index** (`tool_text`) for search without an API key.
 - **Run order** for `find_tools` comes from a topological sort of the `DEPENDS_ON` edges among the returned tools.
+
+## Parallel steps and code mode
+
+**Steps.** Each tool `find_tools` returns has a `step`: its level in the dependency subgraph. Tools with the same
+step don't depend on each other, so the agent can call them at the same time; the main tool is always the last
+step. A `fix` edge (`get_wifi_status -> set_wifi_status`) doesn't order anything: the fix gets its check's step and
+an `only_if` field ("get_wifi_status reports a problem"), so the chain never starts with "turn Wi-Fi on".
+For "write a file" on `demo.rl`:
+
+```
+step 1  filesystem.list_allowed_directories
+step 2  filesystem.create_directory, filesystem.get_file_info      (in parallel)
+step 3  filesystem.list_directory
+step 4  filesystem.write_file                                       (main)
+```
+
+**Code mode.** Agents that write code to orchestrate tools, instead of one round trip per call, can ask
+`plan_code(task)` for the same subgraph as a Python program. It is generated from the graph, no LLM involved: one
+block per step, a step's tools in a thread pool, the reason for each prerequisite as a comment, fixes as `if`
+branches after their check, results in a dict `r`. Required inputs from each tool's schema are left as `ARG("name")`
+for the agent to fill. The real output for "write a file":
+
+```python
+# Toolgraph plan for: write a file
+# One block per step of the dependency graph; the tools inside a step don't depend on each other.
+# Before running: replace each ARG(...) with a value (earlier results are in r), and each problem(...)
+# with a test on the check's result. call() returns the tool's text output.
+from concurrent.futures import ThreadPoolExecutor
+
+r = {}  # tool name -> result text
+
+# Step 1
+# create_directory needs list_allowed_directories: Need allowed directories to validate that the target path resolves within permitted locations
+# get_file_info needs list_allowed_directories: Validate that the provided path is inside the server's allowed directories
+# list_directory needs list_allowed_directories: Provides the set of allowed base directories so the caller can verify that the supplied 'path' resolves inside an allowed location.
+# write_file needs list_allowed_directories: Provides the set of allowed directories so the `path` argument can be validated against the server's access policy.
+r["filesystem.list_allowed_directories"] = call("filesystem.list_allowed_directories", {})
+
+# Step 2, in parallel
+with ThreadPoolExecutor() as ex:
+    jobs = {
+        # write_file needs create_directory: The parent directory of the target file must exist; `write_file` will fail otherwise, so the directory must be created first.
+        "filesystem.create_directory": ex.submit(call, "filesystem.create_directory", {"path": ARG("path")}),
+        # list_directory needs get_file_info: Reads metadata for the supplied path to confirm it exists and is a directory before attempting to list its contents.
+        "filesystem.get_file_info": ex.submit(call, "filesystem.get_file_info", {"path": ARG("path")}),
+    }
+r.update({name: job.result() for name, job in jobs.items()})
+
+# Step 3
+# write_file needs list_directory: Reads the current contents of a directory to confirm that the required parent directory exists before attempting to create it.
+r["filesystem.list_directory"] = call("filesystem.list_directory", {"path": ARG("path")})
+
+# Step 4 (main tool)
+r["filesystem.write_file"] = call("filesystem.write_file", {"path": ARG("path"), "content": ARG("content")})
+
+print(r["filesystem.write_file"])
+```
+
+`run_code(code)` runs such a program in the server: `call()` goes to the real MCP servers through the same sessions
+as `call_tool`, and the reply holds what the program printed plus a log of every call. With the paths filled in, a
+`time.get_current_time` call added for the content and a `read_text_file` at the end, the run printed
+(call log shortened, times in seconds from the start):
+
+```
+printed:  Successfully wrote to /tmp/tg-sandbox/hello.txt
+          written by run_code at 2026-12-02T20:21:10+03:00
+calls:    0.00-1.58  time.get_current_time
+          1.58-2.46  filesystem.list_allowed_directories
+          2.46-2.46  filesystem.create_directory   {"path": "/tmp/tg-sandbox"}
+          2.46-2.47  filesystem.get_file_info      {"path": "/tmp/tg-sandbox"}
+          2.47-2.47  filesystem.list_directory
+          2.47-2.47  filesystem.write_file         {"path": "/tmp/tg-sandbox/hello.txt", ...}
+          2.47-2.47  filesystem.read_text_file
+```
+
+A placeholder left in fails with its line: `line 20: ValueError: ARG("path") is a placeholder: put the value in the code`. The code runs in the
+server process with the same reach as `call_tool` (any tool of the configured servers, and Python itself); it is not
+a sandbox, the MCP host decides whether the agent may call `run_code`, and a run stops waiting after 60 seconds.
+Each server has one stdio pipe, so calls to the same server take turns; calls to different servers run in parallel.
 
 ## Setup and run
 
@@ -176,9 +256,10 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | File | Role |
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
-| `serve.py` | The Toolgraph MCP server: `find_tools`, `call_tool` |
+| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool` |
+| `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
-| `app.py`, `web/` | The graph page |
+| `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |
 | `evalsplit.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
 | `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
 
