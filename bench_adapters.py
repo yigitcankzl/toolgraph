@@ -121,5 +121,33 @@ def taskbench(src, n=600):
         write(f"taskbench-{dom}", catalog, instances, gold)
 
 
+def nestful(src):
+    """NESTFUL (github.com/IBM/NESTFUL, Hugging Face ibm-research/nestful, Apache-2.0): nested call sequences where one
+    call's output feeds the next. Catalog: every tool any sample lists (first definition of each name; output fields
+    added to the description). Needed tools = the tools the gold sequence calls; main tool = its last call.
+    gold_edges.json: call B uses call A's output ($var) -> [B, A], over all samples."""
+    import re
+    catalog, seen, instances, gold = [], set(), [], set()
+    for line in open(Path(src) / "train.jsonl"):
+        r = json.loads(line)
+        for t in json.loads(r["tools"]):
+            if t["name"] in seen:
+                continue
+            seen.add(t["name"])
+            outs = ", ".join(t.get("output_parameters", {}) or {})
+            catalog.append({"name": t["name"], "description": (t.get("description") or "") + (f" Returns: {outs}." if outs else ""),
+                            "parameters": [{"name": k, "type": str(v.get("type", "")), "description": v.get("description", "")}
+                                           for k, v in (t.get("parameters") or {}).items()]})
+        calls = json.loads(r["output"])
+        label = {c.get("label"): c["name"] for c in calls}
+        for c in calls:
+            for v in re.findall(r"\$(var_?\d+)", json.dumps(c.get("arguments", {}))):
+                if label.get("$" + v) and label["$" + v] != c["name"]:
+                    gold.add((c["name"], label["$" + v]))
+        instances.append({"user_query": r["input"], "main_golden_function_name": calls[-1]["name"],
+                          "golden_function_names": sorted({c["name"] for c in calls})})
+    write("nestful", catalog, instances, gold)
+
+
 if __name__ == "__main__":
     globals()[sys.argv[1]](*sys.argv[2:])
