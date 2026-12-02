@@ -105,3 +105,16 @@ qwen3.8-27b too slow to finish. Primary final: f5e = union(f5, f5q), 20 labelled
 Secondary: f5e40 = union(f5, f5q, f5b), where f5b is the f5 recipe with 20 other labelled tools (seed 4); dev 0.689
 vs f5e 0.671 (633 requests). Fifth look at the test split; both reported, each on test requests without its own
 example tools, and on all test requests.
+
+## After the fifth look: research-driven changes (2026-12-03, dev only so far)
+A literature/product scan (GRTF, COLT, In-N-Out, Reverse Chain, LLMCompiler, NESTFUL) led to these dev experiments.
+Diagnosis used all dataset edges (edge recall by dependence type, failure split); the methods themselves use only the
+same 20 labelled tools.
+- Rejected: f8/f8q, the f5 recipe plus conventions an LLM wrote from the 20 labelled tools. Dev complete@10 (705):
+  f8 0.437, f8q 0.609, f8+f8q 0.616, f5e+f8+f8q 0.679 vs f5e 0.670 (+0.9, within noise). Not run on test.
+- Being tried: p9/p9q, f5e plus a parameter-by-parameter producer pass (for each parameter, the 3 tools closest to its
+  name + description by embedding are shown, with the 20 labelled tools as examples; the LLM keeps the ones that
+  produce, look up or validate the value).
+- Being tried (agent harness, 100 dev requests, seed 17, f5e plan): "-req" sends tool_choice "required" until the
+  picked main tool is called (qwen honours it, gpt-oss ignores it); "-var" says which later step each step's result
+  feeds and adds one worked example.

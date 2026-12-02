@@ -411,6 +411,44 @@ Examples:
 Reply with the rules as a plain numbered list."""
 
 
+PRODUCER = """You are checking the dependency list of one tool in a catalog for an AI agent, parameter by parameter.
+Hand-checked examples from this catalog (tool: what must run before it). Follow the same conventions:
+{shots}
+
+Tool:
+{{tool}}
+
+Already listed as prerequisites: {{have}}
+
+Candidates (name: description, the parameter it may supply):
+{{cands}}
+
+For each parameter of the tool: which candidate produces, looks up or validates its value, or gives the context the
+value depends on (e.g. today's date for a relative date, the current location for "nearby")? Only candidates that
+apply to this tool itself.
+
+Reply with JSON only:
+{{{{"depends_on": [{{{{"tool": "candidate name", "kind": "parameter", "required": true, "reason": "short reason"}}}}]}}}}"""
+
+
+def producer_candidates(ts, edges, k=3):
+    """For each parameter, the k tools whose embedding is closest to the parameter's name + description."""
+    import numpy as np
+    names = [t["name"] for t in ts]
+    te = np.array(embed(None, "tools")); te /= np.linalg.norm(te, axis=1, keepdims=True)
+    params = [(t["name"], p["name"]) for t in ts for p in t["parameters"]]
+    pe = np.array(embed([f"{p['name']}: {p.get('description') or ''}" for t in ts for p in t["parameters"]], "params"))
+    pe /= np.linalg.norm(pe, axis=1, keepdims=True)
+    desc = {t["name"]: t["description"] for t in ts}
+    cand = {}
+    for (tool, param), row in zip(params, pe @ te.T):
+        for i in np.argsort(-row)[:k + 1]:
+            n = names[i]
+            if n != tool and (tool, n) not in edges:
+                cand.setdefault(tool, {}).setdefault(n, {"d": desc[n], "votes": param})
+    return cand
+
+
 def conventions(ts, shots, prefix):
     """One LLM call: the rules behind the labelled examples (cached)."""
     f = CACHE / f"{prefix}-rules.txt"
@@ -466,6 +504,17 @@ def build():
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed(None, "tools"))
         edges = fixes(ts, refine(ts, edges, STORE, f"dep{V}r"), "fixv5b")
+    elif V in ("p9", "p9q"):  # f5e + a parameter-by-parameter producer pass (same 20 labels)
+        LLM = {"p9q": "qwen3.6-35b-a3b"}.get(V, LLM)
+        edges = {}
+        for part in ["f5", "f5q"]:
+            db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+            for r in db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, "
+                                "d.required AS required, d.reason AS reason", {}):
+                edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})
+            db.close()
+        shots = examples(20, seed=3)[1].replace("{", "{{{{").replace("}", "}}}}")
+        edges = refine(ts, edges, None, f"prod{V}", PRODUCER.format(shots=shots), cand_of=producer_candidates(ts, edges))
     elif V in ("f5e", "f5e40"):  # ensemble: the union of graphs built from the same labels by different builder models
         edges = {}
         for part in ["f5", "f5q"] + (["f5b"] if V == "f5e40" else []):

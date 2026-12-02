@@ -11,7 +11,7 @@ import relate
 import split
 import toolgraph as tg
 
-LABELS = {"f5": lambda: tg.examples(20, 3), "f5q": lambda: tg.examples(20, 3), "f5g": lambda: tg.examples(20, 3), "f5d": lambda: tg.examples(20, 3), "f5b": lambda: tg.examples(20, 4), "f5e": lambda: tg.examples(20, 3), "f8": lambda: tg.examples(20, 3), "f8q": lambda: tg.examples(20, 3),
+LABELS = {"f5": lambda: tg.examples(20, 3), "f5q": lambda: tg.examples(20, 3), "f5g": lambda: tg.examples(20, 3), "f5d": lambda: tg.examples(20, 3), "f5b": lambda: tg.examples(20, 4), "f5e": lambda: tg.examples(20, 3), "f8": lambda: tg.examples(20, 3), "f8q": lambda: tg.examples(20, 3), "p9": lambda: tg.examples(20, 3), "p9q": lambda: tg.examples(20, 3),
           "f5e40": lambda: (tg.examples(20, 3)[0] + tg.examples(20, 4)[0],),
           "f7r": lambda: tg.examples(40), "f7s": lambda: tg.examples(40, spread=True)}
 

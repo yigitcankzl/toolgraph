@@ -6,6 +6,7 @@
 """
 import json
 import random
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -44,11 +45,17 @@ def schema(name):
         "type": "object", "properties": props, "required": [p["name"] for p in t.get("parameters", []) if p.get("required")]}}}
 
 
-def queries():
-    return random.Random(13).sample(split.split()[1], 200)
+def queries(part="test"):
+    """200 test requests (seed 13); "dev": 100 dev requests for choosing harness changes before a test look."""
+    return random.Random(13).sample(split.split()[1], 200) if part == "test" else random.Random(17).sample(split.split()[0], 100)
 
 
-def plans(qs, store):
+EXAMPLE = """Example of following a plan: for "text Sam that I'm late", plan 1. get_contact_id: its result feeds
+send_text, 2. send_text (the main tool). You call get_contact_id(name="Sam"), read the id it returns, call
+send_text(contact_id=<that id>, message="I'm late"), then reply. Every step is a real tool call."""
+
+
+def plans(qs, store, var=False):
     """Arm "plan": the final graph's tools, and a run order for the main tool's chain (LLM main pick + closure)."""
     from graphlib import TopologicalSorter, CycleError
     import os
@@ -85,10 +92,14 @@ def plans(qs, store):
                 fix.setdefault(e["a"], []).append(e["b"])
         steps = []
         for i, n in enumerate(order, 1):
-            steps.append(f"{i}. {n}" + (" (the main tool)" if n == main else f": {why.get(n) or 'needed first'}"))
+            feeds = [a for a, es in hard.items() if a in seen for e in es if e["b"] == n]
+            note = f": its result feeds {', '.join(feeds)}" if var and feeds else f": {why.get(n) or 'needed first'}"
+            steps.append(f"{i}. {n}" + (" (the main tool)" if n == main else note))
             steps += [f"   if {n} reports a problem, call {x} to fix it, then continue" for x in fix.get(n, [])]
         guide = ("Plan from the tool graph. Call these tools in this order, then reply to the user:\n" + "\n".join(steps)
                  if len(order) > 1 else "")
+        if var and guide:
+            guide += "\n\n" + EXAMPLE
         out[q["user_query"]] = (tools, guide, main)
     return out
 
@@ -109,13 +120,16 @@ def toolsets(qs):
     return out
 
 
-def run_one(model, q, tools, extra, main=None):
+def run_one(model, q, tools, extra, main=None, require=None):
     """main: the tool Toolgraph picked as the main one; if given, an agent that stops before calling it is told once to
-    finish the plan (arm "plan-nudge")."""
+    finish the plan (arm "plan-nudge"). require: tool_choice "required" until this tool has been called (arm "-req")."""
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
     called = []
     for _ in range(15):
-        r = tg.api("/chat/completions", {"model": model, "temperature": 0, "messages": msgs, "tools": [schema(t) for t in tools]})
+        body = {"model": model, "temperature": 0, "messages": msgs, "tools": [schema(t) for t in tools]}
+        if require and require not in called:
+            body["tool_choice"] = "required"
+        r = tg.api("/chat/completions", body)
         m = r["choices"][0]["message"]
         msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls") and v is not None})
         if not m.get("tool_calls"):
@@ -136,16 +150,16 @@ def run_one(model, q, tools, extra, main=None):
             "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called}
 
 
-def run(arm, model):
-    qs = queries()
-    if arm.startswith("plan"):  # plan-<store stem> or plan-nudge-<store stem>, e.g. plan-nudge-toollinkos-f5
-        nudge = arm.startswith("plan-nudge-")
-        store = arm[len("plan-nudge-" if nudge else "plan-"):] + ".rl"
-        sets = {k: {arm: v if nudge else v[:2]} for k, v in plans(qs, store).items()}
+def run(arm, model, part="test"):
+    qs = queries(part)
+    if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var))*)-(.+)", arm).groups()
+        sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None)}
+                for k, v in plans(qs, stem + ".rl", var="var" in flags).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
-    f = OUT / f"agent-{arm}-{model}.jsonl"
+    f = OUT / f"agent-{arm}-{model}{'-dev' if part == 'dev' else ''}.jsonl"
     done = {json.loads(l)["query"] for l in open(f)} if f.exists() else set()
     todo = [q for q in qs if q["user_query"] not in done]
 
@@ -171,4 +185,4 @@ def score():
 
 
 if __name__ == "__main__":
-    score() if sys.argv[1] == "score" else run(sys.argv[1], sys.argv[2])
+    score() if sys.argv[1] == "score" else run(*sys.argv[1:4])
