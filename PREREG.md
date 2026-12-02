@@ -25,3 +25,6 @@ graph adds value even when the model sees every tool.
 
 Step 2, better builder. Queries are split 50/50 (seed 5) into dev and test. Builder changes are judged on dev only;
 the final builder is reported once on test against embedding top-10 and the current builder.
+Clarification (before any builder change): the dev/test split is by main tool (main_golden_function_name, 50/50,
+seed 5), so no test query shares its main tool with a dev query. Builder changes must be generic (prompt or
+procedure), never per-tool edits.
