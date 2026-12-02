@@ -155,3 +155,13 @@ edge a -> b of the chain where b ran before a, a value from b's result appears i
 Result (2026-12-03): label curve reported in RESULTS. Query by committee 0.470 vs random sets 0.582-0.658 on dev:
 rejected, not run on test. Note for every "20 labels" claim: seed 3 was the first set drawn (examples() default since
 the f3 builder), not picked among several, but it is the best of the four random sets on dev.
+
+## Agent test, fourth run: code mode (2026-12-03, before any test-split run of it)
+Dev (100 requests, seed 17, SIM=1, f5e), chain done qwen / gpt-oss: plan 0.610 / 0.510; plan-k15 0.630 / 0.520;
+plan-code 0.330 / 0.580 (qwen deletes the argument-less check calls of the template, mostly get_wifi_status);
+plan-code-k15 0.360 / 0.560; plan-code-keep (one added sentence: keep every call of the template) 0.646 (n=99) /
+0.630. Data flow: plan 0.596 / 0.691, plan-code-keep 0.101 / 0.219 (the program is written before any result exists,
+so values are guessed rather than taken from earlier results). 15 tools: not adopted (within noise).
+Test run (ninth look): same 200 test requests (seed 13), SIM=1, f5e, both models, arms plan-code-keep and plan again
+(the third run kept no call trace, so plan is re-run to get data flow; the third run's numbers stay reported).
+Reported: chain done, main called, data flow, whatever they show.

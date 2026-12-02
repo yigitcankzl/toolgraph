@@ -69,7 +69,11 @@ Template:
 ```"""
 
 
-def plans(qs, store, var=False, k=10, code=False):
+KEEP = ("\nKeep every call of the template, including the ones without arguments: they are the checks and lookups the "
+        "tools need first.")
+
+
+def plans(qs, store, var=False, k=10, code=False, keep=False):
     """Arm "plan": the final graph's tools, and a run order for the main tool's chain (LLM main pick + closure)."""
     from graphlib import TopologicalSorter, CycleError
     import os
@@ -123,7 +127,7 @@ def plans(qs, store, var=False, k=10, code=False):
                 lines += [f'# if r["{n}"] reports a problem: r["{x}"] = call("{x}", {args(x)})' for x in fix.get(n, [])]
             lines.append(f'print(r["{main}"])')
             sig = lambda n: f"- {n}(" + ", ".join(p["name"] for p in RAW[n].get("parameters", [])) + f"): {RAW[n]['description'][:160]}"
-            guide = CODE.format(tools="\n".join(sig(n) for n in tools), code="\n".join(lines))
+            guide = CODE.format(tools="\n".join(sig(n) for n in tools), code="\n".join(lines)) + (KEEP if keep else "")
         out[q["user_query"]] = (tools, guide, main)
     tg.K = 10
     return out
@@ -238,9 +242,9 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
 def run(arm, model, part="test"):
     qs = queries(part)
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
-        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code))*)-(.+)", arm).groups()
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep))*)-(.+)", arm).groups()
         sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
-                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags).items()}
+                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
