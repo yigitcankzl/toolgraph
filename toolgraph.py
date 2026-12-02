@@ -397,6 +397,30 @@ Tool:
 {tool}""")
 
 
+RULES = """Below are hand-checked dependency lists for some tools of an AI agent's tool catalog (tool: what must run
+before it). Write the general conventions they follow, as short rules another person could apply to the OTHER
+tools of the catalog, e.g. "Tools that X need Y first". Cover every kind of prerequisite the examples show
+(connectivity, device state, apps, logins, ids/codes, dates, units, profile data...). Only rules the examples support.
+
+Catalog (name: description), for context:
+{catalog}
+
+Examples:
+{examples}
+
+Reply with the rules as a plain numbered list."""
+
+
+def conventions(ts, shots, prefix):
+    """One LLM call: the rules behind the labelled examples (cached)."""
+    f = CACHE / f"{prefix}-rules.txt"
+    if not f.exists():
+        catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
+        f.write_text(api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content":
+                     RULES.format(catalog=catalog, examples=shots)}]})["choices"][0]["message"]["content"] or "")
+    return f.read_text()
+
+
 def infer_edges(ts, prompt, prefix, shots=None):
     """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool. shots(tool) fills {examples}."""
     names = {t["name"] for t in ts}
@@ -426,12 +450,22 @@ def infer_edges(ts, prompt, prefix, shots=None):
 
 
 def build():
+    global LLM  # some builders set their own model
     ts = tools()
     if V == "f6":  # 50 labelled tools; each tool sees its 10 most similar ones (Relate vector index); refine; fix
         edges = infer_edges(ts, BUILD_FEW, "depf6", nearest_examples(ts, examples(50)[2]))
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed(None, "tools"))
         edges = fixes(ts, refine(ts, edges, STORE, "depf6r"), "fixv5b")
+    elif V in ("f8", "f8q"):  # f5 recipe + rules the LLM wrote from the same 20 labelled tools
+        LLM = {"f8q": "qwen3.6-35b-a3b"}.get(V, LLM)
+        shots = examples(20, seed=3)[1]
+        rules = conventions(ts, shots, "rulesf8")  # rules written once by the default builder, shared by f8 and f8q
+        block = (shots + "\n\nConventions these examples follow:\n" + rules).replace("{", "{{").replace("}", "}}")
+        edges = infer_edges(ts, BUILD_FEW.replace("{examples}", block), f"dep{V}")
+        load(ts, edges, STORE)
+        add_vectors(STORE, ts, embed(None, "tools"))
+        edges = fixes(ts, refine(ts, edges, STORE, f"dep{V}r"), "fixv5b")
     elif V in ("f5e", "f5e40"):  # ensemble: the union of graphs built from the same labels by different builder models
         edges = {}
         for part in ["f5", "f5q"] + (["f5b"] if V == "f5e40" else []):
@@ -441,7 +475,6 @@ def build():
                 edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})
             db.close()
     elif V in ("f5q", "f5g", "f5d", "f5b"):  # f5 recipe; same 20 labels with another builder model, or 20 other labels
-        global LLM
         LLM = {"f5q": "qwen3.6-35b-a3b", "f5g": "gemma-4-26b", "f5d": "qwen3.8-27b"}.get(V, LLM)
         shots = examples(20, seed=4 if V == "f5b" else 3)[1].replace("{", "{{").replace("}", "}}")
         edges = infer_edges(ts, BUILD_FEW.replace("{examples}", shots), f"dep{V}")
