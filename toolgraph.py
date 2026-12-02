@@ -1,0 +1,155 @@
+"""Tool graph: an LLM reads plain tool definitions and writes their dependencies into Relate; retrieval follows them.
+
+  .venv/bin/python toolgraph.py build      # LLM builds the dependency graph -> toollinkos.rl (no dataset labels)
+  .venv/bin/python toolgraph.py eval       # embedding top-10 vs auto graph vs gold graph on all queries
+"""
+import json
+import os
+import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import relate
+
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / "cache"
+STORE = ROOT / "toollinkos.rl"
+K = 10
+
+
+def api(path, body):
+    req = urllib.request.Request(os.environ["OPENAI_API_BASE"].rstrip("/") + path, json.dumps(body).encode(),
+                                 {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return json.load(r)
+        except Exception:
+            if attempt == 4:
+                raise
+            import time; time.sleep(5 * (attempt + 1))
+
+
+def tools():
+    """Plain definitions only: the dataset's depends_on labels and core/regular flag are dropped here."""
+    raw = json.load(open(ROOT / "data/tl_core_tools.json")) + json.load(open(ROOT / "data/tl_regular_tools.json"))
+    return [{"name": t["name"], "description": t["description"],
+             "parameters": [{k: p.get(k) for k in ("name", "type", "description")} for p in t.get("parameters", [])]}
+            for t in raw]
+
+
+def gold_edges():
+    raw = json.load(open(ROOT / "data/tl_core_tools.json")) + json.load(open(ROOT / "data/tl_regular_tools.json"))
+    return {(t["name"], d["name"]) for t in raw for d in t.get("depends_on", [])}
+
+
+def embed(texts, name):
+    f = CACHE / f"emb-{name}.json"
+    if f.exists():
+        return json.load(open(f))
+    out = []
+    for i in range(0, len(texts), 64):
+        out += [d["embedding"] for d in api("/embeddings", {"model": "qwen3-embedding-8b", "input": texts[i:i + 64]})["data"]]
+    CACHE.mkdir(exist_ok=True)
+    json.dump(out, open(f, "w"))
+    return out
+
+
+BUILD = """You are wiring a tool catalog for an AI agent. Which other tools must (or may) run BEFORE this tool, either
+to produce one of its parameter values or to satisfy a precondition (permission, connectivity, a lookup, a
+validation, the current date/location...)?
+
+Tool:
+{tool}
+
+Catalog (name: description):
+{catalog}
+
+Reply with JSON only: {{"depends_on": ["tool names from the catalog"]}}. Empty list if none."""
+
+
+def build():
+    ts = tools()
+    names = {t["name"] for t in ts}
+    catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
+    CACHE.mkdir(exist_ok=True)
+
+    def deps(t):
+        f = CACHE / f"dep-{t['name']}.json"
+        if f.exists():
+            return json.load(open(f))
+        text = api("/chat/completions", {"model": "gpt-oss-120b", "temperature": 0, "messages": [
+            {"role": "user", "content": BUILD.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
+        except Exception:
+            got = []
+        got = [d for d in got if d in names and d != t["name"]]
+        json.dump(got, open(f, "w"))
+        return got
+
+    with ThreadPoolExecutor(8) as pool:
+        edges = {(t["name"], d) for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
+    load(ts, edges, STORE)
+    g = gold_edges()
+    print(f"auto edges {len(edges)}, gold edges {len(g)}, overlap {len(edges & g)} "
+          f"(precision {len(edges & g) / max(1, len(edges)):.2f}, recall {len(edges & g) / len(g):.2f})")
+
+
+def load(ts, edges, store):
+    if store.exists():
+        import shutil; shutil.rmtree(store) if store.is_dir() else store.unlink()
+    db = relate.connect(str(store))
+    db.execute("UNWIND $t AS t CREATE (:Tool {name: t.name, description: t.description, parameters: t.p})",
+               {"t": [{"name": t["name"], "description": t["description"], "p": json.dumps(t["parameters"])} for t in ts]})
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e[0]}), (b:Tool {name: e[1]}) CREATE (a)-[:DEPENDS_ON]->(b)",
+               {"e": [list(e) for e in edges]})
+    db.close()
+
+
+def closure(db, name):
+    """Prerequisites in breadth-first order (nearest first)."""
+    rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
+                      "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
+    return [r["d"] for r in rows]
+
+
+def graph_rank(db, ranking):
+    out = []
+    for hit in ranking:
+        for name in [hit] + closure(db, hit):
+            if name not in out:
+                out.append(name)
+            if len(out) == K:
+                return out
+    return out
+
+
+def evaluate():
+    ts = tools()
+    qs = json.load(open(ROOT / "data/tl_instances.json"))
+    te = embed([f"{t['name']}: {t['description']}" for t in ts], "tools")
+    qe = embed([q["user_query"] for q in qs], "queries")
+    import numpy as np
+    te = np.array(te); te /= np.linalg.norm(te, axis=1, keepdims=True)
+    qe = np.array(qe); qe /= np.linalg.norm(qe, axis=1, keepdims=True)
+    order = np.argsort(-(qe @ te.T), axis=1)
+    gold_store = ROOT / "cache" / "gold.rl"
+    load(ts, gold_edges(), gold_store)
+    dbs = {"auto": relate.connect(str(STORE), read_only=True), "gold": relate.connect(str(gold_store), read_only=True)}
+    score = {a: [0, 0.0] for a in ("embedding", "auto", "gold")}
+    for q, row in zip(qs, order):
+        ranking = [ts[i]["name"] for i in row]
+        got = {"embedding": ranking[:K], "auto": graph_rank(dbs["auto"], ranking), "gold": graph_rank(dbs["gold"], ranking)}
+        want = set(q["golden_function_names"])
+        for a, lst in got.items():
+            hit = len(want & set(lst))
+            score[a][0] += hit == len(want)
+            score[a][1] += hit / len(want)
+    for a, (c, r) in score.items():
+        print(f"{a:9} complete@{K} {c / len(qs):.3f}   recall@{K} {r / len(qs):.3f}")
+
+
+if __name__ == "__main__":
+    {"build": build, "eval": evaluate}[sys.argv[1]]()
