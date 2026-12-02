@@ -1,0 +1,125 @@
+"""Agent test (PREREG "Agent test"): does the agent actually call the main tool and its required prerequisites?
+
+  .venv/bin/python agent_eval.py embedding qwen3.6-35b-a3b
+  .venv/bin/python agent_eval.py toolgraph qwen3.6-35b-a3b
+  .venv/bin/python agent_eval.py score
+"""
+import json
+import random
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import relate
+
+import split
+import toolgraph as tg
+
+tg.V = "v3"
+RAW = {t["name"]: t for t in json.load(open(tg.ROOT / "data/tl_core_tools.json")) + json.load(open(tg.ROOT / "data/tl_regular_tools.json"))}
+DIRECT = {"TOOL_DIRECTLY_DEPENDS_ON", "PARAMETER_DIRECTLY_DEPENDS_ON"}
+OUT = tg.ROOT / "results"
+
+SYSTEM = """You are an assistant that completes the user's request by calling the available tools. Call the tools
+needed, including any checks, lookups or validations a tool needs first, then reply to the user with the result.
+{extra}"""
+
+
+def required_chain(main):
+    seen, todo = {main}, [main]
+    while todo:
+        for d in RAW[todo.pop()].get("depends_on", []):
+            if d["dependence_type"] in DIRECT and d["name"] not in seen:
+                seen.add(d["name"]); todo.append(d["name"])
+    return seen
+
+
+def schema(name):
+    t = RAW[name]
+    props = {p["name"]: {"type": p.get("type") if p.get("type") in ("string", "number", "integer", "boolean", "array", "object") else "string",
+                         "description": p.get("description", "")} for p in t.get("parameters", [])}
+    for p in props.values():
+        if p["type"] == "array":
+            p["items"] = {"type": "string"}
+    return {"type": "function", "function": {"name": name, "description": t["description"], "parameters": {
+        "type": "object", "properties": props, "required": [p["name"] for p in t.get("parameters", []) if p.get("required")]}}}
+
+
+def queries():
+    return random.Random(13).sample(split.split()[1], 200)
+
+
+def toolsets(qs):
+    allq = json.load(open(tg.ROOT / "data/tl_instances.json"))
+    pos = {q["user_query"]: i for i, q in enumerate(allq)}
+    ts = tg.tools()
+    te = np.array(tg.embed(None, "tools")); te /= np.linalg.norm(te, axis=1, keepdims=True)
+    qe = np.array(tg.embed(None, "queries")); qe /= np.linalg.norm(qe, axis=1, keepdims=True)
+    db = relate.connect(str(tg.ROOT / "toollinkos-v3.rl"), read_only=True)
+    out = {}
+    for q in qs:
+        ranking = [ts[i]["name"] for i in np.argsort(-(qe[pos[q["user_query"]]] @ te.T))]
+        g = tg.graph_rank(db, ranking)
+        needs = {r["a"]: r["needs"] for r in db.execute(
+            "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n AND b.name IN $n "
+            "RETURN a.name AS a, collect({tool: b.name, reason: d.reason}) AS needs", {"n": g})}
+        notes = [f"- {n} needs: " + "; ".join(f"{x['tool']} ({x['reason']})" for x in needs[n]) for n in g if needs.get(n)]
+        guide = ("Tool graph notes. Before calling a tool, call the tools it needs first:\n" + "\n".join(notes)) if notes else ""
+        out[q["user_query"]] = {"embedding": (ranking[:tg.K], ""), "toolgraph": (g, guide)}
+    return out
+
+
+def run_one(model, q, tools, extra):
+    msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
+    called = []
+    for _ in range(15):
+        r = tg.api("/chat/completions", {"model": model, "temperature": 0, "messages": msgs, "tools": [schema(t) for t in tools]})
+        m = r["choices"][0]["message"]
+        msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls") and v is not None})
+        if not m.get("tool_calls"):
+            if len(called) == 0 or "?" in (m.get("content") or "")[-200:]:
+                if sum(1 for x in msgs if x["role"] == "user") < 3:
+                    msgs.append({"role": "user", "content": "Proceed with reasonable assumptions."})
+                    continue
+            break
+        for c in m["tool_calls"]:
+            called.append(c["function"]["name"])
+            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(
+                {"status": "ok", "tool": c["function"]["name"], "result": f"{c['function']['name']} completed successfully"})})
+    chain = required_chain(q["main_golden_function_name"])
+    return {"query": q["user_query"], "main": q["main_golden_function_name"], "loaded": tools, "called": called,
+            "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called}
+
+
+def run(arm, model):
+    qs = queries()
+    sets = toolsets(qs)
+    OUT.mkdir(exist_ok=True)
+    f = OUT / f"agent-{arm}-{model}.jsonl"
+    done = {json.loads(l)["query"] for l in open(f)} if f.exists() else set()
+    todo = [q for q in qs if q["user_query"] not in done]
+
+    def go(q):
+        tools, extra = sets[q["user_query"]][arm]
+        try:
+            return run_one(model, q, tools, extra)
+        except Exception as e:
+            print("failed:", str(e)[:150], flush=True)
+
+    with ThreadPoolExecutor(6) as pool:
+        for r in pool.map(go, todo):
+            if r:
+                with open(f, "a") as fh:
+                    fh.write(json.dumps(r) + "\n")
+
+
+def score():
+    for f in sorted(OUT.glob("agent-*.jsonl")):
+        rs = [json.loads(l) for l in open(f)]
+        print(f"{f.stem:40} n={len(rs):3}  chain done {sum(r['chain_done'] for r in rs) / len(rs):.3f}  "
+              f"main called {sum(r['main_called'] for r in rs) / len(rs):.3f}  "
+              f"chain tools loaded {sum(set(r['chain']) <= set(r['loaded']) for r in rs) / len(rs):.3f}")
+
+
+if __name__ == "__main__":
+    score() if sys.argv[1] == "score" else run(sys.argv[1], sys.argv[2])

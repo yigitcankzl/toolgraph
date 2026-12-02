@@ -52,3 +52,6 @@ assumptions." Max 15 turns, temperature 0.
 - Metric: chain done = the agent called every tool of the required chain. Secondary: main tool called.
 - Models: qwen3.6-35b-a3b (primary), gpt-oss-120b.
 - Go: B beats A by >= 15 points chain done on both models.
+Note (after a 2-query smoke test, before the run): arm B's prompt lists, for each loaded tool that has
+prerequisites in the graph, "X needs: A (reason); B (reason)" instead of a run order over all ten tools, which
+pushed the agent toward unrelated tools.
