@@ -1,38 +1,33 @@
-"""Score retrieval arms on the dev or test split (PREREG amendment 1).
+"""Score every committed graph on the dev or test split (PREREG amendment 1). No API key needed: the embedding
+ranking ships in data/rankings.json and the graphs are the committed .rl stores.
 
-  .venv/bin/python evalsplit.py dev
+  .venv/bin/python evalsplit.py test
 """
-import json
 import sys
 
-import numpy as np
 import relate
 
 import split
 import toolgraph as tg
 
+GRAPHS = {"toollinkos.rl": "v1", "toollinkos-v2.rl": "v2", "toollinkos-v3.rl": "v3", "toollinkos-v4.rl": "v4",
+          "toollinkos-v5.rl": "v5"}
 
-def main(part, graphs=("toollinkos.rl", "toollinkos-v2.rl"), seeds=(0, 1, 2)):
+
+def main(part):
     qs = split.split()[0 if part == "dev" else 1]
-    ts = tg.tools()
-    allq = json.load(open(tg.ROOT / "data/tl_instances.json"))
-    pos = {q["user_query"]: i for i, q in enumerate(allq)}
-    te = np.array(tg.embed(None, "tools")); te /= np.linalg.norm(te, axis=1, keepdims=True)
-    qe = np.array(tg.embed(None, "queries")); qe /= np.linalg.norm(qe, axis=1, keepdims=True)
-    rank = {q["user_query"]: [ts[i]["name"] for i in np.argsort(-(qe[pos[q["user_query"]]] @ te.T))] for q in qs}
-    arms = {"embedding": lambda r, db, s: r[:tg.K]}
-    dbs = {g: relate.connect(str(tg.ROOT / g), read_only=True) for g in graphs if (tg.ROOT / g).exists()}
-    rows = [("embedding", None, 0)] + [(f"{g} seeds_first={s}", g, s) for g in dbs for s in seeds]
-    for name, g, s in rows:
+    rank = tg.rankings()
+    for store, v in [(None, None)] + [(s, v) for s, v in GRAPHS.items() if (tg.ROOT / s).exists()]:
+        db = store and relate.connect(str(tg.ROOT / store), read_only=True)
+        tg.V = v or "v1"
         c = r = 0.0
         for q in qs:
-            got = rank[q["user_query"]][:tg.K] if g is None else tg.graph_rank(dbs[g], rank[q["user_query"]], s)
+            got = set(tg.graph_rank(db, rank[q["user_query"]]) if db else rank[q["user_query"]][:tg.K])
             want = set(q["golden_function_names"])
-            hit = len(want & set(got))
-            c += hit == len(want)
-            r += hit / len(want)
-        print(f"{part} {name:36} complete@10 {c / len(qs):.3f}  recall@10 {r / len(qs):.3f}")
+            c += want <= got
+            r += len(want & got) / len(want)
+        print(f"{part} ({len(qs)} queries) {store or 'embedding top-10':18} complete@10 {c / len(qs):.3f}  recall@10 {r / len(qs):.3f}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1] if len(sys.argv) > 1 else "test")

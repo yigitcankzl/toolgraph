@@ -1,0 +1,189 @@
+# Toolgraph
+
+**Agents find the right tool, then skip the tools it needs first. Toolgraph stores tool dependencies as a graph
+in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
+before it, in run order, with the reason for each.**
+
+An LLM reads plain tool definitions (any MCP server) and writes the dependency graph into a Relate store.
+An MCP server then gives the agent two tools, `find_tools` and `call_tool`, in place of every tool of every server.
+
+![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
+
+## Use case
+
+An agent with many tools can't load them all, so it searches for tools by meaning. Search finds the main tool
+(`get_stock_price`), but its prerequisites (`get_stock_ticker`, `get_wifi_status`, a login) don't sound like the
+request, so they are never loaded and the agent fails or guesses. Seeing the whole catalog doesn't fix it either:
+models name the main tool and skip its prerequisites (results below).
+
+Who benefits: anyone running an agent over more tools than fit in its context, such as MCP hosts, agent frameworks
+and internal tool platforms. Point Toolgraph at your MCP servers and it builds the graph for you.
+
+## Results
+
+Measured on [ToolLinkOS](https://github.com/EliasLumer/Graph-RAG-Tool-Fusion-ToolLinkOS): 573 tools, 1569
+requests, labelled with every tool each request needs. The labels are **never shown to the builder**; the graph is
+built from plain tool definitions only. The method was pre-registered ([PREREG.md](PREREG.md)), builder changes were
+chosen on a dev split, and the scores below are on held-out requests whose main tool was never seen during that work.
+Full tables: [RESULTS.md](RESULTS.md).
+
+| Retrieval, 10 tools returned per request | All needed tools returned |
+|---|---|
+| Embedding search (held-out test, 786 requests) | 4.6% |
+| Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% |
+| **Toolgraph**, final builder + main-tool pick (held-out test, 786 requests) | **46.3%** |
+| Hand-labelled graph, upper bound (all 1569 requests) | 76.5% |
+
+**Agent test.** 200 held-out requests, a real tool-calling loop, same model and prompt base in both arms. The
+metric is the share of requests where the agent called the main tool and every required prerequisite:
+
+| Model | Embedding top 10 | Toolgraph (graph v3) |
+|---|---|---|
+| qwen3.6-35b-a3b | 5.5% | **28.1%** |
+| gpt-oss-120b | 5.0% | **26.0%** |
+
+## How it uses Relate
+
+**Mode: embedded, single-file stores (`.rl`).** Relate runs inside the Python process (`relate-db`). There is no
+server to start, and the MCP server and the web page open the store directly. Each graph is one file committed to
+this repo, so judges can clone it and inspect the exact graph behind every number. In-memory mode would lose the
+graph on exit, and a directory store adds nothing for a file this size.
+
+**Graph model**
+
+```
+(:Tool {name, description, server, schema, emb, words})
+   -[:DEPENDS_ON {kind, required, reason}]->
+(:Tool)
+```
+
+`kind` is `parameter` (it produces a value the tool needs), `precondition` (a state that must hold), `state_read`
+(the current value of what the tool changes) or `fix` (what to run when a check fails, e.g. `get_wifi_status ->
+set_wifi_status`). `reason` is the builder's one-line explanation, shown to the agent.
+
+**What Relate does here**
+
+- **Hybrid retrieval in one store.** A vector index (`tool_emb`) finds the main tool, then a variable-length
+  traversal returns its prerequisites:
+  ```cypher
+  MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) WHERE d <> t
+  RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
+  ```
+- **The graph improves itself (builder v4).** One query combines vector search and the graph to propose missing
+  edges: "what do the tools most similar to this one depend on that it doesn't?" The LLM keeps the candidates that
+  apply. This pass alone added +3.5 points on the test split.
+  ```cypher
+  MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+  WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
+  RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
+  ```
+- **Full-text index** (`tool_text`) for search without an API key.
+- **Run order** for `find_tools` comes from a topological sort of the `DEPENDS_ON` edges among the returned tools.
+
+## Setup and run
+
+Needs Python 3.10+. No API key is needed for the steps marked *no key*.
+
+```bash
+git clone https://github.com/yigitcankzl/toolgraph && cd toolgraph
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+**1. See the graph** (*no key*). The committed `demo.rl` holds 43 tools from 5 official MCP reference servers
+(filesystem, git, memory, time, fetch) and the dependencies the builder found between them.
+
+```bash
+.venv/bin/python app.py demo.rl          # open http://127.0.0.1:8000
+```
+
+Type a task, or click an example. Without a key, search uses Relate's full-text index; with a key, it uses the
+vector index plus an LLM pick of the main tool.
+
+**2. Reproduce the retrieval numbers** (*no key*). The embedding ranking ships in `data/rankings.json`; the graphs
+are the committed stores.
+
+```bash
+.venv/bin/python evalsplit.py test                      # embedding vs graphs v1..v5
+.venv/bin/python pick_eval.py test toollinkos-v5.rl     # + saved LLM main-tool picks
+```
+
+**3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
+
+```bash
+relate -d demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.reason"
+relate serve -d demo.rl --read-only --http 7474 --auth none   # POST /db/neo4j/query/v2
+```
+
+**4. Use it from an agent** (MCP). Add this to your MCP host (Claude Desktop, Claude Code, Cursor...) with
+absolute paths. The demo servers run through `npx` and `uvx` and use `/tmp/tg-sandbox` as their sandbox
+(`mkdir -p /tmp/tg-sandbox && git init /tmp/tg-sandbox`).
+
+```json
+{"mcpServers": {"toolgraph": {"command": "/path/to/toolgraph/.venv/bin/python",
+  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/servers.demo.json", "/path/to/toolgraph/demo.rl"]}}}
+```
+
+The agent calls `find_tools("commit my changes")` and gets `git_commit` with what it needs first (`git_add`,
+`git_status`...). It then runs each tool through `call_tool`, which forwards the call to the real server.
+
+**5. Build a graph for your own MCP servers** (needs a key). Put your servers in the usual `mcpServers` JSON, then:
+
+```bash
+cp .env.example .env                                     # provider, key, models
+.venv/bin/python mcp_tools.py my-servers.json > my-catalog.json
+.venv/bin/python toolgraph.py index my-catalog.json my.rl
+.venv/bin/python app.py my.rl
+```
+
+**Provider and key.** Any OpenAI-compatible endpoint works (OpenAI, OpenRouter, Ollama...). Set
+`OPENAI_API_BASE`, `OPENAI_API_KEY`, `LLM_MODEL` and `EMBED_MODEL` in `.env` (see [.env.example](.env.example)). We
+used open models on an OpenAI-compatible host: `gpt-oss-120b` builds the graph and picks the main tool, and
+`qwen3-embedding-8b` embeds. The demo store's vectors come from `qwen3-embedding-8b`. If you use another
+embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search falls back to full text.
+
+## Where the data lives
+
+| Path | What |
+|---|---|
+| `demo.rl` | Relate store: 43 real MCP tools, 105 dependencies, vector + full-text index |
+| `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph (573 tools, 1797 dependencies) |
+| `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
+| `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
+| `data/tl_*.json` | ToolLinkOS dataset (MIT, Lumer et al. 2025) |
+| `data/rankings.json` | Embedding ranking of all tools for every ToolLinkOS request |
+| `results/` | Agent-test records (per request: tools loaded, tools called), saved main-tool picks |
+
+## Files
+
+| File | Role |
+|---|---|
+| `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
+| `serve.py` | The Toolgraph MCP server: `find_tools`, `call_tool` |
+| `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
+| `app.py`, `web/` | The graph page |
+| `evalsplit.py`, `pick_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
+
+## Limitations
+
+- The builder over-links sometimes. On the demo servers it makes git tools depend on filesystem checks they don't
+  need. Every edge carries its reason and is one Cypher `DELETE` away; the page shows why each edge exists.
+- ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs. The
+  agent test uses mock tool results, because ToolLinkOS tools are fictional.
+- Hand-labelled edges still score higher (76.5%). Most of the gap is optional dependencies the builder misses.
+- In the agent test, gpt-oss with Toolgraph sometimes called the prerequisites and stopped before the main tool.
+
+## Built with
+
+- [Relate](https://relatedb.ai) 1.4.0 (embedded Python, vector index, full-text index, CLI, `relate serve`).
+- ToolLinkOS dataset (MIT) from *Graph RAG-Tool Fusion* (Lumer et al., 2025). That paper retrieves over a
+  **hand-labelled** dependency graph, the upper-bound row above. Toolgraph builds the graph automatically from
+  plain tool definitions and serves it to agents over MCP.
+- Official MCP reference servers (filesystem, git, memory, time, fetch) for the demo; cytoscape.js (MIT) for the page.
+- LLMs: gpt-oss-120b, qwen3.6-35b-a3b, qwen3-embedding-8b (open models via an OpenAI-compatible API).
+- AI coding: the code was written with Claude Code, under my direction and review.
+
+All code was written during the contest period (Nov 11 to Dec 11, 2026). No earlier code was reused.
+
+## License
+
+MIT

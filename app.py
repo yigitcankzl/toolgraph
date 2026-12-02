@@ -1,0 +1,49 @@
+"""Web page for a Toolgraph store: the dependency graph, and what find_tools returns for a task.
+
+  .venv/bin/python app.py demo.rl      # http://127.0.0.1:8000
+"""
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import relate
+
+import serve
+
+PAGE = Path(__file__).resolve().parent / "web/index.html"
+
+
+def main(store, port=8000):
+    db = relate.connect(store, read_only=True)  # one thread: HTTPServer handles requests one at a time
+    graph = {"nodes": list(db.execute("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description "
+                                 "ORDER BY id", {})),
+             "edges": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, "
+                                 "d.kind AS kind, d.required AS required, d.reason AS reason", {}))}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            url = urlparse(self.path)
+            if url.path == "/":
+                body, kind = PAGE.read_bytes(), "text/html"
+            elif url.path == "/cytoscape.min.js":
+                body, kind = (PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript"
+            elif url.path == "/api/graph":
+                body, kind = json.dumps(graph).encode(), "application/json"
+            elif url.path == "/api/find":
+                task = parse_qs(url.query).get("task", [""])[0][:500]
+                body, kind = json.dumps(serve.find_tools(db, task) if task.strip() else []).encode(), "application/json"
+            else:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.end_headers()
+            self.wfile.write(body)
+
+    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes'])} tools, {len(graph['edges'])} dependencies)")
+    HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "demo.rl", int(sys.argv[2]) if len(sys.argv) > 2 else 8000)

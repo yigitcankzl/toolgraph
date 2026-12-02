@@ -9,7 +9,6 @@ import random
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np
 import relate
 
 import split
@@ -50,15 +49,11 @@ def queries():
 
 
 def toolsets(qs):
-    allq = json.load(open(tg.ROOT / "data/tl_instances.json"))
-    pos = {q["user_query"]: i for i, q in enumerate(allq)}
-    ts = tg.tools()
-    te = np.array(tg.embed(None, "tools")); te /= np.linalg.norm(te, axis=1, keepdims=True)
-    qe = np.array(tg.embed(None, "queries")); qe /= np.linalg.norm(qe, axis=1, keepdims=True)
+    rk = tg.rankings()
     db = relate.connect(str(tg.ROOT / "toollinkos-v3.rl"), read_only=True)
     out = {}
     for q in qs:
-        ranking = [ts[i]["name"] for i in np.argsort(-(qe[pos[q["user_query"]]] @ te.T))]
+        ranking = rk[q["user_query"]]
         g = tg.graph_rank(db, ranking)
         needs = {r["a"]: r["needs"] for r in db.execute(
             "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n AND b.name IN $n "

@@ -55,3 +55,14 @@ assumptions." Max 15 turns, temperature 0.
 Note (after a 2-query smoke test, before the run): arm B's prompt lists, for each loaded tool that has
 prerequisites in the graph, "X needs: A (reason); B (reason)" instead of a run order over all ten tools, which
 pushed the agent toward unrelated tools.
+
+## Builder v5 and main-tool pick (chosen on dev, 2026-12-02, before their test run)
+- v4 = v3 edges + one refine pass: for each tool, Relate's vector index finds its 10 nearest tools, the graph gives
+  what those depend on (candidates needed by >= 2 of them, at most 8), and the LLM keeps the candidates that apply.
+- v5 = v4 + check -> fix edges: for each parameterless tool that 3+ tools depend on (a state read such as
+  get_wifi_status), the LLM names the one or two tools that change what it reports (kind "fix", optional).
+- Main-tool pick: the LLM picks the main tool among the top-10 search hits; the graph expands it first.
+Dev complete@10: v3 0.415, v4 0.455, v5 0.476, v5 + main pick 0.487 (main tool at rank 1: 0.897 -> 0.934).
+Rejected on dev: first v5 attempt treating every tool with 3+ dependents as a check (0.319); 3-hop closure (v4
+0.446, v5 0.474). Final: v5 graph, 2-hop closure, LLM main pick. This is the third look at the test split
+(v2, v3 before); all are reported.

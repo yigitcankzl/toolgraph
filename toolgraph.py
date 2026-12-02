@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +14,11 @@ from pathlib import Path
 import relate
 
 ROOT = Path(__file__).resolve().parent
+for line in open(ROOT / ".env") if (ROOT / ".env").exists() else []:  # KEY=value lines, real env wins
+    if "=" in line and not line.lstrip().startswith("#"):
+        os.environ.setdefault(*[x.strip() for x in line.split("=", 1)])
+LLM = os.environ.get("LLM_MODEL", "gpt-oss-120b")
+EMBEDDER = os.environ.get("EMBED_MODEL", "qwen3-embedding-8b")
 CACHE = ROOT / "cache"
 STORE = ROOT / "toollinkos.rl"
 K = 10
@@ -20,6 +26,7 @@ V = os.environ.get("BUILDER", "v1")  # v1: first builder (pre-registered run); v
 STORE = ROOT / ("toollinkos.rl" if V == "v1" else f"toollinkos-{V}.rl")
 PREFIX = "dep" if V == "v1" else f"dep{V}"
 REQUIRED_ONLY = os.environ.get("REQUIRED_ONLY") == "1"
+HOPS = 2
 
 
 def api(path, body):
@@ -48,13 +55,27 @@ def gold_edges():
     return {(t["name"], d["name"]) for t in raw for d in t.get("depends_on", [])}
 
 
+def rankings():
+    """Every ToolLinkOS query's tools by embedding similarity (qwen3-embedding-8b), shipped in data/ so the
+    retrieval numbers reproduce without an API key."""
+    f = ROOT / "data/rankings.json"
+    if not f.exists():
+        import numpy as np
+        te = np.array(embed(None, "tools")); te /= np.linalg.norm(te, axis=1, keepdims=True)
+        qe = np.array(embed(None, "queries")); qe /= np.linalg.norm(qe, axis=1, keepdims=True)
+        json.dump(np.argsort(-(qe @ te.T), axis=1).tolist(), open(f, "w"))
+    names = [t["name"] for t in tools()]
+    qs = json.load(open(ROOT / "data/tl_instances.json"))
+    return {q["user_query"]: [names[i] for i in row] for q, row in zip(qs, json.load(open(f)))}
+
+
 def embed(texts, name):
     f = CACHE / f"emb-{name}.json"
     if f.exists():
         return json.load(open(f))
     out = []
     for i in range(0, len(texts), 64):
-        out += [d["embedding"] for d in api("/embeddings", {"model": "qwen3-embedding-8b", "input": texts[i:i + 64]})["data"]]
+        out += [d["embedding"] for d in api("/embeddings", {"model": EMBEDDER, "input": texts[i:i + 64]})["data"]]
     CACHE.mkdir(exist_ok=True)
     json.dump(out, open(f, "w"))
     return out
@@ -112,6 +133,112 @@ Reply with JSON only:
                   "reason": "short reason"}}]}}"""
 
 
+REFINE = """You are checking the dependency list of one tool in a catalog for an AI agent. Tools similar to it need
+the candidate tools below to run first. Which candidates must ALSO run before this tool (to produce or validate a
+parameter value, to check a precondition such as connectivity or a setting, or to read state it changes)? Only
+pick candidates that apply to this tool itself.
+
+Tool:
+{tool}
+
+Already listed as prerequisites: {have}
+
+Candidates (name: description, how many similar tools need it):
+{cands}
+
+Reply with JSON only:
+{{"depends_on": [{{"tool": "candidate name", "kind": "parameter|precondition|state_read", "required": true,
+                  "reason": "short reason"}}]}}"""
+
+NEIGHBORS = """MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
+RETURN p.name AS p, p.description AS d, count(s) AS votes ORDER BY votes DESC, p LIMIT 8"""
+
+
+FIX = """Before running other tools, an AI agent runs this tool to check or read something:
+{tool}
+
+If the result is not what the next tool needs (a setting off, a service unavailable, something missing), which
+catalog tools change it so the agent can continue? Only the one or two tools that directly change what this tool reports.
+
+Catalog (name: description):
+{catalog}
+
+Reply with JSON only: {{"fix": [{{"tool": "name from the catalog", "reason": "short reason"}}]}}. Empty list if none."""
+
+
+def fixes(ts, edges, prefix):
+    """Check -> fix edges: for each tool that other tools wait on (3+ incoming edges), which tool fixes a bad result."""
+    names = {t["name"] for t in ts}
+    incoming = {}
+    for a, b in edges:
+        incoming[b] = incoming.get(b, 0) + 1
+    checks = [t for t in ts if incoming.get(t["name"], 0) >= 3 and not t["parameters"]]  # state reads: no inputs
+    catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
+
+    def ask(t):
+        f = CACHE / f"{prefix}-{t['name']}.json"
+        if f.exists():
+            return json.load(open(f))
+        text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [
+            {"role": "user", "content": FIX.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("fix", [])
+        except Exception:
+            got = []
+        got = [{"tool": d["tool"], "kind": "fix", "required": False, "reason": d.get("reason") or ""}
+               for d in got if isinstance(d, dict) and d.get("tool") in names and d["tool"] != t["name"]]
+        json.dump(got, open(f, "w"))
+        return got
+
+    with ThreadPoolExecutor(8) as pool:
+        added = {(t["name"], d["tool"]): d for t, ds in zip(checks, pool.map(ask, checks)) for d in ds}
+    print(f"{len(checks)} checks, {len(added)} fix edges")
+    return {**added, **edges}
+
+
+def add_vectors(store, ts, embs):
+    db = relate.connect(str(store))
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.emb = t.emb",
+               {"t": [{"name": t["name"], "emb": e} for t, e in zip(ts, embs)]})
+    db.execute("CREATE VECTOR INDEX tool_emb IF NOT EXISTS FOR (t:Tool) ON t.emb OPTIONS {indexConfig: "
+               f"{{`vector.dimensions`: {len(embs[0])}, `vector.similarity_function`: 'cosine'}}}}", {})
+    db.close()
+
+
+def refine(ts, edges, store, prefix):
+    """Second pass: Relate proposes what similar tools depend on (vector index + graph), the LLM keeps what applies."""
+    db = relate.connect(str(store), read_only=True)  # connections are thread-affine: query here, call the LLM in threads
+    cand_of = {t["name"]: {r["p"]: r for r in db.execute(NEIGHBORS, {"n": t["name"]}) if r["votes"] >= 2} for t in ts}
+    db.close()
+    have = {}
+    for a, b in edges:
+        have.setdefault(a, []).append(b)
+
+    def more(t):
+        f = CACHE / f"{prefix}-{t['name']}.json"
+        if f.exists():
+            return json.load(open(f))
+        cands = cand_of[t["name"]]
+        got = []
+        if cands:
+            text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": REFINE.format(
+                tool=json.dumps(t), have=", ".join(have.get(t["name"], [])) or "none",
+                cands="\n".join(f"- {n}: {r['d'][:110]} ({r['votes']})" for n, r in cands.items()))}]})["choices"][0]["message"]["content"] or ""
+            try:
+                got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
+            except Exception:
+                got = []
+            got = [{"tool": d["tool"], "kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or ""}
+                   for d in got if isinstance(d, dict) and d.get("tool") in cands]
+        json.dump(got, open(f, "w"))
+        return got
+
+    with ThreadPoolExecutor(8) as pool:
+        added = {(t["name"], d["tool"]): d for t, ds in zip(ts, pool.map(more, ts)) for d in ds}
+    return {**edges, **added}
+
+
 def infer_edges(ts, prompt, prefix):
     """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool."""
     names = {t["name"] for t in ts}
@@ -122,7 +249,7 @@ def infer_edges(ts, prompt, prefix):
         f = CACHE / f"{prefix}-{t['name']}.json"
         if f.exists():
             return json.load(open(f))
-        text = api("/chat/completions", {"model": "gpt-oss-120b", "temperature": 0, "messages": [
+        text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [
             {"role": "user", "content": prompt.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
@@ -141,7 +268,13 @@ def infer_edges(ts, prompt, prefix):
 
 def build():
     ts = tools()
-    edges = infer_edges(ts, {"v1": BUILD, "v2": BUILD_V2, "v3": BUILD_V3}[V], PREFIX)
+    edges = infer_edges(ts, {"v1": BUILD, "v2": BUILD_V2}.get(V, BUILD_V3), PREFIX if V in ("v1", "v2", "v3") else "depv3")
+    if V in ("v4", "v5"):  # v3 edges, then one refine pass over the graph
+        load(ts, edges, STORE)
+        add_vectors(STORE, ts, embed([f"{t['name']}: {t['description']}" for t in ts], "tools"))
+        edges = refine(ts, edges, STORE, "depv4")
+    if V == "v5":  # then check -> fix edges
+        edges = fixes(ts, edges, "fixv5b")
     load(ts, edges, STORE)
     g = gold_edges()
     e = set(edges)
@@ -175,7 +308,7 @@ def closure(db, name):
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
-        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) "
+        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{HOPS}]->(d:Tool) WHERE d <> t "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]
@@ -219,34 +352,77 @@ def evaluate():
 
 
 def index(catalog_path, store_path):
-    """Any MCP catalog (from mcp_tools.py) -> Relate store with tools, dependencies and a vector index."""
+    """Any MCP catalog (from mcp_tools.py) -> Relate store: tools, dependencies (final builder), vector + full-text index."""
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
     store = Path(store_path)
-    edges = infer_edges(ts, BUILD_V3, f"idx3-{store.stem}")
     embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
+    edges = infer_edges(ts, BUILD_V3, f"idx3-{store.stem}")
     load(ts, edges, store)
+    add_vectors(store, ts, embs)
+    edges = fixes(ts, refine(ts, edges, store, f"idx4-{store.stem}"), f"idx5-{store.stem}")
+    load(ts, edges, store)
+    add_vectors(store, ts, embs)
     db = relate.connect(str(store))
-    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.emb = t.emb, x.schema = t.schema",
-               {"t": [{"name": t["name"], "server": t["server"], "emb": e, "schema": json.dumps(t.get("input_schema") or {})}
-                      for t, e in zip(ts, embs)]})
-    db.execute("CREATE VECTOR INDEX tool_emb IF NOT EXISTS FOR (t:Tool) ON t.emb OPTIONS {indexConfig: "
-               f"{{`vector.dimensions`: {len(embs[0])}, `vector.similarity_function`: 'cosine'}}}}", {})
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.schema = t.schema",
+               {"t": [{"name": t["name"], "server": t["server"], "schema": json.dumps(t.get("input_schema") or {})} for t in ts]})
+    db.execute(WORDS, {})
+    db.execute(TEXT_INDEX, {})
     db.close()
     print(f"{len(ts)} tools, {len(edges)} dependencies -> {store}")
 
 
+TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]"
+WORDS = "MATCH (t:Tool) SET t.words = replace(replace(replace(t.name, '.', ' '), '_', ' '), '-', ' ')"
+
+MAIN = """Which ONE of these tools performs the main action of the user's request (not a lookup or check that runs
+before it)?
+
+Tools (name: description):
+{tools}
+
+User request: {task}
+
+Reply with JSON only: {{"tool": "name"}}"""
+
+
+def pick_main(task, hits, describe):
+    """The LLM picks the main tool among the search hits; falls back to the top hit."""
+    text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": MAIN.format(
+        task=task, tools="\n".join(f"- {h}: {describe[h][:150]}" for h in hits))}]})["choices"][0]["message"]["content"] or ""
+    try:
+        got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tool")
+    except Exception:
+        got = None
+    return got if got in hits else hits[0]
+
+
+def search(db, task, n=20):
+    """Vector hits from Relate (full-text hits when there is no API key)."""
+    dims = list(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS n LIMIT 1", {}))
+    q = os.environ.get("OPENAI_API_KEY") and dims and api("/embeddings", {"model": EMBEDDER, "input": [task]})["data"][0]["embedding"]
+    if q and len(q) == dims[0]["n"]:
+        rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
+                          "node.description AS d", {"q": q, "k": n})
+    else:  # no key, or vectors from another embedder: full-text index
+        words = " ".join(re.findall(r"\w+", task)) or "tool"
+        rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n, "
+                          "node.description AS d LIMIT $k", {"q": words, "k": n})
+    return {r["n"]: r["d"] or "" for r in rows}
+
+
 def find(db, task, k=K):
-    """Tools for a task: vector hits from Relate, each followed by its prerequisites from the graph."""
-    q = api("/embeddings", {"model": "qwen3-embedding-8b", "input": [task]})["data"][0]["embedding"]
-    hits = [r["n"] for r in db.execute("CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node "
-                                       "RETURN node.name AS n", {"q": q})]
-    return graph_rank(db, hits)[:k]
+    """The main tool for a task, then its prerequisites from the graph (nearest first)."""
+    hits = search(db, task)
+    if not hits:
+        return []
+    main = pick_main(task, list(hits)[:10], hits) if os.environ.get("OPENAI_API_KEY") else next(iter(hits))
+    return ([main] + closure(db, main))[:k]
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd in ("index", "find"):
-        V = "v2"  # the final builder and closure
+        V = "v5"  # the final builder and closure
     if cmd == "index":
         index(sys.argv[2], sys.argv[3])
     elif cmd == "find":

@@ -14,7 +14,7 @@ import relate
 import toolgraph as tg
 from mcp_tools import Session
 
-tg.V = "v2"  # final retrieval settings (two-hop closure)
+tg.V = "v5"  # final retrieval settings (two-hop closure)
 
 FIND = {"name": "find_tools", "description": (
     "Find the tools needed for a task. Returns them in the order to run them: prerequisites (lookups, checks, "

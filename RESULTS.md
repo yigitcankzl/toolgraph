@@ -53,3 +53,20 @@ prerequisites. The graph adds +18 and +15 points complete@10, above the pre-regi
 Go rule (>= +15 points chain done on both models) is met: +22.6 and +21.0.
 Caveat: with Toolgraph, gpt-oss called the main tool less often (0.515 vs 0.685): in 47 runs it called
 prerequisites and then stopped before the main tool. Qwen did not show this.
+
+## Builder v5 + main-tool pick, held-out test split (third test look)
+
+Chosen on dev (PREREG "Builder v5"): a refine pass where Relate's vector index and graph propose what similar tools
+depend on, check -> fix edges for state reads (get_wifi_status -> set_wifi_status), and an LLM pick of the main tool.
+
+| Arm | dev complete@10 | test complete@10 | test recall@10 |
+|---|---|---|---|
+| Embedding top-10 | 0.023 | 0.046 | 0.282 |
+| Graph v3 | 0.415 | 0.380 | 0.781 |
+| Graph v4 (v3 + refine) | 0.455 | 0.415 | 0.799 |
+| Graph v5 (v4 + check -> fix) | 0.476 | 0.438 | 0.805 |
+| **Graph v5 + LLM main pick** | **0.487** | **0.463** | **0.817** |
+
+Edges vs dataset labels: v3 1377 edges (precision 0.55, recall 0.51), v5 1797 (precision 0.53, recall 0.64).
+Main tool at rank 1 on test: search 0.872, LLM pick 0.943. Reproduce without a key: `evalsplit.py test`,
+`pick_eval.py test toollinkos-v5.rl` (picks saved in results/). The agent test above used graph v3.
