@@ -14,3 +14,14 @@ standard embedding top-k retrieval that MCP gateways use.
   C. gold graph (dataset labels), as the upper bound only, not part of the decision.
 - Metrics over all 1569 queries: complete@10 (every gold tool is in the 10), recall@10.
 - Go: B beats A by >= 15 points complete@10. Otherwise stop.
+
+## Amendment 1 (2026-12-02, before any run below)
+Step 1, strong baseline. A fixed sample of 300 queries (seed 11) is used for LLM arms (cost). Arms, each returning
+10 tools:
+  D. full catalog: the LLM sees all 573 tool names + descriptions and the query, returns the tools needed (<= 10).
+  E. full catalog + auto graph: D's picks in order, each followed by its DEPENDS_ON closure, filled to 10.
+Models: qwen3.6-35b-a3b and gpt-oss-120b. Decision: E beats D by >= 10 points complete@10 on both models means the
+graph adds value even when the model sees every tool.
+
+Step 2, better builder. Queries are split 50/50 (seed 5) into dev and test. Builder changes are judged on dev only;
+the final builder is reported once on test against embedding top-10 and the current builder.
