@@ -32,3 +32,8 @@ procedure), never per-tool edits.
 ## Final builder (chosen on dev, 2026-12-02, before any test-split run)
 Builder v2 prompt (parameters, environment preconditions, state reads), closure limited to 2 hops, prerequisites
 ordered by hops then number of paths. Dev complete@10: embedding 0.023, v1 0.227, final 0.323.
+
+## Builder v3 (chosen on dev, 2026-12-02, before its test run)
+Edges carry kind (parameter / precondition / state_read), required flag and reason. Dev complete@10: v2 0.323,
+v3 (all edges, same 2-hop closure) 0.415, v3 required-only 0.170. Chosen: v3, all edges. This is the second
+look at the test split (the first was v2); both are reported.

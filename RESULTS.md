@@ -31,3 +31,12 @@ Dev showed 0.323 for the final config; test is lower (0.249), still +5 over v1 a
 
 (complete@10 / recall@10.) Seeing every tool does not help: both models name the main tool and skip its
 prerequisites. The graph adds +18 and +15 points complete@10, above the pre-registered +10 on both models.
+
+## Builder v3 (typed edges with reasons), held-out test split (second test look)
+
+| Arm | complete@10 | recall@10 |
+|---|---|---|
+| Embedding top-10 | 0.046 | 0.282 |
+| Graph v1 | 0.200 | 0.684 |
+| Graph v2 | 0.249 | 0.727 |
+| **Graph v3** | **0.380** | **0.781** |

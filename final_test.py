@@ -29,6 +29,7 @@ def run(builder, store):
     return c / len(qs), r / len(qs), len(qs)
 
 
-for name, b, store in (("embedding top-10", "v1", None), ("graph v1", "v1", "toollinkos.rl"), ("graph final (v2)", "v2", "toollinkos-v2.rl")):
+for name, b, store in (("embedding top-10", "v1", None), ("graph v1", "v1", "toollinkos.rl"), ("graph v2", "v2", "toollinkos-v2.rl"),
+                       ("graph final (v3)", "v3", "toollinkos-v3.rl")):
     c, r, n = run(b, store)
     print(f"test ({n} queries) {name:18} complete@10 {c:.3f}  recall@10 {r:.3f}")

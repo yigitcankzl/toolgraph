@@ -19,6 +19,7 @@ K = 10
 V = os.environ.get("BUILDER", "v1")  # v1: first builder (pre-registered run); v2: dev-split improvement
 STORE = ROOT / ("toollinkos.rl" if V == "v1" else f"toollinkos-{V}.rl")
 PREFIX = "dep" if V == "v1" else f"dep{V}"
+REQUIRED_ONLY = os.environ.get("REQUIRED_ONLY") == "1"
 
 
 def api(path, body):
@@ -90,6 +91,27 @@ Catalog (name: description):
 Reply with JSON only: {{"depends_on": ["tool names from the catalog"]}}. Empty list if none."""
 
 
+BUILD_V3 = """You are wiring a tool catalog for an AI agent. List the tools from the catalog that must run BEFORE this
+tool. Check, one by one:
+1. parameter: which tool produces or validates a value one of its parameters needs (an id, a code, a path, a
+   validated email, the current date/time/location...)?
+2. precondition: does the device or session have to be in some state first (network, location services, logged in,
+   app installed, permission, a mode on/off)? Include the tool that checks it and the tool that changes it.
+3. state_read: if this tool changes some state, the tool that reads the current value of that state.
+Mark required=true only if the tool usually cannot work without it; otherwise false. Do not list tools that merely
+could be used afterwards or that do the opposite thing.
+
+Tool:
+{tool}
+
+Catalog (name: description):
+{catalog}
+
+Reply with JSON only:
+{{"depends_on": [{{"tool": "name from the catalog", "kind": "parameter|precondition|state_read", "required": true,
+                  "reason": "short reason"}}]}}"""
+
+
 def infer_edges(ts, prompt, prefix):
     """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool."""
     names = {t["name"] for t in ts}
@@ -106,21 +128,25 @@ def infer_edges(ts, prompt, prefix):
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
         except Exception:
             got = []
-        got = [d for d in got if d in names and d != t["name"]]
+        got = [d if isinstance(d, dict) else {"tool": d} for d in got]
+        got = [{"tool": d["tool"], "kind": d.get("kind"), "required": d.get("required") is not False,
+                "reason": d.get("reason") or ""} for d in got if d.get("tool") in names and d.get("tool") != t["name"]]
         json.dump(got, open(f, "w"))
         return got
 
     with ThreadPoolExecutor(8) as pool:
-        return {(t["name"], d) for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
+        return {(t["name"], d["tool"] if isinstance(d, dict) else d): (d if isinstance(d, dict) else {})
+                for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
 
 
 def build():
     ts = tools()
-    edges = infer_edges(ts, BUILD if V == "v1" else BUILD_V2, PREFIX)
+    edges = infer_edges(ts, {"v1": BUILD, "v2": BUILD_V2, "v3": BUILD_V3}[V], PREFIX)
     load(ts, edges, STORE)
     g = gold_edges()
-    print(f"auto edges {len(edges)}, gold edges {len(g)}, overlap {len(edges & g)} "
-          f"(precision {len(edges & g) / max(1, len(edges)):.2f}, recall {len(edges & g) / len(g):.2f})")
+    e = set(edges)
+    print(f"auto edges {len(e)}, gold edges {len(g)}, overlap {len(e & g)} "
+          f"(precision {len(e & g) / max(1, len(e)):.2f}, recall {len(e & g) / len(g):.2f})")
 
 
 def load(ts, edges, store):
@@ -129,8 +155,12 @@ def load(ts, edges, store):
     db = relate.connect(str(store))
     db.execute("UNWIND $t AS t CREATE (:Tool {name: t.name, description: t.description, parameters: t.p})",
                {"t": [{"name": t["name"], "description": t["description"], "p": json.dumps(t["parameters"])} for t in ts]})
-    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e[0]}), (b:Tool {name: e[1]}) CREATE (a)-[:DEPENDS_ON]->(b)",
-               {"e": [list(e) for e in edges]})
+    meta = edges if isinstance(edges, dict) else {}
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) "
+               "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason}]->(b)",
+               {"e": [{"a": a, "b": b, "kind": meta.get((a, b), {}).get("kind"),
+                       "required": meta.get((a, b), {}).get("required", True),
+                       "reason": meta.get((a, b), {}).get("reason", "")} for a, b in edges]})
     db.close()
 
 
@@ -139,6 +169,11 @@ def closure(db, name):
     if V == "v1":  # the pre-registered first run, kept as it was
         rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
+    elif REQUIRED_ONLY:
+        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) "
+                          "WHERE all(r IN relationships(p) WHERE r.required) "
+                          "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
+                          "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
         rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
@@ -187,12 +222,13 @@ def index(catalog_path, store_path):
     """Any MCP catalog (from mcp_tools.py) -> Relate store with tools, dependencies and a vector index."""
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
     store = Path(store_path)
-    edges = infer_edges(ts, BUILD_V2, f"idx-{store.stem}")
+    edges = infer_edges(ts, BUILD_V3, f"idx3-{store.stem}")
     embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
     load(ts, edges, store)
     db = relate.connect(str(store))
-    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.emb = t.emb",
-               {"t": [{"name": t["name"], "server": t["server"], "emb": e} for t, e in zip(ts, embs)]})
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.emb = t.emb, x.schema = t.schema",
+               {"t": [{"name": t["name"], "server": t["server"], "emb": e, "schema": json.dumps(t.get("input_schema") or {})}
+                      for t, e in zip(ts, embs)]})
     db.execute("CREATE VECTOR INDEX tool_emb IF NOT EXISTS FOR (t:Tool) ON t.emb OPTIONS {indexConfig: "
                f"{{`vector.dimensions`: {len(embs[0])}, `vector.similarity_function`: 'cosine'}}}}", {})
     db.close()
