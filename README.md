@@ -42,6 +42,27 @@ Full tables: [RESULTS.md](RESULTS.md).
 | **Toolgraph**, plus 20 hand-labelled example tools, two builder models (held-out test, 786 requests) | **61.8%** |
 | Fully hand-labelled graph, upper bound (held-out test, 786 requests) | 76.2% |
 
+**Against the paper that made the benchmark.** ToolLinkOS comes from
+[Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223) (GRTF), which retrieves the same way (vector search, then a
+walk over a dependency graph in Neo4j) but over the **hand-made** graph, and reports recall@10 and mAP@10 rather than
+"all needed tools" (that is [COLT](https://arxiv.org/abs/2405.16089)'s COMP@10, a stricter metric). Same metrics, all
+1569 requests (`fair_eval.py`, no key needed):
+
+| All 1569 requests | recall@10 | mAP@10 |
+|---|---|---|
+| GRTF paper: plain vector search (ada-002) | 0.257 | 0.210 |
+| Toolgraph: plain vector search (qwen3-embedding-8b) | 0.277 | 0.227 |
+| GRTF paper: hand-made graph | 0.943 | 0.856 |
+| GRTF paper: hand-made graph + GPT-4o rerank | 0.958 | 0.927 |
+| Toolgraph pipeline on the hand-made graph | 0.958 | 0.892 |
+| **Toolgraph, graph built by an LLM, no labels** | **0.820** | **0.701** |
+| **Toolgraph, graph built by an LLM from 20 labelled tools** | **0.885** | **0.804** |
+
+The retrieval idea is GRTF's. What Toolgraph adds is the graph itself: it is built from plain tool definitions
+instead of by hand, and gets 92% of the hand-made graph's recall from 20 labelled tools. It also returns run order
+and parallel steps, and measures whether an agent then finishes the chain. The 20-label row includes the requests
+that touch the labelled tools (on held-out test only: recall 0.873, mAP 0.794).
+
 **Agent test.** 200 held-out requests, a real tool-calling loop, same model in every arm. The metric is the share
 of requests where the agent called the main tool and every required prerequisite:
 
@@ -281,6 +302,7 @@ are the committed stores.
 
 ```bash
 .venv/bin/python evalsplit.py test                      # embedding vs graphs v1..v5
+.venv/bin/python fair_eval.py                            # the benchmark paper's metrics (recall@10, mAP@10)
 .venv/bin/python pick_eval.py test toollinkos-v5.rl     # + saved LLM main-tool picks
 .venv/bin/python union_eval.py test f5 f5e                     # 20 labelled examples, one and two builders
 ```
@@ -360,7 +382,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.4.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
-| `evalsplit.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
+| `evalsplit.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
 | `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
 
 ## Limitations

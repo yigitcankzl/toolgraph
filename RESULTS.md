@@ -110,3 +110,25 @@ The union of graphs built from the same 20 labelled tools by two builder models 
 
 Rejected on dev (PREREG): 40 labels shown at once (random or one per cluster), majority votes, a gemma-built graph.
 Reproduce: `union_eval.py test f5 f5e f5e40`.
+
+## The benchmark paper's own metrics (fair_eval.py, no key)
+
+ToolLinkOS comes from Graph RAG-Tool Fusion (arXiv 2502.07223), which reports recall@10 and mAP@10 over all 1569
+queries; our complete@10 is COLT's COMP@10 and is not reported there. Main tool = saved LLM pick, then graph closure.
+mAP@10 = mean over queries of (sum of precision@i at each relevant rank i) / min(|needed|, 10).
+
+| Arm | all 1569: complete@10 | recall@10 | mAP@10 | test 786: complete@10 | recall@10 | mAP@10 |
+|---|---|---|---|---|---|---|
+| Embedding top-10 | 0.034 | 0.277 | 0.227 | 0.046 | 0.282 | 0.227 |
+| Graph v5, no labels | 0.475 | 0.820 | 0.701 | 0.463 | 0.817 | 0.703 |
+| Graph f5e, 20 labels | 0.648 | 0.885 | 0.804 | 0.618 | 0.873 | 0.794 |
+| Dataset's hand-made graph | 0.778 | 0.958 | 0.892 | 0.762 | 0.956 | 0.892 |
+
+Paper, same 1569 queries: naive RAG (ada-002) recall 0.257 / mAP 0.210; hand-made graph 0.943 / 0.856; with GPT-4o
+rerank 0.958 / 0.927. The f5e "all 1569" row includes queries touching its 20 labelled tools; the test row does not
+(test queries whose main tool was labelled cannot occur, other labelled tools can).
+
+Where f5e still fails (dev, 705 queries without labelled tools): 472 complete; 169 the main tool's closure lacks a
+needed tool; 44 wrong main tool; 20 closure correct but longer than 10. Edge recall by the dataset's dependence type
+(f5e): parameter direct 0.94, parameter indirect 0.85, tool direct 0.79, tool indirect 0.36. Many missed "tool
+indirect" edges look arbitrary (e.g. airline logins -> get_screen_brightness, 37 missed edges to that one tool).
