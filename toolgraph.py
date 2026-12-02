@@ -495,25 +495,55 @@ def evaluate():
         print(f"{a:9} complete@{K} {c / len(qs):.3f}   recall@{K} {r / len(qs):.3f}")
 
 
-def index(catalog_path, store_path):
-    """Any MCP catalog (from mcp_tools.py) -> Relate store: tools, dependencies (final builder), vector + full-text index."""
+def read_labels(path, names):
+    """Hand labels: {"server.tool": ["server.prereq", {"tool": "server.prereq", "reason": "why"}, ...], ...}."""
+    labels = {}
+    for tool, deps in json.load(open(path)).items():
+        assert tool in names, f"labels: unknown tool {tool}"
+        labels[tool] = [d if isinstance(d, dict) else {"tool": d} for d in deps]
+        for d in labels[tool]:
+            assert d["tool"] in names, f"labels: unknown tool {d['tool']}"
+    return labels
+
+
+def apply_labels(edges, labels):
+    """A labelled tool's prerequisites are exactly its labels."""
+    kept = {e: m for e, m in edges.items() if e[0] not in labels}
+    return {**kept, **{(t, d["tool"]): {"kind": "label", "required": True, "reason": d.get("reason") or "hand-labelled"}
+                       for t, ds in labels.items() for d in ds}}
+
+
+def index(catalog_path, store_path, labels_path=None):
+    """Any MCP catalog (from mcp_tools.py) -> Relate store: tools, dependencies (final builder), vector + full-text index.
+    With labels, the builder follows the hand-labelled tools as examples and keeps their labels as they are."""
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
     store = Path(store_path)
+    labels = read_labels(labels_path, {t["name"] for t in ts}) if labels_path else {}
     embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
-    edges = infer_edges(ts, BUILD_MCP, f"idxm3-{store.stem}")
+    if labels:
+        import hashlib
+        tag = hashlib.sha1(json.dumps(labels, sort_keys=True).encode()).hexdigest()[:8]
+        shots = "\n".join(f"- {t}: " + (", ".join(d["tool"] for d in ds) or "none") for t, ds in labels.items())
+        prompt = BUILD_MCP.replace("Tool:\n{tool}", "Hand-checked examples from this catalog (tool: what must run before it). "
+                                   "Follow the same conventions:\n" + shots.replace("{", "{{").replace("}", "}}") + "\n\nTool:\n{tool}")
+        edges = apply_labels(infer_edges(ts, prompt, f"idxl3-{tag}-{store.stem}"), labels)
+    else:
+        tag, edges = "", infer_edges(ts, BUILD_MCP, f"idxm3-{store.stem}")
     load(ts, edges, store)
     add_vectors(store, ts, embs)
-    edges = fixes(ts, refine(ts, edges, store, f"idxm4-{store.stem}", REFINE_MCP), f"idxm5-{store.stem}")
-    edges = cross_server_check(ts, edges, f"idxmx-{store.stem}")
+    p = f"idxl{tag}-" if labels else "idxm"
+    edges = fixes(ts, refine(ts, edges, store, f"{p}4-{store.stem}", REFINE_MCP), f"{p}5-{store.stem}")
+    edges = apply_labels(cross_server_check(ts, edges, f"idxmx-{store.stem}"), labels)
     load(ts, edges, store)
     add_vectors(store, ts, embs)
     db = relate.connect(str(store))
     db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.schema = t.schema",
                {"t": [{"name": t["name"], "server": t["server"], "schema": json.dumps(t.get("input_schema") or {})} for t in ts]})
+    db.execute("UNWIND $n AS n MATCH (x:Tool {name: n}) SET x.labelled = true", {"n": list(labels)})
     db.execute(WORDS, {})
     db.execute(TEXT_INDEX, {})
     db.close()
-    print(f"{len(ts)} tools, {len(edges)} dependencies -> {store}")
+    print(f"{len(ts)} tools, {len(edges)} dependencies ({len(labels)} tools hand-labelled) -> {store}")
 
 
 TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]"
@@ -568,8 +598,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd in ("index", "find"):
         V = "v5"  # the final builder and closure
-    if cmd == "index":
-        index(sys.argv[2], sys.argv[3])
+    if cmd == "index":  # index <catalog.json> <store.rl> [labels.json]
+        index(*sys.argv[2:5])
     elif cmd == "find":
         print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
     else:

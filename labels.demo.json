@@ -1,0 +1,8 @@
+{
+  "git.git_commit": [{"tool": "git.git_add", "reason": "Nothing is committed unless changes are staged first"},
+                     {"tool": "git.git_status", "reason": "Shows what is staged before committing"}],
+  "git.git_checkout": [{"tool": "git.git_branch", "reason": "The branch to switch to must exist"}],
+  "filesystem.write_file": [{"tool": "filesystem.list_allowed_directories", "reason": "The path must be inside an allowed directory"}],
+  "memory.add_observations": [{"tool": "memory.search_nodes", "reason": "Observations attach to an existing entity; find its exact name"}],
+  "time.convert_time": []
+}

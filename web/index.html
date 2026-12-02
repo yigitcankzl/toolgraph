@@ -40,7 +40,7 @@
   <div id="detail"></div>
 </aside>
 <div id="cy"></div>
-<div class="legend">Arrow = "needs this first" · dashed = optional · click a tool for details</div>
+<div class="legend">Arrow = "needs this first" · dashed = optional · white ring = hand-labelled · click a tool for details</div>
 <script>
 const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "convert 3pm New York time to Tokyo"];
 const COLORS = ["#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
@@ -54,7 +54,7 @@ fetch("/api/graph").then(r => r.json()).then(g => {
   cy = cytoscape({
     container: $("cy"),
     elements: [
-      ...g.nodes.map(n => ({data: {id: n.id, label: n.id.split(".").pop(), color: COLORS[servers.indexOf(n.server || n.id.split(".")[0]) % COLORS.length]}})),
+      ...g.nodes.map(n => ({data: {id: n.id, labelled: !!n.labelled, label: n.id.split(".").pop(), color: COLORS[servers.indexOf(n.server || n.id.split(".")[0]) % COLORS.length]}})),
       ...g.edges.map((e, i) => ({data: {id: "e" + i, source: e.source, target: e.target, optional: e.required === false}})),
     ],
     layout: {name: "cose", animate: false, nodeRepulsion: () => 400000, idealEdgeLength: () => 110, nodeOverlap: 40, padding: 40},
@@ -64,6 +64,7 @@ fetch("/api/graph").then(r => r.json()).then(g => {
       {selector: "edge", style: {width: 1, "line-color": "#3b4452", "target-arrow-color": "#3b4452", "target-arrow-shape": "triangle",
                                  "arrow-scale": .7, "curve-style": "bezier"}},
       {selector: "edge[?optional]", style: {"line-style": "dashed"}},
+      {selector: "node[?labelled]", style: {"border-width": 3, "border-color": "#ffffff"}},
       {selector: ".faded", style: {opacity: .12}},
       {selector: "node.main", style: {"background-color": "#ffb000", width: 26, height: 26, "font-size": 13, "font-weight": 700}},
       {selector: "node.pre", style: {"background-color": "#4cc2ff", width: 20, height: 20, "font-size": 12}},
@@ -78,7 +79,7 @@ fetch("/api/graph").then(r => r.json()).then(g => {
 function detail(id) {
   const n = graph.nodes.find(n => n.id === id);
   const needs = graph.edges.filter(e => e.source === id), by = graph.edges.filter(e => e.target === id);
-  $("detail").innerHTML = `<code>${esc(id)}</code><div class="why">${esc(n.description)}</div>` +
+  $("detail").innerHTML = `<code>${esc(id)}</code>${n.labelled ? '<span class="tag main">hand-labelled</span>' : ""}<div class="why">${esc(n.description)}</div>` +
     (needs.length ? `<p><b>Needs first</b></p>` + needs.map(e => `<div class="why"><code>${esc(e.target)}</code>${e.required === false ? " (optional)" : ""}: ${esc(e.reason)}</div>`).join("") : "") +
     (by.length ? `<p><b>Needed by</b></p><div class="why">${by.map(e => `<code>${esc(e.source)}</code>`).join(", ")}</div>` : "");
 }

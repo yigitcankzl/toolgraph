@@ -139,6 +139,18 @@ cp .env.example .env                                     # provider, key, models
 .venv/bin/python app.py my.rl
 ```
 
+**Teach it your conventions** (optional). Label a few tools by hand in a JSON file and pass it as a third argument.
+The builder follows the labels as examples for every other tool, and labelled tools keep exactly the
+prerequisites you wrote. On ToolLinkOS, 20 labelled tools took the held-out score from 46.3% to 59.7%.
+
+```bash
+.venv/bin/python toolgraph.py index catalog.demo.json demo-labelled.rl labels.demo.json
+```
+
+`labels.demo.json` labels 5 demo tools, e.g. `"filesystem.write_file": [{"tool": "filesystem.list_allowed_directories",
+"reason": "The path must be inside an allowed directory"}]`. From those, the builder also linked `read_text_file` and
+`read_media_file` to `list_allowed_directories`, and `create_entities` to `search_nodes`.
+
 **Provider and key.** Any OpenAI-compatible endpoint works (OpenAI, OpenRouter, Ollama...). Set
 `OPENAI_API_BASE`, `OPENAI_API_KEY`, `LLM_MODEL` and `EMBED_MODEL` in `.env` (see [.env.example](.env.example)). We
 used open models on an OpenAI-compatible host: `gpt-oss-120b` builds the graph and picks the main tool, and
@@ -153,6 +165,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
 | `toollinkos-f5.rl` | Relate store: ToolLinkOS graph with 20 labelled examples (1446 dependencies) |
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
+| `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
 | `data/tl_*.json` | ToolLinkOS dataset (MIT, Lumer et al. 2025) |
 | `data/rankings.json` | Embedding ranking of all tools for every ToolLinkOS request |
