@@ -86,3 +86,14 @@ refine and check -> fix passes; the closure follows 4 hops. Edges vs labels: pre
 Rejected on dev before this (see PREREG): a column-wise hub pass (0.17 added directly, 0.40 after an LLM check) and
 support-count filters (0.29-0.37); extra low-precision edges push needed tools out of the top 10.
 Reproduce: `fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl`, `evalsplit.py test`.
+
+## Agent test, second run: plan from the final graph (same 200 test queries)
+
+| Model | A: embedding top-10 | B: graph v3 + notes | **C: final graph + plan** | Main tool called (A / B / C) | Required tools loaded (A / B / C) |
+|---|---|---|---|---|---|
+| qwen3.6-35b-a3b | 0.055 | 0.281 | **0.409** (n=198, 2 API errors) | 0.900 / 0.893 / 0.808 | 0.090 / 0.429 / 0.510 |
+| gpt-oss-120b | 0.050 | 0.260 | **0.325** | 0.685 / 0.515 / 0.575 | 0.090 / 0.435 / 0.505 |
+
+Go rule (C beats A by >= 15 points chain done on both models) is met: +35.4 and +27.5. C over B: +12.8 and +6.5.
+What still fails: the required tools are all loaded in about half the requests, and gpt-oss often stops before the
+main tool (main called 0.575). Telling it once to finish the plan was tried on dev and did not raise chain done.

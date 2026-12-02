@@ -38,13 +38,13 @@ Full tables: [RESULTS.md](RESULTS.md).
 | **Toolgraph**, plus 20 hand-labelled example tools (held-out test, 786 requests) | **59.7%** |
 | Fully hand-labelled graph, upper bound (held-out test, 786 requests) | 76.2% |
 
-**Agent test.** 200 held-out requests, a real tool-calling loop, same model and prompt base in both arms. The
-metric is the share of requests where the agent called the main tool and every required prerequisite:
+**Agent test.** 200 held-out requests, a real tool-calling loop, same model in every arm. The metric is the share
+of requests where the agent called the main tool and every required prerequisite:
 
-| Model | Embedding top 10 | Toolgraph (graph v3) |
-|---|---|---|
-| qwen3.6-35b-a3b | 5.5% | **28.1%** |
-| gpt-oss-120b | 5.0% | **26.0%** |
+| Model | Embedding top 10 | Toolgraph, first graph + notes | **Toolgraph, final graph + run plan** |
+|---|---|---|---|
+| qwen3.6-35b-a3b | 5.5% | 28.1% | **40.9%** |
+| gpt-oss-120b | 5.0% | 26.0% | **32.5%** |
 
 ## How it uses Relate
 
@@ -273,7 +273,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
   agent test uses mock tool results, because ToolLinkOS tools are fictional.
 - A fully hand-labelled graph still scores higher (76.2% vs 59.7% with 20 labelled examples). Most of the gap is
   optional dependencies (the weather before booking a table, the current date when a request says "tomorrow").
-- In the agent test, gpt-oss with Toolgraph sometimes called the prerequisites and stopped before the main tool.
+- In the agent test, gpt-oss with Toolgraph often calls the prerequisites and stops before the main tool (it calls
+  the main tool in 57.5% of requests, Qwen in 80.8%).
 
 ## Built with
 
