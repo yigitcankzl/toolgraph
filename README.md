@@ -64,12 +64,17 @@ and parallel steps, and measures whether an agent then finishes the chain. The 2
 that touch the labelled tools (on held-out test only: recall 0.873, mAP 0.794).
 
 **Agent test.** 200 held-out requests, a real tool-calling loop, same model in every arm. The metric is the share
-of requests where the agent called the main tool and every required prerequisite:
+of requests where the agent called the main tool and every required prerequisite. ToolLinkOS tools don't run, so in
+the latest run another LLM writes each tool's result (realistic JSON, the same for every arm):
 
-| Model | Embedding top 10 | Toolgraph, first graph + notes | **Toolgraph, final graph + run plan** |
-|---|---|---|---|
-| qwen3.6-35b-a3b | 5.5% | 28.1% | **40.9%** |
-| gpt-oss-120b | 5.0% | 26.0% | **32.5%** |
+| Model | Embedding top 10 | **Toolgraph, final graph + run plan** |
+|---|---|---|
+| qwen3.6-35b-a3b | 5.5% | **47.0%** |
+| gpt-oss-120b | 5.0% | **38.5%** |
+
+When the whole chain is among the 10 tools (59% of requests), the agents finish 80% (qwen) and 65% (gpt-oss) of
+them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed successfully" result: embedding
+5.5% / 5.0%, first graph + notes 28.1% / 26.0%, graph f5 + run plan 40.9% / 32.5% ([RESULTS.md](RESULTS.md)).
 
 ## How it uses Relate
 

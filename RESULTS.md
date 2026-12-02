@@ -132,3 +132,16 @@ Where f5e still fails (dev, 705 queries without labelled tools): 472 complete; 1
 needed tool; 44 wrong main tool; 20 closure correct but longer than 10. Edge recall by the dataset's dependence type
 (f5e): parameter direct 0.94, parameter indirect 0.85, tool direct 0.79, tool indirect 0.36. Many missed "tool
 indirect" edges look arbitrary (e.g. airline logins -> get_screen_brightness, 37 missed edges to that one tool).
+
+## Agent test, third run (PREREG "Agent test, third run"; sixth look at the test split)
+
+Same 200 test requests (seed 13), loop and metric; tool results written by an LLM (SIM=1, gpt-oss-120b, cached per
+tool + arguments, identical across arms); final graph f5e with LLM main pick and run order.
+
+| Arm | qwen3.6-35b-a3b chain done | main called | gpt-oss-120b chain done | main called | chain tools loaded |
+|---|---|---|---|---|---|
+| Embedding top-10 | 0.055 | 0.915 | 0.050 | 0.655 | 0.090 |
+| **Plan, graph f5e** | **0.470** | 0.900 | **0.385** | 0.645 | 0.590 |
+
+Chain done among the 118 requests whose whole chain was loaded: qwen 0.797, gpt-oss 0.653; 0 among the others.
+gpt-oss still often stops after the prerequisites without calling the main tool. Files: results/agent-*-sim.jsonl.
