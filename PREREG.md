@@ -28,3 +28,7 @@ the final builder is reported once on test against embedding top-10 and the curr
 Clarification (before any builder change): the dev/test split is by main tool (main_golden_function_name, 50/50,
 seed 5), so no test query shares its main tool with a dev query. Builder changes must be generic (prompt or
 procedure), never per-tool edits.
+
+## Final builder (chosen on dev, 2026-12-02, before any test-split run)
+Builder v2 prompt (parameters, environment preconditions, state reads), closure limited to 2 hops, prerequisites
+ordered by hops then number of paths. Dev complete@10: embedding 0.023, v1 0.227, final 0.323.

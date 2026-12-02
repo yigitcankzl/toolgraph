@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
 STORE = ROOT / "toollinkos.rl"
 K = 10
+V = os.environ.get("BUILDER", "v1")  # v1: first builder (pre-registered run); v2: dev-split improvement
+STORE = ROOT / ("toollinkos.rl" if V == "v1" else f"toollinkos-{V}.rl")
+PREFIX = "dep" if V == "v1" else f"dep{V}"
 
 
 def api(path, body):
@@ -69,18 +72,38 @@ Catalog (name: description):
 Reply with JSON only: {{"depends_on": ["tool names from the catalog"]}}. Empty list if none."""
 
 
+BUILD_V2 = """You are wiring a tool catalog for an AI agent. List every tool from the catalog that must (or may) run
+BEFORE this tool. Check each of these, one by one:
+1. Parameters: for each parameter, which tool produces or validates that value (an id, a code, a lookup, a
+   validated email/phone, the current date/time/location...)?
+2. Environment: does this tool need something about the device or session to be in the right state first (network
+   connectivity, location services, being logged in, an app installed, a permission, storage, a mode turned on or
+   off)? Include the tools that check and that change that state.
+3. State changes: if this tool changes some state, include the tool that reads the current value of that state.
+
+Tool:
+{tool}
+
+Catalog (name: description):
+{catalog}
+
+Reply with JSON only: {{"depends_on": ["tool names from the catalog"]}}. Empty list if none."""
+
+
 def build():
+    global PROMPT
+    PROMPT = BUILD if V == "v1" else BUILD_V2
     ts = tools()
     names = {t["name"] for t in ts}
     catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
     CACHE.mkdir(exist_ok=True)
 
     def deps(t):
-        f = CACHE / f"dep-{t['name']}.json"
+        f = CACHE / f"{PREFIX}-{t['name']}.json"
         if f.exists():
             return json.load(open(f))
         text = api("/chat/completions", {"model": "gpt-oss-120b", "temperature": 0, "messages": [
-            {"role": "user", "content": BUILD.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
+            {"role": "user", "content": PROMPT.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
         except Exception:
@@ -110,13 +133,19 @@ def load(ts, edges, store):
 
 def closure(db, name):
     """Prerequisites in breadth-first order (nearest first)."""
-    rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
-                      "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
+    if V == "v1":  # the pre-registered first run, kept as it was
+        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
+                          "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
+    else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
+        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) "
+                          "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
+                          "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]
 
 
-def graph_rank(db, ranking):
-    out = []
+def graph_rank(db, ranking, seeds_first=0):
+    """Each hit followed by its prerequisites. seeds_first > 0 puts the top hits themselves first (dev change)."""
+    out = list(ranking[:seeds_first])
     for hit in ranking:
         for name in [hit] + closure(db, hit):
             if name not in out:
