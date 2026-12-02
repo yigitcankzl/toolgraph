@@ -5,6 +5,7 @@
   .venv/bin/python agent_eval.py score
 """
 import json
+import os
 import random
 import re
 import sys
@@ -120,6 +121,33 @@ def toolsets(qs):
     return out
 
 
+SIM = os.environ.get("SIM") == "1"  # tool results written by an LLM instead of a fixed "completed successfully"
+SIMULATE = """You simulate one tool of an AI agent's toolbox. Return the JSON the tool would return for this call, with
+realistic, specific values (ids, emails, names, numbers, dates in 2026) and only the fields this tool would return.
+The call succeeds. If the tool reads a status or setting, it reports the normal working state (e.g. Wi-Fi connected,
+location services on, app installed). JSON only.
+
+Tool: {tool}
+Call arguments: {args}"""
+
+
+def simulate(name, args):
+    """Same tool + same arguments -> same result in every arm (cached); one fixed simulator model."""
+    import hashlib
+    key = hashlib.sha1(json.dumps([name, args], sort_keys=True).encode()).hexdigest()
+    f = tg.CACHE / "sim" / f"{key}.json"
+    if f.exists():
+        return f.read_text()
+    t = RAW[name]
+    text = tg.api("/chat/completions", {"model": "gpt-oss-120b", "temperature": 0, "messages": [{"role": "user", "content": SIMULATE.format(
+        tool=json.dumps({"name": name, "description": t["description"], "parameters": t.get("parameters", [])}), args=args)}]}
+    )["choices"][0]["message"]["content"] or "{}"
+    text = text[text.find("{"):text.rfind("}") + 1] or json.dumps({"status": "ok"})
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(text)
+    return text
+
+
 def run_one(model, q, tools, extra, main=None, require=None):
     """main: the tool Toolgraph picked as the main one; if given, an agent that stops before calling it is told once to
     finish the plan (arm "plan-nudge"). require: tool_choice "required" until this tool has been called (arm "-req")."""
@@ -143,8 +171,9 @@ def run_one(model, q, tools, extra, main=None, require=None):
             break
         for c in m["tool_calls"]:
             called.append(c["function"]["name"])
-            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(
-                {"status": "ok", "tool": c["function"]["name"], "result": f"{c['function']['name']} completed successfully"})})
+            n = c["function"]["name"]
+            msgs.append({"role": "tool", "tool_call_id": c["id"], "content": simulate(n, c["function"].get("arguments") or "{}")
+                         if SIM and n in RAW else json.dumps({"status": "ok", "tool": n, "result": f"{n} completed successfully"})})
     chain = required_chain(q["main_golden_function_name"])
     return {"query": q["user_query"], "main": q["main_golden_function_name"], "loaded": tools, "called": called,
             "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called}
@@ -159,7 +188,7 @@ def run(arm, model, part="test"):
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
-    f = OUT / f"agent-{arm}-{model}{'-dev' if part == 'dev' else ''}.jsonl"
+    f = OUT / f"agent-{arm}-{model}{'-sim' if SIM else ''}{'-dev' if part == 'dev' else ''}.jsonl"
     done = {json.loads(l)["query"] for l in open(f)} if f.exists() else set()
     todo = [q for q in qs if q["user_query"] not in done]
 

@@ -122,3 +122,14 @@ same 20 labelled tools.
 - Being tried (agent harness, 100 dev requests, seed 17, f5e plan): "-req" sends tool_choice "required" until the
   picked main tool is called (qwen honours it, gpt-oss ignores it); "-var" says which later step each step's result
   feeds and adds one worked example.
+
+## Agent test, third run (2026-12-03, before any test-split run of it)
+Dev results of the harness options above (100 dev requests, seed 17, f5e plan, fixed "completed successfully" tool
+results): qwen chain done plan 0.596, -req 0.600 (n=80), -var 0.616, -req-var 0.576; gpt-oss plan 0.460, -var 0.490.
+-req raises "main called" (0.75 -> 0.85-0.87) but not chain done; none adopted.
+Environment change: tool results written by an LLM (SIM=1; gpt-oss-120b, temperature 0, realistic JSON, the call
+succeeds, status tools report the normal working state; cached per tool + arguments so every arm sees the same result).
+Dev smoke test with it: plan qwen 0.600, gpt-oss 0.470; embedding qwen 0.040, gpt-oss 0.050.
+Test run: same 200 test requests (seed 13), same loop and metric, SIM=1, arms "embedding" and "plan-toollinkos-f5e"
+(final graph f5e, LLM main pick, run order as in the second run), both models. Reported whatever the result; the
+second-run numbers (fixed results, f5 graph) stay in RESULTS.
