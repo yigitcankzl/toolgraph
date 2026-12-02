@@ -78,3 +78,17 @@ Scoring excludes every request whose needed tools include an example tool (dev 7
 both that way and on all requests. Dev complete@10 on the 705, LLM main pick: v5 0.481, few-shot f3 0.148 (no
 check -> fix chain), f3 + check -> fix 0.542, f5 0.604, f5 with 3 hops 0.610, 4 hops 0.637.
 Final: f5 graph, 4-hop closure, LLM main pick. Fourth look at the test split.
+
+## Rejected on dev after the few-shot builder (2026-12-02)
+f6: a pool of 50 labelled tools, each tool shown its 10 most similar labelled tools (Relate vector index), then refine
+and check -> fix. Edges precision 0.69, recall 0.81, but dev complete@10 (555 requests without any of the 70 example
+tools) 0.514 vs f5 0.645; without refine 0.526; ordering fix-only prerequisites last did not help. f5 stays final.
+
+## Agent test, second run (2026-12-02, before any test-split run of it)
+Same 200 test queries (seed 13), loop, mock results and metric as the first agent test.
+- Arm C "plan": the 10 tools from the final retrieval (f5 graph, 4-hop closure, LLM main pick), and the system prompt
+  gives a run order for the main tool's chain only: its prerequisites in topological order over non-fix edges, each
+  with the graph's reason, "if X reports a problem, call Y" lines for fix edges, then the main tool.
+- Compared with arm A (embedding top-10, first run) and arm B (graph v3 notes, first run).
+- Dev smoke test before this (30 dev queries, seed 99, qwen): B 0.267 chain done, C 0.467.
+- Go: C beats A by >= 15 points chain done on both models (as before); C vs B reported.

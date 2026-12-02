@@ -34,7 +34,7 @@ def api(path, body):
                                  {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(req, timeout=600) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
         except Exception:
             if attempt == 4:
@@ -359,9 +359,23 @@ def examples(n=20, seed=3):
     dev_mains = sorted({q["main_golden_function_name"] for q in split.split()[0]} & set(raw))
     picked = random.Random(seed).sample(dev_mains, n)
     kind = lambda d: "parameter" if d["dependence_type"].startswith("PARAMETER") else "precondition"
-    lines = [f"- {n}: " + (", ".join(f"{d['name']} ({kind(d)}, {'required' if 'INDIRECTLY' not in d['dependence_type'] else 'optional'})"
-                                     for d in raw[n].get("depends_on", [])) or "none") for n in picked]
-    return picked, "\n".join(lines)
+    lines = {n: f"- {n}: " + (", ".join(f"{d['name']} ({kind(d)}, {'required' if 'INDIRECTLY' not in d['dependence_type'] else 'optional'})"
+                                        for d in raw[n].get("depends_on", [])) or "none") for n in picked}
+    return picked, "\n".join(lines.values()), lines
+
+
+def nearest_examples(ts, lines, k=10):
+    """For each tool, the k most similar labelled tools, found with Relate's vector index."""
+    store = CACHE / "tools-vec.rl"
+    load(ts, {}, store)
+    add_vectors(store, ts, embed(None, "tools"))
+    db = relate.connect(str(store))
+    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) SET t.labelled = true", {"n": list(lines)})
+    near = {t["name"]: [r["n"] for r in db.execute(
+        "MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 80, t.emb) YIELD node "
+        "WITH t, node WHERE node.labelled AND node <> t RETURN node.name AS n LIMIT $k", {"n": t["name"], "k": k})] for t in ts}
+    db.close()
+    return lambda t: "\n".join(lines[n] for n in near[t["name"]])
 
 
 BUILD_FEW = BUILD_V3.replace("Tool:\n{tool}", """Hand-checked examples from this catalog (tool: what must run before it). Follow the same conventions:
@@ -371,8 +385,8 @@ Tool:
 {tool}""")
 
 
-def infer_edges(ts, prompt, prefix):
-    """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool."""
+def infer_edges(ts, prompt, prefix, shots=None):
+    """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool. shots(tool) fills {examples}."""
     names = {t["name"] for t in ts}
     catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
     CACHE.mkdir(exist_ok=True)
@@ -382,7 +396,8 @@ def infer_edges(ts, prompt, prefix):
         if f.exists():
             return json.load(open(f))
         text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [
-            {"role": "user", "content": prompt.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
+            {"role": "user", "content": prompt.format(tool=json.dumps(t), catalog=catalog, examples=shots(t) if shots else "")}]}
+        )["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
         except Exception:
@@ -400,7 +415,12 @@ def infer_edges(ts, prompt, prefix):
 
 def build():
     ts = tools()
-    if V.startswith("f"):  # v3 prompt + 20 hand-labelled examples (f3), then check -> fix (f5x), then refine (f5)
+    if V == "f6":  # 50 labelled tools; each tool sees its 10 most similar ones (Relate vector index); refine; fix
+        edges = infer_edges(ts, BUILD_FEW, "depf6", nearest_examples(ts, examples(50)[2]))
+        load(ts, edges, STORE)
+        add_vectors(STORE, ts, embed(None, "tools"))
+        edges = fixes(ts, refine(ts, edges, STORE, "depf6r"), "fixv5b")
+    elif V.startswith("f"):  # v3 prompt + 20 hand-labelled examples (f3), then check -> fix (f5x), then refine (f5)
         edges = infer_edges(ts, BUILD_FEW.replace("{examples}", examples()[1].replace("{", "{{").replace("}", "}}")), "depf3")
         if V == "f5":
             load(ts, edges, STORE)

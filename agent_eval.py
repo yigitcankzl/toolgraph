@@ -48,6 +48,50 @@ def queries():
     return random.Random(13).sample(split.split()[1], 200)
 
 
+def plans(qs, store):
+    """Arm "plan": the final graph's tools, and a run order for the main tool's chain (LLM main pick + closure)."""
+    from graphlib import TopologicalSorter, CycleError
+    import os
+    rk = tg.rankings()
+    picks = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
+    db = relate.connect(str(tg.ROOT / store), read_only=True)
+    tg.V = "f5" if "-f" in store else "v5"
+    out = {}
+    for q in qs:
+        main = picks[q["user_query"]]
+        r = rk[q["user_query"]]
+        tools = tg.graph_rank(db, [main] + [x for x in r if x != main])
+        closure = set(tg.closure(db, main)) & set(tools)
+        rows = list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n AND b.name IN $n "
+                               "RETURN a.name AS a, b.name AS b, d.kind AS kind, d.reason AS reason", {"n": [main, *closure]}))
+        hard = {}  # fix edges ("if this check fails, run that") stay out of the run order
+        for e in rows:
+            if e["kind"] != "fix":
+                hard.setdefault(e["a"], []).append(e)
+        seen, todo = {main}, [main]
+        while todo:
+            for e in hard.get(todo.pop(), []):
+                if e["b"] not in seen:
+                    seen.add(e["b"]); todo.append(e["b"])
+        try:
+            order = list(TopologicalSorter({n: [e["b"] for e in hard.get(n, []) if e["b"] in seen] for n in seen}).static_order())
+        except CycleError:
+            order = [main] + [x for x in tg.closure(db, main) if x in seen][::-1]
+            order = order[1:] + order[:1]
+        why = {e["b"]: e["reason"] for n, es in hard.items() if n in seen for e in es}
+        fix = {}
+        for e in rows:
+            if e["kind"] == "fix" and e["a"] in seen and e["b"] not in seen:
+                fix.setdefault(e["a"], []).append(e["b"])
+        steps = []
+        for i, n in enumerate(order, 1):
+            steps.append(f"{i}. {n}" + (" (the main tool)" if n == main else f": {why.get(n) or 'needed first'}"))
+            steps += [f"   if {n} reports a problem, call {x} to fix it, then continue" for x in fix.get(n, [])]
+        out[q["user_query"]] = (tools, "Plan from the tool graph. Call these tools in this order, then reply to the "
+                                "user:\n" + "\n".join(steps) if len(order) > 1 else "")
+    return out
+
+
 def toolsets(qs):
     rk = tg.rankings()
     db = relate.connect(str(tg.ROOT / "toollinkos-v3.rl"), read_only=True)
@@ -88,7 +132,11 @@ def run_one(model, q, tools, extra):
 
 def run(arm, model):
     qs = queries()
-    sets = toolsets(qs)
+    if arm.startswith("plan"):  # plan or plan-<store stem>, e.g. plan-toollinkos-f6
+        store = (arm[5:] or "toollinkos-f6") + ".rl"
+        sets = {k: {arm: v} for k, v in plans(qs, store).items()}
+    else:
+        sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
     f = OUT / f"agent-{arm}-{model}.jsonl"
     done = {json.loads(l)["query"] for l in open(f)} if f.exists() else set()
