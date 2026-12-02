@@ -35,7 +35,7 @@ Full tables: [RESULTS.md](RESULTS.md).
 | Embedding search (held-out test, 786 requests) | 4.6% |
 | Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% |
 | **Toolgraph**, no labels at all (held-out test, 786 requests) | **46.3%** |
-| **Toolgraph**, plus 20 hand-labelled example tools (held-out test, 786 requests) | **59.7%** |
+| **Toolgraph**, plus 20 hand-labelled example tools, two builder models (held-out test, 786 requests) | **61.8%** |
 | Fully hand-labelled graph, upper bound (held-out test, 786 requests) | 76.2% |
 
 **Agent test.** 200 held-out requests, a real tool-calling loop, same model in every arm. The metric is the share
@@ -188,7 +188,7 @@ are the committed stores.
 ```bash
 .venv/bin/python evalsplit.py test                      # embedding vs graphs v1..v5
 .venv/bin/python pick_eval.py test toollinkos-v5.rl     # + saved LLM main-tool picks
-.venv/bin/python fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl   # 20 labelled examples
+.venv/bin/python union_eval.py test f5 f5e                     # 20 labelled examples, one and two builders
 ```
 
 **3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
@@ -243,7 +243,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 |---|---|
 | `demo.rl` | Relate store: 43 real MCP tools, 62 dependencies, vector + full-text index |
 | `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
-| `toollinkos-f5.rl` | Relate store: ToolLinkOS graph with 20 labelled examples (1446 dependencies) |
+| `toollinkos-f5e.rl` | Relate store: ToolLinkOS graph with 20 labelled examples, built by two models (1575 dependencies) |
+| `toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
@@ -271,7 +272,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
   Every edge carries its reason and is one Cypher `DELETE` away.
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs. The
   agent test uses mock tool results, because ToolLinkOS tools are fictional.
-- A fully hand-labelled graph still scores higher (76.2% vs 59.7% with 20 labelled examples). Most of the gap is
+- A fully hand-labelled graph still scores higher (76.2% vs 61.8% with 20 labelled examples). Most of the gap is
   optional dependencies (the weather before booking a table, the current date when a request says "tomorrow").
 - In the agent test, gpt-oss with Toolgraph often calls the prerequisites and stops before the main tool (it calls
   the main tool in 57.5% of requests, Qwen in 80.8%).

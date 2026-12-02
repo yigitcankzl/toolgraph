@@ -97,3 +97,16 @@ Reproduce: `fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl`, `evalsplit.
 Go rule (C beats A by >= 15 points chain done on both models) is met: +35.4 and +27.5. C over B: +12.8 and +6.5.
 What still fails: the required tools are all loaded in about half the requests, and gpt-oss often stops before the
 main tool (main called 0.575). Telling it once to finish the plan was tried on dev and did not raise chain done.
+
+## Builder ensemble (fifth test look)
+
+The union of graphs built from the same 20 labelled tools by two builder models (gpt-oss-120b, qwen3.6-35b-a3b).
+
+| Graph (4-hop closure, LLM main pick) | Labelled tools | test, without own example tools | test, all 786 |
+|---|---|---|---|
+| f5 (gpt-oss) | 20 | 0.603 (768) | 0.597 |
+| **f5e = f5 + qwen-built graph** | **20** | **0.625 (768)** | **0.618** |
+| f5e40 = f5e + graph from 20 other labels | 40 | 0.637 (747) | 0.621 |
+
+Rejected on dev (PREREG): 40 labels shown at once (random or one per cluster), majority votes, a gemma-built graph.
+Reproduce: `union_eval.py test f5 f5e f5e40`.

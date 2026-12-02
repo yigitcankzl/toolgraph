@@ -12,7 +12,10 @@ import split
 import toolgraph as tg
 
 part, stores = sys.argv[1], sys.argv[2:]
-picked = set(tg.examples()[0]) | (set(tg.examples(50)[0]) if any('-f6' in x for x in stores) else set())
+picked = set(tg.examples()[0])  # requests touching any example tool of any compared graph are left out
+for tag, ex in (("-f6", lambda: tg.examples(50)), ("-f7r", lambda: tg.examples(40)), ("-f7s", lambda: tg.examples(40, spread=True))):
+    if any(tag in x for x in stores):
+        picked |= set(ex()[0])
 qs = [q for q in split.split()[0 if part == "dev" else 1] if not picked & set(q["golden_function_names"])]
 rk = tg.rankings()
 f = tg.ROOT / f"results/main-pick-{part}.json"

@@ -350,14 +350,26 @@ def refine(ts, edges, store, prefix, prompt=REFINE, cand_of=None):
     return {**edges, **added}
 
 
-def examples(n=20, seed=3):
+def examples(n=20, seed=3, spread=False):
     """Hand-labelled examples for the builder: n regular tools that are main tools on the DEV split only, with their
     dataset labels (the labels of every other tool stay hidden)."""
     import random
     import split
     raw = {t["name"]: t for t in json.load(open(ROOT / "data/tl_regular_tools.json"))}
     dev_mains = sorted({q["main_golden_function_name"] for q in split.split()[0]} & set(raw))
-    picked = random.Random(seed).sample(dev_mains, n)
+    if spread:  # one tool per k-means cluster of the tool embeddings, so every kind of tool has an example
+        import numpy as np
+        names = [t["name"] for t in tools()]
+        e = np.array(embed(None, "tools"))[[names.index(m) for m in dev_mains]]
+        e /= np.linalg.norm(e, axis=1, keepdims=True)
+        c = e[random.Random(seed).sample(range(len(e)), n)]
+        for _ in range(25):
+            lab = np.argmax(e @ c.T, axis=1)
+            c = np.array([e[lab == k].mean(0) if (lab == k).any() else c[k] for k in range(n)])
+            c /= np.linalg.norm(c, axis=1, keepdims=True)
+        picked = sorted({dev_mains[int(np.argmax(e @ c[k]))] for k in range(n)})
+    else:
+        picked = random.Random(seed).sample(dev_mains, n)
     kind = lambda d: "parameter" if d["dependence_type"].startswith("PARAMETER") else "precondition"
     lines = {n: f"- {n}: " + (", ".join(f"{d['name']} ({kind(d)}, {'required' if 'INDIRECTLY' not in d['dependence_type'] else 'optional'})"
                                         for d in raw[n].get("depends_on", [])) or "none") for n in picked}
@@ -420,6 +432,28 @@ def build():
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed(None, "tools"))
         edges = fixes(ts, refine(ts, edges, STORE, "depf6r"), "fixv5b")
+    elif V in ("f5e", "f5e40"):  # ensemble: the union of graphs built from the same labels by different builder models
+        edges = {}
+        for part in ["f5", "f5q"] + (["f5b"] if V == "f5e40" else []):
+            db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+            for r in db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, "
+                                "d.required AS required, d.reason AS reason", {}):
+                edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})
+            db.close()
+    elif V in ("f5q", "f5g", "f5d", "f5b"):  # f5 recipe; same 20 labels with another builder model, or 20 other labels
+        global LLM
+        LLM = {"f5q": "qwen3.6-35b-a3b", "f5g": "gemma-4-26b", "f5d": "qwen3.8-27b"}.get(V, LLM)
+        shots = examples(20, seed=4 if V == "f5b" else 3)[1].replace("{", "{{").replace("}", "}}")
+        edges = infer_edges(ts, BUILD_FEW.replace("{examples}", shots), f"dep{V}")
+        load(ts, edges, STORE)
+        add_vectors(STORE, ts, embed(None, "tools"))
+        edges = fixes(ts, refine(ts, edges, STORE, f"dep{V}r"), "fixv5b")
+    elif V in ("f7r", "f7s"):  # 40 labelled tools, all shown (random / one per cluster), then refine and check -> fix
+        shots = examples(40, spread=V == "f7s")[1].replace("{", "{{").replace("}", "}}")
+        edges = infer_edges(ts, BUILD_FEW.replace("{examples}", shots), f"dep{V}")
+        load(ts, edges, STORE)
+        add_vectors(STORE, ts, embed(None, "tools"))
+        edges = fixes(ts, refine(ts, edges, STORE, f"dep{V}r"), "fixv5b")
     elif V.startswith("f"):  # v3 prompt + 20 hand-labelled examples (f3), then check -> fix (f5x), then refine (f5)
         edges = infer_edges(ts, BUILD_FEW.replace("{examples}", examples()[1].replace("{", "{{").replace("}", "}}")), "depf3")
         if V == "f5":

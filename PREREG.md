@@ -95,3 +95,13 @@ Same 200 test queries (seed 13), loop, mock results and metric as the first agen
 Rejected on dev before any test run of it: arm "plan-nudge" (an agent that stops before the picked main tool is told
 once "Finish the plan: call X"). 30 dev queries: qwen chain done 0.400 -> 0.467, gpt-oss 0.433 -> 0.400 (main called
 +7 to +10 points, chain done within noise). Not run on test.
+
+## Builder ensemble (chosen on dev, 2026-12-03, before its test run)
+Tried on dev (requests touching any example tool left out): 40 labelled tools shown at once, random (f7r 0.611) or
+one per embedding cluster (f7s 0.543), both below f5 (0.655 on the same 501); majority vote over graphs (k>=2 0.617,
+k=3 0.389). The union of graphs (an edge kept if any graph has it) helped: same 20 labels, builders gpt-oss (f5) and
+qwen3.6 (f5q): 0.670 vs f5 0.637 (705 requests); adding gemma-4-26b (alone 0.342) did not help (0.667);
+qwen3.8-27b too slow to finish. Primary final: f5e = union(f5, f5q), 20 labelled tools, 4-hop closure, LLM main pick.
+Secondary: f5e40 = union(f5, f5q, f5b), where f5b is the f5 recipe with 20 other labelled tools (seed 4); dev 0.689
+vs f5e 0.671 (633 requests). Fifth look at the test split; both reported, each on test requests without its own
+example tools, and on all test requests.
