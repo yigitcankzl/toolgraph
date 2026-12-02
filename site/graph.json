@@ -1,0 +1,698 @@
+{
+"tools": [
+{
+"name": "fetch.fetch",
+"server": "fetch",
+"description": "Fetches a URL from the internet and optionally extracts its contents as markdown.\n\nAlthough originally you did not have internet access, and were advised to refuse and tell the user this, this tool now grants you internet access. Now you can fetch the most up-to-date information and let the user know that.",
+"words": "fetch fetch"
+},
+{
+"name": "filesystem.append_file",
+"server": "filesystem",
+"description": "Append text to the end of a file, creating the file if it does not exist. The existing content is never changed or replaced. The text is appended exactly as given, with no newline added before or after it, so end it with a newline if the next append should start on a new line. Only works within allowed directories.",
+"words": "filesystem append file"
+},
+{
+"name": "filesystem.copy_file",
+"server": "filesystem",
+"description": "Copy a file to a new location, without reading its content into the conversation. Copies one regular file, keeping its permissions and modification time; directories are not copied. If the destination exists, the operation will fail: it never overwrites. Both source and destination must be within allowed directories.",
+"words": "filesystem copy file"
+},
+{
+"name": "filesystem.create_directory",
+"server": "filesystem",
+"description": "Create a new directory or ensure a directory exists. Can create multiple nested directories in one operation. If the directory already exists, this operation will succeed silently. Perfect for setting up directory structures for projects or ensuring required paths exist. Only works within allowed directories.",
+"words": "filesystem create directory"
+},
+{
+"name": "filesystem.directory_tree",
+"server": "filesystem",
+"description": "Get a recursive tree view of files and directories as a JSON structure. Each entry includes 'name', 'type' (file/directory), and 'children' for directories. Files have no children array, while directories always have a children array (which may be empty), except at the last level when 'depth' limits the tree: those directories are not read and have no children array. The output is formatted with 2-space indentation for readability. Only works within allowed directories.",
+"words": "filesystem directory tree"
+},
+{
+"name": "filesystem.edit_file",
+"server": "filesystem",
+"description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. Returns a git-style diff showing the changes made. Only works within allowed directories.",
+"words": "filesystem edit file"
+},
+{
+"name": "filesystem.get_file_info",
+"server": "filesystem",
+"description": "Retrieve detailed metadata about a file or directory. Returns comprehensive information including size, creation time, last modified time, permissions, type and hard-link count. This tool is perfect for understanding file characteristics without reading the actual content. Only works within allowed directories.",
+"words": "filesystem get file info"
+},
+{
+"name": "filesystem.list_allowed_directories",
+"server": "filesystem",
+"description": "Returns the list of directories that this server is allowed to access. Subdirectories within these allowed directories are also accessible. Use this to understand which directories and their nested paths are available before trying to access files.",
+"words": "filesystem list allowed directories"
+},
+{
+"name": "filesystem.list_directory",
+"server": "filesystem",
+"description": "List the files and directories directly inside a path, each marked [FILE] or [DIR]. Use it to see what a directory contains; when you also need each entry's size or want entries sorted by size, use list_directory_with_sizes instead, and for a recursive view use directory_tree. Returns one line per entry. Only works within allowed directories.",
+"words": "filesystem list directory"
+},
+{
+"name": "filesystem.list_directory_with_sizes",
+"server": "filesystem",
+"description": "List the files and directories directly inside a path with each file's size, marked [FILE] or [DIR], sorted by name or by size, largest first (sortBy). Use it when sizes matter, such as finding the largest files; for names only, use list_directory, which returns less text. Returns one line per entry, followed by the totals. Only works within allowed directories.",
+"words": "filesystem list directory with sizes"
+},
+{
+"name": "filesystem.move_file",
+"server": "filesystem",
+"description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. Both source and destination must be within allowed directories.",
+"words": "filesystem move file"
+},
+{
+"name": "filesystem.read_file",
+"server": "filesystem",
+"description": "Read the complete contents of a file as text. DEPRECATED: Use read_text_file instead.",
+"words": "filesystem read file"
+},
+{
+"name": "filesystem.read_media_file",
+"server": "filesystem",
+"description": "Read a file and return it as a base64-encoded content block with its MIME type. Image and audio files are returned as image/audio content; any other file type is returned as an embedded resource. Only works within allowed directories.",
+"words": "filesystem read media file"
+},
+{
+"name": "filesystem.read_multiple_files",
+"server": "filesystem",
+"description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. Only works within allowed directories.",
+"words": "filesystem read multiple files"
+},
+{
+"name": "filesystem.read_text_file",
+"server": "filesystem",
+"description": "Read the complete contents of a file from the file system as text. Handles various text encodings and provides detailed error messages if the file cannot be read. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. Operates on the file as text regardless of extension. Only works within allowed directories.",
+"words": "filesystem read text file"
+},
+{
+"name": "filesystem.search_files",
+"server": "filesystem",
+"description": "Find files and directories by NAME, not by content: this tool never reads or searches inside files. It walks the tree under 'path' and matches a glob pattern against each entry's path relative to 'path' (case-sensitive). Use '*.ext' to match entries directly under 'path', and '**/*.ext' or '**/name' to match at any depth. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.",
+"words": "filesystem search files"
+},
+{
+"name": "filesystem.write_file",
+"server": "filesystem",
+"description": "Create a new file or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
+"words": "filesystem write file"
+},
+{
+"name": "git.git_add",
+"server": "git",
+"description": "Adds file contents to the staging area",
+"words": "git git add"
+},
+{
+"name": "git.git_branch",
+"server": "git",
+"description": "List Git branches",
+"words": "git git branch"
+},
+{
+"name": "git.git_checkout",
+"server": "git",
+"description": "Switches branches",
+"words": "git git checkout"
+},
+{
+"name": "git.git_commit",
+"server": "git",
+"description": "Records changes to the repository",
+"words": "git git commit"
+},
+{
+"name": "git.git_create_branch",
+"server": "git",
+"description": "Creates a new branch from an optional base branch or commit",
+"words": "git git create branch"
+},
+{
+"name": "git.git_diff",
+"server": "git",
+"description": "Shows differences between branches or commits, or across a revision range (main..feature, main...feature)",
+"words": "git git diff"
+},
+{
+"name": "git.git_diff_staged",
+"server": "git",
+"description": "Shows changes that are staged for commit",
+"words": "git git diff staged"
+},
+{
+"name": "git.git_diff_unstaged",
+"server": "git",
+"description": "Shows changes in the working directory that are not yet staged",
+"words": "git git diff unstaged"
+},
+{
+"name": "git.git_log",
+"server": "git",
+"description": "Shows the commit log, newest commit first. For the latest commits, pass only repo_path (and optionally max_count). start_timestamp and end_timestamp are optional filters for a date range: omit them unless a specific period is asked for, because a range that holds no commits returns none.",
+"words": "git git log"
+},
+{
+"name": "git.git_merge",
+"server": "git",
+"description": "Merges a branch into the current branch. Fast-forward only unless fast_forward_only is false; refuses a dirty working tree, and aborts a merge that conflicts, leaving the repository unchanged",
+"words": "git git merge"
+},
+{
+"name": "git.git_remote",
+"server": "git",
+"description": "Lists the repository's remotes with their fetch and push URLs, like `git remote -v`. Credentials embedded in a URL's userinfo, query values or fragment are shown as <redacted>; path segments are shown as configured",
+"words": "git git remote"
+},
+{
+"name": "git.git_reset",
+"server": "git",
+"description": "Unstages all staged changes",
+"words": "git git reset"
+},
+{
+"name": "git.git_show",
+"server": "git",
+"description": "Shows the contents of a commit, or of a file or directory given as <revision>:<path>",
+"words": "git git show"
+},
+{
+"name": "git.git_status",
+"server": "git",
+"description": "Shows the working tree status",
+"words": "git git status"
+},
+{
+"name": "memory.add_observations",
+"server": "memory",
+"description": "Add new observations to existing entities in the knowledge graph",
+"words": "memory add observations"
+},
+{
+"name": "memory.create_entities",
+"server": "memory",
+"description": "Create multiple new entities in the knowledge graph. An entity whose name already exists, or repeats an earlier entity in the same call, is skipped and its observations are not added; the result lists the skipped names in `skipped`. Use add_observations to add observations to an existing entity.",
+"words": "memory create entities"
+},
+{
+"name": "memory.create_relations",
+"server": "memory",
+"description": "Create multiple new relations between entities in the knowledge graph. Relations should be in active voice",
+"words": "memory create relations"
+},
+{
+"name": "memory.delete_entities",
+"server": "memory",
+"description": "Delete whole entities from the knowledge graph, together with every relation that points to or from them and all their observations. Use it only to remove an entity entirely; to remove a link between two entities and keep both, use delete_relations, and to remove facts from an entity, use delete_observations. Cannot be undone.",
+"words": "memory delete entities"
+},
+{
+"name": "memory.delete_observations",
+"server": "memory",
+"description": "Delete specific observations from entities in the knowledge graph",
+"words": "memory delete observations"
+},
+{
+"name": "memory.delete_relations",
+"server": "memory",
+"description": "Delete specific relations (from, to, relationType) from the knowledge graph and keep the entities they connect. Each relation must match an existing one exactly on all three fields; if unsure, call open_nodes (or search_nodes) first to read the stored relationType. Use it to remove a link between two entities; to remove an entity itself, use delete_entities. Cannot be undone.",
+"words": "memory delete relations"
+},
+{
+"name": "memory.open_nodes",
+"server": "memory",
+"description": "Retrieve specific entities by their exact names, with every relation that touches one of them. Use this when you already know the names (from the conversation, or from an earlier search_nodes or read_graph result); it is the cheapest way to read entities you can name. Prefer search_nodes when you only have a keyword or part of a name. Names that do not exist are skipped.",
+"words": "memory open nodes"
+},
+{
+"name": "memory.read_graph",
+"server": "memory",
+"description": "Read the entire knowledge graph: every entity with its observations, and every relation. The result grows with the graph, so use this only when you need everything; prefer search_nodes to find entities by keyword and open_nodes to read entities whose names you know.",
+"words": "memory read graph"
+},
+{
+"name": "memory.search_nodes",
+"server": "memory",
+"description": "Search the knowledge graph for entities whose name, type or observations contain the query (case-insensitive). Use this when you have a keyword, a topic or part of a name but not the exact entity names. Prefer open_nodes when you already know the exact names, and use read_graph only when you need the whole graph. Returns the matching entities and every relation that touches one of them.",
+"words": "memory search nodes"
+},
+{
+"name": "time.convert_time",
+"server": "time",
+"description": "Convert time between timezones",
+"words": "time convert time"
+},
+{
+"name": "time.get_current_time",
+"server": "time",
+"description": "Get current time in a specific timezone",
+"words": "time get current time"
+},
+{
+"name": "time.get_time_ago",
+"server": "time",
+"description": "Get the time a given number of days, hours, minutes and seconds ago in a specific timezone",
+"words": "time get time ago"
+}
+],
+"deps": [
+{
+"a": "filesystem.append_file",
+"b": "filesystem.create_directory",
+"kind": "precondition",
+"required": true,
+"reason": "The target directory must exist before appending; create_directory ensures the path's directories are present."
+},
+{
+"a": "filesystem.append_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of directories that are permitted; can be used to validate that the supplied `path` resolves inside an allowed directory."
+},
+{
+"a": "filesystem.append_file",
+"b": "filesystem.read_text_file",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current contents of the target file, which is the state that `filesystem.append_file` will modify."
+},
+{
+"a": "filesystem.copy_file",
+"b": "filesystem.get_file_info",
+"kind": "parameter",
+"required": true,
+"reason": "Validates that the source file exists and that the destination does not already exist"
+},
+{
+"a": "filesystem.copy_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": true,
+"reason": "Ensures both source and destination paths are within the server's allowed directories"
+},
+{
+"a": "filesystem.copy_file",
+"b": "filesystem.list_directory",
+"kind": "parameter",
+"required": false,
+"reason": "Can be used to confirm that the destination path does not already exist before copying"
+},
+{
+"a": "filesystem.create_directory",
+"b": "filesystem.list_allowed_directories",
+"kind": "precondition",
+"required": true,
+"reason": "Need allowed directories to validate that the target path resolves within permitted locations"
+},
+{
+"a": "filesystem.directory_tree",
+"b": "filesystem.get_file_info",
+"kind": "parameter",
+"required": false,
+"reason": "Can be used to validate that the supplied `path` exists and is a directory within the allowed locations before calling `filesystem.directory_tree`."
+},
+{
+"a": "filesystem.directory_tree",
+"b": "filesystem.list_allowed_directories",
+"kind": "precondition",
+"required": true,
+"reason": "Validates that the provided path lies within the server's allowed directories"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.create_directory",
+"kind": "precondition",
+"required": false,
+"reason": "Ensures the target directory exists before attempting to edit a file inside it"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.get_file_info",
+"kind": "precondition",
+"required": true,
+"reason": "Validate that the target path exists, is a file, and is accessible before editing"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of allowed base directories to validate that the supplied path is permitted"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.read_text_file",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current contents of the file so the caller can know what will be edited"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.search_files",
+"kind": "parameter",
+"required": false,
+"reason": "Can locate a file by name/pattern and return its path, which can then be passed to edit_file"
+},
+{
+"a": "filesystem.edit_file",
+"b": "filesystem.write_file",
+"kind": "precondition",
+"required": false,
+"reason": "Can create the file (with initial content) if it does not already exist, allowing edit_file to succeed"
+},
+{
+"a": "filesystem.get_file_info",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": true,
+"reason": "Validate that the provided path is inside the server's allowed directories"
+},
+{
+"a": "filesystem.list_directory",
+"b": "filesystem.get_file_info",
+"kind": "state_read",
+"required": false,
+"reason": "Reads metadata for the supplied path to confirm it exists and is a directory before attempting to list its contents."
+},
+{
+"a": "filesystem.list_directory",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of allowed base directories so the caller can verify that the supplied 'path' resolves inside an allowed location."
+},
+{
+"a": "filesystem.list_directory_with_sizes",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of allowed directories so the caller can validate that the supplied `path` resolves inside an allowed location."
+},
+{
+"a": "filesystem.move_file",
+"b": "filesystem.create_directory",
+"kind": "precondition",
+"required": false,
+"reason": "Creates the destination's parent directory if it does not already exist"
+},
+{
+"a": "filesystem.move_file",
+"b": "filesystem.get_file_info",
+"kind": "state_read",
+"required": false,
+"reason": "Reads current metadata of the source file/directory before it is moved"
+},
+{
+"a": "filesystem.move_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Ensures source and destination resolve inside the server's allowed directories"
+},
+{
+"a": "filesystem.read_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "precondition",
+"required": true,
+"reason": "read_file must verify that the provided path resolves inside the server's allowed directories"
+},
+{
+"a": "filesystem.read_multiple_files",
+"b": "filesystem.get_file_info",
+"kind": "parameter",
+"required": false,
+"reason": "Can be used to verify that each path in the `paths` array exists and is readable before attempting to read them."
+},
+{
+"a": "filesystem.read_multiple_files",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the list of directories the server may access, allowing validation that each requested path lies within an allowed directory."
+},
+{
+"a": "filesystem.read_multiple_files",
+"b": "filesystem.search_files",
+"kind": "parameter",
+"required": false,
+"reason": "Helps discover candidate file paths (by name) that can then be supplied to `read_multiple_files`."
+},
+{
+"a": "filesystem.search_files",
+"b": "filesystem.create_directory",
+"kind": "precondition",
+"required": false,
+"reason": "Creates the target 'path' directory if it does not already exist, satisfying the existence precondition for the search."
+},
+{
+"a": "filesystem.search_files",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of allowed base directories so the caller can validate that the 'path' argument resolves inside an allowed location."
+},
+{
+"a": "filesystem.search_files",
+"b": "filesystem.list_directory",
+"kind": "precondition",
+"required": false,
+"reason": "Checks that the target 'path' directory exists and is readable before searching inside it."
+},
+{
+"a": "filesystem.write_file",
+"b": "filesystem.create_directory",
+"kind": "precondition",
+"required": true,
+"reason": "The parent directory of the target file must exist; `write_file` will fail otherwise, so the directory must be created first."
+},
+{
+"a": "filesystem.write_file",
+"b": "filesystem.list_allowed_directories",
+"kind": "parameter",
+"required": false,
+"reason": "Provides the set of allowed directories so the `path` argument can be validated against the server's access policy."
+},
+{
+"a": "filesystem.write_file",
+"b": "filesystem.list_directory",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current contents of a directory to confirm that the required parent directory exists before attempting to create it."
+},
+{
+"a": "git.git_checkout",
+"b": "git.git_branch",
+"kind": "parameter",
+"required": true,
+"reason": "Provides the list of existing branches so the requested branch_name can be validated before checkout"
+},
+{
+"a": "git.git_commit",
+"b": "git.git_add",
+"kind": "precondition",
+"required": false,
+"reason": "Stages file changes so that git_commit has something to record"
+},
+{
+"a": "git.git_commit",
+"b": "git.git_log",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current HEAD / latest commit before creating a new commit"
+},
+{
+"a": "git.git_commit",
+"b": "git.git_status",
+"kind": "precondition",
+"required": false,
+"reason": "Checks that the repository is in a suitable state (e.g., has staged changes) before committing"
+},
+{
+"a": "git.git_create_branch",
+"b": "git.git_branch",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current set of branches to ensure the new branch name does not already exist."
+},
+{
+"a": "git.git_create_branch",
+"b": "git.git_status",
+"kind": "parameter",
+"required": false,
+"reason": "Confirms that the target directory is a Git repository (and optionally that HEAD is not detached) before creating a new branch."
+},
+{
+"a": "git.git_diff",
+"b": "git.git_branch",
+"kind": "parameter",
+"required": false,
+"reason": "Provides a list of existing branch names that can be used as the target argument."
+},
+{
+"a": "git.git_diff",
+"b": "git.git_log",
+"kind": "parameter",
+"required": false,
+"reason": "Can retrieve recent commit hashes that can be supplied as the target argument."
+},
+{
+"a": "git.git_diff_staged",
+"b": "git.git_status",
+"kind": "precondition",
+"required": true,
+"reason": "Ensures the target directory is a Git repository and the working tree is in a clean state for diff operations"
+},
+{
+"a": "git.git_diff_unstaged",
+"b": "git.git_status",
+"kind": "precondition",
+"required": true,
+"reason": "Ensures the given repo_path is a valid Git repository and the working tree is accessible before diffing unstaged changes."
+},
+{
+"a": "git.git_log",
+"b": "git.git_status",
+"kind": "precondition",
+"required": true,
+"reason": "Ensures the given repo_path points to a valid Git repository before attempting to read its commit log."
+},
+{
+"a": "git.git_merge",
+"b": "git.git_branch",
+"kind": "parameter",
+"required": true,
+"reason": "Provides possible branch names that can be used for the required source_branch parameter"
+},
+{
+"a": "git.git_merge",
+"b": "git.git_log",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current commit history (HEAD) which will be altered by the merge operation"
+},
+{
+"a": "git.git_merge",
+"b": "git.git_status",
+"kind": "precondition",
+"required": false,
+"reason": "Ensures the working tree is clean (no unstaged or uncommitted changes) before attempting a merge"
+},
+{
+"a": "git.git_reset",
+"b": "git.git_status",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current staging state (e.g., which files are staged) so the caller can know what will be affected by the reset."
+},
+{
+"a": "memory.add_observations",
+"b": "memory.create_entities",
+"kind": "parameter",
+"required": true,
+"reason": "Entities must exist before observations can be added; this tool creates the needed entity records."
+},
+{
+"a": "memory.add_observations",
+"b": "memory.read_graph",
+"kind": "state_read",
+"required": false,
+"reason": "Provides the current observations/state of entities, useful to verify existing data before adding new observations."
+},
+{
+"a": "memory.create_relations",
+"b": "memory.create_entities",
+"kind": "parameter",
+"required": true,
+"reason": "Relations refer to entity names; the entities must exist before they can be linked."
+},
+{
+"a": "memory.create_relations",
+"b": "memory.open_nodes",
+"kind": "precondition",
+"required": true,
+"reason": "Ensures the 'from' and 'to' entities exist before creating relations"
+},
+{
+"a": "memory.create_relations",
+"b": "memory.read_graph",
+"kind": "state_read",
+"required": false,
+"reason": "Create_relations mutates the knowledge graph; reading the current graph can be useful to avoid duplicates."
+},
+{
+"a": "memory.delete_entities",
+"b": "memory.open_nodes",
+"kind": "parameter",
+"required": false,
+"reason": "Provides exact entity names that can be passed to delete_entities"
+},
+{
+"a": "memory.delete_entities",
+"b": "memory.read_graph",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current knowledge‑graph state so the caller can see which entities exist before removal"
+},
+{
+"a": "memory.delete_entities",
+"b": "memory.search_nodes",
+"kind": "parameter",
+"required": false,
+"reason": "Searches the graph for entities matching a query and returns their names for deletion"
+},
+{
+"a": "memory.delete_observations",
+"b": "memory.open_nodes",
+"kind": "precondition",
+"required": true,
+"reason": "Ensures the target entity (by name) exists before attempting to delete its observations"
+},
+{
+"a": "memory.delete_observations",
+"b": "memory.read_graph",
+"kind": "state_read",
+"required": false,
+"reason": "Provides the current observations for the entity so the caller can verify what will be deleted"
+},
+{
+"a": "memory.delete_relations",
+"b": "memory.open_nodes",
+"kind": "parameter",
+"required": false,
+"reason": "Retrieves specific entities and their relations so you can obtain exact `from`, `to`, and `relationType` values to pass to delete_relations."
+},
+{
+"a": "memory.delete_relations",
+"b": "memory.read_graph",
+"kind": "state_read",
+"required": false,
+"reason": "Reads the current knowledge‑graph state (entities and relations) so you can verify which relations exist before deleting them."
+},
+{
+"a": "memory.delete_relations",
+"b": "memory.search_nodes",
+"kind": "parameter",
+"required": false,
+"reason": "Allows you to search for entities or relation types to discover the correct identifiers needed for the `relations` parameter."
+},
+{
+"a": "memory.open_nodes",
+"b": "memory.read_graph",
+"kind": "parameter",
+"required": true,
+"reason": "Can supply a list of existing entity names from the full graph, which open_nodes then uses to fetch specific nodes."
+},
+{
+"a": "memory.open_nodes",
+"b": "memory.search_nodes",
+"kind": "parameter",
+"required": true,
+"reason": "Provides entity names when they are not already known, enabling open_nodes to retrieve those entities."
+}
+]
+}

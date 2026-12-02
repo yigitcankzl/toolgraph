@@ -10,6 +10,10 @@ An MCP server then gives the agent `find_tools` and `call_tool` in place of ever
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
 
+**Try it with nothing installed:** `site/` is a static page where Relate itself runs in your browser as WebAssembly
+([below](#try-it-in-the-browser-relate-webassembly)), and `demo.rl` opens in Neo4j Browser
+([below](#open-the-graph-in-neo4j-browser)).
+
 ## Use case
 
 An agent with many tools can't load them all, so it searches for tools by meaning. Search finds the main tool
@@ -83,6 +87,8 @@ set_wifi_status`). `reason` is the builder's one-line explanation, shown to the 
   ```
 - **Full-text index** (`tool_text`) for search without an API key.
 - **Run order** for `find_tools` comes from a topological sort of the `DEPENDS_ON` edges among the returned tools.
+- **The same graph in two more places:** Relate's WebAssembly build runs it in the browser (`site/`), and
+  `relate serve` hands the committed `demo.rl` to Neo4j Browser over Bolt, read-only. Both are described below.
 
 ## Parallel steps and code mode
 
@@ -163,6 +169,94 @@ server process with the same reach as `call_tool` (any tool of the configured se
 a sandbox, the MCP host decides whether the agent may call `run_code`, and a run stops waiting after 60 seconds.
 Each server has one stdio pipe, so calls to the same server take turns; calls to different servers run in parallel.
 
+## Try it in the browser (Relate WebAssembly)
+
+`site/` is one static page where Relate itself runs in the tab, compiled to WebAssembly. No Python, no install, no
+key: serve the folder with any static file server and open it.
+
+```bash
+cd site && python3 -m http.server 8000     # open http://127.0.0.1:8000
+```
+
+![The in-browser page: Relate WASM found git_commit and its prerequisites, and shows the Cypher it ran](docs/wasm-page.png)
+
+- The page loads `site/graph.json` (the 43 tools and 62 dependencies of `demo.rl`, without the vectors) into an
+  in-memory Relate database and creates the same full-text index, `tool_text`. Relate comes from the vendored
+  `@relate/relate-wasm` 1.4.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.2 MB, 2.6 MB gzipped).
+  Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `export_site.py` reads `demo.rl`
+  (read-only) and writes the JSON.
+- The graph on screen is read back out of Relate with Cypher, not drawn from the JSON.
+- A task runs `find_tools` as three Cypher queries in Relate WASM, and the page shows each one with its parameters,
+  row count and time: full-text search picks the main tool, the same two-hop `DEPENDS_ON` traversal as the MCP
+  server returns its prerequisites, and a third query computes the steps (a tool's step is one more than its longest
+  chain of prerequisites inside the result; `fix` edges order nothing):
+  ```cypher
+  MATCH (t:Tool) WHERE t.name IN $chain
+  OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)
+    WHERE all(n IN nodes(p) WHERE n.name IN $chain) AND none(r IN relationships(p) WHERE r.kind = 'fix')
+  WITH t, max(length(p)) AS longest
+  OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain
+  RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,
+         collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason} END) AS needs
+  ```
+- Search is full-text only (no embeddings or LLM in the browser), like the Python page without a key. On 24 demo
+  tasks the page returns the same tools and steps as `serve.find_tools` without a key; the step query also matches
+  the Python steps on 197 ToolLinkOS requests, 21 of them with `fix` steps.
+- A Cypher box runs your own queries on the same in-tab database.
+
+After changing a store, rebuild the data with `.venv/bin/python export_site.py demo.rl site/graph.json`. The page
+uses relative paths only and has no build step.
+
+## Open the graph in Neo4j Browser
+
+Needs the [Relate CLI](https://relatedb.ai). Serve the committed store over Bolt, read-only:
+
+```bash
+relate serve -d demo.rl --read-only --bolt 7687
+```
+
+At startup it prints `auth: generated token for user relate: <token>` and saves it as `relate:<token>` in
+`demo.rl.auth-token` next to the store (git-ignored, reused on restart). Open
+[browser.neo4j.io](https://browser.neo4j.io) and connect with:
+
+| Field | Value |
+|---|---|
+| Connection URL | `bolt://localhost:7687` |
+| Database user | `relate` |
+| Password | the token (the part after `relate:` in `demo.rl.auth-token`) |
+
+Relate accepts Bolt over WebSocket from browser.neo4j.io by default. In Chrome the site also needs the local network
+access permission to reach localhost; allow it when asked (or in the site settings). Every write fails
+(`--read-only`). Neo4j Browser's own background `CYPHER 5 SHOW PROCEDURES` calls fail, because Relate takes Cypher 25
+only; that shows in the browser console, and queries run normally.
+
+Queries to try:
+
+```cypher
+// 1. What write_file needs first, and why
+MATCH (t:Tool {name: 'filesystem.write_file'})-[d:DEPENDS_ON]->(p:Tool)
+RETURN p.name AS needs_first, d.kind AS kind, d.required AS required, d.reason AS reason
+
+// 2. The longest prerequisite chains, from a tool nothing depends on to one that needs nothing
+MATCH p = (a:Tool)-[:DEPENDS_ON*1..6]->(z:Tool)
+WHERE NOT ()-[:DEPENDS_ON]->(a) AND NOT (z)-[:DEPENDS_ON]->()
+RETURN [n IN nodes(p) | n.name] AS chain, length(p) AS hops ORDER BY hops DESC LIMIT 5
+
+// 3. The tools most others depend on, directly or through up to 3 hops
+MATCH (t:Tool)<-[:DEPENDS_ON*1..3]-(u:Tool)
+RETURN t.name AS tool, count(DISTINCT u) AS needed_by ORDER BY needed_by DESC LIMIT 5
+
+// 4. The chain for one task, as a graph: full-text search, then two hops of prerequisites
+CALL db.index.fulltext.queryNodes('tool_text', 'rename a file') YIELD node, score
+WITH node ORDER BY score DESC LIMIT 1
+MATCH p = (node)-[:DEPENDS_ON*1..2]->(:Tool) RETURN p
+```
+
+On `demo.rl`: (2) the longest chains have 4 hops and all end at `list_allowed_directories`; (3) puts
+`list_allowed_directories` first (13 tools need it); (4) draws `move_file` and its 3 prerequisites:
+
+![Neo4j Browser connected to relate serve over Bolt, showing query 4](docs/neo4j-browser.png)
+
 ## Setup and run
 
 Needs Python 3.10+. No API key is needed for the steps marked *no key*.
@@ -198,6 +292,8 @@ relate -d demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RE
 relate serve -d demo.rl --read-only --http 7474 --auth none   # POST /db/neo4j/query/v2
 ```
 
+To browse it as a graph, see [Open the graph in Neo4j Browser](#open-the-graph-in-neo4j-browser).
+
 **4. Use it from an agent** (MCP). Add this to your MCP host (Claude Desktop, Claude Code, Cursor...) with
 absolute paths. The demo servers run through `npx` and `uvx` and use `/tmp/tg-sandbox` as their sandbox
 (`mkdir -p /tmp/tg-sandbox && git init /tmp/tg-sandbox`).
@@ -221,7 +317,7 @@ cp .env.example .env                                     # provider, key, models
 
 **Teach it your conventions** (optional). Label a few tools by hand in a JSON file and pass it as a third argument.
 The builder follows the labels as examples for every other tool, and labelled tools keep exactly the
-prerequisites you wrote. On ToolLinkOS, 20 labelled tools took the held-out score from 46.3% to 59.7%.
+prerequisites you wrote. On ToolLinkOS, 20 labelled tools took the held-out score from 46.3% to 59.7% (61.8% with two builder models).
 
 ```bash
 .venv/bin/python toolgraph.py index catalog.demo.json demo-labelled.rl labels.demo.json
@@ -248,6 +344,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
+| `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`export_site.py`) |
 | `data/tl_*.json` | ToolLinkOS dataset (MIT, Lumer et al. 2025) |
 | `data/rankings.json` | Embedding ranking of all tools for every ToolLinkOS request |
 | `results/` | Agent-test records (per request: tools loaded, tools called), saved main-tool picks |
@@ -261,6 +358,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |
+| `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.4.0 and cytoscape.js |
+| `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `evalsplit.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
 | `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
 
@@ -279,7 +378,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 ## Built with
 
-- [Relate](https://relatedb.ai) 1.4.0 (embedded Python, vector index, full-text index, CLI, `relate serve`).
+- [Relate](https://relatedb.ai) 1.4.0 (embedded Python, vector index, full-text index, CLI, `relate serve` with Bolt
+  for Neo4j Browser, and the WebAssembly build `@relate/relate-wasm` for the in-browser page).
 - ToolLinkOS dataset (MIT) from *Graph RAG-Tool Fusion* (Lumer et al., 2025). That paper retrieves over a
   **hand-labelled** dependency graph, the upper-bound row above. Toolgraph builds the graph automatically from
   plain tool definitions and serves it to agents over MCP.

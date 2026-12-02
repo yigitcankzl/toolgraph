@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toolgraph: Relate running in your browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="vendor/cytoscape.min.js"></script>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --main:#ffb000; --pre:#4cc2ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns: 440px 1fr; background:var(--bg); color:var(--text);
+         font: 14px/1.45 system-ui, sans-serif; }
+  aside { background:var(--panel); border-right:1px solid var(--line); padding:20px; overflow:auto; }
+  h1 { font-size:20px; margin:0 0 4px; } h1 span { color:var(--main); }
+  .badge { display:inline-block; margin:2px 0 10px; padding:3px 9px; border:1px solid var(--pre); border-radius:12px; color:var(--pre); font-size:12px; }
+  .sub { color:var(--dim); margin:0 0 12px; }
+  #status { color:var(--dim); font-size:12px; margin:0 0 14px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; padding:10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-size:14px; }
+  button { padding:10px 14px; border:0; border-radius:6px; background:var(--main); color:#000; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  .examples { margin:10px 0 18px; display:flex; flex-wrap:wrap; gap:6px; }
+  .examples a { color:var(--dim); border:1px solid var(--line); border-radius:12px; padding:2px 9px; cursor:pointer; font-size:12px; }
+  .examples a:hover { color:var(--text); }
+  ol { padding-left:0; margin:0; list-style:none; } li { margin-bottom:12px; list-style:none; }
+  #result p, h2 { margin:14px 0 6px; text-transform:uppercase; font-size:11px; letter-spacing:.06em; font-weight:400; }
+  code { font: 13px ui-monospace, monospace; }
+  .tag { font-size:11px; border-radius:4px; padding:1px 6px; margin-left:6px; color:#000; }
+  .tag.main { background:var(--main); } .tag.prerequisite { background:var(--pre); } .tag.cond { background:var(--dim); }
+  .why { color:var(--dim); font-size:13px; margin-top:3px; }
+  .why b { color:var(--text); font-weight:500; }
+  section { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
+  pre { margin:4px 0 10px; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:auto;
+        font:12px/1.5 ui-monospace, monospace; white-space:pre-wrap; }
+  .kw { color:#d2a8ff; } .meta { color:var(--dim); font-size:12px; overflow-wrap:anywhere; }
+  textarea { width:100%; height:90px; padding:10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text);
+             font:12px/1.5 ui-monospace, monospace; resize:vertical; }
+  table { border-collapse:collapse; font:12px ui-monospace, monospace; margin-top:8px; }
+  td, th { border:1px solid var(--line); padding:3px 6px; text-align:left; vertical-align:top; max-width:260px; overflow-wrap:anywhere; }
+  th { color:var(--dim); font-weight:400; }
+  .err { color:#ff7b72; }
+  #cy { width:100%; height:100vh; }
+  .legend { position:fixed; right:16px; bottom:12px; color:var(--dim); font-size:12px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Tool<span>graph</span></h1>
+  <div class="badge">Relate running in your browser (WebAssembly)</div>
+  <p class="sub">Tool dependencies of 5 real MCP servers, loaded into Relate's WebAssembly build in this tab. No server, no install, no key.
+    Type a task to get the tool for it and every tool that has to run first, in run order.</p>
+  <p id="status">Loading Relate WebAssembly…</p>
+  <form id="f"><input id="task" placeholder="What should the agent do?" autocomplete="off"><button id="go" disabled>Find</button></form>
+  <div class="examples" id="examples"></div>
+  <div id="result"></div>
+  <div id="detail"></div>
+  <section id="ran" hidden><h2>Cypher that Relate just ran</h2><div id="queries"></div></section>
+  <section>
+    <h2>Your own Cypher</h2>
+    <textarea id="cypher" spellcheck="false">MATCH (t:Tool)<-[:DEPENDS_ON]-(u:Tool)
+RETURN t.name AS tool, count(u) AS needed_by
+ORDER BY needed_by DESC LIMIT 5</textarea>
+    <button id="run" disabled>Run in Relate</button>
+    <div id="out"></div>
+  </section>
+  <p class="meta">Search here uses Relate's full-text index: the main tool is the best full-text hit (no embeddings or LLM in the
+    browser). Data: <code>graph.json</code>, exported from <code>demo.rl</code> by <code>export_site.py</code>.</p>
+</aside>
+<div id="cy"></div>
+<div class="legend">Arrow = "needs this first" · dashed = optional · click a tool for details</div>
+<script>
+  const failed = e => document.getElementById("status").textContent = "Relate did not start: " + (e.reason || e.message || e) +
+    (location.protocol === "file:" ? " (open this folder over http: python3 -m http.server)" : "");
+  addEventListener("error", failed); addEventListener("unhandledrejection", failed);
+</script>
+<script type="module">
+import init, { RelateDb } from "./vendor/relate-wasm/relate.js";
+import { LOAD, find } from "./find.js";
+
+const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "write a file"];
+const COLORS = ["#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const short = n => n.split(".").pop();
+let db, cy, graph;
+
+// one Cypher statement in Relate WASM -> rows (errors come back in the envelope, not as exceptions)
+function ex(cypher, params) {
+  const r = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
+  if (r.error) throw new Error(typeof r.error === "string" ? r.error : JSON.stringify(r.error));
+  return r.rows;
+}
+
+const t0 = performance.now();
+await init();
+db = new RelateDb();
+const data = await (await fetch("graph.json")).json();
+for (const q of LOAD) ex(q, data);
+// everything below is read back out of Relate, not from graph.json
+graph = {nodes: ex("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description ORDER BY id"),
+         edges: ex("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, d.kind AS kind, d.required AS required, d.reason AS reason")};
+$("status").textContent = `@relate/relate-wasm 1.4.0 · graph built in this tab in ${Math.round(performance.now() - t0)} ms · ` +
+  `${graph.nodes.length} tools, ${graph.edges.length} dependencies, full-text index tool_text`;
+$("go").disabled = $("run").disabled = false;
+
+const servers = [...new Set(graph.nodes.map(n => n.server))];
+const layout = {name: "cose", animate: false, nodeRepulsion: () => 400000, idealEdgeLength: () => 110, nodeOverlap: 40, padding: 40};
+cy = cytoscape({
+  container: $("cy"),
+  elements: [
+    ...graph.nodes.map(n => ({data: {id: n.id, label: short(n.id), color: COLORS[servers.indexOf(n.server) % COLORS.length]}})),
+    ...graph.edges.map((e, i) => ({data: {id: "e" + i, source: e.source, target: e.target, optional: e.required === false}})),
+  ],
+  layout,
+  style: [
+    {selector: "node", style: {"background-color": "data(color)", label: "data(label)", color: "#e6edf3", "font-size": 10,
+                               "text-valign": "bottom", "text-margin-y": 4, width: 14, height: 14}},
+    {selector: "edge", style: {width: 1, "line-color": "#3b4452", "target-arrow-color": "#3b4452", "target-arrow-shape": "triangle",
+                               "arrow-scale": .7, "curve-style": "bezier"}},
+    {selector: "edge[?optional]", style: {"line-style": "dashed"}},
+    {selector: ".faded", style: {opacity: .12}},
+    {selector: "node.main", style: {"background-color": "#ffb000", width: 26, height: 26, "font-size": 13, "font-weight": 700}},
+    {selector: "node.pre", style: {"background-color": "#4cc2ff", width: 20, height: 20, "font-size": 12}},
+    {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff"}},
+  ],
+});
+cy.on("tap", "node", e => detail(e.target.id()));
+$("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
+$("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; search(); } };
+$("f").onsubmit = e => { e.preventDefault(); search(); };
+$("run").onclick = () => {
+  try {
+    const rows = ex($("cypher").value), cols = rows.length ? Object.keys(rows[0]) : [];
+    const cell = v => esc(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
+    $("out").innerHTML = `<p class="meta">${rows.length} row${rows.length === 1 ? "" : "s"}</p>` + (cols.length ?
+      `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${rows.slice(0, 100).map(r => `<tr>${cols.map(c => `<td>${cell(r[c])}</td>`).join("")}</tr>`).join("")}</table>` : "");
+  } catch (e) { $("out").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+};
+
+function detail(id) {
+  const n = graph.nodes.find(n => n.id === id);
+  const needs = graph.edges.filter(e => e.source === id), by = graph.edges.filter(e => e.target === id);
+  $("detail").innerHTML = `<section><code>${esc(id)}</code><div class="why">${esc(n.description)}</div>` +
+    (needs.length ? `<p><b>Needs first</b></p>` + needs.map(e => `<div class="why"><code>${esc(e.target)}</code> (${esc(e.kind)}${e.required === false ? ", optional" : ""}): ${esc(e.reason)}</div>`).join("") : "") +
+    (by.length ? `<p><b>Needed by</b></p><div class="why">${by.map(e => `<code>${esc(e.source)}</code>`).join(", ")}</div>` : "") + "</section>";
+}
+
+function search() {
+  const task = $("task").value.trim();
+  if (!task) return;
+  cy.layout(layout).run();  // a new search starts from the full graph layout
+  const {tools, ran} = find(ex, task);
+  const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
+    (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
+    t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
+  // tools with the same step don't depend on each other: they can run at the same time
+  const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);
+  $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : steps.map(s => {
+    const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
+    const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
+    return `<p class="why">Step ${s}${esc(head)}</p><ol>${group.map(item).join("")}</ol>`;
+  }).join("");
+  const hl = s => esc(s).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|LIMIT|CALL|YIELD|AND|IN|DESC|CASE|WHEN|THEN|ELSE|END|NULL|all|none|collect|min|max|count|coalesce|length|nodes|relationships)\b/g, '<span class="kw">$1</span>');
+  $("queries").innerHTML = ran.map((q, i) => `<p class="meta">${i + 1}. ${esc(q.name)} · ${q.rows.length} row${q.rows.length === 1 ? "" : "s"} · ${q.ms.toFixed(1)} ms · ` +
+    `params ${esc(JSON.stringify(q.params))}</p><pre>${hl(q.cypher)}</pre>`).join("");
+  $("ran").hidden = false;
+
+  const names = new Set(tools.map(t => t.name)), main = tools.find(t => t.role === "main");
+  cy.elements().removeClass("faded main pre on");
+  $("detail").innerHTML = "";
+  if (!names.size) return;
+  cy.elements().addClass("faded");
+  tools.forEach(t => cy.getElementById(t.name).removeClass("faded").addClass(t.role === "main" ? "main" : "pre"));
+  const chain = cy.nodes().filter(n => names.has(n.id()));
+  const links = cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id()));
+  links.removeClass("faded").addClass("on");
+  // the chain as a tree: main tool on top, what it needs below it
+  chain.union(links).layout({name: "breadthfirst", directed: true, roots: [main.name], spacingFactor: 1.1,
+                             animate: true, animationDuration: 500, fit: false,
+                             boundingBox: {x1: 0, y1: 0, w: cy.width() * .9, h: cy.height() * .8}}).run();
+  setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
+}
+</script>
+</body>
+</html>

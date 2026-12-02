@@ -1,0 +1,26 @@
+"""Exports a Toolgraph store to site/graph.json, the data the in-browser page loads into Relate WASM.
+
+The WASM build of Relate has no .rl file reader, so the page rebuilds the graph in memory from this file.
+The store is opened read-only; embeddings are left out (the page searches with the full-text index).
+
+  .venv/bin/python export_site.py [demo.rl] [site/graph.json]
+"""
+import json
+import sys
+
+import relate
+
+
+def main(store="demo.rl", out="site/graph.json"):
+    db = relate.connect(store, read_only=True)
+    graph = {"tools": list(db.execute("MATCH (t:Tool) RETURN t.name AS name, t.server AS server, "
+                                      "t.description AS description, t.words AS words ORDER BY name", {})),
+             "deps": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, "
+                                     "d.kind AS kind, d.required AS required, d.reason AS reason ORDER BY a, b", {}))}
+    with open(out, "w") as f:
+        json.dump(graph, f, indent=0, ensure_ascii=False)
+    print(f"{len(graph['tools'])} tools, {len(graph['deps'])} dependencies -> {out}")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])

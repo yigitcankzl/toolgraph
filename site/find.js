@@ -1,0 +1,60 @@
+// find_tools in the browser: the same three steps as serve.find_tools, each one Cypher query run by Relate WASM.
+// ex(cypher, params) runs one statement and returns its rows.
+
+export const LOAD = [
+  "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words})",
+  "UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b})\n" +
+  "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason}]->(b)",
+  "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]",
+];
+
+export const QUERIES = {
+  // 1. the main tool: best full-text hit (toolgraph.search without an API key)
+  search: "CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node, score\n" +
+          "RETURN node.name AS tool, score LIMIT 5",
+  // 2. its prerequisites, two hops deep, nearest and most-needed first (toolgraph.closure)
+  prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..2]->(d:Tool) WHERE d <> t\n" +
+                 "RETURN d.name AS tool, min(length(p)) AS hops, count(p) AS paths\n" +
+                 "ORDER BY hops, paths DESC, tool LIMIT 9",
+  // 3. run order: a tool's step is 1 + its longest chain of prerequisites inside the result; fix edges order nothing
+  steps: "MATCH (t:Tool) WHERE t.name IN $chain\n" +
+         "OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)\n" +
+         "  WHERE all(n IN nodes(p) WHERE n.name IN $chain) AND none(r IN relationships(p) WHERE r.kind = 'fix')\n" +
+         "WITH t, max(length(p)) AS longest\n" +
+         "OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain\n" +
+         "RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,\n" +
+         "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason} END) AS needs",
+};
+
+// Returns {tools, ran}: tools as serve.find_tools returns them (name, role, step, only_if, needs), ran = [{name, cypher, params, rows, ms}].
+export function find(ex, task) {
+  const ran = [];
+  const run = (name, params) => {
+    const t = performance.now(), rows = ex(QUERIES[name], params);
+    ran.push({name, cypher: QUERIES[name], params, rows, ms: performance.now() - t});
+    return rows;
+  };
+  const words = (task.match(/[\p{L}\p{N}_]+/gu) || ["tool"]).join(" ");
+  const hits = run("search", {q: words});
+  if (!hits.length) return {tools: [], ran};
+  const main = hits[0].tool;
+  const chain = [main, ...run("prerequisites", {main}).map(r => r.tool)];
+  const rows = Object.fromEntries(run("steps", {chain}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
+
+  // A tool reached only through "fix" edges runs only if its check reports a problem: it takes its check's step.
+  const edges = chain.flatMap(n => rows[n].needs.map(x => ({from: n, to: x.tool, kind: x.kind})));
+  const fixOnly = new Set(edges.filter(e => e.kind === "fix").map(e => e.to)
+    .filter(p => p !== main && !edges.some(e => e.to === p && e.kind !== "fix")));
+  const step = {}, checks = {};
+  for (const n of chain) if (!fixOnly.has(n) && n !== main) step[n] = rows[n].step;
+  step[main] = Math.max(0, ...Object.values(step)) + 1;  // the main tool is always the last step
+  for (const f of fixOnly) {
+    checks[f] = edges.filter(e => e.to === f && e.kind === "fix" && !fixOnly.has(e.from)).map(e => e.from);
+    step[f] = Math.max(1, ...checks[f].map(c => step[c] || 1));
+  }
+  const key = n => [n === main ? 1 : 0, step[n], fixOnly.has(n) ? 1 : 0];
+  const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
+    ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
+    description: rows[n].description, needs: rows[n].needs}))};
+}
