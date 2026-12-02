@@ -167,3 +167,19 @@ Test run (ninth look): same 200 test requests (seed 13), SIM=1, f5e, both models
 Reported: chain done, main called, data flow, whatever they show.
 Result (2026-12-03, 03:10): code-keep qwen 0.485 / gpt-oss 0.490 chain done vs plan re-run 0.450 / 0.380; data flow
 0.202 / 0.279 vs 0.543 / 0.710. plan-code-keep-k15 on dev 0.660 / 0.640: not adopted.
+
+## Generalization: other benchmarks (2026-12-03 03:20, before any test look on them)
+Datasets (bench_adapters.py -> data/bench/, each with SOURCE.md):
+- ToolSandbox (Apple): 33 tools, 55 requests (single + multiple tool call scenarios; needed = tool_allow_list +
+  milestone tools). Hidden preconditions, like ToolLinkOS. No published dependency graph.
+- TaskBench (MIT): dailylifeapis, huggingface, multimedia; 600 seeded requests each. Requests name their steps; the
+  published graph means "output can feed input" (dailylife: 1560 links among 40 tools). Control benchmark.
+- NESTFUL (Apache-2.0): 4202 tools, 1861 requests; gold edges from data flow ($var). Steps spelled out; code tools
+  mostly one-off. Catalog > 600 tools: builder shows each tool its 40 nearest tools; no check -> fix pass.
+- Left out: ToolHop (no license found on Hugging Face or GitHub; tools are per query).
+Protocol (bench.py), unchanged from ToolLinkOS: dev/test split by main tool (seed 5); arms embedding top-K, graph v5
+(no labels), graph f5 (20 labelled dev main tools, only where gold edges exist), the benchmark's own graph where
+published; LLM main pick from the top 20 (gpt-oss-120b); complete@10, complete@15, recall@10; requests touching the
+20 labelled tools left out of every arm when f5 is scored. Builders and prompts are the ToolLinkOS ones, untouched.
+One test look per dataset after its dev numbers are written here; reported whatever they show. A method change is
+adopted only if it helps on dev on at least 2 datasets.
