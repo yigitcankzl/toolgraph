@@ -11,3 +11,13 @@ definitions (dataset dependency labels removed); auto edges 1446 vs 1494 gold, 8
 
 Go rule (auto beats embedding by >= 15 points complete@10) is met: +18.0 points; recall +41 points.
 Caveat: ToolLinkOS was built so that prerequisites are semantically far from the query, which favours graphs.
+
+## Better builder, held-out test split (786 queries whose main tool was never seen during builder work)
+
+| Arm | complete@10 | recall@10 |
+|---|---|---|
+| Embedding top-10 | 0.046 | 0.282 |
+| Graph v1 (pre-registered builder) | 0.200 | 0.684 |
+| **Graph final (v2 builder, 2-hop closure)** | **0.249** | **0.727** |
+
+Dev showed 0.323 for the final config; test is lower (0.249), still +5 over v1 and +20 over embedding.
