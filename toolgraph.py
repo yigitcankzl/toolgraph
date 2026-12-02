@@ -211,7 +211,8 @@ Reply with JSON only: {{"tools": [{{"tool": "name", "reason": "short reason"}}]}
 
 
 def hub_pass(ts, edges, prefix, chunk=96):
-    """Column-wise pass: for each tool that 3+ tools depend on, ask which tools of the catalog need it, a chunk at a time."""
+    """Column-wise pass: for each tool that 3+ tools depend on, ask which catalog tools need it, a chunk at a time.
+    Returns candidates {tool: {hub: ...}} for edges not in the graph yet."""
     names = {t["name"] for t in ts}
     incoming = {}
     for a, b in edges:
@@ -237,11 +238,15 @@ def hub_pass(ts, edges, prefix, chunk=96):
         json.dump(got, open(f, "w"))
         return got
 
+    by = {t["name"]: t for t in ts}
+    cand_of = {}
     with ThreadPoolExecutor(8) as pool:
-        added = {(d["tool"], h["name"]): {"kind": "needed_by", "required": True, "reason": d["reason"]}
-                 for (h, _), ds in zip(jobs, pool.map(ask, jobs)) for d in ds}
-    print(f"{len(hubs)} hubs, {len(added)} edges from the hub pass, {len(set(added) - set(edges))} new")
-    return {**added, **edges}
+        for (h, _), ds in zip(jobs, pool.map(ask, jobs)):
+            for d in ds:
+                if (d["tool"], h["name"]) not in edges:
+                    cand_of.setdefault(d["tool"], {})[h["name"]] = {"d": by[h["name"]]["description"], "votes": d["reason"]}
+    print(f"{len(hubs)} hubs, {sum(map(len, cand_of.values()))} new candidate edges")
+    return cand_of
 
 
 def add_vectors(store, ts, embs):
@@ -292,11 +297,31 @@ def cross_server_check(ts, edges, prefix):
     return {e: m for e, m in edges.items() if e not in drop}
 
 
-def refine(ts, edges, store, prefix, prompt=REFINE):
-    """Second pass: Relate proposes what similar tools depend on (vector index + graph), the LLM keeps what applies."""
-    db = relate.connect(str(store), read_only=True)  # connections are thread-affine: query here, call the LLM in threads
-    cand_of = {t["name"]: {r["p"]: r for r in db.execute(NEIGHBORS, {"n": t["name"]}) if r["votes"] >= 2} for t in ts}
-    db.close()
+VERIFY = """You are checking the dependency list of one tool in a catalog for an AI agent. A review of the catalog
+suggested that the candidate tools below may have to run before this tool. Which candidates must really run first
+(to produce or validate a parameter value, to check a precondition such as connectivity or a setting, or to read
+state it changes)? Drop candidates this tool can usually do without.
+
+Tool:
+{tool}
+
+Already listed as prerequisites: {have}
+
+Candidates (name: description, why it was suggested):
+{cands}
+
+Reply with JSON only:
+{{"depends_on": [{{"tool": "candidate name", "kind": "parameter|precondition|state_read", "required": true,
+                  "reason": "short reason"}}]}}"""
+
+
+def refine(ts, edges, store, prefix, prompt=REFINE, cand_of=None):
+    """Second pass: candidate prerequisites (default: what similar tools depend on, from Relate's vector index and
+    graph) are shown to the LLM, which keeps what applies."""
+    if cand_of is None:
+        db = relate.connect(str(store), read_only=True)  # connections are thread-affine: query here, LLM in threads
+        cand_of = {t["name"]: {r["p"]: r for r in db.execute(NEIGHBORS, {"n": t["name"]}) if r["votes"] >= 2} for t in ts}
+        db.close()
     have = {}
     for a, b in edges:
         have.setdefault(a, []).append(b)
@@ -305,7 +330,7 @@ def refine(ts, edges, store, prefix, prompt=REFINE):
         f = CACHE / f"{prefix}-{t['name']}.json"
         if f.exists():
             return json.load(open(f))
-        cands = cand_of[t["name"]]
+        cands = cand_of.get(t["name"], {})
         got = []
         if cands:
             text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": prompt.format(
@@ -320,9 +345,30 @@ def refine(ts, edges, store, prefix, prompt=REFINE):
         json.dump(got, open(f, "w"))
         return got
 
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(16) as pool:
         added = {(t["name"], d["tool"]): d for t, ds in zip(ts, pool.map(more, ts)) for d in ds}
     return {**edges, **added}
+
+
+def examples(n=20, seed=3):
+    """Hand-labelled examples for the builder: n regular tools that are main tools on the DEV split only, with their
+    dataset labels (the labels of every other tool stay hidden)."""
+    import random
+    import split
+    raw = {t["name"]: t for t in json.load(open(ROOT / "data/tl_regular_tools.json"))}
+    dev_mains = sorted({q["main_golden_function_name"] for q in split.split()[0]} & set(raw))
+    picked = random.Random(seed).sample(dev_mains, n)
+    kind = lambda d: "parameter" if d["dependence_type"].startswith("PARAMETER") else "precondition"
+    lines = [f"- {n}: " + (", ".join(f"{d['name']} ({kind(d)}, {'required' if 'INDIRECTLY' not in d['dependence_type'] else 'optional'})"
+                                     for d in raw[n].get("depends_on", [])) or "none") for n in picked]
+    return picked, "\n".join(lines)
+
+
+BUILD_FEW = BUILD_V3.replace("Tool:\n{tool}", """Hand-checked examples from this catalog (tool: what must run before it). Follow the same conventions:
+{examples}
+
+Tool:
+{tool}""")
 
 
 def infer_edges(ts, prompt, prefix):
@@ -347,22 +393,31 @@ def infer_edges(ts, prompt, prefix):
         json.dump(got, open(f, "w"))
         return got
 
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(16) as pool:
         return {(t["name"], d["tool"] if isinstance(d, dict) else d): (d if isinstance(d, dict) else {})
                 for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
 
 
 def build():
     ts = tools()
-    edges = infer_edges(ts, {"v1": BUILD, "v2": BUILD_V2}.get(V, BUILD_V3), PREFIX if V in ("v1", "v2", "v3") else "depv3")
+    if V.startswith("f"):  # v3 prompt + 20 hand-labelled examples (f3), then check -> fix (f5x), then refine (f5)
+        edges = infer_edges(ts, BUILD_FEW.replace("{examples}", examples()[1].replace("{", "{{").replace("}", "}}")), "depf3")
+        if V == "f5":
+            load(ts, edges, STORE)
+            add_vectors(STORE, ts, embed([f"{t['name']}: {t['description']}" for t in ts], "tools"))
+            edges = refine(ts, edges, STORE, "depf4")
+        if V in ("f5", "f5x"):
+            edges = fixes(ts, edges, "fixv5b")
+    else:
+        edges = infer_edges(ts, {"v1": BUILD, "v2": BUILD_V2}.get(V, BUILD_V3), PREFIX if V in ("v1", "v2", "v3") else "depv3")
     if V in ("v4", "v5"):  # v3 edges, then one refine pass over the graph
         load(ts, edges, STORE)
         add_vectors(STORE, ts, embed([f"{t['name']}: {t['description']}" for t in ts], "tools"))
         edges = refine(ts, edges, STORE, "depv4")
     if V in ("v5", "v6"):  # then check -> fix edges
         edges = fixes(ts, edges, "fixv5b")
-    if V == "v6":  # then the column-wise hub pass
-        edges = hub_pass(ts, edges, "hubv6")
+    if V == "v6":  # then the column-wise hub pass proposes, the row-wise LLM check keeps
+        edges = refine(ts, edges, None, "verv6", VERIFY, cand_of=hub_pass(ts, edges, "hubv6"))
     load(ts, edges, STORE)
     g = gold_edges()
     e = set(edges)
@@ -396,7 +451,8 @@ def closure(db, name):
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
-        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{HOPS}]->(d:Tool) WHERE d <> t "
+        hops = 4 if V.startswith("f") else HOPS  # few-shot graphs are precise enough to follow 4 hops (dev)
+        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]

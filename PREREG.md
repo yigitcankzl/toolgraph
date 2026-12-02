@@ -66,3 +66,15 @@ Dev complete@10: v3 0.415, v4 0.455, v5 0.476, v5 + main pick 0.487 (main tool a
 Rejected on dev: first v5 attempt treating every tool with 3+ dependents as a check (0.319); 3-hop closure (v4
 0.446, v5 0.474). Final: v5 graph, 2-hop closure, LLM main pick. This is the third look at the test split
 (v2, v3 before); all are reported.
+
+## Few-shot builder (chosen on dev, 2026-12-02, before its test run)
+Tried and rejected on dev first: v6, a column-wise pass (for each tool that 3+ tools depend on, which catalog tools
+need it), added directly (0.17) or after a row-wise LLM check (0.40); support-count filters over all passes (0.29-0.37).
+More edges with low precision push needed tools out of the top 10.
+Few-shot builder: the v3 prompt plus 20 hand-labelled example tools (dataset labels of 20 regular tools that are
+main tools on the DEV split, random seed 3; `toolgraph.examples()`), then the refine pass and the check -> fix pass
+as in v5 (store toollinkos-f5.rl). Edges vs labels: precision 0.76, recall 0.73 (v5: 0.53 / 0.64).
+Scoring excludes every request whose needed tools include an example tool (dev 705 of 783 left); test is reported
+both that way and on all requests. Dev complete@10 on the 705, LLM main pick: v5 0.481, few-shot f3 0.148 (no
+check -> fix chain), f3 + check -> fix 0.542, f5 0.604, f5 with 3 hops 0.610, 4 hops 0.637.
+Final: f5 graph, 4-hop closure, LLM main pick. Fourth look at the test split.

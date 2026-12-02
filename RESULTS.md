@@ -70,3 +70,19 @@ depend on, check -> fix edges for state reads (get_wifi_status -> set_wifi_statu
 Edges vs dataset labels: v3 1377 edges (precision 0.55, recall 0.51), v5 1797 (precision 0.53, recall 0.64).
 Main tool at rank 1 on test: search 0.872, LLM pick 0.943. Reproduce without a key: `evalsplit.py test`,
 `pick_eval.py test toollinkos-v5.rl` (picks saved in results/). The agent test above used graph v3.
+
+## Few-shot builder: 20 hand-labelled tools (fourth test look)
+
+The builder sees the dataset labels of 20 tools (regular tools that are main tools on the dev split), then runs the
+refine and check -> fix passes; the closure follows 4 hops. Edges vs labels: precision 0.76, recall 0.73.
+
+| Arm (LLM main pick) | dev, 705 requests* | test, 768 requests* | test, all 786 |
+|---|---|---|---|
+| Graph v5 (no labels) | 0.481 | 0.466 | 0.463 |
+| **Few-shot graph f5** | **0.637** | **0.603** | **0.597** |
+| Hand-labelled graph, same pipeline | | | 0.762 |
+
+\* requests whose needed tools include none of the 20 example tools.
+Rejected on dev before this (see PREREG): a column-wise hub pass (0.17 added directly, 0.40 after an LLM check) and
+support-count filters (0.29-0.37); extra low-precision edges push needed tools out of the top 10.
+Reproduce: `fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl`, `evalsplit.py test`.

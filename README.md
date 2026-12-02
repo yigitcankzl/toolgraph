@@ -23,7 +23,9 @@ and internal tool platforms. Point Toolgraph at your MCP servers and it builds t
 
 Measured on [ToolLinkOS](https://github.com/EliasLumer/Graph-RAG-Tool-Fusion-ToolLinkOS): 573 tools, 1569
 requests, labelled with every tool each request needs. The labels are **never shown to the builder**; the graph is
-built from plain tool definitions only. The method was pre-registered ([PREREG.md](PREREG.md)), builder changes were
+built from plain tool definitions only. One variant also sees 20 hand-labelled tools as examples, which teaches it the
+catalog's conventions (for instance, every online tool checks connectivity first); requests that touch those 20
+tools are excluded from its score. The method was pre-registered ([PREREG.md](PREREG.md)), builder changes were
 chosen on a dev split, and the scores below are on held-out requests whose main tool was never seen during that work.
 Full tables: [RESULTS.md](RESULTS.md).
 
@@ -31,8 +33,9 @@ Full tables: [RESULTS.md](RESULTS.md).
 |---|---|
 | Embedding search (held-out test, 786 requests) | 4.6% |
 | Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% |
-| **Toolgraph**, final builder + main-tool pick (held-out test, 786 requests) | **46.3%** |
-| Hand-labelled graph, upper bound (all 1569 requests) | 76.5% |
+| **Toolgraph**, no labels at all (held-out test, 786 requests) | **46.3%** |
+| **Toolgraph**, plus 20 hand-labelled example tools (held-out test, 786 requests) | **59.7%** |
+| Fully hand-labelled graph, upper bound (held-out test, 786 requests) | 76.2% |
 
 **Agent test.** 200 held-out requests, a real tool-calling loop, same model and prompt base in both arms. The
 metric is the share of requests where the agent called the main tool and every required prerequisite:
@@ -105,6 +108,7 @@ are the committed stores.
 ```bash
 .venv/bin/python evalsplit.py test                      # embedding vs graphs v1..v5
 .venv/bin/python pick_eval.py test toollinkos-v5.rl     # + saved LLM main-tool picks
+.venv/bin/python fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl   # 20 labelled examples
 ```
 
 **3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
@@ -146,7 +150,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | Path | What |
 |---|---|
 | `demo.rl` | Relate store: 43 real MCP tools, 62 dependencies, vector + full-text index |
-| `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph (573 tools, 1797 dependencies) |
+| `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
+| `toollinkos-f5.rl` | Relate store: ToolLinkOS graph with 20 labelled examples (1446 dependencies) |
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
 | `data/tl_*.json` | ToolLinkOS dataset (MIT, Lumer et al. 2025) |
@@ -161,7 +166,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `call_tool` |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page |
-| `evalsplit.py`, `pick_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
+| `evalsplit.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
+| `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
 
 ## Limitations
 
@@ -171,7 +177,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
   Every edge carries its reason and is one Cypher `DELETE` away.
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs. The
   agent test uses mock tool results, because ToolLinkOS tools are fictional.
-- Hand-labelled edges still score higher (76.5%). Most of the gap is optional dependencies the builder misses.
+- A fully hand-labelled graph still scores higher (76.2% vs 59.7% with 20 labelled examples). Most of the gap is
+  optional dependencies (the weather before booking a table, the current date when a request says "tomorrow").
 - In the agent test, gpt-oss with Toolgraph sometimes called the prerequisites and stopped before the main tool.
 
 ## Built with

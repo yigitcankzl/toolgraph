@@ -1,7 +1,7 @@
 import json, split, relate, toolgraph as tg
 dev,_=split.split(); rk=tg.rankings()
 picks=json.load(open("results/main-pick-dev.json"))
-db=relate.connect("toollinkos-v5.rl",read_only=True)
+import sys; db=relate.connect(sys.argv[1] if len(sys.argv)>1 else "toollinkos-v5.rl",read_only=True)
 cache={}
 def clos(m,h):
     if (m,h) not in cache:
