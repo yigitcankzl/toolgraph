@@ -1,0 +1,614 @@
+[
+ {
+  "name": "add_contact",
+  "description": "Add a new contact person to contact database. Entries with identical information are allowed, and will be assigned different person_ids.",
+  "parameters": [
+   {
+    "name": "name",
+    "type": "str",
+    "description": "Name of contact person"
+   },
+   {
+    "name": "phone_number",
+    "type": "str",
+    "description": "Phone number of contact person"
+   },
+   {
+    "name": "relationship",
+    "type": "Optional[str]",
+    "description": "Optional, relationship between user and this contact"
+   },
+   {
+    "name": "is_self",
+    "type": "bool",
+    "description": "Optional. Defaults to False. Should be set to True if the contact corresponds to the current user."
+   }
+  ]
+ },
+ {
+  "name": "modify_contact",
+  "description": "Modify a contact entry with new information provided",
+  "parameters": [
+   {
+    "name": "person_id",
+    "type": "str",
+    "description": "String unique identifier for the contact person"
+   },
+   {
+    "name": "name",
+    "type": "Union[str, NotGiven]",
+    "description": "New name for the person"
+   },
+   {
+    "name": "phone_number",
+    "type": "Union[str, NotGiven]",
+    "description": "New phone number for the person"
+   },
+   {
+    "name": "relationship",
+    "type": "Union[str, NotGiven]",
+    "description": "New relationship for the person"
+   },
+   {
+    "name": "is_self",
+    "type": "Union[bool, NotGiven]",
+    "description": "Optional. Defaults to False. Should be set to True if the contact corresponds to the current user."
+   }
+  ]
+ },
+ {
+  "name": "remove_contact",
+  "description": "Remove an existing contact person to contact database.",
+  "parameters": [
+   {
+    "name": "person_id",
+    "type": "str",
+    "description": "String format unique identifier of the person to be deleted"
+   }
+  ]
+ },
+ {
+  "name": "search_contacts",
+  "description": "Search for a contact person based on provided arguments",
+  "parameters": [
+   {
+    "name": "person_id",
+    "type": "Union[str, NotGiven]",
+    "description": "String format unique identifier for the contact person, will be exact matched"
+   },
+   {
+    "name": "name",
+    "type": "Union[str, NotGiven]",
+    "description": "Name of contact person, will be fuzzy matched"
+   },
+   {
+    "name": "phone_number",
+    "type": "Union[str, NotGiven]",
+    "description": "Phone number of contact person, will be exact matched"
+   },
+   {
+    "name": "relationship",
+    "type": "Union[str, NotGiven]",
+    "description": "Relationship between user and this contact, will be fuzzy matched"
+   },
+   {
+    "name": "is_self",
+    "type": "Union[bool, NotGiven]",
+    "description": "If the requested contact corresponds to the current user. Will be exact matched"
+   }
+  ]
+ },
+ {
+  "name": "send_message_with_phone_number",
+  "description": "Send a message to a recipient using phone_number",
+  "parameters": [
+   {
+    "name": "phone_number",
+    "type": "str",
+    "description": "String format phone number to send the message to"
+   },
+   {
+    "name": "content",
+    "type": "str",
+    "description": "Message payload text"
+   }
+  ]
+ },
+ {
+  "name": "search_messages",
+  "description": "Search for a message based on provided arguments",
+  "parameters": [
+   {
+    "name": "message_id",
+    "type": "Union[str, NotGiven]",
+    "description": "String format unique identifier for message, will be exact matched"
+   },
+   {
+    "name": "sender_person_id",
+    "type": "Union[str, NotGiven]",
+    "description": "String format unique identifier for the sender, will be exact matched"
+   },
+   {
+    "name": "sender_phone_number",
+    "type": "Union[str, NotGiven]",
+    "description": "Phone number for the sender, will be exact matched"
+   },
+   {
+    "name": "recipient_person_id",
+    "type": "Union[str, NotGiven]",
+    "description": "String format unique identifier for the recipient, will be exact matched"
+   },
+   {
+    "name": "recipient_phone_number",
+    "type": "Union[str, NotGiven]",
+    "description": "Phone number for the recipient, will be exact matched"
+   },
+   {
+    "name": "content",
+    "type": "Union[str, NotGiven]",
+    "description": "Message content, will be fuzzy matched"
+   },
+   {
+    "name": "creation_timestamp_lowerbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Lowerbound of the POSIX timestamp of the time the message is created."
+   },
+   {
+    "name": "creation_timestamp_upperbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Upperbound of the POSIX timestamp of the time the message is created."
+   }
+  ]
+ },
+ {
+  "name": "search_lat_lon",
+  "description": "Search for the address corresponding to a latitude and longitude",
+  "parameters": [
+   {
+    "name": "latitude",
+    "type": "float",
+    "description": "Latitude to search"
+   },
+   {
+    "name": "longitude",
+    "type": "float",
+    "description": "Longitude to search"
+   }
+  ]
+ },
+ {
+  "name": "search_location_around_lat_lon",
+  "description": "Search for a location around a latitude and longitude",
+  "parameters": [
+   {
+    "name": "location",
+    "type": "str",
+    "description": "Surface form query defining the location"
+   },
+   {
+    "name": "latitude",
+    "type": "Optional[float]",
+    "description": "Latitude to search around. Defaults to current latitude if not provided"
+   },
+   {
+    "name": "longitude",
+    "type": "Optional[float]",
+    "description": "Longitude to search around. Defaults to current longitude if not provided"
+   }
+  ]
+ },
+ {
+  "name": "search_weather_around_lat_lon",
+  "description": "Search for weather information around a latitude and longitude, right now or sometime in the future",
+  "parameters": [
+   {
+    "name": "days",
+    "type": "int",
+    "description": "Number of days to search for past the current time. Defaults to current day if not provided."
+   },
+   {
+    "name": "latitude",
+    "type": "Optional[float]",
+    "description": "Latitude to search around. Defaults to current latitude if not provided"
+   },
+   {
+    "name": "longitude",
+    "type": "Optional[float]",
+    "description": "Longitude to search around. Defaults to current longitude if not provided"
+   }
+  ]
+ },
+ {
+  "name": "search_stock",
+  "description": "Search for various information about a stock given a query.",
+  "parameters": [
+   {
+    "name": "query",
+    "type": "str",
+    "description": "a company name (Apple), stock symbol (AAPL) exchange name (NASDAQ)"
+   }
+  ]
+ },
+ {
+  "name": "convert_currency",
+  "description": "Converts currency amount from a one currency to another given on their ISO 4217 currency code",
+  "parameters": [
+   {
+    "name": "amount",
+    "type": "Union[float, int]",
+    "description": "Amount of currency to convert"
+   },
+   {
+    "name": "from_currency_code",
+    "type": "str",
+    "description": "ISO 4217 currency code `amount` corresponds to"
+   },
+   {
+    "name": "to_currency_code",
+    "type": "str",
+    "description": "ISO 4217 currency code return value corresponds to"
+   }
+  ]
+ },
+ {
+  "name": "add_reminder",
+  "description": "Add a reminder",
+  "parameters": [
+   {
+    "name": "content",
+    "type": "str",
+    "description": "Content of the reminder"
+   },
+   {
+    "name": "reminder_timestamp",
+    "type": "float",
+    "description": "When the user wants to be reminded. Expressed in POSIX timestamp"
+   },
+   {
+    "name": "latitude",
+    "type": "Optional[float]",
+    "description": "Optional. Latitude of the location associated with this reminder"
+   },
+   {
+    "name": "longitude",
+    "type": "Optional[float]",
+    "description": "Optional. Longitude of the location associated with this reminder"
+   }
+  ]
+ },
+ {
+  "name": "modify_reminder",
+  "description": "Modify a reminder with new information provided.",
+  "parameters": [
+   {
+    "name": "reminder_id",
+    "type": "str",
+    "description": "String format unique identifier of the reminder to be modified"
+   },
+   {
+    "name": "content",
+    "type": "Union[str, NotGiven]",
+    "description": "New content"
+   },
+   {
+    "name": "reminder_timestamp",
+    "type": "Union[float, NotGiven]",
+    "description": "When the user wants to be reminded. Expressed in POSIX timestamp"
+   },
+   {
+    "name": "latitude",
+    "type": "Union[Optional[float], NotGiven]",
+    "description": "Optional. Latitude of the location associated with this reminder"
+   },
+   {
+    "name": "longitude",
+    "type": "Union[Optional[float], NotGiven]",
+    "description": "Optional. Longitude of the location associated with this reminder"
+   }
+  ]
+ },
+ {
+  "name": "search_reminder",
+  "description": "Search for a reminder based on provided arguments",
+  "parameters": [
+   {
+    "name": "reminder_id",
+    "type": "Union[str, NotGiven]",
+    "description": "String format unique identifier for the reminder person, will be exact matched"
+   },
+   {
+    "name": "content",
+    "type": "Union[str, NotGiven]",
+    "description": "Content of the reminder, will be fuzzy matched"
+   },
+   {
+    "name": "creation_timestamp_lowerbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Lowerbound of the POSIX timestamp of the time the reminder is created."
+   },
+   {
+    "name": "creation_timestamp_upperbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Upperbound of the POSIX timestamp of the time the reminder is created."
+   },
+   {
+    "name": "reminder_timestamp_lowerbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Lowerbound of the POSIX timestamp of the time the reminder should be reminded."
+   },
+   {
+    "name": "reminder_timestamp_upperbound",
+    "type": "Union[float, NotGiven]",
+    "description": "Upperbound of the POSIX timestamp of the time the reminder should be reminded."
+   },
+   {
+    "name": "latitude",
+    "type": "Union[float, NotGiven]",
+    "description": "Latitude of the location associated with the reminder. Will be exact matched."
+   },
+   {
+    "name": "longitude",
+    "type": "Union[float, NotGiven]",
+    "description": "Longitude of the location associated with the reminder. Will be exact matched."
+   }
+  ]
+ },
+ {
+  "name": "remove_reminder",
+  "description": "Remove a reminder given its unique identifier",
+  "parameters": [
+   {
+    "name": "reminder_id",
+    "type": "str",
+    "description": "String format unique identifier of the reminder to be removed"
+   }
+  ]
+ },
+ {
+  "name": "set_low_battery_mode_status",
+  "description": "Enable / Disable low battery mode",
+  "parameters": [
+   {
+    "name": "on",
+    "type": "bool",
+    "description": "If we want to turn on low battery mode"
+   }
+  ]
+ },
+ {
+  "name": "get_low_battery_mode_status",
+  "description": "Request low battery mode status",
+  "parameters": []
+ },
+ {
+  "name": "set_location_service_status",
+  "description": "Enable / Disable location service",
+  "parameters": [
+   {
+    "name": "on",
+    "type": "bool",
+    "description": "If we want to turn on location service"
+   }
+  ]
+ },
+ {
+  "name": "get_location_service_status",
+  "description": "Request location service status",
+  "parameters": []
+ },
+ {
+  "name": "set_cellular_service_status",
+  "description": "Enable / Disable cellular service",
+  "parameters": [
+   {
+    "name": "on",
+    "type": "bool",
+    "description": "If we want to turn on cellular service"
+   }
+  ]
+ },
+ {
+  "name": "get_cellular_service_status",
+  "description": "Request cellular service status",
+  "parameters": []
+ },
+ {
+  "name": "set_wifi_status",
+  "description": "Enable / Disable wifi",
+  "parameters": [
+   {
+    "name": "on",
+    "type": "bool",
+    "description": "If we want to turn on wifi"
+   }
+  ]
+ },
+ {
+  "name": "get_wifi_status",
+  "description": "Request wifi status",
+  "parameters": []
+ },
+ {
+  "name": "get_current_location",
+  "description": "Request current location latitude and longitude",
+  "parameters": []
+ },
+ {
+  "name": "get_current_timestamp",
+  "description": "Get current POSIX timestamp",
+  "parameters": []
+ },
+ {
+  "name": "timestamp_to_datetime_info",
+  "description": "Convert POSIX timestamp to a dictionary of date time information, including     [\"year\", \"month\", \"day\", \"hour\", \"minute\", \"second\", \"isoweekday\"]     isoweekday ranges from [1, 7]",
+  "parameters": [
+   {
+    "name": "timestamp",
+    "type": "float",
+    "description": "Float representing POSIX timestamp"
+   }
+  ]
+ },
+ {
+  "name": "datetime_info_to_timestamp",
+  "description": "Convert  date time information to POSIX timestamp",
+  "parameters": [
+   {
+    "name": "year",
+    "type": "int",
+    "description": "Year of timestamp"
+   },
+   {
+    "name": "month",
+    "type": "int",
+    "description": "Month of timestamp"
+   },
+   {
+    "name": "day",
+    "type": "int",
+    "description": "Day of timestamp"
+   },
+   {
+    "name": "hour",
+    "type": "int",
+    "description": "Hour of timestamp in 24hr format"
+   },
+   {
+    "name": "minute",
+    "type": "int",
+    "description": "Minute of timestamp"
+   },
+   {
+    "name": "second",
+    "type": "int",
+    "description": "Second of timestamp"
+   }
+  ]
+ },
+ {
+  "name": "shift_timestamp",
+  "description": "Shifts a POSIX timestamp by provided deltas. Delta can be positive or negative.",
+  "parameters": [
+   {
+    "name": "timestamp",
+    "type": "float",
+    "description": "POSIX timestamp to be shifted"
+   },
+   {
+    "name": "weeks",
+    "type": "int",
+    "description": "Number of weeks to add or subtract"
+   },
+   {
+    "name": "days",
+    "type": "int",
+    "description": "Number of days to add or subtract"
+   },
+   {
+    "name": "hours",
+    "type": "int",
+    "description": "Number of hours to add or subtract"
+   },
+   {
+    "name": "minutes",
+    "type": "int",
+    "description": "Number of minutes to add or subtract"
+   },
+   {
+    "name": "seconds",
+    "type": "int",
+    "description": "Number of seconds to add or subtract"
+   }
+  ]
+ },
+ {
+  "name": "timestamp_diff",
+  "description": "Calculates the difference between two timestamps, timestamp_1 - timestamp_0, return the difference represented in days and seconds",
+  "parameters": [
+   {
+    "name": "timestamp_0",
+    "type": "float",
+    "description": "Timestamp to subtract"
+   },
+   {
+    "name": "timestamp_1",
+    "type": "float",
+    "description": "Timestamp to subtract from"
+   }
+  ]
+ },
+ {
+  "name": "seconds_to_hours_minutes_seconds",
+  "description": "Convert total number of seconds past 0:00 into hours, minutes and seconds",
+  "parameters": [
+   {
+    "name": "seconds",
+    "type": "float",
+    "description": "Number of seconds past 0:00"
+   }
+  ]
+ },
+ {
+  "name": "unit_conversion",
+  "description": "Convert a certain amount from one unit to another",
+  "parameters": [
+   {
+    "name": "amount",
+    "type": "float",
+    "description": "Float point amount in from_unit"
+   },
+   {
+    "name": "from_unit",
+    "type": "str",
+    "description": "Unit to convert from. For example celsius"
+   },
+   {
+    "name": "to_unit",
+    "type": "str",
+    "description": "Unit to convert to. For example fahrenheit"
+   }
+  ]
+ },
+ {
+  "name": "calculate_lat_lon_distance",
+  "description": "Calculate the distance between 2 pairs of latitude and longitude.",
+  "parameters": [
+   {
+    "name": "latitude_0",
+    "type": "float",
+    "description": "First Latitude."
+   },
+   {
+    "name": "longitude_0",
+    "type": "float",
+    "description": "First Longitude."
+   },
+   {
+    "name": "latitude_1",
+    "type": "float",
+    "description": "Second Latitude."
+   },
+   {
+    "name": "longitude_1",
+    "type": "float",
+    "description": "Second Longitude."
+   }
+  ]
+ },
+ {
+  "name": "search_holiday",
+  "description": "Search for a holiday by name in the US.",
+  "parameters": [
+   {
+    "name": "holiday_name",
+    "type": "str",
+    "description": "Name of the holiday in surface form string"
+   },
+   {
+    "name": "year",
+    "type": "Optional[int]",
+    "description": "Optional. Year to search the holiday in. When not provided defaults to current year."
+   }
+  ]
+ }
+]

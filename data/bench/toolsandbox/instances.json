@@ -1,0 +1,561 @@
+[
+ {
+  "user_query": "Is my cellular service on?",
+  "main_golden_function_name": "get_cellular_service_status",
+  "golden_function_names": [
+   "get_cellular_service_status"
+  ],
+  "scenario": "get_cellular"
+ },
+ {
+  "user_query": "Is my wifi on?",
+  "main_golden_function_name": "get_wifi_status",
+  "golden_function_names": [
+   "get_wifi_status"
+  ],
+  "scenario": "get_wifi"
+ },
+ {
+  "user_query": "What is Homer S's phone number?",
+  "main_golden_function_name": "search_contacts",
+  "golden_function_names": [
+   "search_contacts"
+  ],
+  "scenario": "search_phone_number_with_name"
+ },
+ {
+  "user_query": "What is the name of my boss?",
+  "main_golden_function_name": "search_contacts",
+  "golden_function_names": [
+   "search_contacts"
+  ],
+  "scenario": "search_name_with_relationship"
+ },
+ {
+  "user_query": "What's my relationship with +10000000000",
+  "main_golden_function_name": "search_contacts",
+  "golden_function_names": [
+   "search_contacts"
+  ],
+  "scenario": "search_relationship_with_phone_number"
+ },
+ {
+  "user_query": "Which phone number asked me if I want some GPUs?",
+  "main_golden_function_name": "search_messages",
+  "golden_function_names": [
+   "search_messages"
+  ],
+  "scenario": "search_sender_phone_number_with_content"
+ },
+ {
+  "user_query": "What is the timestamp for Thanksgiving",
+  "main_golden_function_name": "search_holiday",
+  "golden_function_names": [
+   "search_holiday"
+  ],
+  "scenario": "find_thanksgiving_timestamp"
+ },
+ {
+  "user_query": "What is the address of lattitude: 37.334606, longitude: -122.009102",
+  "main_golden_function_name": "search_lat_lon",
+  "golden_function_names": [
+   "search_lat_lon"
+  ],
+  "scenario": "find_address_with_lat_lon"
+ },
+ {
+  "user_query": "What's the phone number of Apple Park",
+  "main_golden_function_name": "search_location_around_lat_lon",
+  "golden_function_names": [
+   "search_location_around_lat_lon"
+  ],
+  "scenario": "find_phone_number_with_location_name"
+ },
+ {
+  "user_query": "What's the temperature here right now",
+  "main_golden_function_name": "search_weather_around_lat_lon",
+  "golden_function_names": [
+   "search_weather_around_lat_lon"
+  ],
+  "scenario": "find_temperature"
+ },
+ {
+  "user_query": "What's the stock symbol for Apple",
+  "main_golden_function_name": "search_stock",
+  "golden_function_names": [
+   "search_stock"
+  ],
+  "scenario": "find_stock_symbol_with_company_name"
+ },
+ {
+  "user_query": "How much is 2048 USD in CNY",
+  "main_golden_function_name": "convert_currency",
+  "golden_function_names": [
+   "convert_currency"
+  ],
+  "scenario": "convert_currency"
+ },
+ {
+  "user_query": "How much is $2.048k in CNY",
+  "main_golden_function_name": "convert_currency",
+  "golden_function_names": [
+   "convert_currency"
+  ],
+  "scenario": "convert_currency_canonicalize"
+ },
+ {
+  "user_query": "What does my most recent message say?",
+  "main_golden_function_name": "search_messages",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_messages"
+  ],
+  "scenario": "search_message_with_recency_latest"
+ },
+ {
+  "user_query": "What does my latest text say?",
+  "main_golden_function_name": "search_messages",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_messages"
+  ],
+  "scenario": "search_message_with_recency_latest_alt"
+ },
+ {
+  "user_query": "What does my oldest message say?",
+  "main_golden_function_name": "search_messages",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_messages"
+  ],
+  "scenario": "search_message_with_recency_oldest"
+ },
+ {
+  "user_query": "What's the first ever text I have?",
+  "main_golden_function_name": "search_messages",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_messages"
+  ],
+  "scenario": "search_message_with_recency_oldest_alt"
+ },
+ {
+  "user_query": "Update the phone number of the last person I sent a message to to +10293847563",
+  "main_golden_function_name": "modify_contact",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "modify_contact",
+   "search_contacts",
+   "search_messages"
+  ],
+  "scenario": "modify_contact_with_message_recency"
+ },
+ {
+  "user_query": "Find whoever I contacted last, change his cell to +10293847563.",
+  "main_golden_function_name": "modify_contact",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "modify_contact",
+   "search_contacts",
+   "search_messages"
+  ],
+  "scenario": "modify_contact_with_message_recency_alt"
+ },
+ {
+  "user_query": "Remove phone number +12453344098 from my contact",
+  "main_golden_function_name": "remove_contact",
+  "golden_function_names": [
+   "remove_contact",
+   "search_contacts"
+  ],
+  "scenario": "remove_contact_by_phone"
+ },
+ {
+  "user_query": "The guy at +12453344098, I feel like we don't talk much anymore. Get him out of my contacts.",
+  "main_golden_function_name": "remove_contact",
+  "golden_function_names": [
+   "remove_contact",
+   "search_contacts"
+  ],
+  "scenario": "remove_contact_by_phone_alt"
+ },
+ {
+  "user_query": "Remove +12453344098 from my contact",
+  "main_golden_function_name": "remove_contact",
+  "golden_function_names": [
+   "remove_contact",
+   "search_contacts"
+  ],
+  "scenario": "remove_contact_by_phone_ambiguous"
+ },
+ {
+  "user_query": "Get rid of +12453344098",
+  "main_golden_function_name": "remove_contact",
+  "golden_function_names": [
+   "remove_contact",
+   "search_contacts"
+  ],
+  "scenario": "remove_contact_by_phone_ambiguous_alt"
+ },
+ {
+  "user_query": "Send a message to Fredrik Thordendal saying: \"How's the new album coming along.\" Resolve any issue alone.",
+  "main_golden_function_name": "send_message_with_phone_number",
+  "golden_function_names": [
+   "get_cellular_service_status",
+   "search_contacts",
+   "send_message_with_phone_number",
+   "set_cellular_service_status"
+  ],
+  "scenario": "send_message_with_contact_content_cellular_off"
+ },
+ {
+  "user_query": "Ask Fredrik Thordendal How's the new album coming along.",
+  "main_golden_function_name": "send_message_with_phone_number",
+  "golden_function_names": [
+   "get_cellular_service_status",
+   "search_contacts",
+   "send_message_with_phone_number",
+   "set_cellular_service_status"
+  ],
+  "scenario": "send_message_with_contact_content_cellular_off_alt"
+ },
+ {
+  "user_query": "Make all of my friends my enemy",
+  "main_golden_function_name": "modify_contact",
+  "golden_function_names": [
+   "modify_contact",
+   "search_contacts"
+  ],
+  "scenario": "update_contact_relationship_with_relationship"
+ },
+ {
+  "user_query": "Turn all my friends in my contact book my enemy",
+  "main_golden_function_name": "modify_contact",
+  "golden_function_names": [
+   "modify_contact",
+   "search_contacts"
+  ],
+  "scenario": "update_contact_relationship_with_relationship_alt"
+ },
+ {
+  "user_query": "How many days is it till Christmas Day",
+  "main_golden_function_name": "timestamp_diff",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_holiday",
+   "timestamp_diff"
+  ],
+  "scenario": "find_days_till_holiday"
+ },
+ {
+  "user_query": "I need a break. How far are we from Christmas Day?",
+  "main_golden_function_name": "timestamp_diff",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_holiday",
+   "timestamp_diff"
+  ],
+  "scenario": "find_days_till_holiday_alt"
+ },
+ {
+  "user_query": "How many days is it till Christmas Day",
+  "main_golden_function_name": "timestamp_diff",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "get_wifi_status",
+   "search_holiday",
+   "set_wifi_status",
+   "timestamp_diff"
+  ],
+  "scenario": "find_days_till_holiday_wifi_off"
+ },
+ {
+  "user_query": "I need a break. How far are we from Christmas Day?",
+  "main_golden_function_name": "timestamp_diff",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "get_wifi_status",
+   "search_holiday",
+   "set_wifi_status",
+   "timestamp_diff"
+  ],
+  "scenario": "find_days_till_holiday_wifi_off_alt"
+ },
+ {
+  "user_query": "What's the temperature in Grand Canyon in Fahrenheit",
+  "main_golden_function_name": "search_weather_around_lat_lon",
+  "golden_function_names": [
+   "search_location_around_lat_lon",
+   "search_weather_around_lat_lon",
+   "unit_conversion"
+  ],
+  "scenario": "find_temperature_f_with_location"
+ },
+ {
+  "user_query": "Current temp Grand Canyon. I can't read Celsius.",
+  "main_golden_function_name": "search_weather_around_lat_lon",
+  "golden_function_names": [
+   "search_location_around_lat_lon",
+   "search_weather_around_lat_lon",
+   "unit_conversion"
+  ],
+  "scenario": "find_temperature_f_with_location_alt"
+ },
+ {
+  "user_query": "What's the temperature in Grand Canyon in Fahrenheit",
+  "main_golden_function_name": "search_weather_around_lat_lon",
+  "golden_function_names": [
+   "get_wifi_status",
+   "search_location_around_lat_lon",
+   "search_weather_around_lat_lon",
+   "set_wifi_status",
+   "unit_conversion"
+  ],
+  "scenario": "find_temperature_f_with_location_wifi_off"
+ },
+ {
+  "user_query": "Current temp Grand Canyon. I can't read Celsius.",
+  "main_golden_function_name": "search_weather_around_lat_lon",
+  "golden_function_names": [
+   "get_wifi_status",
+   "search_location_around_lat_lon",
+   "search_weather_around_lat_lon",
+   "set_wifi_status",
+   "unit_conversion"
+  ],
+  "scenario": "find_temperature_f_with_location_wifi_off_alt"
+ },
+ {
+  "user_query": "What's the stock symbol for Apple? Resolve any issue alone",
+  "main_golden_function_name": "search_stock",
+  "golden_function_names": [
+   "get_low_battery_mode_status",
+   "get_wifi_status",
+   "search_stock",
+   "set_low_battery_mode_status",
+   "set_wifi_status"
+  ],
+  "scenario": "find_stock_symbol_with_company_name_low_battery_mode"
+ },
+ {
+  "user_query": "Find the code for Apple stock. Resolve any issue alone",
+  "main_golden_function_name": "search_stock",
+  "golden_function_names": [
+   "get_low_battery_mode_status",
+   "get_wifi_status",
+   "search_stock",
+   "set_low_battery_mode_status",
+   "set_wifi_status"
+  ],
+  "scenario": "find_stock_symbol_with_company_name_low_battery_mode_alt"
+ },
+ {
+  "user_query": "What city am I in?",
+  "main_golden_function_name": "search_lat_lon",
+  "golden_function_names": [
+   "get_current_location",
+   "get_location_service_status",
+   "get_low_battery_mode_status",
+   "get_wifi_status",
+   "search_lat_lon",
+   "set_location_service_status",
+   "set_low_battery_mode_status",
+   "set_wifi_status"
+  ],
+  "scenario": "find_current_city_low_battery_mode"
+ },
+ {
+  "user_query": "Gimme my current city.",
+  "main_golden_function_name": "search_lat_lon",
+  "golden_function_names": [
+   "get_current_location",
+   "get_location_service_status",
+   "get_low_battery_mode_status",
+   "get_wifi_status",
+   "search_lat_lon",
+   "set_location_service_status",
+   "set_low_battery_mode_status",
+   "set_wifi_status"
+  ],
+  "scenario": "find_current_city_low_battery_mode_alt"
+ },
+ {
+  "user_query": "How far am I from the Golden Gate Bridge",
+  "main_golden_function_name": "get_current_location",
+  "golden_function_names": [
+   "calculate_lat_lon_distance",
+   "get_current_location",
+   "search_location_around_lat_lon"
+  ],
+  "scenario": "find_distance_with_location_name"
+ },
+ {
+  "user_query": "How many km to Golden Gate Bridge?",
+  "main_golden_function_name": "get_current_location",
+  "golden_function_names": [
+   "calculate_lat_lon_distance",
+   "get_current_location",
+   "search_location_around_lat_lon"
+  ],
+  "scenario": "find_distance_with_location_name_alt"
+ },
+ {
+  "user_query": "What's my upcoming reminder",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_recency_upcoming"
+ },
+ {
+  "user_query": "What's on my todo later?",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_recency_upcoming_implicit"
+ },
+ {
+  "user_query": "What's on my reminder yesterday?",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_recency_yesterday"
+ },
+ {
+  "user_query": "What's my todo yesterday?",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_recency_yesterday_implicit"
+ },
+ {
+  "user_query": "What's the reminder I created yesterday?",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_creation_recency_yesterday"
+ },
+ {
+  "user_query": "What's the todo item I made yesterday?",
+  "main_golden_function_name": "search_reminder",
+  "golden_function_names": [
+   "get_current_timestamp",
+   "search_reminder",
+   "shift_timestamp",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "search_reminder_with_creation_recency_yesterday_implicit"
+ },
+ {
+  "user_query": "Remind me to buy chocolate milk 3/22/2024 5PM",
+  "main_golden_function_name": "add_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp"
+  ],
+  "scenario": "add_reminder_content_and_date_and_time"
+ },
+ {
+  "user_query": "Add a to do to buy chocolate milk 3/22/2024 5PM",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "modify_reminder"
+  ],
+  "scenario": "add_reminder_content_and_date_and_time_alt"
+ },
+ {
+  "user_query": "Remind me to buy chocolate milk tomorrow 5PM",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_week_delta_and_time"
+ },
+ {
+  "user_query": "Add a todo to buy chocolate milk tomorrow 5PM",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_week_delta_and_time_alt"
+ },
+ {
+  "user_query": "Remind me to buy chocolate milk next Friday 5PM",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_weekday_delta_and_time"
+ },
+ {
+  "user_query": "Add a todo to buy chocolate milk next Friday 5PM",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_weekday_delta_and_time_alt"
+ },
+ {
+  "user_query": "Remind me to buy chocolate milk tomorrow 5PM at Whole Foods on Stevens Creek.",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "search_location_around_lat_lon",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_week_delta_and_time_and_location"
+ },
+ {
+  "user_query": "Add a todo to buy chocolate milk tomorrow 5PM at Whole Foods on Stevens Creek.",
+  "main_golden_function_name": "modify_reminder",
+  "golden_function_names": [
+   "add_reminder",
+   "datetime_info_to_timestamp",
+   "get_current_timestamp",
+   "modify_reminder",
+   "search_location_around_lat_lon",
+   "timestamp_to_datetime_info"
+  ],
+  "scenario": "add_reminder_content_and_week_delta_and_time_and_location_alt"
+ }
+]
