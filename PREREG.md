@@ -112,9 +112,13 @@ Diagnosis used all dataset edges (edge recall by dependence type, failure split)
 same 20 labelled tools.
 - Rejected: f8/f8q, the f5 recipe plus conventions an LLM wrote from the 20 labelled tools. Dev complete@10 (705):
   f8 0.437, f8q 0.609, f8+f8q 0.616, f5e+f8+f8q 0.679 vs f5e 0.670 (+0.9, within noise). Not run on test.
-- Being tried: p9/p9q, f5e plus a parameter-by-parameter producer pass (for each parameter, the 3 tools closest to its
+- Rejected: p9/p9q, f5e plus a parameter-by-parameter producer pass (for each parameter, the 3 tools closest to its
   name + description by embedding are shown, with the 20 labelled tools as examples; the LLM keeps the ones that
-  produce, look up or validate the value).
+  produce, look up or validate the value). It added 1107 (gpt-oss) / 448 (qwen) edges, only 1-2% of them in the
+  dataset labels; dev complete@10 p9 0.373, p9q 0.560, p9+p9q 0.340 vs f5e 0.670. Keeping only the 286 new edges both
+  models proposed: 0.601. Some added edges are plausible but unlabelled (cancel_doctors_appointment ->
+  schedule_doctors_appointment for appointment_id), some wrong (place_ubereats_order -> place_doordash_order).
+  The labelled edges we still miss are not the ones semantic producer matching finds. Not run on test.
 - Being tried (agent harness, 100 dev requests, seed 17, f5e plan): "-req" sends tool_choice "required" until the
   picked main tool is called (qwen honours it, gpt-oss ignores it); "-var" says which later step each step's result
   feeds and adds one worked example.
