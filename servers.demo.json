@@ -1,0 +1,7 @@
+{"mcpServers": {
+  "filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp/tg-sandbox"]},
+  "memory": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"], "env": {"MEMORY_FILE_PATH": "/tmp/tg-sandbox/memory.jsonl"}},
+  "git": {"command": "uvx", "args": ["mcp-server-git", "--repository", "/tmp/tg-sandbox"]},
+  "time": {"command": "uvx", "args": ["mcp-server-time"]},
+  "fetch": {"command": "uvx", "args": ["mcp-server-fetch"]}
+}}

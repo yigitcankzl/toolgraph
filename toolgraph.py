@@ -90,20 +90,18 @@ Catalog (name: description):
 Reply with JSON only: {{"depends_on": ["tool names from the catalog"]}}. Empty list if none."""
 
 
-def build():
-    global PROMPT
-    PROMPT = BUILD if V == "v1" else BUILD_V2
-    ts = tools()
+def infer_edges(ts, prompt, prefix):
+    """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool."""
     names = {t["name"] for t in ts}
     catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
     CACHE.mkdir(exist_ok=True)
 
     def deps(t):
-        f = CACHE / f"{PREFIX}-{t['name']}.json"
+        f = CACHE / f"{prefix}-{t['name']}.json"
         if f.exists():
             return json.load(open(f))
         text = api("/chat/completions", {"model": "gpt-oss-120b", "temperature": 0, "messages": [
-            {"role": "user", "content": PROMPT.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
+            {"role": "user", "content": prompt.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
         except Exception:
@@ -113,7 +111,12 @@ def build():
         return got
 
     with ThreadPoolExecutor(8) as pool:
-        edges = {(t["name"], d) for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
+        return {(t["name"], d) for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
+
+
+def build():
+    ts = tools()
+    edges = infer_edges(ts, BUILD if V == "v1" else BUILD_V2, PREFIX)
     load(ts, edges, STORE)
     g = gold_edges()
     print(f"auto edges {len(edges)}, gold edges {len(g)}, overlap {len(edges & g)} "
@@ -180,5 +183,37 @@ def evaluate():
         print(f"{a:9} complete@{K} {c / len(qs):.3f}   recall@{K} {r / len(qs):.3f}")
 
 
+def index(catalog_path, store_path):
+    """Any MCP catalog (from mcp_tools.py) -> Relate store with tools, dependencies and a vector index."""
+    ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
+    store = Path(store_path)
+    edges = infer_edges(ts, BUILD_V2, f"idx-{store.stem}")
+    embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
+    load(ts, edges, store)
+    db = relate.connect(str(store))
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.emb = t.emb",
+               {"t": [{"name": t["name"], "server": t["server"], "emb": e} for t, e in zip(ts, embs)]})
+    db.execute("CREATE VECTOR INDEX tool_emb IF NOT EXISTS FOR (t:Tool) ON t.emb OPTIONS {indexConfig: "
+               f"{{`vector.dimensions`: {len(embs[0])}, `vector.similarity_function`: 'cosine'}}}}", {})
+    db.close()
+    print(f"{len(ts)} tools, {len(edges)} dependencies -> {store}")
+
+
+def find(db, task, k=K):
+    """Tools for a task: vector hits from Relate, each followed by its prerequisites from the graph."""
+    q = api("/embeddings", {"model": "qwen3-embedding-8b", "input": [task]})["data"][0]["embedding"]
+    hits = [r["n"] for r in db.execute("CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node "
+                                       "RETURN node.name AS n", {"q": q})]
+    return graph_rank(db, hits)[:k]
+
+
 if __name__ == "__main__":
-    {"build": build, "eval": evaluate}[sys.argv[1]]()
+    cmd = sys.argv[1]
+    if cmd in ("index", "find"):
+        V = "v2"  # the final builder and closure
+    if cmd == "index":
+        index(sys.argv[2], sys.argv[3])
+    elif cmd == "find":
+        print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
+    else:
+        {"build": build, "eval": evaluate}[cmd]()
