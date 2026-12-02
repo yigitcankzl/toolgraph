@@ -1,0 +1,202 @@
+[
+ {
+  "name": "Image Downloader",
+  "description": "Downloads an image from a given URL. Input: url. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Video Downloader",
+  "description": "Downloads a video from a given URL. Input: url. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Audio Downloader",
+  "description": "Downloads an audio file from a given URL. Input: url. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Text Downloader",
+  "description": "Downloads the text content from a given URL. Input: url. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Search",
+  "description": "Searches for a specific text or keyword on the internet. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Image Search",
+  "description": "Searches for images on the internet based on a given query. Input: text. Output: Image.",
+  "parameters": []
+ },
+ {
+  "name": "Image Search (by Image)",
+  "description": "Performs a similar image search using an input image. Input: image. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "URL Extractor",
+  "description": "Extracts URL from text Input: text. Output: url.",
+  "parameters": []
+ },
+ {
+  "name": "Video Search",
+  "description": "Searches for videos on the internet based on a given query. Input: text. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Text-to-Image",
+  "description": "Generates an image based on a given text description. Input: text. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Text-to-Video",
+  "description": "Generates a video based on a given text description. Input: text. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Text-to-Audio",
+  "description": "Generates an audio file based on a given text description. Input: text. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Image-to-Text",
+  "description": "Extracts text from an input image using Optical Character Recognition (OCR). Input: image. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Audio-to-Text",
+  "description": "Transcribes speech from an audio file into text. Input: audio. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Video-to-Text",
+  "description": "Transcribes speech from a video file into text. Input: video. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Audio Noise Reduction",
+  "description": "Reduces background noise or unwanted sounds from a given audio file. Input: audio. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Audio Effects",
+  "description": "Applies various audio effects to a given audio file according to human instruction, such as reverb, chorus, or equalization. Input: audio, text. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Audio Splicer",
+  "description": "Combines two audio files into a single output file. Input: audio, audio. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Voice Changer",
+  "description": "Modifies the characteristics of a recorded voice according to human instruction, such as tone, pitch, or gender. Input: audio, text. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Text Summarizer",
+  "description": "Summarizes a given text into a shorter version while retaining the main points. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Translator",
+  "description": "Translates a given text from one language to english. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Sentiment Analysis",
+  "description": "Analyzes the sentiment of a given text, identifying if it is positive, negative, or neutral. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Grammar Checker",
+  "description": "Checks a given text for grammatical errors and suggests corrections. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Simplifier",
+  "description": "Rewrites a given text in a simpler and more understandable manner. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Expander",
+  "description": "Expands a given short text into a more detailed and descriptive version. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Keyword Extractor",
+  "description": "Extracts the most important keywords and phrases from a given text. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Text Paraphraser",
+  "description": "Rewrites a given text using different words while maintaining its original meaning. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Article Spinner",
+  "description": "Rewrites a given article using synonyms and syntax changes to create a new, unique version. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Topic Generator",
+  "description": "Generates a list of relevant topics or ideas based on a given input. Input: text. Output: text.",
+  "parameters": []
+ },
+ {
+  "name": "Audio-to-Image",
+  "description": "Generates an image that visually represents a given audio, such as a waveform or spectrogram. Input: audio. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Image-to-Video",
+  "description": "Creates a slideshow video using two input images. Input: image, image. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Video-to-Audio",
+  "description": "Extracts the audio track from a given video file. Input: video. Output: audio.",
+  "parameters": []
+ },
+ {
+  "name": "Video-to-Image",
+  "description": "Extracts a still image from a given video. Input: video. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Image Stitcher",
+  "description": "Stitches together two input images to create a panorama or collage. Input: image, image. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Image Colorizer",
+  "description": "Adds color to a black and white input image using deep learning techniques. Input: image. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Image Style Transfer",
+  "description": "Applies the visual style of one image (style) to the content of another image (content) using neural style transfer techniques. Input: image, image. Output: image.",
+  "parameters": []
+ },
+ {
+  "name": "Video Stabilizer",
+  "description": "Stabilizes a shaky input video to produce a smoother output video. Input: video. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Video Speed Changer",
+  "description": "Adjusts the playback speed of a given video according to human instruction, either speeding it up or slowing it down. Input: video, text. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Video Synchronization",
+  "description": "Synchronizes the timing of an existing voiceover or audio file with the visuals of a given video. Input: video, audio. Output: video.",
+  "parameters": []
+ },
+ {
+  "name": "Video Voiceover",
+  "description": "Adds a voiceover to a given video using a provided script or text. Input: video, text. Output: video.",
+  "parameters": []
+ }
+]

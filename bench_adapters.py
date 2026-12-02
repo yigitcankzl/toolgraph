@@ -91,5 +91,35 @@ def toolsandbox(src):
     write("toolsandbox", catalog, instances)
 
 
+def taskbench(src, n=600):
+    """TaskBench (github.com/microsoft/JARVIS/tree/main/taskbench, MIT): three domains, each with its tool list and
+    tool graph (graph_desc.json links: the target can take the source's output). Requests: a seeded sample of n per
+    domain; needed tools = the request's task nodes; main tool = the last node with no outgoing task link. Unlike
+    ToolLinkOS, TaskBench requests usually name every step, and its graph links mean "can follow", not "must run first"
+    (dailylifeapis links almost every pair)."""
+    import random
+    src = Path(src)
+    for dom in ("dailylifeapis", "huggingface", "multimedia"):
+        d = src / dom
+        catalog = []
+        for t in json.load(open(d / "tool_desc.json"))["nodes"]:
+            desc = t["desc"]
+            if "input-type" in t:
+                desc += f" Input: {', '.join(t['input-type'])}. Output: {', '.join(t['output-type'])}."
+            catalog.append({"name": t["id"], "description": desc, "parameters": [
+                {"name": p["name"], "type": p.get("type", "string"), "description": p.get("desc", "")} for p in t.get("parameters", [])]})
+        gold = {(l["target"], l["source"]) for l in json.load(open(d / "graph_desc.json"))["links"]}
+        rows = [json.loads(l) for l in open(d / "data.json")]
+        rows = [r for r in rows if r["task_nodes"]]
+        instances = []
+        for r in random.Random(7).sample(rows, min(int(n), len(rows))):
+            nodes = [x["task"] for x in r["task_nodes"]]
+            sources = {l["source"] for l in r["task_links"]}
+            sinks = [x for x in nodes if x not in sources]
+            instances.append({"user_query": r["user_request"], "main_golden_function_name": (sinks or nodes)[-1],
+                              "golden_function_names": sorted(set(nodes)), "type": r["type"]})
+        write(f"taskbench-{dom}", catalog, instances, gold)
+
+
 if __name__ == "__main__":
     globals()[sys.argv[1]](*sys.argv[2:])
