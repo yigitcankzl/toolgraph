@@ -144,7 +144,7 @@ tool + arguments, identical across arms); final graph f5e with LLM main pick and
 | **Plan, graph f5e** | **0.470** | 0.900 | **0.385** | 0.645 | 0.590 |
 
 Chain done among the 118 requests whose whole chain was loaded: qwen 0.797, gpt-oss 0.653; 0 among the others.
-gpt-oss still often stops after the prerequisites without calling the main tool. Files: results/agent-*-sim.jsonl.
+gpt-oss still often stops after the prerequisites without calling the main tool. Files: results/third-run/.
 
 ## K sweep (ksweep.py, no key; seventh test look, descriptive)
 
