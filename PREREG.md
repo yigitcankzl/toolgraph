@@ -133,3 +133,9 @@ Dev smoke test with it: plan qwen 0.600, gpt-oss 0.470; embedding qwen 0.040, gp
 Test run: same 200 test requests (seed 13), same loop and metric, SIM=1, arms "embedding" and "plan-toollinkos-f5e"
 (final graph f5e, LLM main pick, run order as in the second run), both models. Reported whatever the result; the
 second-run numbers (fixed results, f5 graph) stay in RESULTS.
+
+## K sweep (2026-12-03; descriptive, nothing is chosen from the test numbers)
+complete@K for K = 5, 10, 15, 20, 30 with the final retrieval (LLM main pick + closure), arms embedding, v5, f5e, the
+dataset's graph. Dev (705 requests without labelled tools): f5e 0.248 / 0.670 / 0.733 / 0.762 / 0.817; embedding
+0.016 / 0.024 / 0.027 / 0.033 / 0.047. Seventh look at test: the same table on all 786 test requests. The headline
+metric stays complete@10. An agent arm with 15 tools is tried on dev first (separate amendment before any test run).

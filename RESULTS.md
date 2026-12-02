@@ -145,3 +145,17 @@ tool + arguments, identical across arms); final graph f5e with LLM main pick and
 
 Chain done among the 118 requests whose whole chain was loaded: qwen 0.797, gpt-oss 0.653; 0 among the others.
 gpt-oss still often stops after the prerequisites without calling the main tool. Files: results/agent-*-sim.jsonl.
+
+## K sweep (ksweep.py, no key; seventh test look, descriptive)
+
+complete@K, final retrieval (LLM main pick + closure). Test, all 786 requests:
+
+| Arm | K=5 | K=10 | K=15 | K=20 | K=30 |
+|---|---|---|---|---|---|
+| Embedding | 0.025 | 0.046 | 0.050 | 0.053 | 0.059 |
+| Graph v5, no labels | 0.097 | 0.463 | 0.592 | 0.645 | 0.747 |
+| Graph f5e, 20 labels | 0.207 | 0.618 | 0.705 | 0.732 | 0.793 |
+| Dataset's hand-made graph | 0.295 | 0.762 | 0.981 | 0.990 | 1.000 |
+
+Dev (705 without labelled tools) f5e: 0.248 / 0.670 / 0.733 / 0.762 / 0.817. Even 30 embedding hits rarely hold a
+whole chain; with the hand-made graph 15 tools almost always do.
