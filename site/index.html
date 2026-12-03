@@ -29,6 +29,7 @@
   .tag.main { background:var(--main); } .tag.prerequisite { background:var(--pre); } .tag.cond { background:var(--dim); }
   .why { color:var(--dim); font-size:13px; margin-top:3px; }
   .why b { color:var(--text); font-weight:500; }
+  .src { font: 11px ui-monospace, monospace; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:4px; white-space:nowrap; }
   section { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
   pre { margin:4px 0 10px; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:auto;
         font:12px/1.5 ui-monospace, monospace; white-space:pre-wrap; }
@@ -85,6 +86,7 @@ const COLORS = ["#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#ffa657", "#f2cc60"
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const short = n => n.split(".").pop();
+const src = s => s ? `<span class="src" title="edge source">${esc(s.replace(/^llm:/, ""))}</span>` : "";  // where the edge came from (export_site.py exports d.source)
 let db, cy, graph;
 
 // one Cypher statement in Relate WASM -> rows (errors come back in the envelope, not as exceptions)
@@ -101,7 +103,7 @@ const data = await (await fetch("graph.json")).json();
 for (const q of LOAD) ex(q, data);
 // everything below is read back out of Relate, not from graph.json
 graph = {nodes: ex("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description ORDER BY id"),
-         edges: ex("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, d.kind AS kind, d.required AS required, d.reason AS reason")};
+         edges: ex("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance")};
 $("status").textContent = `@relate/relate-wasm 1.4.0 · graph built in this tab in ${Math.round(performance.now() - t0)} ms · ` +
   `${graph.nodes.length} tools, ${graph.edges.length} dependencies, full-text index tool_text`;
 $("go").disabled = $("run").disabled = false;
@@ -159,7 +161,7 @@ function detail(id) {
   const n = graph.nodes.find(n => n.id === id);
   const needs = graph.edges.filter(e => e.source === id), by = graph.edges.filter(e => e.target === id);
   $("detail").innerHTML = `<section><code>${esc(id)}</code><div class="why">${esc(n.description)}</div>` +
-    (needs.length ? `<p><b>Needs first</b></p>` + needs.map(e => `<div class="why"><code>${esc(e.target)}</code> (${esc(e.kind)}${e.required === false ? ", optional" : ""}): ${esc(e.reason)}</div>`).join("") : "") +
+    (needs.length ? `<p><b>Needs first</b></p>` + needs.map(e => `<div class="why"><code>${esc(e.target)}</code> (${esc(e.kind)}${e.required === false ? ", optional" : ""}): ${esc(e.reason)}${src(e.provenance)}</div>`).join("") : "") +
     (by.length ? `<p><b>Needed by</b></p><div class="why">${by.map(e => `<code>${esc(e.source)}</code>`).join(", ")}</div>` : "") + "</section>";
 }
 
@@ -170,7 +172,7 @@ function search() {
   const {tools, ran} = find(ex, task);
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
-    t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
+    t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}${src(x.source)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);
   $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : steps.map(s => {
