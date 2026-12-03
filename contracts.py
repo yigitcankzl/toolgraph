@@ -9,6 +9,7 @@ the LLM (once; cached).
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
   contracts.py risk <store.rl> [servers.json]     # t.mutates / t.destructive: MCP annotations, else a name rule
   contracts.py blast <store.rl> <tool>           # what depends on a tool (what breaks if it fails or is removed)
+  contracts.py author <store.rl> [log.jsonl]...  # hubs, tools nothing needs / nothing called, optional-only, cross-server
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
 
@@ -65,6 +66,13 @@ WRITE_VERBS = {"write", "edit", "delete", "remove", "create", "move", "rename", 
                "reset", "update", "checkout", "install", "uninstall", "book", "cancel", "send", "post", "pay", "upload",
                "append", "insert", "drop", "clear", "enable", "disable", "login", "logout", "order", "schedule", "submit",
                "transfer", "save", "store", "launch", "copy", "play", "start", "stop", "turn", "change", "make", "reserve", "buy"}
+HUBS = """MATCH (t:Tool)<-[:DEPENDS_ON*1..3]-(u:Tool) RETURN t.name AS tool, count(DISTINCT u) AS needed_by
+ORDER BY needed_by DESC, tool LIMIT 5"""
+LEAVES = "MATCH (t:Tool) WHERE NOT ()-[:DEPENDS_ON]->(t) RETURN t.name AS tool ORDER BY tool"
+ALL_OPTIONAL = """MATCH (t:Tool)-[d:DEPENDS_ON]->() WITH t, collect(coalesce(d.required, true)) AS req
+WHERE none(x IN req WHERE x) RETURN t.name AS tool, size(req) AS edges ORDER BY tool"""
+CROSS = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name CONTAINS '.' AND split(a.name, '.')[0] <> split(b.name, '.')[0]
+RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool"""
 UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_AFTER]->() } AND NOT (a)-[:CALLED_AFTER]->(b)
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
 
@@ -281,6 +289,23 @@ def risk(store, servers=None):
           f"name rule agrees on {sum(agree)} of {len(agree)}), {sum(r['d'] for r in rows)} destructive")
 
 
+def author(store, logs=()):
+    """For a tool author: which tools are hubs, which nothing needs (and, with a call log, nothing called), which have
+    only optional prerequisites, and which edges cross servers."""
+    called = {t for p in logs for seq in runs(p) for t, _ in seq}
+    leaves = [r["tool"] for r in query(store, LEAVES)]
+    report = {"hubs (tools needed by the most others, up to 3 hops)": query(store, HUBS),
+              "only optional prerequisites": [r["tool"] for r in query(store, ALL_OPTIONAL)],
+              "cross-server edges": query(store, CROSS)}
+    if logs:
+        report["never called"] = sorted({r["n"] for r in query(store, "MATCH (t:Tool) RETURN t.name AS n")} - called)
+        report["never called and nothing needs them"] = [t for t in leaves if t not in called]
+    else:
+        report["nothing needs them (entry points, or dead tools)"] = leaves
+    print(json.dumps(report, indent=1))
+    return report
+
+
 def query(store, q, **p):
     db = relate.connect(str(store), read_only=True)
     rows = list(db.execute(q, p))
@@ -310,6 +335,8 @@ if __name__ == "__main__":
         risk(store, rest[0] if rest else None)
     elif cmd == "blast":
         print(json.dumps(query(store, BLAST, n=rest[0]), indent=1))
+    elif cmd == "author":
+        author(store, rest)
     elif cmd == "audit":
         audit(store, plans_for(store, DEMO_TASKS))
     elif cmd == "hot":
