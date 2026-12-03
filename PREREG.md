@@ -242,3 +242,6 @@ Dev (504 requests; complete@10 / @15 / recall@10): embedding 0.250 / 0.286 / 0.3
 request): current 0.220 / 0.227 / 0.316, decomposed without graph 0.327 / 0.337 / 0.400, decomposed + graph 0.307,
 trial 2 0.270, trial 3 0.290, trial 4 0.233. Nothing is changed for NESTFUL; the test look runs bench.py eval test
 and decomp_eval.py test with the same arms, reported whatever they show.
+Result (test, 308 requests; complete@10 / @15 / recall@10): embedding 0.438 / 0.516 / 0.579, v5 0.344 / 0.419 /
+0.526, f5 0.302 / 0.331 / 0.505, request-edge graph 0.539 / 0.597 / 0.649; decomposed without graph 0.604 / 0.633 /
+0.683, decomposed + graph 0.562, trial 2 0.487, trial 3 0.526, trial 4 0.367. Same reading as on dev.
