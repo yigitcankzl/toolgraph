@@ -110,17 +110,18 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 
 
 def find_tools(db, task):
-    names = tg.find(db, task)
+    mains = []  # per-action mode: the main tool of the request and of each action
+    names = tg.find(db, task, mains=mains)
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
         # plus accepted skills distilled from runs (memory.py accept-skill) whose chain ends with this task's main tool
         found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
-        return skill_entries(db, found, names) + tool_entries(db, names)
-    return tool_entries(db, names)
+        return skill_entries(db, found, names) + tool_entries(db, names, mains)
+    return tool_entries(db, names, mains)
 
 
-def tool_entries(db, names):
+def tool_entries(db, names, mains=()):
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
@@ -130,13 +131,14 @@ def tool_entries(db, names):
     if not names:
         return []
     needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x] for n in names}  # stale: toolgraph.py drift
-    graph = tg.store_mode(db) == "graph"
-    # graph mode: the main tool's own chain gets steps; the rest (next search hits and their prerequisites, which
-    # fill the k slots as in the evaluation) are candidates without a step. Per-action mode: all tools get steps.
-    chain = set(tg.rank_tools(db, names[:1], len(names), {**tg.config(db), "fill": False})) & set(names) if graph else set(names)
+    # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
+    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
+    mains = [m for m in mains if m in rows] or names[:1]
+    cfg = {**tg.config(db), "fill": False}
+    chain = {n for m in mains for n in tg.rank_tools(db, [m], len(names), cfg)} & set(names)
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain})
     order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
-    role = lambda n: "main" if n == names[0] else "prerequisite" if graph and n in chain else "candidate"
+    role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
