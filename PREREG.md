@@ -407,3 +407,11 @@ gives the tool an edge to the rule's prerequisites (not to itself). The gold lab
 edge precision / recall against them are diagnostic only. Dev arms: o5e + rule edges (plain closure), and o5v4 + rule
 edges counted as a fifth builder's votes, tier3. Accepted if, against o5v4 tier3 (0.687 / 0.773), complete@10 and
 @15 do not fall and at least one rises by 1 point or more.
+Trial W4, brand hedge (wg4_dev.py hedge). Of the 50 dev requests with a wrong main pick, most pick a same-function
+tool of another brand (add_google_calendar_reminder vs add_microsoft_calendar_reminder, set_alexa_... vs
+set_google_home_..., opentable_... vs resy_...). Rule, no LLM: two tool names are brand siblings when, after removing
+their common leading and trailing name tokens, each keeps a middle part of 1-2 tokens and the common part has 2+
+tokens. If the request does not mention the pick's middle part (its brand), the highest-ranked sibling of the pick in
+the embedding top 10 goes right after the pick, so the K budget holds the pick's chain, then the sibling and its
+chain, then the rest. Arms: o5e plain and o5v4 tier3, dev. Accepted with the same rule as W3 (against o5v4 tier3
+0.687 / 0.773: neither K falls, one rises by 1 point or more).
