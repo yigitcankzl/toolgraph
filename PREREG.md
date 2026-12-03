@@ -183,3 +183,11 @@ published; LLM main pick from the top 20 (gpt-oss-120b); complete@10, complete@1
 20 labelled tools left out of every arm when f5 is scored. Builders and prompts are the ToolLinkOS ones, untouched.
 One test look per dataset after its dev numbers are written here; reported whatever they show. A method change is
 adopted only if it helps on dev on at least 2 datasets.
+Dev numbers (03:45; complete@10 / complete@15 / recall@10). ToolSandbox (25): embedding 0.400/0.440/0.687, v5
+0.400/0.400/0.773. TaskBench, requests not touching the labelled tools (a tenth of the catalog: 4 or 2 labels):
+dailylife (218) embedding 0.798/0.853/0.941, v5 0.794/0.853/0.933, f5 0.358/0.385/0.658, benchmark graph
+0.321/0.358/0.601; huggingface (214) 0.701/0.883/0.888, v5 0.715/0.888/0.899, f5 0.505/0.593/0.768, graph
+0.472/0.626/0.749; multimedia (208) 0.697/0.788/0.876, v5 0.553/0.635/0.783, f5 0.567/0.620/0.787, graph
+0.558/0.692/0.803. Reading: TaskBench requests name every step and the catalog is 40 tools, so embedding already
+finds them; "can follow" edges fill the K slots with followers of one main tool. Bench closure expands one hop at a
+time (no path counts: path counting exhausted memory on the near-complete dailylife graph).

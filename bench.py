@@ -6,7 +6,7 @@ datasets bench_adapters.py writes to data/bench/<name>/.
   .venv/bin/python bench.py toolsandbox eval dev      # embedding vs graphs, complete@10/15, recall@10
 
 Arms: embedding top-K; graph v5 (BUILD_V3 row pass, refine, check -> fix) and f5 (the same + 20 labelled examples, only
-dev main tools) with an LLM main pick from the top 20 hits; the benchmark's own graph when it publishes one. Dev/test
+dev main tools, at most a tenth of the catalog) with an LLM main pick from the top 20 hits; the benchmark's own graph when it publishes one. Dev/test
 split by main tool (seed 5), as on ToolLinkOS. Catalogs over 600 tools: each tool is shown its 40 nearest tools
 (embedding) as candidates instead of the whole catalog, and the check -> fix pass is skipped (it lists the catalog).
 """
@@ -39,12 +39,16 @@ def split(qs):
     return [q for q in qs if q["main_golden_function_name"] in dev], [q for q in qs if q["main_golden_function_name"] not in dev]
 
 
-def vectors(name, ts, qs):
+def tool_vectors(name, ts):
     te = np.array(tg.embed([f"{t['name']}: {t['description']}" for t in ts], f"bench-{name}-tools"))
+    return te / np.linalg.norm(te, axis=1, keepdims=True)
+
+
+def vectors(name, ts, qs):
+    """Tool and query embeddings (cached per dataset; qs must always be the dataset's full request list)."""
     qe = np.array(tg.embed([q["user_query"] for q in qs], f"bench-{name}-queries"))
-    te /= np.linalg.norm(te, axis=1, keepdims=True)
-    qe /= np.linalg.norm(qe, axis=1, keepdims=True)
-    return te, qe
+    assert len(qe) == len(qs), "stale query embedding cache"
+    return tool_vectors(name, ts), qe / np.linalg.norm(qe, axis=1, keepdims=True)
 
 
 def rankings(name, ts, qs):
@@ -67,8 +71,14 @@ def picks(name, ts, qs, rk):
     return got
 
 
-def labels(qs, ts, gold, n=20):
+def n_labels(ts):
+    """20 labelled tools, but at most a tenth of the catalog: in a 40-tool catalog 20 labels would touch every request."""
+    return min(20, max(2, len(ts) // 10))
+
+
+def labels(qs, ts, gold, n=None):
     """n dev main tools with their benchmark labels, as few-shot lines (the labels of every other tool stay hidden)."""
+    n = n or n_labels(ts)
     dev = split(qs)[0]
     mains = sorted({q["main_golden_function_name"] for q in dev})
     picked = random.Random(3).sample(mains, min(n, len(mains)))
@@ -108,7 +118,7 @@ def build(name, arm):
     store.parent.mkdir(exist_ok=True)
     line = lambda t: f"- {t['name']}: {t['description'][:110]}"
     if len(ts) > BIG:
-        te, _ = vectors(name, ts, qs[:1])
+        te = tool_vectors(name, ts)
         near = np.argsort(-(te @ te.T), axis=1)[:, 1:41]
         idx = {t["name"]: i for i, t in enumerate(ts)}
         catalog_of = lambda t: "\n".join(line(ts[j]) for j in near[idx[t["name"]]])
@@ -119,12 +129,13 @@ def build(name, arm):
     if arm == "f5":
         shots = labels(qs, ts, gold)[1].replace("{", "{{").replace("}", "}}")
         prompt = tg.BUILD_FEW.replace("{examples}", shots)
-    edges = infer(ts, prompt, f"bench-{name}-{arm}", catalog_of)
+    prefix = f"bench-{name}-{arm}" + ("" if arm != "f5" or n_labels(ts) == 20 else f"n{n_labels(ts)}")
+    edges = infer(ts, prompt, prefix, catalog_of)
     tg.load(ts, edges, store)
-    tg.add_vectors(store, ts, vectors(name, ts, qs[:1])[0].tolist())
-    edges = tg.refine(ts, edges, store, f"bench-{name}-{arm}r")
+    tg.add_vectors(store, ts, tool_vectors(name, ts).tolist())
+    edges = tg.refine(ts, edges, store, f"{prefix}r")
     if len(ts) <= BIG:
-        edges = tg.fixes(ts, edges, f"bench-{name}-{arm}f")
+        edges = tg.fixes(ts, edges, f"{prefix}f")
     tg.load(ts, edges, store)
     if gold:
         e = set(edges)
@@ -132,6 +143,30 @@ def build(name, arm):
               f"recall {len(e & gold) / len(gold):.2f}")
     else:
         print(f"{name} {arm}: {len(edges)} edges (no published graph to compare)")
+
+
+def closure(db, name, hops):
+    """Prerequisites nearest first, expanded one hop at a time in Relate. toolgraph.closure counts paths to order
+    ties, which explodes on near-complete graphs (TaskBench dailylifeapis links ~all 40x40 pairs); here ties keep
+    name order. ponytail: no path counts; same order rule for every bench arm."""
+    seen, frontier, out = {name}, [name], []
+    for _ in range(hops):
+        rows = db.execute("MATCH (t:Tool)-[:DEPENDS_ON]->(d:Tool) WHERE t.name IN $f RETURN DISTINCT d.name AS d ORDER BY d", {"f": frontier})
+        frontier = [r["d"] for r in rows if r["d"] not in seen]
+        seen.update(frontier)
+        out += frontier
+    return out
+
+
+def graph_rank(db, ranking, hops, k):
+    out = []
+    for hit in ranking:
+        for n in [hit] + closure(db, hit, hops):
+            if n not in out:
+                out.append(n)
+            if len(out) == k:
+                return out
+    return out
 
 
 def evaluate(name, part):
@@ -149,20 +184,18 @@ def evaluate(name, part):
         tg.load(ts, {e: {} for e in gold}, g)
         arms.append(("benchmark's graph", g, "f5"))
     keep = [q for q in qs if not labelled & set(q["golden_function_names"])] if any(a[0] == "graph f5" for a in arms) else qs
-    print(f"{name} {part}: {len(keep)} requests" + (f" (left out: {len(qs) - len(keep)} touching the 20 labelled tools)"
+    print(f"{name} {part}: {len(keep)} requests" + (f" (left out: {len(qs) - len(keep)} touching the {len(labelled)} labelled tools)"
                                                     if len(keep) < len(qs) else ""))
     print(f"  {'arm':20} complete@10  complete@15  recall@10")
     for label, store, v in arms:
         db = store and relate.connect(str(store), read_only=True)
-        tg.V = v or "v1"
+        hops = 2 if v == "v5" else 4  # as on ToolLinkOS: v5 two hops, few-shot and benchmark graphs four
         row = []
         for k in (10, 15):
-            tg.K = k
-            got = [tg.graph_rank(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]])
+            got = [graph_rank(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]], hops, k)
                    if db else rk[q["user_query"]][:k] for q in keep]
             row.append((sum(set(q["golden_function_names"]) <= set(g) for q, g in zip(keep, got)) / len(keep),
                         sum(len(set(q["golden_function_names"]) & set(g)) / len(q["golden_function_names"]) for q, g in zip(keep, got)) / len(keep)))
-        tg.K = 10
         print(f"  {label:20} {row[0][0]:11.3f}  {row[1][0]:11.3f}  {row[0][1]:9.3f}")
         if db:
             db.close()
