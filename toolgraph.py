@@ -796,7 +796,7 @@ def rank_tools(db, ranking, k=15, cfg=None):
     return out
 
 
-def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+def find(db, task, k=15, mode=None, cfg=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
     """The main tool for a task, then its prerequisites from the graph (nearest first), then the next candidates.
     Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
     mode = mode or store_mode(db)
@@ -812,7 +812,7 @@ def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test
             main = pick_main(task, list(hits)[:10], hits)
         except Exception as e:
             print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
-    return rank_tools(db, [main] + [h for h in hits if h != main], k)
+    return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg)
 
 
 if __name__ == "__main__":

@@ -391,7 +391,7 @@ def evaluate_combined(k=10):
     arms = {
         "embedding (tools + skills)": lambda db, q: list(search_any(db, q))[:k],
         "Toolgraph, tools only (demo.rl find)": lambda db, q: (lambda f: f + [x for x in search_any(db, q) if x not in f])(
-            tg.find(db, q, k, mode="graph", tail_required=True))[:k],
+            tg.find(db, q, k, mode="graph", cfg={"closure": "required_tail", "hops": 2, "fill": False}))[:k],
         "Toolgraph, one graph": lambda db, q: find_all(db, q, k),
         "Toolgraph, one graph + actions": lambda db, q: find_all(db, q, k, "graph+actions"),
     }

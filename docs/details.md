@@ -46,6 +46,20 @@ problems in other committed graphs: two-tool loops such as `get_user_settings <-
 cycles in the TaskBench and NESTFUL graphs, where tools convert into each other. Retrieval works on them anyway, but
 `find_tools` then gives one tool per step, so nothing runs in parallel.
 
+**Skills in the same graph** (`skills.py`). Agent skills are nodes too:
+
+```
+(:Skill {name, description, path})-[:REQUIRES {reason}]->(:Skill)
+(:Skill)-[:USES {reason}]->(:Tool)          the tools a skill's job needs (read its input, save its output)
+(:Tool)-[:GUIDED_BY {reason}]->(:Skill)     a skill that explains how to call the tool (shown, not followed)
+```
+
+The same builder reads each SKILL.md and writes the edges. When a store has skills, `find_tools` also returns them
+(name, why needed, the SKILL.md path, loaded only when used) and `plan_code` names them at the top of the program.
+`skills/demo-skills.rl` holds the 43 demo tools and 18 Apache-2.0 skills from
+[anthropics/skills](https://github.com/anthropics/skills): `serve.py servers.demo.json skills/demo-skills.rl`.
+Benchmarks: [RESULTS.md](../RESULTS.md#skills-in-the-same-graph-skillspy-prereg-skills).
+
 Input types that fit each other are linked too: `(:Type)-[:FITS]-(:Type)` when one input name's words contain the
 other's head word and the JSON types agree (`path` ~ `repo_path`, `paths` ~ `path`; not `source` ~ `source_branch`,
 and a vague name such as `names` fits nothing longer). `next` follows one `FITS` hop. 7 pairs on the demo graph, 37
