@@ -251,8 +251,9 @@ def hub_pass(ts, edges, prefix, chunk=96):
 
 def add_vectors(store, ts, embs):
     db = relate.connect(str(store))
-    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.emb = t.emb",
-               {"t": [{"name": t["name"], "emb": e} for t, e in zip(ts, embs)]})
+    rows = [{"name": t["name"], "emb": e} for t, e in zip(ts, embs)]
+    for i in range(0, len(rows), 1000):  # Relate caps one commit's WAL record at 256 MB (4096-dim vectors)
+        db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.emb = t.emb", {"t": rows[i:i + 1000]})
     db.execute("CREATE VECTOR INDEX tool_emb IF NOT EXISTS FOR (t:Tool) ON t.emb OPTIONS {indexConfig: "
                f"{{`vector.dimensions`: {len(embs[0])}, `vector.similarity_function`: 'cosine'}}}}", {})
     db.close()
