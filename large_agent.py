@@ -192,7 +192,8 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     elif sys.argv[1:2] == ["1k"]:  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
-        if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 (GitHub takes files under 100 MB)
+        if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 on the large1k branch (GitHub takes files under 100 MB):
+            # git fetch origin large1k && git checkout origin/large1k -- "large1k.rl.part*"
             import hashlib
             blob = b"".join(p.read_bytes() for p in sorted(ROOT.glob("large1k.rl.part*")))
             assert hashlib.sha256(blob).hexdigest() == LARGE1K_SHA256, "large1k.rl parts incomplete"
