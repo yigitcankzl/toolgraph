@@ -121,7 +121,7 @@ Type a task on the page ("commit my changes", "rename a file") to see the chain 
 for each edge and the same plan as code. Without a key, search uses Relate's full-text index.
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
-e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai),
+e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
 `relate serve -d demo.rl --read-only --bolt 7687` opens the graph in Neo4j Browser
 ([how](docs/details.md#open-the-graph-in-neo4j-browser)).
 
@@ -141,9 +141,10 @@ number can be inspected.
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, a reason that
 isn't a string, two tools with one name (the name is a key, which also indexes it).
 
-**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`). The two queries as they
-run on the benchmark store `stores/toollinkos-o5v4.rl` (each store sets its own rule in a `(:Meta)` node; `demo.rl`
-follows only required edges after the first hop):
+**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
+`large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
+store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
+its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after the first hop:
 
 ```cypher
 CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)

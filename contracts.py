@@ -340,6 +340,8 @@ if __name__ == "__main__":
     assert not fits(("names", "array:string"), ("branch_name", "string"))
     assert mutates_by_name("git.git_commit") and mutates_by_name("lufthansa_book_flight") and not mutates_by_name("get_user_settings")
     assert not mutates_by_name("filesystem.read_text_file") and not mutates_by_name("get_reset_time")
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
     cmd, store, *rest = sys.argv[1:]
     if cmd == "enrich":
         enrich(store)

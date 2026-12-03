@@ -57,7 +57,7 @@ def main(store, port=8000):
             self.wfile.write(body)
 
     skills = sum(1 for n in graph["nodes"] if n.get("skill"))
-    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes']) - skills} tools, {skills} skills, {len(graph['edges'])} edges)")
+    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes']) - skills} tools, {skills} skills, {len(graph['edges'])} edges)", flush=True)
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
