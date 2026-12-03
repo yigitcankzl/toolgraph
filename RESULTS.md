@@ -734,7 +734,7 @@ Measured against the pre-registered rule:
 What is left, and what this run does not show:
 
 - The 9 failed toolgraph calls are real failures:
-  - 5 are `list_directory` / `get_file_info` on the `archive/` folder before it exists.
+  - 6 are `list_directory` / `get_file_info` on the `archive/` folder before it exists.
   - 2 are `git_checkout` called with `branch` instead of `branch_name`.
   - 1 is `write_text_file`, which does not exist.
   - No call failed on a name, and no list was sent as text.
