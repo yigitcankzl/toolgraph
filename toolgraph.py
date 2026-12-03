@@ -926,10 +926,14 @@ def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
 
 
 def walk(db, name, closure, hops, extra="", ok=()):
-    where = {"plain": "", "required_tail": " AND all(r IN tail(relationships(p)) WHERE r.required)",
-             "tier3": " AND all(r IN relationships(p) WHERE r.votes >= 3)", "min2": " AND all(r IN relationships(p) WHERE r.votes >= 2)",
-             "tier3min2": " AND all(r IN relationships(p) WHERE r.votes >= 3)"}[closure] + extra
-    rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t{where} "
+    """A tool's prerequisites up to `hops` edges away, nearest first, as one quantified path pattern: the closure is
+    the rule each DEPENDS_ON edge on the path must meet (required_tail: every edge after the first is required)."""
+    edge = {"plain": "", "tier3": " WHERE r.votes >= 3", "min2": " WHERE r.votes >= 2", "tier3min2": " WHERE r.votes >= 3"}
+    if closure == "required_tail":
+        path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
+    else:
+        path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
+    rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}}){path}(d:Tool) WHERE d <> t{extra} "
                                        "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d",
                                        {"n": name, "ok": list(ok)})]
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # tier3min2 (tldev.py): edges of a single builder never followed

@@ -149,8 +149,9 @@ its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after th
 ```cypher
 CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
 
-MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..5]->(d:Tool)       // its prerequisites, nearest first
-WHERE d <> t AND all(r IN relationships(p) WHERE r.votes >= 3)      // edges at least 3 of 4 builders agree on first
+MATCH p = (t:Tool {name: $main})                                    // its prerequisites, nearest first,
+      (()-[r:DEPENDS_ON WHERE r.votes >= 3]->()){1,5} (d:Tool)      // over edges at least 3 of 4 builders agree on
+WHERE d <> t
 RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
 ```
 

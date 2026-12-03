@@ -119,9 +119,9 @@ ask any of the questions above itself.
 **What Relate does here**
 
 - **Hybrid retrieval in one store.** A vector index (`tool_emb`) finds the main tool, then a variable-length
-  traversal returns its prerequisites:
+  traversal, a quantified path pattern, returns its prerequisites (demo.rl's rule: every edge after the first is required):
   ```cypher
-  MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) WHERE d <> t
+  MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,1}(d:Tool) WHERE d <> t
   RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
   ```
 - **The graph improves itself (builder v4).** One query combines vector search and the graph to propose missing
