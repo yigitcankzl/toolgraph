@@ -218,6 +218,13 @@ throwaway sandbox of the same servers confirms it. Promoted edges show up in `fi
 recovery hint, with the runs as provenance; contradicted edges get `invalidated_at` and stay as history.
 `memory.py review` lists them and `memory.py accept` writes one into the authored graph, never automatically.
 
+**Successful chains become skills.** A chain of calls that did a task in two or more runs becomes a skill candidate,
+`(:Skill)-[:USES {i}]->(:Tool)` with `DISTILLED_FROM` edges to its runs, and the failures on the way become
+anti-patterns `GROUNDED_IN` the run they came from. `memory.py export-skill` writes it as a SKILL.md ("Don't call
+`git_checkout` before `git_create_branch`: it failed with 'Ref did not resolve'"), `memory.py accept-skill` puts it
+into the graph, and `find_tools` returns it next to the tools. On the real servers, 12 agent runs gave 4 candidates
+([an example](results/learned-skills/git-branch-then-git-create-branch-then-git-checkout/SKILL.md)).
+
 Two pre-registered trials on the real servers learned true edges (`add_observations -> create_entities` in all six
 streams of the second), but neither met its rule for fewer errors on both models, so no effect is claimed.
 [How it works](docs/details.md#experience-memory-the-graph-learns-from-failed-calls),

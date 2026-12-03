@@ -423,6 +423,31 @@ Errors / turns / prompt tokens per task, at the 3rd-4th time a family appears:
   - With the memory on, qwen sometimes calls a tool by its own name instead of through `call_tool` (10 times vs 0).
     Without those calls its errors are 0.50 on vs 0.78 off (descriptive only).
 
+## Successful chains become skills (skill_demo.py; PREREG "Successful chains become skills"; descriptive)
+
+gpt-oss-120b drove `serve.py` itself (find_tools + call_tool, memory on) through the 12 learning tasks of the memory
+trials in one order, on the same reduced graph and the real filesystem / git / memory servers; 12 runs, all done.
+`memory.distil` found 4 chains that did a task in 2+ runs (results/skill-demo.json, SKILL.md files in
+results/learned-skills/):
+
+| Skill candidate | Runs | Anti-patterns |
+|---|---|---|
+| `list_allowed_directories -> create_directory -> write_file` | 4 | `list_directory` before `create_directory`: ENOENT |
+| `git_branch -> git_create_branch -> git_checkout` | 2 | `git_checkout` before `git_create_branch`: "Ref 'feature-d' did not resolve to an object" |
+| `git_status -> git_branch -> git_create_branch -> git_checkout` | 2 | none |
+| `read_graph -> create_entities` | 2 | none |
+
+Pre-registered check: every labelled true prerequisite whose two tools are in a candidate comes first (3 of 3 pairs),
+and the one anti-pattern on a labelled dependent tool names its true prerequisite (1 of 1). The memory skill we hoped
+for (`... -> create_entities -> add_observations`, with "Entity ... not found" as the anti-pattern) did not come out:
+gpt-oss mostly puts the observation into `create_entities`, and the one run that ended with `add_observations` had a
+chain no other run repeated. The same chain on two git runs that differ only by `git_status` gives two candidates: the
+rule is exact on purpose and does not merge them. After `memory.py accept-skill` of the filesystem skill (the most
+runs; none ended with `add_observations`), `find_tools("Create the file .../plans/2027/todo.txt containing 'buy milk'")`
+on that store returns it first, with its tool chain; without a key the full-text search picks a memory tool as the main
+tool for that request, so the skill is not returned there. The four requests passed to find_tools were widened from
+two memory requests to one per family after seeing which skill was accepted.
+
 ## Runtime pre-flight (PREREG "Runtime pre-flight"; dev only, not claimed)
 
 Pre-registered in PREREG.md ("Runtime pre-flight"), dev only, graph o5e, 15 tools, 100 requests per arm. Metric

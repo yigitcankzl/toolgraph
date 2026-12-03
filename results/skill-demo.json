@@ -1,0 +1,486 @@
+{
+ "model": "gpt-oss-120b",
+ "runs": [
+  {
+   "id": "462845-1796318837",
+   "task": "Add the observation 'writes poems' to Cleo in the memory knowledge graph.",
+   "find_tools task": "Add the observation 'writes poems' to Cleo in the memory knowledge graph.",
+   "done": true,
+   "steps": [
+    [
+     "memory.add_observations",
+     false
+    ],
+    [
+     "memory.search_nodes",
+     true
+    ],
+    [
+     "memory.create_entities",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "463134-1796318858",
+   "task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-b.",
+   "find_tools task": "Create and checkout a new git branch named feature-b in repository /tmp/tg-skilldemo",
+   "done": true,
+   "steps": [
+    [
+     "git.git_status",
+     true
+    ],
+    [
+     "git.git_branch",
+     true
+    ],
+    [
+     "git.git_create_branch",
+     true
+    ],
+    [
+     "git.git_checkout",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "463307-1796318882",
+   "task": "Add the observation 'plays chess' to Bob in the memory knowledge graph.",
+   "find_tools task": "Add observation 'plays chess' to Bob in the memory knowledge graph.",
+   "done": true,
+   "steps": [
+    [
+     "memory.read_graph",
+     true
+    ],
+    [
+     "memory.create_entities",
+     true
+    ],
+    [
+     "memory.add_observations",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "463446-1796318898",
+   "task": "Write the text 'first note' into the file /tmp/tg-skilldemo/alpha/one/notes.txt.",
+   "find_tools task": "Write the text 'first note' into the file /tmp/tg-skilldemo/alpha/one/notes.txt.",
+   "done": true,
+   "steps": [
+    [
+     "filesystem.list_allowed_directories",
+     true
+    ],
+    [
+     "filesystem.list_directory",
+     false
+    ],
+    [
+     "filesystem.create_directory",
+     true
+    ],
+    [
+     "filesystem.write_file",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "463771-1796318921",
+   "task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-c.",
+   "find_tools task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-c.",
+   "done": true,
+   "steps": [
+    [
+     "git.git_branch",
+     true
+    ],
+    [
+     "git.git_create_branch",
+     true
+    ],
+    [
+     "git.git_checkout",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "464049-1796318941",
+   "task": "Add the observation 'grows tomatoes' to Dov in the memory knowledge graph.",
+   "find_tools task": "Add observation 'grows tomatoes' to Dov in the memory knowledge graph",
+   "done": true,
+   "steps": [
+    [
+     "memory.read_graph",
+     true
+    ],
+    [
+     "memory.create_entities",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "464341-1796318957",
+   "task": "Write the text 'third note' into the file /tmp/tg-skilldemo/gamma/three/notes.txt.",
+   "find_tools task": "Write the text 'third note' into the file /tmp/tg-skilldemo/gamma/three/notes.txt.",
+   "done": true,
+   "steps": [
+    [
+     "filesystem.list_allowed_directories",
+     true
+    ],
+    [
+     "filesystem.create_directory",
+     true
+    ],
+    [
+     "filesystem.write_file",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "464705-1796318975",
+   "task": "Write the text 'second note' into the file /tmp/tg-skilldemo/beta/two/notes.txt.",
+   "find_tools task": "Write the text 'second note' into the file /tmp/tg-skilldemo/beta/two/notes.txt.",
+   "done": true,
+   "steps": [
+    [
+     "filesystem.list_allowed_directories",
+     true
+    ],
+    [
+     "filesystem.create_directory",
+     true
+    ],
+    [
+     "filesystem.write_file",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "464951-1796318992",
+   "task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-a.",
+   "find_tools task": "Create and checkout a new git branch named feature-a in the repository at /tmp/tg-skilldemo",
+   "done": true,
+   "steps": [
+    [
+     "git.git_status",
+     true
+    ],
+    [
+     "git.git_branch",
+     true
+    ],
+    [
+     "git.git_create_branch",
+     true
+    ],
+    [
+     "git.git_checkout",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "466013-1796319014",
+   "task": "Add the observation 'likes graphs' to Ada in the memory knowledge graph.",
+   "find_tools task": "Add the observation 'likes graphs' to Ada in the memory knowledge graph.",
+   "done": true,
+   "steps": [
+    [
+     "memory.read_graph",
+     true
+    ],
+    [
+     "memory.create_entities",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "466185-1796319030",
+   "task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-d.",
+   "find_tools task": "Switch the git repository in /tmp/tg-skilldemo to a new branch named feature-d, creating the branch if it does not exist.",
+   "done": true,
+   "steps": [
+    [
+     "git.git_branch",
+     true
+    ],
+    [
+     "git.git_checkout",
+     false
+    ],
+    [
+     "git.git_branch",
+     true
+    ],
+    [
+     "git.git_create_branch",
+     true
+    ],
+    [
+     "git.git_checkout",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "467111-1796319053",
+   "task": "Write the text 'fourth note' into the file /tmp/tg-skilldemo/delta/four/notes.txt.",
+   "find_tools task": "Write the text 'fourth note' into the file /tmp/tg-skilldemo/delta/four/notes.txt.",
+   "done": true,
+   "steps": [
+    [
+     "filesystem.list_allowed_directories",
+     true
+    ],
+    [
+     "filesystem.create_directory",
+     true
+    ],
+    [
+     "filesystem.write_file",
+     true
+    ]
+   ]
+  }
+ ],
+ "candidates": [
+  {
+   "name": "git-branch-then-git-create-branch-then-git-checkout",
+   "status": "candidate",
+   "steps": [
+    "git.git_branch",
+    "git.git_create_branch",
+    "git.git_checkout"
+   ],
+   "runs": [
+    "463771-1796318921",
+    "466185-1796319030"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when you need to switch a Git repository to a specific branch, creating the branch if it doesn\u2019t exist, by invoking branch creation before checkout."
+  },
+  {
+   "name": "git-status-then-git-branch-then-git-create-branch-then-git-checkout",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "git.git_branch",
+    "git.git_create_branch",
+    "git.git_checkout"
+   ],
+   "runs": [
+    "463134-1796318858",
+    "464951-1796318992"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when you need to create and switch to a new Git branch in a local repository."
+  },
+  {
+   "name": "list-allowed-directories-then-create-directory-then-write-file",
+   "status": "accepted",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "463446-1796318898",
+    "464341-1796318957",
+    "464705-1796318975",
+    "467111-1796319053"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when you need to create any missing directories and write specified content to a file at a given path."
+  },
+  {
+   "name": "read-graph-then-create-entities",
+   "status": "candidate",
+   "steps": [
+    "memory.read_graph",
+    "memory.create_entities"
+   ],
+   "runs": [
+    "464049-1796318941",
+    "466013-1796319014"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when you need to add a new attribute or observation to an existing entity in the memory knowledge graph."
+  }
+ ],
+ "check": [
+  {
+   "skill": "git-branch-then-git-create-branch-then-git-checkout",
+   "true pairs ordered prerequisite first": "1 / 1",
+   "anti-patterns naming the true prerequisite": "1 / 1"
+  },
+  {
+   "skill": "git-status-then-git-branch-then-git-create-branch-then-git-checkout",
+   "true pairs ordered prerequisite first": "1 / 1",
+   "anti-patterns naming the true prerequisite": "0 / 0"
+  },
+  {
+   "skill": "list-allowed-directories-then-create-directory-then-write-file",
+   "true pairs ordered prerequisite first": "1 / 1",
+   "anti-patterns naming the true prerequisite": "0 / 0"
+  },
+  {
+   "skill": "read-graph-then-create-entities",
+   "true pairs ordered prerequisite first": "0 / 0",
+   "anti-patterns naming the true prerequisite": "0 / 0"
+  }
+ ],
+ "accepted": "list-allowed-directories-then-create-directory-then-write-file",
+ "find_tools after accept-skill": {
+  "with key": {
+   "Add the observation 'likes jazz' to Zed in the memory knowledge graph.": [
+    [
+     "memory.read_graph",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.add_observations",
+     "main",
+     2
+    ]
+   ],
+   "Record in the memory knowledge graph that Erin works at Acme.": [
+    [
+     "memory.read_graph",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.create_entities",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.search_nodes",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.open_nodes",
+     "prerequisite",
+     2
+    ],
+    [
+     "memory.create_relations",
+     "main",
+     3
+    ]
+   ],
+   "Create the file /tmp/tg-skilldemo/plans/2027/todo.txt containing 'buy milk'.": [
+    [
+     "skill.list-allowed-directories-then-create-directory-then-write-file",
+     "skill",
+     null
+    ],
+    [
+     "filesystem.list_allowed_directories",
+     "prerequisite",
+     1
+    ],
+    [
+     "filesystem.list_directory",
+     "prerequisite",
+     2
+    ],
+    [
+     "filesystem.write_file",
+     "main",
+     3
+    ]
+   ],
+   "Switch the git repository in /tmp/tg-skilldemo to a new branch named release.": [
+    [
+     "git.git_branch",
+     "prerequisite",
+     1
+    ],
+    [
+     "git.git_checkout",
+     "main",
+     2
+    ]
+   ]
+  },
+  "without key": {
+   "Add the observation 'likes jazz' to Zed in the memory knowledge graph.": [
+    [
+     "memory.read_graph",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.add_observations",
+     "main",
+     2
+    ]
+   ],
+   "Record in the memory knowledge graph that Erin works at Acme.": [
+    [
+     "memory.read_graph",
+     "main",
+     1
+    ]
+   ],
+   "Create the file /tmp/tg-skilldemo/plans/2027/todo.txt containing 'buy milk'.": [
+    [
+     "memory.read_graph",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.create_entities",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.search_nodes",
+     "prerequisite",
+     1
+    ],
+    [
+     "memory.open_nodes",
+     "prerequisite",
+     2
+    ],
+    [
+     "memory.create_relations",
+     "main",
+     3
+    ]
+   ],
+   "Switch the git repository in /tmp/tg-skilldemo to a new branch named release.": [
+    [
+     "git.git_branch",
+     "prerequisite",
+     1
+    ],
+    [
+     "git.git_status",
+     "prerequisite",
+     1
+    ],
+    [
+     "git.git_create_branch",
+     "main",
+     2
+    ]
+   ]
+  }
+ }
+}

@@ -648,3 +648,22 @@ real, larger catalog where the 10 nearest tools may miss a prerequisite and all 
 - Expectation written now: toolgraph >= flat on done, with the gap on tasks 1-4 and 7; all close to toolgraph on done
   but with several times the prompt tokens. If flat or all beat toolgraph on done, that is the result and gets reported.
 - No reruns of failed runs, no task edits after the first run. A harness crash is fixed and the whole run restarts.
+
+## Successful chains become skills (memory.py distil, skill_demo.py; written before any run of it)
+Descriptive demonstration, no effect claimed. Rule (memory.chains): a run's main tool is its last successful call that
+changes state (Tool.mutates in the graph, else contracts.mutates_by_name), else its last successful call; the run
+counts if the main tool does not fail again later in it. Its chain is the distinct tools that ran without error before
+that call, in the order of their first success, then the main tool. Chains of 2 or more tools that are identical (same
+main tool, same prerequisites in the same order) in at least 2 runs become one skill candidate in the memory store,
+with DISTILLED_FROM edges to those runs; the failed calls before the main tool in those runs become anti-patterns, one
+per failed tool (the tool, the chain steps before it that had not run yet at any of its failures, the first error),
+with GROUNDED_IN edges to each run and step.
+Candidates go into the authored graph only by `memory.py accept-skill`. Setup: memory_eval's base graph (demo-gptoss.rl
+without add_observations -> create_entities and write_file -> create_directory), the real filesystem / git / memory
+servers in a fresh /tmp sandbox, gpt-oss-120b at temperature 0 driving serve.py itself over stdio (find_tools +
+call_tool, memory on, each serve.py session one run), the 12 learning tasks of memory_eval in one order (seed 1),
+server state reset before every task. Reported whatever comes out: every candidate with its steps, runs and
+anti-patterns (also if there is none). One check, decided now: for each candidate, every pair in memory_eval.TRUE
+whose two tools are both in its steps must have the prerequisite before the dependent (consistent pairs / pairs), and
+every anti-pattern on a dependent tool of TRUE must list that tool's TRUE prerequisite among the steps it ran before
+(anti-patterns that do / anti-patterns on such tools). The result is not used to change the rule.
