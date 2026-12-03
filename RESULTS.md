@@ -1,4 +1,42 @@
-# Results (2026-12-02)
+# Results
+
+## Current numbers
+
+ToolLinkOS, held-out test split: 786 requests whose main tool was never seen while the builder was developed. "All
+needed tools returned" = every tool the request needs is in the list (COLT's COMP@K). `reproduce.py` prints this
+table from the committed stores without an API key, through the same ranking code the MCP server runs.
+
+| All needed tools returned (786 test requests) | 10 tools | 15 tools |
+|---|---|---|
+| Embedding search (qwen3-embedding-8b) | 4.6% | 5.0% |
+| Toolgraph, no labels (`toollinkos-v5.rl`) | 46.3% | 59.2% |
+| Toolgraph, 20 labelled tools, two open builder models (`toollinkos-f5e.rl`) | 61.8% | 70.5% |
+| Toolgraph, + Claude Opus 5.5 as a third builder (`toollinkos-o5e.rl`) | 63.7% | 77.6% |
+| **Toolgraph, four builder graphs, vote-ordered (`toollinkos-o5v4.rl`)** | **66.8%** | **76.8%** |
+| Hand-made graph from the benchmark's labels (upper bound) | 76.2% | 98.1% |
+
+Every Toolgraph row includes the LLM's main-tool pick (saved in `results/main-pick-*.json`). The labelled rows count
+all 786 requests, including the 18 that touch a labelled tool (without them, f5e scores 62.5% on 768).
+
+- **The benchmark paper's metrics** (recall@10 / mAP@10, all 1569 requests): the paper's hand-made graph 0.943 /
+  0.856; Toolgraph's LLM-built graph from 20 labels 0.885 / 0.804; plain vector search 0.257 (paper) and 0.277 (ours).
+  On the test split, o5v4 tier3 reaches 0.897 / 0.826. [Details](#the-benchmark-papers-own-metrics-fair_evalpy-no-key).
+- **Agent test** (200 test requests, real tool-calling loop, simulated tool results): embedding top 10 finishes
+  5.0-5.5% of chains; Toolgraph code mode 48.5% (qwen3.6) and 49.0% (gpt-oss).
+  [Details](#agent-test-fourth-run-code-mode-prereg-agent-test-fourth-run-ninth-test-look).
+- **Five more benchmarks** (ToolSandbox, three TaskBench catalogs, NESTFUL): Toolgraph removes 30-67% of embedding
+  search's misses. [Details](#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
+- **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
+  task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
+- **Experience memory**: two pre-registered trials, neither met its rule; not claimed.
+  [Details](#experience-memory-trials-memory_evalpy-memory_eval2py).
+
+## Log, in test-look order
+
+The sections below are the record as it was written, oldest first; the first ones use older builders and smaller
+retrieval budgets. The date in each PREREG entry is when the rule was fixed.
+
+### First run (2026-12-02 log start)
 
 ToolLinkOS, all 1569 queries, 10 tools retrieved per query. Graph built by gpt-oss-120b from plain tool
 definitions (dataset dependency labels removed); auto edges 1446 vs 1494 gold, 823 shared.
@@ -298,3 +336,69 @@ labelled tools. tier3 first walks the edges at least 3 of the 4 graphs agree on,
 | o5e (Opus + the two open builders, plain closure) | 0.637 | 0.776 | 0.893 | 0.803 |
 | o5v4, plain closure | 0.615 | 0.771 | | |
 | **o5v4, tier3** | **0.668** | **0.768** | **0.897** | **0.826** |
+
+## Agent runs on the real demo servers (demo_agent.py)
+
+(`demo_agent.py`, the five MCP servers running, fresh sandbox per run, success checked
+on the real state afterwards: the memory file, `git log`, the file on disk). Three tasks, gpt-oss-120b and
+qwen3.6-35b-a3b, 3 runs each, same model and prompt in every arm; means per run:
+
+| Tools given to the agent | done | turns | tool errors | errors on the memory task | prompt tokens |
+|---|---|---|---|---|---|
+| The 10 nearest tools (vector search) | 18/18 | 3.3 | 0.33 | 1.0 | 6,241 |
+| All 43 tools | 18/18 | 3.4 | 0.28 | 0.83 | 24,971 |
+| Toolgraph (`find_tools` + `call_tool`) | 18/18 | 5.7 | 0.33 | **0** | 8,941 |
+
+With 43 tools, every arm finishes every task: a strong model recovers from a failed call. The difference is in how.
+Asked to "add the observation 'likes graphs' to Ada" on an empty memory, the other arms call `add_observations` first
+and get `Entity with name Ada not found` (6 of 6 runs with 10 tools, 5 of 6 with all 43); with Toolgraph the agent runs `search_nodes`, sees
+no Ada and creates it: no failed call. Toolgraph costs turns (`find_tools` itself, and a second `find_tools` for
+"save it to a file"), and its 6 errors are qwen sending `call_tool` arguments as a JSON string on the fetch task
+(serve.py now accepts that). Against all 43 tools it uses 64% fewer prompt tokens; against 10 tools, more. The page
+shows this table (`demo_agent.py score` writes `site/scoreboard.json`). The large gains are on catalogs too big to
+load, as in the ToolLinkOS agent test above.
+
+## Experience memory trials (memory_eval.py, memory_eval2.py)
+
+On the real memory server, starting from a graph without `add_observations -> create_entities`: two sessions in which
+`add_observations` failed ("Entity with name Ada not found") until `create_entities` ran, and the third session's
+`find_tools("add an observation to Zed")` returns `create_entities` (learned) at step 1, `add_observations` at step 2.
+
+**Learning curve** (`memory_eval.py`, pre-registered in PREREG.md). Real demo servers; the graph is the gpt-oss demo
+graph without two true prerequisites (`add_observations -> create_entities`, `write_file -> create_directory`; it never
+had `git_checkout -> git_create_branch`). 12 tasks from 3 families in 3 shuffled orders, server state reset before each
+task, memory kept; 120 runs. Errors / turns / prompt tokens per task:
+
+| | 1st-2nd time a family appears | 3rd-4th time, memory on | 3rd-4th time, memory off |
+|---|---|---|---|
+| qwen3.6-35b-a3b | 1.11 / 7.4 / 11,109 | **0.72 / 6.3 / 8,844** | 1.06 / 7.1 / 10,296 |
+| gpt-oss-120b | 0.67 / 6.5 / 7,519 | 0.67 / 6.8 / 8,497 | 0.67 / 6.8 / 8,497 |
+
+All three promoted edges (one per qwen stream) are true: `git_checkout -> git_create_branch`; after it, qwen's new-branch
+tasks stopped failing. gpt-oss learned nothing because it almost never makes the mistake (it puts the observation into
+`create_entities`). The other two removed edges were not learned: qwen did the failed `add_observations` with
+`create_entities` instead of retrying it (a substitute, which the rule rightly doesn't count), and `write_file` failed
+and was fixed only once per stream, below the 2-run bar. The pre-registered rule asked for fewer errors on both models,
+so the effect is not claimed; held-out families didn't change. It learns only what agents actually trip over; all three edges promoted in this trial were right.
+
+**Second learning-curve trial** (`memory_eval2.py`, pre-registered in PREREG.md). The setup is the same as the first
+trial, now with replay, error hints and alternatives. The error hints come from the graph, so both arms get them.
+Errors / turns / prompt tokens per task, at the 3rd-4th time a family appears:
+
+| | memory on | memory off |
+|---|---|---|
+| gpt-oss-120b | **0.28 / 6.3 / 8,540** (done 18/18) | 0.50 / 7.2 / 9,992 (16/18) |
+| qwen3.6-35b-a3b | 1.06 / 6.3 / 9,635 | 0.78 / 7.1 / 10,345 |
+
+- **Learning:** `add_observations -> create_entities` is now learned in all 6 streams; the first trial learned it in
+  none, because the agent never retried. Over the 6 streams, 1.5 of the 3 true edges are recovered per stream (first
+  trial: 0.5).
+- **Not claimed.** The pre-registered rule asked for fewer errors on both models and precision of at least 0.9. qwen's
+  errors went up and precision is 0.75. The extra promoted edge, `list_directory -> create_directory`, was verified by
+  replay: listing a directory that doesn't exist fails. It is true for those arguments but is not one of the labelled
+  edges.
+- **Two causes, found after scoring:**
+  - A sandbox-path bug kept qwen's file and git replays from running. It is now fixed. Re-running just those replays
+    verifies the git and `write_file` edges and refutes `git_status` / `git_branch`.
+  - With the memory on, qwen sometimes calls a tool by its own name instead of through `call_tool` (10 times vs 0).
+    Without those calls its errors are 0.50 on vs 0.78 off (descriptive only).

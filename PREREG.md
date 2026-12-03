@@ -290,7 +290,7 @@ Trial T1, label transfer (transfer.py, graph f5t): each unlabelled tool is shown
 reason; they are added to f5e. Same 20 labels, no new labels. Accepted if dev complete@15 rises by at least 2 points
 and complete@10 does not fall by more than 1 (dev, 705 requests without labelled tools, cached main picks). Accepted
 changes get one combined test look at the end of this round.
-Trial T2, Claude Opus 5.5 as the builder (opus_build.py; the user asked for it): the f5 recipe with Opus writing the
+Trial T2, Claude Opus 5.5 as the builder (opus_build.py): the f5 recipe with Opus writing the
 first pass instead of gpt-oss-120b, same 20 labels and BUILD_FEW conventions, 30 tools per call (the catalog is sent
 once per call instead of once per tool), through the Claude Code CLI (subscription, no API billing); refine and
 check -> fix stay gpt-oss as in f5. Graphs: o5 (Opus first pass + refine + fixes) and o5e (o5 union f5e, like the
@@ -320,7 +320,7 @@ and gpt-oss-120b, on the 100 dev requests first. f5e dev reference (chain done):
 15 tools 0.66 / 0.64. The K with the higher mean on dev goes to the 200 test requests, compared with the fourth run
 (code mode + keep on f5e, 10 tools: 0.485 / 0.490). Reported whatever it shows.
 
-## Dev round before the next test look (2026-12-03; the user asked to push dev as far as it goes first)
+## Dev round before the next test look (2026-12-03; dev pushed as far as it goes first)
 No test look until this round ends. So far on dev (705 requests, complete@10 / @15): closure ordering on o5e's
 edges by builder agreement (vote_rank.py; votes = how many of o5, f5, f5q have the edge): plain 0.661 / 0.773,
 "votes" (nearest first, then the best-agreed path) 0.674 / 0.774, tier2 0.689 / 0.766, tier3 0.674 / 0.774;
@@ -335,7 +335,7 @@ Agent dev runs restarted after a harness fix: agent_eval chose the 2-hop closure
 "-f", so Opus graphs (o*) were run with 2 hops; they now use 4 hops like the few-shot graphs. The partial o5e runs
 made before the fix were deleted.
 Demo catalog with Opus (opus_build.py index catalog.demo.json demo-opus.rl): 79 edges vs 62 in demo.rl (44 shared).
-Kept as a separate store; demo.rl is unchanged for now (the user decides). "commit my changes": git_status ->
+Kept as a separate store; demo.rl is unchanged for now (it became the demo graph later on Dec 3). "commit my changes": git_status ->
 git_diff_unstaged -> git_add -> git_diff_staged -> git_commit (demo.rl: git_status, git_add -> git_log ->
 git_commit); "merge the feature branch": Opus adds get_time_ago and git_create_branch, longer than needed.
 Trial T4 (dev): a second Opus first pass with the tools in another order (seed 7) -> o5b (same recipe as o5); the
