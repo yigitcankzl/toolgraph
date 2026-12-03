@@ -5,12 +5,18 @@ in Relate, so asking for a task returns the tool for it plus every lookup, check
 before it, in run order, with the reason for each.**
 
 An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
-every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from plain
-tool definitions, hold them 59.2% of the time with no labels, 70.5% with 20 hand-labelled example tools, and 80.0% when Claude Opus
-also builds the graph. Agents given
-the graph's plan complete the chain 63-67% of the time instead of 5%. Connected context makes the agent more reliable.
+every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from
+plain tool definitions, hold them 59.2% of the time with no labels, 70.5% with 20 hand-labelled example tools, and
+80.0% when Claude Opus also builds the graph. Agents given the graph's plan complete the chain 63-67% of the time
+instead of 5%. Connected context makes the agent more reliable.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
+
+> **For judges, 2 minutes, no key:** `git clone https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
+> python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
+> `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, try "commit my changes to git", click an arrow) and
+> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
+> query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 ## The problem in one example
 
@@ -126,7 +132,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 10 s)
 ```
 
-Type a task on the page ("commit my changes", "rename a file") to see the chain drawn in run order, with the reason
+Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
 for each edge and the same plan as code. Without a key, search uses Relate's full-text index.
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
