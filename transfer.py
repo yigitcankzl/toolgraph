@@ -31,8 +31,9 @@ Reply with JSON only: {{"depends_on": [{{"tool": "name", "required": true, "reas
 
 def edges_of(store):
     db = relate.connect(str(store), read_only=True)
-    out = {(r["a"], r["b"]): {"kind": r["k"], "required": r["r"], "reason": r["why"]} for r in db.execute(
-        "MATCH (a:Tool)-[e:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, e.kind AS k, e.required AS r, e.reason AS why", {})}
+    out = {(r["a"], r["b"]): {"kind": r["k"], "required": r["r"], "reason": r["why"], "source": r["s"]} for r in db.execute(
+        "MATCH (a:Tool)-[e:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, e.kind AS k, e.required AS r, e.reason AS why, "
+        "e.source AS s", {})}
     db.close()
     return out
 

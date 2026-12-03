@@ -16,7 +16,7 @@ def main(store="demo.rl", out="site/graph.json"):
     graph = {"tools": list(db.execute("MATCH (t:Tool) RETURN t.name AS name, t.server AS server, "
                                       "t.description AS description, t.words AS words ORDER BY name", {})),
              "deps": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, "
-                                     "d.kind AS kind, d.required AS required, d.reason AS reason ORDER BY a, b", {}))}
+                                     "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source ORDER BY a, b", {}))}
     with open(out, "w") as f:
         json.dump(graph, f, indent=0, ensure_ascii=False)
     print(f"{len(graph['tools'])} tools, {len(graph['deps'])} dependencies -> {out}")
