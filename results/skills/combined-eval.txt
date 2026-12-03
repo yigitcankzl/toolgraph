@@ -1,0 +1,6 @@
+skills + tools, 24 requests, 10 returned
+  embedding (tools + skills)             complete@10 0.625  recall@10 0.830  all skills found 0.917
+  Toolgraph, tools only (demo.rl find)   complete@10 0.708  recall@10 0.868  all skills found 0.875
+  Toolgraph, one graph                   complete@10 0.708  recall@10 0.872  all skills found 0.958
+  Toolgraph, one graph + actions         complete@10 0.875  recall@10 0.951  all skills found 0.958
+

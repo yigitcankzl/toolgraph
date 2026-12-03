@@ -21,7 +21,8 @@ import toolgraph as tg
 
 RAW = tg.ROOT / "data/skills/raw"
 HF = "https://huggingface.co/datasets/ThakiCloud/SKILLRET/resolve/main/data/"
-INSTRUCT = "Instruct: Given a user request to an AI agent, retrieve the agent skills needed to complete it\nQuery: "
+INSTRUCT = "Instruct: Given a skill search query, retrieve relevant skills that match the query\nQuery: "  # the paper's Qwen3 prompt (its Table 16)
+DOC_CHARS = 60000  # the paper encodes the whole document up to the model's limit (32k tokens for Qwen3-Embedding-8B)
 STORE = tg.ROOT / "skills/skillret-v5.rl"
 
 
@@ -55,25 +56,24 @@ def embed(texts, name):
     f = tg.CACHE / f"emb-{name}.npy"
     if f.exists():
         return np.load(f)
-    one = lambda i: [d["embedding"] for d in tg.api("/embeddings", {"model": tg.EMBEDDER, "input": texts[i:i + 32]})["data"]]
+    one = lambda i: [d["embedding"] for d in tg.api("/embeddings", {"model": tg.EMBEDDER, "input": texts[i:i + 8]})["data"]]
     with ThreadPoolExecutor(8) as pool:
-        out = np.array([v for part in pool.map(one, range(0, len(texts), 32)) for v in part], dtype=np.float32)
+        out = np.array([v for part in pool.map(one, range(0, len(texts), 8)) for v in part], dtype=np.float32)
     np.save(f, out)
     return out
 
 
-def vectors(sk, qs):
-    """Skill text as in the paper's protocol (name | description | SKILL.md, cut at 8000 characters); queries with a
+def vectors(sk, qs, qname="skillret-queries-p"):
+    """Skill text as in the paper's protocol (name | description | SKILL.md, whole up to 60,000 characters); queries with a
     skill-retrieval instruction, as the paper does for Qwen3-Embedding."""
-    ids = list(sk)
-    se = np.array(embed([f"{sk[i]['name']} | {sk[i]['description']} | {sk[i]['skill_md'][:8000]}" for i in ids], "skillret-skills"))
-    qe = np.array(embed([INSTRUCT + q["query"] for q in qs], "skillret-queries"))
+    ids, se = skill_vectors(sk)
+    qe = np.array(embed([INSTRUCT + q["query"][:8000] for q in qs], qname))
     assert len(qe) == len(qs), "stale query embedding cache"
-    return ids, se / np.linalg.norm(se, axis=1, keepdims=True), qe / np.linalg.norm(qe, axis=1, keepdims=True)
+    return ids, se, qe / np.linalg.norm(qe, axis=1, keepdims=True)
 
 
-def rankings(sk, qs, n=100):
-    ids, se, qe = vectors(sk, qs)
+def rankings(sk, qs, n=100, qname="skillret-queries-p"):
+    ids, se, qe = vectors(sk, qs, qname)
     return {q["id"]: [ids[i] for i in np.argsort(-row)[:n]] for q, row in zip(qs, qe @ se.T)}
 
 
@@ -103,10 +103,22 @@ def names(sk):
     return {i: s["name"] if c[s["name"]] == 1 else label(s) for i, s in sk.items()}
 
 
-def build(near=40, prefix="skillret-v5"):
-    """One LLM call per skill: its 40 nearest skills (embedding) as candidates. No labels are shown."""
-    sk, qs = data()
-    ids, se, _ = vectors(sk, qs)
+def skill_vectors(sk):
+    """Skill ids and unit vectors. SkillRet's skills come from their own cache; others (SkillsBench) are embedded once."""
+    text = lambda i: f"{sk[i]['name']} | {sk[i]['description']} | {sk[i]['skill_md'][:DOC_CHARS]}"
+    base = [i for i in sk if not i.startswith("sb:")]
+    extra = [i for i in sk if i.startswith("sb:")]
+    se = embed([text(i) for i in base], "skillret-skills-full")
+    if extra:
+        se = np.vstack([se, embed([text(i) for i in extra], f"skills-extra-{len(extra)}")])
+    return base + extra, se / np.linalg.norm(se, axis=1, keepdims=True)
+
+
+def build(sk=None, store=STORE, near=40, prefix="skillret-v5"):
+    """One LLM call per skill: its 40 nearest skills (embedding) as candidates. No labels are shown. Results are
+    cached per skill id, so a corpus that adds skills (SkillsBench) only calls the LLM for the new ones."""
+    sk = sk or data()[0]
+    ids, se = skill_vectors(sk)
     nm = names(sk)
     by_name = {v: k for k, v in nm.items()}
     nb = np.argsort(-(se @ se.T), axis=1)[:, 1:near + 1]
@@ -134,8 +146,8 @@ def build(near=40, prefix="skillret-v5"):
 
     with ThreadPoolExecutor(16) as pool:
         edges = {(ids[j], d["to"]): d for j, ds in enumerate(pool.map(one, range(len(ids)))) for d in ds}
-    load(sk, nm, edges, STORE)
-    print(f"skill graph: {len(sk)} skills, {len(edges)} REQUIRES edges ({sum(d['required'] for d in edges.values())} required)")
+    load(sk, nm, edges, store)
+    print(f"{store.name}: {len(sk)} skills, {len(edges)} REQUIRES edges ({sum(d['required'] for d in edges.values())} required)")
 
 
 def load(sk, nm, edges, store):
@@ -342,7 +354,7 @@ def pick_any(task, hits):
     return decompose._cached("pickany", f"{tg.LLM}|{task}|{'|'.join(hits)}", make)
 
 
-def find_all(db, task, k=15, mode="graph"):
+def find_all(db, task, k=15, mode="graph", fill=True):
     """The main tool or skill, then everything it needs through DEPENDS_ON / USES / REQUIRES (graph+actions: the same
     for each action of the request), then the rest of the search hits."""
     import os
@@ -356,7 +368,7 @@ def find_all(db, task, k=15, mode="graph"):
             if p not in seeds:
                 seeds.append(p)
     out = []
-    for n in seeds + list(hits):
+    for n in seeds + (list(hits) if fill else []):  # fill: the rest of the search hits, with what they need, up to k
         for x in [n] + [r["d"] for r in db.execute(NEEDS, {"n": n})]:
             if x not in out:
                 out.append(x)
@@ -390,6 +402,91 @@ def evaluate_combined(k=10):
     return out
 
 
+PICK = """Which ONE of these agent skills does the user's request need most (the skill for its main task)?
+
+Skills (name: description):
+{skills}
+
+User request: {task}
+
+Reply with JSON only: {{"skill": "name"}}"""
+
+
+def pick(task, hits, nm, sk):
+    """LLM main pick among the top 20 skills (cached); falls back to the top hit."""
+    def make():
+        text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": PICK.format(
+            task=task[:4000], skills="\n".join(f"- {nm[h]}: {sk[h]['description'][:150]}" for h in hits))}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("skill")
+        except Exception:
+            got = None
+        by = {nm[h]: h for h in hits}
+        return by.get(got, hits[0])
+    return decompose._cached("skillpick", f"{tg.LLM}|{task}|{'|'.join(hits)}", make)
+
+
+def requires(db, i, hops=2):
+    return [r["d"] for r in db.execute(
+        f"MATCH p = (s:Skill {{id: $i}})-[:REQUIRES*1..{hops}]->(d:Skill) WHERE d <> s "
+        "RETURN d.id AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d", {"i": i})]
+
+
+def arms(qs, sk, rk, store, threads=16):
+    """{arm: {query id: ranked skill ids}} for the embedding, pick, graph, actions and graph + actions arms."""
+    nm = names(sk)
+    sids, svec = skill_vectors(sk)
+
+    def near(text):
+        v = np.array(decompose.embed_one(INSTRUCT + text))
+        return [sids[j] for j in np.argsort(-(svec @ (v / np.linalg.norm(v))))[:20]]
+
+    def one(q):
+        r = rk[q["id"]]
+        main = pick(q["query"], r[:20], nm, sk)
+        seeds = [main]
+        for st in decompose.steps(q["query"][:4000]):
+            p = pick(st, near(st), nm, sk)
+            if p not in seeds:
+                seeds.append(p)
+        return main, seeds
+
+    with ThreadPoolExecutor(threads) as pool:
+        got = dict(zip([q["id"] for q in qs], pool.map(one, qs)))
+    db = relate.connect(str(store), read_only=True)
+    out = {"embedding": {}, "pick": {}, "graph": {}, "actions": {}, "graph+actions": {}}
+    for q in qs:
+        r, (main, seeds) = rk[q["id"]], got[q["id"]]
+        out["embedding"][q["id"]] = r[:10]
+        out["pick"][q["id"]] = decompose.rank([main], lambda n: [], r, 10)
+        out["graph"][q["id"]] = decompose.rank_main_first([main], lambda n: [requires(db, n)], r, 10)
+        out["actions"][q["id"]] = decompose.rank(seeds, lambda n: [], r, 10)
+        out["graph+actions"][q["id"]] = decompose.rank_main_first(seeds, lambda n: [requires(db, n)], r, 10)
+    db.close()
+    return out
+
+
+SB_STORE = tg.ROOT / "skills/skillsbench-v5.rl"
+
+
+def skillsbench_corpus():
+    sb, tasks = skillsbench()
+    return {**data()[0], **sb}, tasks
+
+
+def evaluate_sb(part="dev"):
+    """SkillsBench tasks against its 195 skills plus SkillRet's 6,006 as distractors."""
+    sk, qs = skillsbench_corpus()
+    rk = rankings(sk, qs, qname="skillsbench-queries-p")
+    qs = split(qs)[0 if part == "dev" else 1]
+    print(f"SkillsBench {part}: {len(qs)} tasks, {sum(len(q['gold']) for q in qs)} gold skills, {len(sk)} skills")
+    if not SB_STORE.exists():
+        report("embedding (qwen3-emb-8b)", [metrics(rk[q["id"]], q["gold"]) for q in qs])
+        return
+    for arm, got in arms(qs, sk, rk, SB_STORE).items():
+        report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
+
+
 def evaluate(part="dev", n=None):
     sk, qs = data()
     rk = rankings(sk, qs)
@@ -397,10 +494,15 @@ def evaluate(part="dev", n=None):
     if n:
         qs = random.Random(11).sample(qs, int(n))
     print(f"SkillRet {part}: {len(qs)} queries, {len(sk)} skills")
-    report("embedding (qwen3-emb-8b)", [metrics(rk[q["id"]], q["gold"]) for q in qs])
+    if not STORE.exists():
+        report("embedding (qwen3-emb-8b)", [metrics(rk[q["id"]], q["gold"]) for q in qs])
+        return
+    for arm, got in arms(qs, sk, rk, STORE).items():
+        report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
 
 
 if __name__ == "__main__":
     assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
-    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()
+    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),
+     "sb-build": lambda: build(skillsbench_corpus()[0], SB_STORE), "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()
