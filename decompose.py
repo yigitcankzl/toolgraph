@@ -4,6 +4,8 @@ main tool in step order, then their prerequisites one depth at a time, then the 
 """
 import hashlib
 import json
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -24,7 +26,9 @@ def _cached(kind, key, make):
         return json.load(open(f))
     v = make()
     f.parent.mkdir(parents=True, exist_ok=True)
-    json.dump(v, open(f, "w"))
+    tmp = f.with_suffix(f".{threading.get_ident()}.tmp")  # threads may fill the same key at once: write, then rename
+    json.dump(v, open(tmp, "w"))
+    os.replace(tmp, f)
     return v
 
 
