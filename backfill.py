@@ -1,14 +1,21 @@
-"""One-off: d.source on the DEPENDS_ON edges of the committed demo stores, built before edges carried it. Each store's
+"""One-off backfills for the committed stores, built before index wrote these properties.
+
+source: d.source on the DEPENDS_ON edges of the demo stores. Each store's
 build is replayed from the LLM caches only (no API key, no Claude CLI; a cache miss stops it) through the same index
 code that now writes the source; an edge gets the replay's source only if the replay has it with the same kind,
 required flag and reason, otherwise 'unknown'. Stores that carry a graph type get the current one. The merged
 ToolLinkOS graph toollinkos-o5v4.rl gets 'vote' (vote_rank.py writes every edge of it); the other ToolLinkOS stores
 are left without a source.
 
-  .venv/bin/python backfill_source.py
+def_hash: t.def_hash on the tools of the demo stores, from catalog.demo.json, for each tool whose stored description,
+parameters and input schema are the catalog's (all 43 in every demo store); a tool that differs gets none.
+
+  .venv/bin/python backfill.py source|def_hash
 """
+import json
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -43,7 +50,7 @@ def replay(tmp, name, labels, first):
     return got
 
 
-def main():
+def source():
     def no_call(*a, **k):
         raise SystemExit("cache miss: this step would call Claude")
     ob.ask = no_call
@@ -73,5 +80,19 @@ def main():
     print(f"toollinkos-o5v4.rl: {n} edges, vote {n}")
 
 
+def def_hash():
+    cat = {t["name"]: t for t in tg.catalog(tg.ROOT / "catalog.demo.json")}
+    for store in STORES:
+        db = relate.connect(str(tg.ROOT / store))
+        if list(db.execute("SHOW CURRENT GRAPH TYPE", {}))[0]["specification"].strip("{}\n "):
+            db.execute(contracts.GRAPH_TYPE, {})
+        rows = list(db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d, t.parameters AS p, t.schema AS s", {}))
+        same = [r["n"] for r in rows if r["n"] in cat and cat[r["n"]]["description"] == r["d"]
+                and json.dumps(cat[r["n"]]["parameters"]) == r["p"] and cat[r["n"]]["input_schema"] == json.loads(r["s"])]
+        db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.n}) SET x.def_hash = t.h", {"t": [{"n": n, "h": tg.def_hash(cat[n])} for n in same]})
+        db.close()
+        print(f"{store}: def_hash on {len(same)} of {len(rows)} tools")
+
+
 if __name__ == "__main__":
-    main()
+    {"source": source, "def_hash": def_hash}[sys.argv[1]]()
