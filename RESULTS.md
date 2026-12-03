@@ -231,7 +231,7 @@ Reading:
 - Spelled-out steps (TaskBench): the published "output can feed input" graph and our few-shot graph that copies it
   hurt every domain, because they fill the K slots with tools that may follow, not tools that are needed. The v5
   builder adds almost no edges there (it asks for prerequisites, and these tools have none), so it stays close to
-  embedding. What helps is splitting the request into its actions: +12 to +29 points complete@10.
+  embedding. What helps is splitting the request into its actions: +11 to +29 points complete@10 over v5.
 - NESTFUL behaves like TaskBench: steps are spelled out, the graphs lower complete@10 (0.438 -> 0.344), and the
   per-action picks without a graph raise it to 0.604.
 - Trial 2 kept the main tool's closure first so it would not hurt ToolLinkOS. On test it is 2.3 points lower at
