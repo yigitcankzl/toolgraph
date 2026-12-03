@@ -17,8 +17,8 @@ Replay (verified edges): a fail -> X -> success of T can be checked causally in 
 servers: T alone must fail, X then T must succeed. A verified edge is promoted after 1 run; a replay where X then T still
 fails, or T alone succeeds, counts as a contradiction. The run's error-hint tools (a tool the error message points to,
 serve.error_producers) that ran later are replay candidates too, even when T was never retried.
-Alternative: T fails, is not retried successfully, and the run ends with another tool S succeeding: one unit for
-"S also does what T was asked for" (promoted after 2 runs). Kept apart from prerequisites.
+Alternative: T fails, is never retried successfully, and S, a tool its error pointed to, then runs without error: one
+unit for "S got done what T was asked for" (promoted after 2 runs). Kept apart from prerequisites.
 
   .venv/bin/python memory.py show <store.rl>                      # the learned edges, promoted or not
   .venv/bin/python memory.py review <store.rl>                    # learned edges and alternatives, with their runs
@@ -57,12 +57,34 @@ def open_store(store, path=None):
     return db
 
 
+class Owned:
+    """A Relate connection used from any thread: Relate connections are thread-affine, so the connection is opened on
+    one worker thread and every execute runs there (results come back as lists)."""
+
+    def __init__(self, open_fn):
+        from concurrent.futures import ThreadPoolExecutor
+        self.pool = ThreadPoolExecutor(1)
+        self.db = self.pool.submit(open_fn).result()
+
+    def execute(self, q, p=None):
+        return self.pool.submit(lambda: list(self.db.execute(q, p) if p is not None else self.db.execute(q))).result()
+
+    def close(self):
+        self.pool.submit(self.db.close).result()
+        self.pool.shutdown()
+
+
 def alternatives(steps):
-    """steps: [(tool, ok)]. {(T, S)}: T failed and never succeeded later, and the run ended with S succeeding."""
-    if not steps or not steps[-1][1]:
-        return set()
-    s = steps[-1][0]
-    return {(t, s) for i, (t, ok) in enumerate(steps) if not ok and t != s and (t, True) not in steps[i + 1:]}
+    """steps: [{"tool", "ok", "hint"}]. {(T, S)}: T failed and never succeeded later in the run, and S, a tool its error
+    pointed to (step["hint"], serve.error_producers), ran without error after it: S got done what T was asked for."""
+    out = set()
+    for i, s in enumerate(steps):
+        if s["ok"] or any(x["tool"] == s["tool"] and x["ok"] for x in steps[i + 1:]):
+            continue
+        later = [x["tool"] for x in steps[i + 1:] if x["ok"] and x["tool"] in s.get("hint", [])]
+        if later:
+            out.add((s["tool"], later[-1]))
+    return out
 
 
 def evidence(steps):
@@ -82,7 +104,7 @@ def evidence(steps):
 def record(mem, run_id, task, steps):
     """steps: [{"tool", "ok", "error"}]. Writes the run (replacing an earlier write of the same run id), then relearns."""
     sup, first = evidence([(s["tool"], s["ok"]) for s in steps])
-    alt = alternatives([(s["tool"], s["ok"]) for s in steps])
+    alt = alternatives(steps)
     old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s, r.checked AS c", {"id": run_id})), {})
     seq, checked = old.get("s"), old.get("c") or "[]"
     if seq is None:
@@ -142,13 +164,13 @@ def relearn(mem):
         else:
             mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED {valid_from: $v}]->(:Tool {name: $x}) WHERE e.invalidated_at IS NULL SET e += $p",
                         {"t": t, "x": x, "v": old["cur"], "p": props})
-    alts = {}
+    alts = {}  # derived from the runs each time (a run stops being an alternative once T succeeds later in it)
     for _, rid, _, _, _, alt in runs:
         for p in alt:
             alts.setdefault(p, []).append(rid)
-    for (t, x), rids in alts.items():
-        mem.execute("MERGE (a:Tool {name: $t}) MERGE (b:Tool {name: $x}) MERGE (a)-[e:ALTERNATIVE]->(b) SET e.support = $n, e.runs = $r",
-                    {"t": t, "x": x, "n": len(rids), "r": rids})
+    mem.execute("MATCH (:Tool)-[e:ALTERNATIVE]->(:Tool) DELETE e")
+    mem.execute("UNWIND $a AS a MERGE (x:Tool {name: a.t}) MERGE (y:Tool {name: a.s}) CREATE (x)-[:ALTERNATIVE {support: a.n, runs: a.r}]->(y)",
+                {"a": [{"t": t, "s": x, "n": len(r), "r": r} for (t, x), r in alts.items()]})
 
 
 def promoted(mem, tool):
@@ -318,8 +340,17 @@ def _selfcheck():
         record(mem, "r6", "t", fail_fix)  # new evidence after the invalidation: a new edge
         assert [p for p, _, _ in promoted(mem, "a")] == ["x"] and len(show(mem)) == 2
         mem.close()
+    import threading
+    with tempfile.TemporaryDirectory() as d:
+        own = Owned(lambda: open_store(None, Path(d) / "o.rl"))
+        t = threading.Thread(target=record, args=(own, "r1", "t", [{"tool": "a", "ok": False}, {"tool": "x", "ok": True}, {"tool": "a", "ok": True}]))
+        t.start(), t.join()
+        assert show(own)[0]["needs"] == "x"
+        own.close()
     # replay-verified edges promote after one run; a refuting replay is a contradiction
-    assert alternatives([("a", False), ("s", True)]) == {("a", "s")} and alternatives([("a", False), ("x", True), ("a", True)]) == set()
+    f = lambda *xs: [{"tool": t, "ok": ok, "hint": h} for t, ok, h in xs]
+    assert alternatives(f(("a", False, ["s"]), ("s", True, []), ("r", True, []))) == {("a", "s")}  # r: not pointed to
+    assert alternatives(f(("a", False, ["s"]), ("s", True, []), ("a", True, []))) == set() and alternatives(f(("a", False, []), ("s", True, []))) == set()
     st = [{"tool": "a", "ok": False, "args": {"p": 1}, "hint": ["h"]}, {"tool": "x", "ok": True, "args": {"q": 2}},
           {"tool": "h", "ok": True, "args": {"r": 3}}, {"tool": "a", "ok": True, "args": {"p": 9}}]
     assert pending(st) == [("a", "x", {"p": 9}, {"q": 2}), ("a", "h", {"p": 9}, {"r": 3})]
@@ -335,11 +366,13 @@ def _selfcheck():
         record(mem, "r2", "t", [{"tool": "c", "ok": False}, {"tool": "z", "ok": True}, {"tool": "c", "ok": True}])
         add_check(mem, "r2", "c", "z", False)
         assert promoted(mem, "c") == []  # support 1, contra 1
-        record(mem, "r3", "t", [{"tool": "e", "ok": False}, {"tool": "s", "ok": True}])
+        record(mem, "r3", "t", [{"tool": "e", "ok": False, "hint": ["s"]}, {"tool": "s", "ok": True}])
         add_check(mem, "r3", "e", "s", True)  # a hint candidate verified although e was never retried
         assert [p for p, _, _ in promoted(mem, "e")] == ["s"] and alternatives_of(mem, "e") == []
-        record(mem, "r4", "t", [{"tool": "e", "ok": False}, {"tool": "s", "ok": True}])
+        record(mem, "r4", "t", [{"tool": "e", "ok": False, "hint": ["s"]}, {"tool": "s", "ok": True}])
         assert alternatives_of(mem, "e") == [("s", ["r3", "r4"])]
+        record(mem, "r4", "t", [{"tool": "e", "ok": False, "hint": ["s"]}, {"tool": "s", "ok": True}, {"tool": "e", "ok": True}])
+        assert alternatives_of(mem, "e") == []  # r4 retried e successfully: no longer an alternative
         main = Path(d) / "g.rl"
         g = relate.connect(str(main))
         g.execute("CREATE (:Tool {name: 'b'}), (:Tool {name: 'y'})")

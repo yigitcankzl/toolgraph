@@ -21,6 +21,7 @@ from graphlib import CycleError, TopologicalSorter
 
 import relate
 
+import contracts
 import memory
 import toolgraph as tg
 from mcp_tools import Session
@@ -199,12 +200,70 @@ def checked_call(db, call, name, arguments, done, mem=None):
         out = call(name, arguments)
     except Exception as e:
         out = {"content": [{"type": "text", "text": str(e)[:500]}], "isError": True}
-    if out.get("isError") and needs:
-        return say(out, f"Toolgraph: {name} failed. It needs first: " + "; ".join(
-            f"{p} ({why})" + ("" if req else " [optional]") + ("" if ran else " [not called yet]") for p, why, req, ran in needs))
+    if out.get("isError"):
+        notes = [f"Toolgraph: {name} failed. It needs first: " + "; ".join(
+            f"{p} ({why})" + ("" if req else " [optional]") + ("" if ran else " [not called yet]") for p, why, req, ran in needs)] if needs else []
+        notes += failure_notes(db, mem, name, out)
+        if notes:
+            return say(out, " ".join(notes))
     if missing:
         return say(out, f"Toolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session.")
     return out
+
+
+CREATES = {"create", "add", "make", "write", "new", "init", "insert"}
+
+
+def error_text(out):
+    return " ".join(c.get("text", "") for c in out.get("content", []) if c.get("type") == "text")
+
+
+def error_producers(db, name, text):
+    """[(tool, why)]: tools of the failed tool's server that make what its error message mentions, by name (a creating
+    verb plus the word: "Entity ... not found" -> memory.create_entities) or by PRODUCES type (search_nodes returns
+    entitynames). No LLM."""
+    # ponytail: word stems (5 letters) against tool names and Type names; no parsing of error formats
+    stem = {w[:5]: w for w in contracts.words(text or "") if len(w) >= 4 and w not in contracts.GENERIC}
+    out = []
+    for r in db.execute("MATCH (t:Tool) WHERE t.name STARTS WITH $s AND t.name <> $n OPTIONAL MATCH (t)-[:PRODUCES]->(v:Type) "
+                        "RETURN t.name AS t, collect(v.name) AS v ORDER BY t", {"s": name.split(".")[0] + ".", "n": name}) if stem else []:
+        ws = contracts.words(r["t"].split(".", 1)[-1])
+        named = [stem[w[:5]] for w in ws if w[:5] in stem]
+        typ = [v for v in r["v"] if any(k in v for k in stem)]
+        if named and CREATES & set(ws):
+            out.append((r["t"], f"creates {named[0]}"))
+        elif typ:
+            out.append((r["t"], f"returns {typ[0]}"))
+    return out
+
+
+def failure_notes(db, mem, name, out):
+    """Extra recovery hints after a failed call: what the error points to, and alternatives the memory has seen."""
+    notes = []
+    hits = error_producers(db, name, error_text(out))
+    if hits:
+        notes.append("The error points to: " + "; ".join(f"{t} ({why})" for t, why in hits) + ".")
+    alts = memory.alternatives_of(mem, name)
+    if alts:
+        notes.append("In earlier runs, when this failed, the task was done with: " + ", ".join(
+            f"{s} (runs {', '.join(r[-3:])})" for s, r in alts) + ".")
+    return notes
+
+
+def verify_later(mem, lock, specs, run, steps, seen):
+    """Replay this run's new fail -> fix pairs in throwaway sandboxes (memory.replay) on a background thread, so the
+    agent's calls don't wait, and store the verdicts. seen: pairs already queued in this session."""
+    todo = memory.pending(steps, seen)
+    seen.update((t, x) for t, x, *_ in todo)
+
+    def work():
+        for t, x, at, ax in todo:
+            v = memory.replay(specs, t, x, at, ax)
+            with lock:
+                memory.add_check(mem, run, t, x, v)
+    if todo:
+        threading.Thread(target=work, daemon=True).start()
+    return todo
 
 
 def learned_needs(mem, name, done, have=()):
@@ -215,6 +274,10 @@ def learned_needs(mem, name, done, have=()):
 
 def with_learned(db, mem, tools):
     """find_tools' answer plus the promoted LEARNED prerequisites of its tools (source: learned), steps recomputed."""
+    for t in tools if mem is not None else []:  # alternatives the memory has seen for a tool that failed
+        alts = memory.alternatives_of(mem, t["name"])
+        if alts:
+            t["alternatives"] = [{"tool": s, "source": "learned", "runs": r} for s, r in alts]
     add = {t["name"]: memory.promoted(mem, t["name"]) for t in tools} if mem is not None and tools else {}
     if not any(add.values()):
         return tools
@@ -323,11 +386,13 @@ def main(servers_path, store):
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
     done = set()  # tools that ran without error in this session (checked_call)
     # experience memory (memory.py): this session is one run; TOOLGRAPH_MEMORY=off turns it off
-    mem = memory.open_store(store) if os.environ.get("TOOLGRAPH_MEMORY", "on") != "off" else None
-    trail, task, mlock = [], [""], threading.Lock()  # run_code calls tools from threads
+    # Relate connections are thread-affine and run_code / replays call from other threads: one owner thread each
+    mem = memory.Owned(lambda: memory.open_store(store)) if os.environ.get("TOOLGRAPH_MEMORY", "on") != "off" else None
+    hdb = memory.Owned(lambda: relate.connect(store, read_only=True)) if mem is not None else None  # error hints from any thread
+    trail, task, mlock, queued = [], [""], threading.RLock(), set()  # run_code calls tools from threads; replays run on one
 
     def call(name, arguments):
-        server, tool = name.split(".", 1)
+        server, tool = name.split(".", 1) if "." in name else (name, "")
         if server not in specs:
             raise ValueError(f"unknown server {server}")
         out = {"isError": True}
@@ -344,8 +409,11 @@ def main(servers_path, store):
                 done.add(name)
             if mem is not None:
                 with mlock:
-                    trail.append({"tool": name, "ok": not out.get("isError"), "error": "" if not out.get("isError") else json.dumps(out)[:300]})
+                    bad = bool(out.get("isError"))
+                    trail.append({"tool": name, "ok": not bad, "error": json.dumps(out)[:300] if bad else "", "args": arguments or {},
+                                  "hint": [t for t, _ in error_producers(hdb, name, error_text(out))] if bad else []})
                     memory.record(mem, run, task[0], trail)
+                    verify_later(mem, mlock, specs, run, trail, queued)
 
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
@@ -362,7 +430,8 @@ def main(servers_path, store):
                 result = {"tools": [FIND, PLAN, RUN, CALL]}
             elif m == "tools/call" and p["name"] == "find_tools":
                 task[0] = task[0] or a["task"]
-                result = text(json.dumps(with_learned(db, mem, find_tools(db, a["task"])), indent=1))
+                with mlock:  # the memory store is shared with the replay thread
+                    result = text(json.dumps(with_learned(db, mem, find_tools(db, a["task"])), indent=1))
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"]))
             elif m == "tools/call" and p["name"] == "run_code":
@@ -372,7 +441,8 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "call_tool":
                 args = a.get("arguments")
                 args = json.loads(args) if isinstance(args, str) and args.strip() else args  # some models send a JSON string
-                result = checked_call(db, call, a["name"], args, done, mem)
+                with mlock:
+                    result = checked_call(db, call, a["name"], args, done, mem)
             elif m == "ping":
                 result = {}
             else:
@@ -403,4 +473,9 @@ if __name__ == "__main__":
         assert with_learned(rowdb, None, got[1:]) == got[1:]
         assert "learned: s.b failed until s.a ran" in checked_call(rowdb, lambda n, a: {"isError": True}, "s.b", {}, set(), mem)["content"][-1]["text"]
         mem.close()
+    edb = type("DB", (), {"execute": lambda self, q, p: [{"t": "memory.create_entities", "v": []}, {"t": "memory.delete_entities", "v": []},
+                                                         {"t": "memory.search_nodes", "v": ["entitynames"]}]})()
+    assert error_producers(edb, "memory.add_observations", "Entity with name Ada not found") == [
+        ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
+    assert error_producers(edb, "memory.add_observations", "") == []
     main(sys.argv[1], sys.argv[2])
