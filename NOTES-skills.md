@@ -30,7 +30,37 @@ skills, `find_tools` also returns them (name, why needed, path to the SKILL.md, 
 
 Measured on separate benchmarks (protocol in [PREREG.md](PREREG.md), "Skills"):
 
-TBD tables
+| SkillRet (arXiv 2605.05726), 6,006 skills, 600 held-out test queries | NDCG@10 | Recall@10 | Completeness@10 |
+|---|---|---|---|
+| Paper: Qwen3-Embedding-8B (whole corrected test set) | 63.6 | 70.3 | 54.1 |
+| Paper: best off-the-shelf retriever, harrier-oss-v1-0.6b | 70.3 | 76.2 | 61.6 |
+| Paper: their fine-tuned SkillRet-Embedding-8B | 86.4 | 93.3 | 88.1 |
+| Embedding search (qwen3-embedding-8b, the paper's setup) | 63.1 | 70.5 | 54.5 |
+| + LLM picks the main skill | 66.3 | 71.3 | 55.2 |
+| + skill graph (REQUIRES, two hops) | 56.2 | 56.8 | 38.8 |
+| **Toolgraph per-action mode** (one pick per action of the request) | **69.3** | **78.9** | **67.5** |
+
+| SkillsBench, 44 held-out tasks (115 gold skills) among 6,201 skills | Recall@10 | Completeness@10 |
+|---|---|---|
+| Embedding search | 80.7 | 61.4 |
+| Toolgraph per action + graph neighbours that embedding also ranks (chosen on dev) | 79.0 | 61.4 |
+| + skill graph (REQUIRES, two hops) | 65.9 | 47.7 |
+
+| Skills and tools together: 24 requests written and labelled by us, 43 tools + 18 skills | complete@10 | recall@10 |
+|---|---|---|
+| Embedding over tools and skills | 62.5% | 0.830 |
+| Toolgraph, tools graph only | 70.8% | 0.868 |
+| Toolgraph, one graph (DEPENDS_ON / USES / REQUIRES) | 70.8% | 0.872 |
+| **Toolgraph, one graph + per action** | **87.5%** | **0.951** |
+
+What this says, plainly: for skills, the per-action mode is what helps (SkillRet +13 Completeness@10 over embedding
+search with the same off-the-shelf models, above the best off-the-shelf retriever in the paper but far below its
+fine-tuned 8B model). The skill-to-skill graph built by the LLM hurts on both skill benchmarks: SkillRet and
+SkillsBench requests name their needs, and REQUIRES edges (3.2 per skill) pull in skills they don't need; IBM's
+study on SkillsBench found a small graph gain (+0.057 recall@10) with a different corpus and method. Where skills
+meet tools, the one graph plus per-action picks finds every needed skill and tool in 21 of 24 requests, against 15
+for embedding search; the set is small and ours, so treat it as a demo, not a benchmark. Numbers on 600-query test
+samples; the paper's rows are on its whole test set. Protocol and every dev number: [PREREG.md](PREREG.md), "Skills".
 
 `skills/demo-skills.rl` holds the demo's 43 tools and 18 Apache-2.0 skills from
 [anthropics/skills](https://github.com/anthropics/skills) (`data/skills/anthropic/`). `.venv/bin/python app.py

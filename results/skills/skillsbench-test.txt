@@ -1,0 +1,8 @@
+SkillsBench test: 44 tasks, 115 gold skills, 6201 skills
+  embedding                    NDCG@10  76.0  Recall@10  80.7  Completeness@10  61.4
+  pick                         NDCG@10  75.4  Recall@10  80.7  Completeness@10  61.4
+  graph                        NDCG@10  62.1  Recall@10  65.9  Completeness@10  47.7
+  actions                      NDCG@10  72.1  Recall@10  82.8  Completeness@10  63.6
+  graph+actions                NDCG@10  59.1  Recall@10  59.4  Completeness@10  43.2
+  actions+req1                 NDCG@10  67.5  Recall@10  73.7  Completeness@10  56.8
+  actions+agree                NDCG@10  70.2  Recall@10  79.0  Completeness@10  61.4

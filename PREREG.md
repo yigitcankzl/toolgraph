@@ -419,3 +419,11 @@ under actions, 66.2). SkillsBench dev (43 tasks): embedding 75.0 / 83.0 / 67.4, 
 68.5 / 71.4 / 60.5, actions 72.9 / 82.7 / 67.4, graph + actions 68.3 / 71.4 / 60.5, actions + req1 69.4 / 75.8 / 60.5,
 actions + agree 72.1 / 81.5 / 69.8. Arms for the one test look, by the rule: SkillRet "actions", SkillsBench
 "actions + agree" (one task ahead of the others on dev). Every arm is printed on test; only these are the claim.
+Test look (once). SkillRet, 600 test queries (seed 11): embedding 63.1 / 70.5 / 54.5, pick 66.3 / 71.3 / 55.2, graph
+56.2 / 56.8 / 38.8, actions 69.3 / 78.9 / 67.5 (the registered arm), graph + actions 56.0 / 56.2 / 38.7, actions +
+req1 66.8 / 72.1 / 59.5, actions + agree 68.0 / 75.7 / 63.7; embedding on the whole test half (2,196) 62.9 / 69.6 /
+53.5. SkillsBench test (44 tasks, 115 gold skills): embedding 76.0 / 80.7 / 61.4, pick 75.4 / 80.7 / 61.4, graph
+62.1 / 65.9 / 47.7, actions 72.1 / 82.8 / 63.6, graph + actions 59.1 / 59.4 / 43.2, actions + req1 67.5 / 73.7 /
+56.8, actions + agree 70.2 / 79.0 / 61.4 (the registered arm: no gain over embedding). Reading: on skills, splitting
+the request into actions and picking a skill per action is what helps (+13 Completeness@10 on SkillRet); the
+LLM-built REQUIRES graph lowers every score it touches on both benchmarks.

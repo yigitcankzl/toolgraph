@@ -1,0 +1,8 @@
+SkillRet dev: 600 queries, 6006 skills
+  embedding                    NDCG@10  64.9  Recall@10  71.6  Completeness@10  55.2
+  pick                         NDCG@10  67.6  Recall@10  72.1  Completeness@10  55.7
+  graph                        NDCG@10  58.7  Recall@10  58.1  Completeness@10  40.7
+  actions                      NDCG@10  70.6  Recall@10  78.6  Completeness@10  66.2
+  graph+actions                NDCG@10  58.8  Recall@10  58.4  Completeness@10  41.3
+  actions+req1                 NDCG@10  69.1  Recall@10  74.9  Completeness@10  62.0
+  actions+agree                NDCG@10  70.0  Recall@10  77.5  Completeness@10  64.8
