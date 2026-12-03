@@ -231,3 +231,14 @@ actions, otherwise the current retrieval. Dev complete@10 (current / trial 2 / t
 multimedia 0.553 / 0.591 / 0.659 / 0.582; dailylife 0.794 / 0.940 / 0.940 / 0.940. Trial 3 hurts ToolLinkOS:
 rejected. Trial 4 is never above trial 2 on dev; choosing it only because trial 2 lost on the ToolLinkOS test split
 would be selecting on test, so it is rejected too and gets no test look.
+
+## Generalization: NESTFUL dev numbers (2026-12-03, before its test look)
+Graphs: v5 5884 edges, f5 (20 labels) 7419 edges; overlap with the data-flow edges (580) is ~0 (2 edges), because
+NESTFUL's dependencies are per request (code-part tools are composed ad hoc, e.g. find_mean_index after
+convert_hex_to_hls), not properties of the tools; the "benchmark's graph" arm is those request edges, not a
+published graph. The 20 labelled tools include the arithmetic tools, so 909 of 1413 dev requests are left out.
+Dev (504 requests; complete@10 / @15 / recall@10): embedding 0.250 / 0.286 / 0.341, v5 0.214 / 0.234 / 0.316, f5
+0.200 / 0.214 / 0.313, request-edge graph 0.367 / 0.403 / 0.464. decomp_eval dev (300 requests, 2.09 actions per
+request): current 0.220 / 0.227 / 0.316, decomposed without graph 0.327 / 0.337 / 0.400, decomposed + graph 0.307,
+trial 2 0.270, trial 3 0.290, trial 4 0.233. Nothing is changed for NESTFUL; the test look runs bench.py eval test
+and decomp_eval.py test with the same arms, reported whatever they show.
