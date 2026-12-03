@@ -389,3 +389,11 @@ called yet in this session."). Code mode: before run_code runs, serve.check_plan
 the reply as plan_warnings, as serve.py does. SIM results always succeed, so the recovery hint (after a failure) never
 fires here. Arms: plan-k15-gate vs plan-k15 (tool calling), plan-code-keep-k15-gate vs plan-code-keep-k15 (code
 mode), all on o5e, both models. Accepted per mode if chain done rises on both models and main_called falls on neither.
+Diagnosis before W2 (dev, no key): the gold main tool is in the embedding top 1 / 5 / 10 / 20 for 0.891 / 0.982 /
+0.993 / 0.996 of the 705 requests; the saved LLM pick is right for 0.929. With the gold main tool as the pick (an
+oracle), o5e gives 0.702 / 0.810: any main-pick change (W2, W4) can add at most +4.1 / +3.7.
+Trial W2, hybrid ranking (wg4_dev.py rrf): the ranking after the saved main pick is the reciprocal rank fusion
+(k = 60) of the embedding ranking (top 50) and Relate full-text hits (tool_text on the request words, top 50), instead
+of the embedding ranking alone. The main pick itself is unchanged (its top-10 pool already holds the gold main tool
+99.3% of the time). No API calls. Compared on dev with o5e plain closure (0.661 / 0.773) and o5v4 tier3
+(0.687 / 0.773). Accepted if complete@10 and @15 both rise on o5e and neither falls on o5v4 tier3.
