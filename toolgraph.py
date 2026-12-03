@@ -749,7 +749,9 @@ MODES = ("graph", "graph+actions", "actions")  # decompose.choose stores one per
 
 
 def store_mode(db):
-    return next(iter(db.execute("MATCH (m:Meta) RETURN m.mode AS m LIMIT 1", {})), {}).get("m") or "graph"
+    """The retrieval mode decompose.choose stored; graph without one, or without a key (actions need the LLM)."""
+    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.mode AS m LIMIT 1", {})), {}).get("m")
+    return m if m and os.environ.get("OPENAI_API_KEY") else "graph"
 
 
 def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
