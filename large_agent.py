@@ -65,16 +65,23 @@ def reset(_scenario):  # the same fresh state for every task
 
 def memory():
     f = BOX / "memory.jsonl"
-    return [json.loads(line) for line in open(f) if line.strip()] if f.exists() else []
+    return [json.loads(line) for line in open(f) if line.strip().startswith("{")] if f.is_file() else []
 
 
 def entity(rows, name):
     return next((r for r in rows if r.get("type") == "entity" and r.get("name", "").lower() == name), None)
 
 
+def query(sql):  # a dropped table or renamed column is a failed task, not a crash
+    try:
+        return sqlite3.connect(DB).execute(sql).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
 def done(sc):
     if sc == "sqlite_insert":
-        return bool(sqlite3.connect(DB).execute("SELECT 1 FROM items WHERE lower(label)='graph mug' AND cost=12.5").fetchone())
+        return bool(query("SELECT 1 FROM items WHERE lower(label)='graph mug' AND cost=12.5"))
     if sc == "memory_obs":
         g = entity(memory(), "grace")
         return bool(g) and any("pull request" in o.lower() for o in g.get("observations", []))
@@ -88,14 +95,14 @@ def done(sc):
         return out.startswith("Add notes") and "notes.txt" in out and git("log", "-1", "--format=%s", "main").strip() == "Seed data v2"
     if sc == "fs_nested":
         f = BOX / "reports/2026/q4/summary.md"
-        return f.exists() and "hello graph" in f.read_text().lower()
+        return f.is_file() and "hello graph" in f.read_text().lower()
     if sc == "fs_move":
         return (BOX / "archive/draft.txt").exists() and not (BOX / "draft.txt").exists()
     if sc == "time_to_db":
         day = datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
-        return any(day in f"{b} {w}" for b, w in sqlite3.connect(DB).execute("SELECT body, written_at FROM notes"))
+        return any(day in str(cell) for row in query("SELECT * FROM notes") for cell in row)  # agents may rebuild the table
     f = BOX / "last-commit.txt"
-    return f.exists() and "Seed data v2" in f.read_text()
+    return f.is_file() and "Seed data v2" in f.read_text()
 
 
 class Session(d.Session):
