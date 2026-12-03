@@ -40,7 +40,7 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
 
 ## Log, in test-look order
 
-The ToolLinkOS stores named below (`toollinkos-*.rl`) now live in `stores/`.
+The ToolLinkOS stores named below (`toollinkos-*.rl`) now live in `stores/`, and the rejected dev scripts (`*_dev.py`, `wg4_rules.py`, `failure_split.py`) in `experiments/`.
 
 The sections below are the record as it was written, oldest first; the first ones use older builders and smaller
 retrieval budgets. The date in each PREREG entry is when the rule was fixed.

@@ -517,7 +517,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |
 | `evalsplit.py`, `ksweep.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `curve_eval.py`, `vote_rank.py`, `opus_build.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
-| `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
+| `experiments/` | Dev-split experiments that were rejected (kept for the record) |
 | `bench_adapters.py`, `bench.py`, `decompose.py`, `decomp_eval.py`, `mode_eval.py`, `bench_build.sh`, `bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
 
 ## Edge provenance and schema drift

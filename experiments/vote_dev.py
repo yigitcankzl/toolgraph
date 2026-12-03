@@ -1,4 +1,5 @@
 """Dev experiment: keep the edges that at least k of several few-shot graphs agree on."""
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # run from the repo root
 import collections, json, sys
 import relate, split, toolgraph as tg
 part = sys.argv[1] if len(sys.argv) > 1 else "dev"

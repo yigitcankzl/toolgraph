@@ -4,6 +4,7 @@ applies the rules to each tool. Dev only.
   .venv/bin/python wg4_rules.py build    # cache/wg4-rules.json (Opus, claude CLI), cache/wg4-apply-*.json (gpt-oss)
   .venv/bin/python wg4_rules.py eval     # dev complete@10/@15, edge precision / recall (no key)
 """
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # run from the repo root
 import json
 import shutil
 import sys

@@ -1,6 +1,6 @@
 # Pre-registration (2026-12-02, written before any retrieval run)
 
-The ToolLinkOS stores named below (`toollinkos-*.rl`) now live in `stores/` (moved Dec 3; no store changed).
+The ToolLinkOS stores named below (`toollinkos-*.rl`) now live in `stores/`, and the rejected dev scripts (`*_dev.py`, `wg4_rules.py`, `failure_split.py`) in `experiments/` (moved Dec 3; no store changed).
 
 Claim: a tool-dependency graph that an LLM builds automatically from plain tool definitions, stored in Relate,
 lets an agent retrieve the tools it needs (the main tool plus its prerequisites) far more completely than the
