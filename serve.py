@@ -21,6 +21,7 @@ from graphlib import CycleError, TopologicalSorter
 
 import relate
 
+import memory
 import toolgraph as tg
 from mcp_tools import Session
 
@@ -185,10 +186,11 @@ def needs_first(db, name, done):
         "RETURN p.name AS p, d.reason AS why, d.required AS req ORDER BY req DESC, p", {"n": name})]
 
 
-def checked_call(db, call, name, arguments, done):
+def checked_call(db, call, name, arguments, done, mem=None):
     """call_tool with the graph in the loop. Before: a required prerequisite that hasn't run in this session adds a
     warning (TOOLGRAPH_GATE=block: the call is refused). After a failure: what the tool needs first, and what ran."""
     needs = needs_first(db, name, done)
+    needs += learned_needs(mem, name, done, {p for p, *_ in needs})
     missing = [p for p, _, req, ran in needs if req and not ran]
     say = lambda out, note: {**out, "content": out.get("content", []) + [{"type": "text", "text": note}]}
     if missing and GATE == "block":
@@ -203,6 +205,35 @@ def checked_call(db, call, name, arguments, done):
     if missing:
         return say(out, f"Toolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session.")
     return out
+
+
+def learned_needs(mem, name, done, have=()):
+    """Promoted LEARNED prerequisites from the experience memory, in needs_first's shape."""
+    return [(p, f"learned: {name} failed until {p} ran (runs {', '.join(runs[-3:])})", True, p in done)
+            for p, _, runs in memory.promoted(mem, name) if p not in have]
+
+
+def with_learned(db, mem, tools):
+    """find_tools' answer plus the promoted LEARNED prerequisites of its tools (source: learned), steps recomputed."""
+    add = {t["name"]: memory.promoted(mem, t["name"]) for t in tools} if mem is not None and tools else {}
+    if not any(add.values()):
+        return tools
+    have = {t["name"]: t for t in tools}
+    for t in list(tools):
+        for p, sup, runs in add[t["name"]]:
+            if p not in {x["tool"] for x in t["needs"]}:
+                t["needs"].append({"tool": p, "kind": "learned", "reason": f"{t['name']} failed until {p} ran", "source": "learned", "runs": runs})
+            if p not in have:
+                row = next(iter(db.execute("MATCH (x:Tool {name: $n}) RETURN x.description AS d, x.schema AS s", {"n": p})), None)
+                if row:
+                    have[p] = {"name": p, "role": "prerequisite", "step": 0, "description": (row["d"] or "")[:300],
+                               "input_schema": json.loads(row["s"] or "{}"), "needs": [], "source": "learned"}
+    main = next(t["name"] for t in tools if t["role"] == "main")
+    needs = {n: [(x["tool"], x["kind"]) for x in t["needs"] if x["tool"] in have] for n, t in have.items()}
+    step, checks = steps(main, {main: needs[main], **{n: v for n, v in needs.items() if n != main}})
+    for n, t in have.items():
+        t["step"] = step[n]
+    return sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))
 
 
 def calls_in(code):
@@ -291,6 +322,9 @@ def main(servers_path, store):
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
     done = set()  # tools that ran without error in this session (checked_call)
+    # experience memory (memory.py): this session is one run; TOOLGRAPH_MEMORY=off turns it off
+    mem = memory.open_store(store) if os.environ.get("TOOLGRAPH_MEMORY", "on") != "off" else None
+    trail, task, mlock = [], [""], threading.Lock()  # run_code calls tools from threads
 
     def call(name, arguments):
         server, tool = name.split(".", 1)
@@ -308,6 +342,10 @@ def main(servers_path, store):
             log.flush()
             if not out.get("isError"):
                 done.add(name)
+            if mem is not None:
+                with mlock:
+                    trail.append({"tool": name, "ok": not out.get("isError"), "error": "" if not out.get("isError") else json.dumps(out)[:300]})
+                    memory.record(mem, run, task[0], trail)
 
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
@@ -323,7 +361,8 @@ def main(servers_path, store):
             elif m == "tools/list":
                 result = {"tools": [FIND, PLAN, RUN, CALL]}
             elif m == "tools/call" and p["name"] == "find_tools":
-                result = text(json.dumps(find_tools(db, a["task"]), indent=1))
+                task[0] = task[0] or a["task"]
+                result = text(json.dumps(with_learned(db, mem, find_tools(db, a["task"])), indent=1))
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"]))
             elif m == "tools/call" and p["name"] == "run_code":
@@ -333,7 +372,7 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "call_tool":
                 args = a.get("arguments")
                 args = json.loads(args) if isinstance(args, str) and args.strip() else args  # some models send a JSON string
-                result = checked_call(db, call, a["name"], args, done)
+                result = checked_call(db, call, a["name"], args, done, mem)
             elif m == "ping":
                 result = {}
             else:
@@ -353,4 +392,15 @@ if __name__ == "__main__":
     bad = 'r = call("s.b", {})\nr2 = call("s.a", {})\n'
     assert calls_in(bad) == [(1, "s.b"), (2, "s.a")]
     assert check_plan(stub, bad) == ["line 1: s.b is called before its prerequisite s.a (line 2)"], check_plan(stub, bad)
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        mem = memory.open_store(None, f"{d}/m.rl")
+        for r in ("r1", "r2"):
+            memory.record(mem, r, "t", [{"tool": "s.b", "ok": False}, {"tool": "s.a", "ok": True}, {"tool": "s.b", "ok": True}])
+        rowdb = type("DB", (), {"execute": lambda self, q, p: [{"d": "a", "s": "{}", "p": "s.c", "why": "w", "req": True}]})()
+        got = with_learned(rowdb, mem, [{"name": "s.b", "role": "main", "step": 1, "needs": [], "description": "", "input_schema": {}}])
+        assert [(t["name"], t["step"]) for t in got] == [("s.a", 1), ("s.b", 2)] and got[1]["needs"][0]["source"] == "learned", got
+        assert with_learned(rowdb, None, got[1:]) == got[1:]
+        assert "learned: s.b failed until s.a ran" in checked_call(rowdb, lambda n, a: {"isError": True}, "s.b", {}, set(), mem)["content"][-1]["text"]
+        mem.close()
     main(sys.argv[1], sys.argv[2])

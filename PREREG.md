@@ -375,3 +375,19 @@ page matches serve.find_tools without a key on 24 demo tasks.
 Demo side by side (descriptive, no test split involved; demo_agent.py, results/demo-agent-*.jsonl): 3 tasks on the
 real demo servers x 3 arms x 2 models x 3 runs. Done 18/18 in every arm; turns 3.3 / 3.4 / 5.7 (10 nearest / all 43 /
 Toolgraph); "Entity not found" on the memory task in 6/6, 5/6, 0/6 runs; prompt tokens 6,241 / 24,971 / 8,941.
+Experience memory (memory.py, memory_eval.py; pre-registered before any run). Question: does a memory that learns
+prerequisites from real failures (tool T fails, X runs, T succeeds: one unit of credit for "T needs X", shared among
+the tools in between; promoted after credit from 2 runs, while support > contradictions) cut errors and turns on later
+tasks? Real demo MCP servers, private sandbox per model, gpt-oss-120b and qwen3.6-35b-a3b, temperature 0, chat calls
+cached. Graph: demo-gptoss.rl minus two true prerequisites (add_observations -> create_entities, write_file ->
+create_directory); git_checkout -> git_create_branch (needed for a new branch) is not in it either. Stream: 12 tasks,
+4 per family (add an observation to a new entity; write a file into new nested directories; switch to a new branch),
+3 shuffled orders (seeds 1-3), servers' state reset before every task, the memory kept across the stream. Arm off: no
+memory (each task once per model; its result does not depend on the order and is lined up with every order). Held-out
+families, never written to the memory: record that a new entity works somewhere (add_observations), create a file in
+new nested directories (write_file), the time in Tokyo (control, no learned edge applies); run with the empty memory
+and with each order's final memory. 120 runs. Reported: errors, turns, prompt tokens and done (checked on the real
+state) by the family's occurrence in the stream (1st..4th) for on vs off; held-out empty vs final; precision of the
+promoted edges against the 3 true ones. Expectation: no difference at occurrences 1-2 (nothing promoted yet), fewer
+errors at 3-4 and on the held-out add_observations / write_file families, no change on the control. Claimed only if
+errors at occurrences 3-4 fall on both models and done does not fall; reported whatever it is.
