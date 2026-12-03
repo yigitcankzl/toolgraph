@@ -28,6 +28,8 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   search's misses. [Details](#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
   task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
+- **Runtime pre-flight** (the server runs read-only, no-argument prerequisites itself): no gain on dev, off by default.
+  [Details](#runtime-pre-flight-prereg-runtime-pre-flight-dev-only-not-claimed).
 - **Experience memory**: two pre-registered trials, neither met its rule; not claimed.
   [Details](#experience-memory-trials-memory_evalpy-memory_eval2py).
 
@@ -415,3 +417,35 @@ Errors / turns / prompt tokens per task, at the 3rd-4th time a family appears:
     verifies the git and `write_file` edges and refutes `git_status` / `git_branch`.
   - With the memory on, qwen sometimes calls a tool by its own name instead of through `call_tool` (10 times vs 0).
     Without those calls its errors are 0.50 on vs 0.78 off (descriptive only).
+
+## Runtime pre-flight (PREREG "Runtime pre-flight"; dev only, not claimed)
+
+Pre-registered in PREREG.md ("Runtime pre-flight"), dev only, graph o5e, 15 tools, 100 requests per arm. Metric
+family "chain done, agent + runtime" (separate from the agent-only numbers).
+
+| mode | model | chain done base -> pre-flight | main called base -> pre-flight | runtime ran in |
+|---|---|---|---|---|
+| tool calling | qwen3.6-35b-a3b | 0.74 -> 0.72 | 0.88 -> 0.87 | 28 requests |
+| tool calling | gpt-oss-120b | 0.54 -> 0.53 | 0.65 -> 0.64 | 29 requests |
+| code mode | qwen3.6-35b-a3b | 0.75 -> 0.78 | 0.91 -> 0.93 | 19 requests |
+| code mode | gpt-oss-120b | 0.73 -> 0.73 | 0.88 -> 0.86 | 16 requests |
+
+Not claimed in either mode, so the default is off. The reason is in the graph: in the failed requests, 134 of the
+136 missing no-argument chain tools have no graph edge from any tool the agent called, so there is nothing for the
+runtime to run. The feature is only as good as the required edges to no-argument read-only tools.
+
+Demo servers (filesystem / memory / time, private `/tmp` sandbox, store `demo-gptoss.rl`): `read_file` got
+`list_allowed_directories` run first; a second `read_file` ran nothing; `create_entities` (mutating) ran nothing;
+`open_nodes` got `read_graph` run first and, after `find_tools`, "plan steps that never ran: memory.search_nodes";
+`run_code` returned `toolgraph_ran_first`. On `demo.rl` (the store in the README) nothing runs, because its
+no-argument read-only prerequisite edges are all optional.
+
+## Merge notes
+
+- `serve.py`: new functions `preflight_targets`, `preflight`, `ran_first_note`, `steps_not_run`,
+  `preflight_covered`, `with_notes`, `after_run` (all placed before `CREATES`); in `main`: a `pdb` connection
+  (`memory.Owned`, since `run_code` calls tools from its own thread), `plan` (last `find_tools` answer), and three
+  changed branches (`find_tools`, `run_code`, `call_tool`). Self-checks added in `__main__`.
+- `agent_eval.py`: `-preflight` arm flag, `PRE`, `sim_preflight`, `serve_note`; results lines of that arm carry a
+  `preflight` list (tools the runtime ran); the arm sets `serve.PREFLIGHT = True`; `import memory`.
+- `PREREG.md`: one new section at the end.

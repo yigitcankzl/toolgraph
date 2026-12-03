@@ -80,6 +80,14 @@ among ToolLinkOS's 279 input names.
 - **Safe parallel steps.** Two tools that read the same state before changing it no longer share a step (the later
   one waits). This changed 9 of 200 ToolLinkOS dev plans and no demo plan; retrieval scores don't use steps.
 
+**Runtime pre-flight** (off by default; `TOOLGRAPH_PREFLIGHT=on`). Before forwarding a call, the server runs the
+tool's required prerequisites that are read-only (`contracts.py risk`, else a strict read-verb name rule), take no
+required input and haven't run yet in the session, and returns their results with the tool's result (`run_code`:
+`toolgraph_ran_first`). Tools that change state or need arguments are never run for the agent. After the main tool
+of the last plan succeeds, the reply names plan steps that never ran. It showed no gain on dev, because almost no
+missing no-argument tool had a required edge from what the agent called
+([RESULTS.md](../RESULTS.md#runtime-pre-flight-prereg-runtime-pre-flight-dev-only-not-claimed)).
+
 `find_tools` takes about 3 ms per task on the demo graph without a key, so plans are not precomputed.
 
 **Ranking settings live in the store.** `find_tools` ranks with `toolgraph.rank_tools`, the function the retrieval
