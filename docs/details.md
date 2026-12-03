@@ -586,6 +586,8 @@ The backfills change no ranking: `reproduce.py` prints the same table, `test_sit
 `/tmp/drift-demo/catalog.json` is `catalog.demo.json` with `git_commit`'s parameter `message` renamed to `msg`
 (input schema properties and required, parameters).
 
+![The page on the drifted copy: git_commit's three edges are stale (red, tagged) after `toolgraph.py drift`](drift.png)
+
 ```
 $ .venv/bin/python toolgraph.py drift /tmp/drift-demo/catalog.json /tmp/drift-demo/demo.rl --dry-run
 /tmp/drift-demo/demo.rl vs /tmp/drift-demo/catalog.json: 43 tools indexed, 43 now

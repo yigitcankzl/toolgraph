@@ -58,7 +58,7 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   path, and `contracts.py provenance` counts the graph by source (demo.rl: 75 edges from Opus, 4 from refine).
 - **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
   edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
-  and `toolgraph.py reindex` rebuilds only the changed tools.
+  and `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
 - **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
   goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
   Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
