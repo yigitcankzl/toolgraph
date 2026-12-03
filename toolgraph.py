@@ -835,15 +835,22 @@ User request: {task}
 Reply with JSON only: {{"tool": "name"}}"""
 
 
-def pick_main(task, hits, describe):
-    """The LLM picks the main tool among the search hits; falls back to the top hit."""
-    text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": MAIN.format(
+MAIN_OR_NONE = MAIN.replace("Reply with JSON only", 'If none of them can do it, reply {{"tool": null}}.\nReply with JSON only')
+
+
+def pick_main(task, hits, describe, none_ok=False):
+    """The LLM picks the main tool among the search hits; falls back to the top hit. none_ok: the LLM may answer that
+    no hit can do the request (an explicit null), and then this returns None."""
+    text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": (
+        MAIN_OR_NONE if none_ok else MAIN).format(
         task=task, tools="\n".join(f"- {h}: {describe[h][:150]}" for h in hits))}]})["choices"][0]["message"]["content"] or ""
     try:
-        got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tool")
+        reply = json.loads(text[text.index("{"):text.rindex("}") + 1])
     except Exception:
-        got = None
-    return got if got in hits else hits[0]
+        reply = {}
+    if none_ok and "tool" in reply and reply["tool"] is None:
+        return None
+    return reply.get("tool") if reply.get("tool") in hits else hits[0]
 
 
 def search(db, task, n=20):
@@ -851,7 +858,7 @@ def search(db, task, n=20):
     dims = list(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS n LIMIT 1", {}))
     try:
         q = os.environ.get("OPENAI_API_KEY") and dims and api("/embeddings", {"model": EMBEDDER, "input": [task]})["data"][0]["embedding"]
-    except Exception as e:  # wrong provider/model/key: say so once, then search like without a key
+    except (Exception, SystemExit) as e:  # wrong provider/model/key/base URL: say so, then search like without a key
         print(f"embedding call failed ({str(e)[:120]}); using the full-text index", file=sys.stderr)
         q = None
     if q and len(q) != dims[0]["n"]:
@@ -944,9 +951,10 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
     return out
 
 
-def find(db, task, k=15, mode=None, cfg=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+def find(db, task, k=15, mode=None, cfg=None, none_ok=False):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
     """The main tool for a task, then its prerequisites from the graph (nearest first), then the next candidates.
-    Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
+    Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead.
+    none_ok (needs a key): [] when the LLM says no search hit can do the task; keyless search has no such signal."""
     mode = mode or store_mode(db)
     if mode != "graph":
         import decompose
@@ -957,9 +965,11 @@ def find(db, task, k=15, mode=None, cfg=None):  # product default: 15 tools (K s
     main = next(iter(hits))
     if os.environ.get("OPENAI_API_KEY"):
         try:
-            main = pick_main(task, list(hits)[:10], hits)
-        except Exception as e:
+            main = pick_main(task, list(hits)[:10], hits, none_ok)
+        except (Exception, SystemExit) as e:
             print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
+        if main is None:
+            return []
     return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg, task)
 
 
