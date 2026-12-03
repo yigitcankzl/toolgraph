@@ -313,3 +313,9 @@ requests without the 20 labelled tools (complete@10, @15; fair_eval-style recall
 Result (test, 786 requests; complete@10 / @15, recall@10, mAP@10): f5e 0.618 / 0.705, 0.873, 0.794; o5 0.668 /
 0.724, 0.896, 0.806; o5e 0.637 / 0.776, 0.893, 0.803. The accepted o5e is +1.9 at 10 and +7.1 at 15; o5 is best at 10
 on test but was not the dev choice, so it is reported, not adopted.
+
+## Agent test, fifth run: code mode on graph o5e (2026-12-03, before any test-split run of it)
+Same harness as the fourth run (SIM=1, code mode + keep), graph o5e instead of f5e, 10 and 15 tools, qwen3.6-35b-a3b
+and gpt-oss-120b, on the 100 dev requests first. f5e dev reference (chain done): 10 tools qwen 0.64 / gpt-oss 0.63,
+15 tools 0.66 / 0.64. The K with the higher mean on dev goes to the 200 test requests, compared with the fourth run
+(code mode + keep on f5e, 10 tools: 0.485 / 0.490). Reported whatever it shows.
