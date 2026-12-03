@@ -9,7 +9,7 @@ every tool a request needs 4.6% of the time; Toolgraph does it 66.8% of the time
 plain tool definitions; agents given that chain complete it 63-67% of the time instead of 5%. Connected context makes
 the agent more reliable.
 
-![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
+![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
 ## The problem in one example
 
