@@ -470,7 +470,7 @@ def skill_md(mem, name):
     avoid = list(mem.execute("MATCH (:Skill {name: $n})-[:AVOIDS]->(a:AntiPattern)-[g:GROUNDED_IN]->(r:Run) WITH a, g, r ORDER BY r.seq, g.i "
                              "RETURN a.tool AS t, a.before AS b, "
                              "a.error AS e, collect(r.id + ' step ' + toString(g.i)) AS at ORDER BY t", {"n": name}))
-    out = ["---", f"name: {name}", f"description: {json.dumps(s['d'])}", "---", "", f"# {name}", "",
+    out = ["---", f"name: {name}", f"description: {json.dumps(s['d'], ensure_ascii=False)}", "---", "", f"# {name}", "",
            f"Distilled by Toolgraph's experience memory from {len(runs)} successful runs (status: {s['st']}). The steps come from",
            "`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.",
            "", "## Steps", ""]
