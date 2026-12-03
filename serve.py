@@ -634,7 +634,7 @@ def main(servers_path, store):
             else:
                 raise ValueError(f"unknown method {m}")
             reply = {"jsonrpc": "2.0", "id": msg["id"], "result": result}
-        except Exception as e:
+        except (Exception, SystemExit) as e:  # one bad request never stops the server
             reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": str(e)[:500]}}
         print(json.dumps(reply), flush=True)
 

@@ -4,6 +4,7 @@ main tool in step order, then their prerequisites one depth at a time, then the 
 """
 import hashlib
 import json
+import sys
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -123,12 +124,16 @@ def find(db, task, k=15, mode="graph+actions", mains=None):
     hits = tg.search(db, task)
     if not hits:
         return []
-    found = [tg.pick_main(task, list(hits)[:10], hits)]
-    for s in steps(task):
-        h = tg.search(db, s)
-        p = h and pick(s, list(h)[:20], h)
-        if p and p not in found:
-            found.append(p)
+    try:  # as toolgraph.find: a failing model call (wrong key or base URL) falls back to the top search hit
+        found = [tg.pick_main(task, list(hits)[:10], hits)]
+        for s in steps(task):
+            h = tg.search(db, s)
+            p = h and pick(s, list(h)[:20], h)
+            if p and p not in found:
+                found.append(p)
+    except (Exception, SystemExit) as e:
+        print(f"per-action pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
+        found = [next(iter(hits))]
     if mains is not None:
         mains.extend(found)
     if mode == "actions":

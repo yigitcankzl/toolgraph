@@ -634,16 +634,15 @@ def closure(db, name):
     """Prerequisites in breadth-first order (nearest first), as the eval scripts run them. The MCP server uses prereqs()
     with the store's own (:Meta) settings instead."""
     if V == "v1":  # the pre-registered first run, kept as it was
-        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
+        rows = db.execute("MATCH p = (t:Tool {name: $n})(()-[:DEPENDS_ON]->()){1,4}(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
     elif REQUIRED_ONLY:
-        rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..2]->(d:Tool) "
-                          "WHERE all(r IN relationships(p) WHERE r.required) "
+        rows = db.execute("MATCH p = (t:Tool {name: $n})(()-[r:DEPENDS_ON WHERE r.required]->()){1,2}(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
         hops = 4 if V.startswith("f") else HOPS  # few-shot graphs are precise enough to follow 4 hops (dev)
-        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t "
+        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})(()-[:DEPENDS_ON]->()){{1,{hops}}}(d:Tool) WHERE d <> t "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]
