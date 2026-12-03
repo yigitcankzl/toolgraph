@@ -876,7 +876,7 @@ def prereqs(db, name, closure="plain", hops=4):
     return rows + [n for n in prereqs(db, name, "plain", hops) if n not in rows] if closure == "tier3" else rows
 
 
-def rank_tools(db, ranking, k=15, cfg=None):
+def rank_tools(db, ranking, k=15, cfg=None, task=None):
     """The tools find() returns for a ranking of candidate main tools (best first): each one followed by its
     prerequisites until k tools, or only the first one's chain when the store says fill=false."""
     cfg = cfg or config(db)
