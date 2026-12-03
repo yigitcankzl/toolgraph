@@ -1,5 +1,7 @@
 # Toolgraph
 
+[![check](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml/badge.svg)](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml) (keyless, every push: the Results table, the browser page against the server, the graph gate, learn_demo on the real git server)
+
 **Agents find the right tool, then skip the tools it needs first. Toolgraph stores tool dependencies as a graph
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
