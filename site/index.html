@@ -105,14 +105,14 @@ for (const q of LOAD) ex(q, data);
 // everything below is read back out of Relate, not from graph.json
 graph = {nodes: ex("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description ORDER BY id"),
          edges: ex("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance")};
-$("status").textContent = `@relate/relate-wasm 1.4.0 · graph built in this tab in ${Math.round(performance.now() - t0)} ms · ` +
+$("status").textContent = `@relate/relate-wasm 1.5.0 · graph built in this tab in ${Math.round(performance.now() - t0)} ms · ` +
   `${graph.nodes.length} tools, ${graph.edges.length} dependencies, full-text index tool_text`;
 $("go").disabled = $("run").disabled = false;
 
 const servers = [...new Set(graph.nodes.map(n => n.server))];
 const layout = {name: "cose", animate: false, nodeRepulsion: () => 400000, idealEdgeLength: () => 110, nodeOverlap: 40, padding: 40};
 cy = cytoscape({
-  container: $("cy"),
+  container: $("cy"), maxZoom: 2.2,  // a short chain is not blown up to fill the screen
   elements: [
     ...graph.nodes.map(n => ({data: {id: n.id, label: short(n.id), color: COLORS[servers.indexOf(n.server) % COLORS.length]}})),
     ...graph.edges.map((e, i) => ({data: {id: "e" + i, source: e.source, target: e.target, optional: e.required === false}})),
@@ -203,9 +203,9 @@ function search() {
     pos[t.name] = {x: bb.x1 + bb.w / 2 + (i - (steps.length - 1) / 2) * 200,
                    y: bb.y1 + bb.h / 2 + (j - (g.length - 1) / 2) * 110 + (g.length > 1 ? 0 : i % 2 ? 60 : -60)}));  // zigzag: edges that skip a step stay visible
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  chain.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false}).run();
-  if (still) cy.fit(chain, 70);
-  else setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
+  const lay = chain.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false});
+  lay.one("layoutstop", () => still ? cy.fit(chain, 70) : cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}));  // fit once the nodes are in place
+  lay.run();
 }
 </script>
 </body>

@@ -13,14 +13,13 @@ export const QUERIES = {
   search: "CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node, score\n" +
           "RETURN node.name AS tool, score LIMIT 5",
   // 2. its prerequisites, two hops deep (the second hop over required edges only), nearest and most-needed first
-  prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..2]->(d:Tool)\n" +
-                 "WHERE d <> t AND all(r IN tail(relationships(p)) WHERE r.required)\n" +
+  prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,1}(d:Tool)\n" +
+                 "WHERE d <> t\n" +
                  "RETURN d.name AS tool, min(length(p)) AS hops, count(p) AS paths\n" +
                  "ORDER BY hops, paths DESC, tool LIMIT 14",
   // 3. run order: a tool's step is 1 + its longest chain of prerequisites inside the result; fix edges order nothing
   steps: "MATCH (t:Tool) WHERE t.name IN $chain\n" +
-         "OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)\n" +
-         "  WHERE all(n IN nodes(p) WHERE n.name IN $chain) AND none(r IN relationships(p) WHERE r.kind = 'fix')\n" +
+         "OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE NOT r.kind = 'fix']->(n:Tool WHERE n.name IN $chain)){1,9}\n" +
          "WITH t, max(length(p)) AS longest\n" +
          "OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain\n" +
          "RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,\n" +

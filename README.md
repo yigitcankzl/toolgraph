@@ -291,7 +291,7 @@ streams of the second), but neither met its rule for fewer errors on both models
 - [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md): every number, and the rule each was held to before the look.
 
 **Built with** [Relate](https://relatedb.ai) 1.5.0 (embedded Python, vector and full-text indexes, graph types,
-Cypher 25 `SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.4.0); the ToolLinkOS dataset (MIT, Lumer
+Cypher 25 `SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0); the ToolLinkOS dataset (MIT, Lumer
 et al. 2025); the official MCP reference servers; cytoscape.js. LLMs: gpt-oss-120b, qwen3.6-35b-a3b and
 qwen3-embedding-8b through an OpenAI-compatible API, Claude Opus 5.5 through the Claude Code CLI. The code was
 written with Claude Code, under my direction and review, during the contest period (Nov 11 to Dec 11, 2026); no

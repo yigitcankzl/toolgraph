@@ -306,7 +306,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
 
 - The page loads `site/graph.json` (the 43 tools and 79 dependencies of `demo.rl`, without the vectors) into an
   in-memory Relate database and creates the same full-text index, `tool_text`. Relate comes from the vendored
-  `@relate/relate-wasm` 1.4.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.2 MB, 2.6 MB gzipped).
+  `@relate/relate-wasm` 1.5.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.2 MB, 2.6 MB gzipped).
   Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `export_site.py` reads `demo.rl`
   (read-only) and writes the JSON.
 - The graph on screen is read back out of Relate with Cypher, not drawn from the JSON.
@@ -316,8 +316,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
   chain of prerequisites inside the result; `fix` edges order nothing):
   ```cypher
   MATCH (t:Tool) WHERE t.name IN $chain
-  OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)           // as site/find.js runs it in relate-wasm 1.4.0
-    WHERE all(n IN nodes(p) WHERE n.name IN $chain) AND none(r IN relationships(p) WHERE r.kind = 'fix')
+  OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE NOT r.kind = 'fix']->(n:Tool WHERE n.name IN $chain)){1,9}
   WITH t, max(length(p)) AS longest
   OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain
   RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,
@@ -513,7 +512,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, edge sources, skills, "why?" paths, and the `plan_code` program) |
-| `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.4.0 and cytoscape.js |
+| `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |
 | `evalsplit.py`, `ksweep.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `curve_eval.py`, `vote_rank.py`, `opus_build.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |

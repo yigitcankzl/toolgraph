@@ -1,5 +1,5 @@
 /* @ts-self-types="./relate.d.ts" */
-import { prepareOpfs, slotClose, slotFlush, slotRead, slotSize, slotTruncate, slotWrite } from './snippets/relate-wasm-99c3792ca9f5496c/js/opfs.js';
+import { prepareOpfs, slotClose, slotFlush, slotRead, slotSize, slotTruncate, slotWrite } from './snippets/relate-wasm-a53e75858bb6d8c3/js/opfs.js';
 
 
 /**
@@ -81,10 +81,17 @@ export class RelateDb {
     /**
      * `readOnly` loads once and refuses writes (ADR-0136). Omit it, or pass
      * false, to keep the writable open. `new RelateDb()` stays writable.
+     * `preview` is the typed preview opt-in (ADR-0719) — a comma-separated
+     * feature-name list, the same grammar as the CLI's `--preview`; the
+     * only opt-in source a wasm host has, unioned at the open with the
+     * store's own `relate.yaml`. A bad name fails the construction.
      * @param {boolean | null} [read_only]
+     * @param {string | null} [preview]
      */
-    constructor(read_only) {
-        const ret = wasm.relatedb_new(isLikeNone(read_only) ? 0xFFFFFF : read_only ? 1 : 0);
+    constructor(read_only, preview) {
+        var ptr0 = isLikeNone(preview) ? 0 : passStringToWasm0(preview, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        var len0 = WASM_VECTOR_LEN;
+        const ret = wasm.relatedb_new(isLikeNone(read_only) ? 0xFFFFFF : read_only ? 1 : 0, ptr0, len0);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -98,16 +105,35 @@ export class RelateDb {
      * `<name>` is one segment of 1–64 characters from `[A-Za-z0-9_-]`.
      * On the page thread this rejects before touching OPFS. `readOnly`
      * loads once and refuses writes (ADR-0136); omit it to stay writable.
+     * `preview` is the typed preview opt-in (ADR-0719) — the same grammar
+     * as the constructor's, the only opt-in source a wasm host has,
+     * unioned at the open with the store's own `relate.yaml`.
      * @param {string} uri
      * @param {boolean | null} [read_only]
+     * @param {string | null} [preview]
      * @returns {Promise<RelateDb>}
      */
-    static open(uri, read_only) {
-        const ptr0 = passStringToWasm0(uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.relatedb_open(ptr0, len0, isLikeNone(read_only) ? 0xFFFFFF : read_only ? 1 : 0);
+    static open(uri, read_only, preview) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(preview) ? 0 : passStringToWasm0(preview, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.relatedb_open(ptr0, len0, isLikeNone(read_only) ? 0xFFFFFF : read_only ? 1 : 0, ptr1, len1);
         return ret;
     }
+    /**
+     * Reset to a fresh, empty store of the same backing, keeping the
+     * handle's own open request (ADR-0719: a reset never silently
+     * narrows the dialect). One dispatch on the typed backing: a parked
+     * failed reset and a handle opened read-only both refuse.
+     */
     reset() {
         const ret = wasm.relatedb_reset(this.__wbg_ptr);
         if (ret[1]) {
@@ -304,7 +330,7 @@ function __wbg_get_imports() {
             const ret = arg0.performance;
             return ret;
         },
-        __wbg_prepareOpfs_9edabe1417ab63d0: function() { return handleError(function (arg0, arg1) {
+        __wbg_prepareOpfs_11ba6fb12eecb4de: function() { return handleError(function (arg0, arg1) {
             const ret = prepareOpfs(getStringFromWasm0(arg0, arg1));
             return ret;
         }, arguments); },
@@ -337,24 +363,24 @@ function __wbg_get_imports() {
             const ret = Promise.resolve(arg0);
             return ret;
         },
-        __wbg_slotClose_f27edbea1a6699b5: function() { return handleError(function (arg0) {
+        __wbg_slotClose_0a0909fbb766baae: function() { return handleError(function (arg0) {
             slotClose(arg0 >>> 0);
         }, arguments); },
-        __wbg_slotFlush_0d8375616a47f979: function() { return handleError(function (arg0) {
+        __wbg_slotFlush_a524e5d39d09b2ab: function() { return handleError(function (arg0) {
             slotFlush(arg0 >>> 0);
         }, arguments); },
-        __wbg_slotRead_c4cffb1db4cd3e56: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+        __wbg_slotRead_97f75ad0f8fdc116: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             const ret = slotRead(arg0 >>> 0, arg1, arg2 >>> 0, arg3 >>> 0, arg4);
             return ret;
         }, arguments); },
-        __wbg_slotSize_7a729e78a5c84cc5: function() { return handleError(function (arg0) {
+        __wbg_slotSize_0a119431553b8ffe: function() { return handleError(function (arg0) {
             const ret = slotSize(arg0 >>> 0);
             return ret;
         }, arguments); },
-        __wbg_slotTruncate_6b7a8faf03bff4d8: function() { return handleError(function (arg0, arg1) {
+        __wbg_slotTruncate_cb934995d32ac14b: function() { return handleError(function (arg0, arg1) {
             slotTruncate(arg0 >>> 0, arg1);
         }, arguments); },
-        __wbg_slotWrite_e9730d96dafbad64: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
+        __wbg_slotWrite_58e870c82669bd78: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             const ret = slotWrite(arg0 >>> 0, arg1, arg2 >>> 0, arg3 >>> 0, arg4);
             return ret;
         }, arguments); },
@@ -398,7 +424,7 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2342, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2404, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_812f7447244f74ab___convert__closures_____invoke___wasm_bindgen_812f7447244f74ab___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_812f7447244f74ab___JsError___true_);
             return ret;
         },
