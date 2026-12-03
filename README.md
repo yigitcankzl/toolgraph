@@ -466,7 +466,7 @@ MATCH p = (node)-[:DEPENDS_ON*1..2]->(:Tool) RETURN p
 
 On `demo.rl`: (2) the longest chain has 5 hops, `git_merge -> git_checkout -> git_create_branch -> git_branch ->
 git_log -> time.get_time_ago`; (3) puts `list_allowed_directories` first (15 tools need it); (4) draws `move_file`
-and its 5 prerequisites. The screenshot below is query 4 on the earlier graph, `demo-gptoss.rl` (3 prerequisites):
+and its 5 prerequisites. Query 4 in Neo4j Browser, connected to `relate serve` over Bolt:
 
 ![Neo4j Browser connected to relate serve over Bolt, showing query 4](docs/neo4j-browser.png)
 
