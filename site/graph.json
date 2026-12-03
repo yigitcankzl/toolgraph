@@ -265,553 +265,632 @@
 "b": "filesystem.create_directory",
 "kind": "precondition",
 "required": true,
-"reason": "Ensures the target directory in the given path exists before appending; append_file does not create missing directories."
+"reason": "Ensures the target directory in the given path exists before appending; append_file does not create missing directories.",
+"source": "refine"
 },
 {
 "a": "filesystem.append_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.append_file",
 "b": "filesystem.read_text_file",
 "kind": "state_read",
 "required": false,
-"reason": "reads current content, e.g. whether it ends with a newline"
+"reason": "reads current content, e.g. whether it ends with a newline",
+"source": "opus"
 },
 {
 "a": "filesystem.copy_file",
 "b": "filesystem.create_directory",
 "kind": "precondition",
 "required": false,
-"reason": "the destination's parent directory must exist"
+"reason": "the destination's parent directory must exist",
+"source": "opus"
 },
 {
 "a": "filesystem.copy_file",
 "b": "filesystem.get_file_info",
 "kind": "precondition",
 "required": false,
-"reason": "the destination must not exist; the source must be a regular file"
+"reason": "the destination must not exist; the source must be a regular file",
+"source": "opus"
 },
 {
 "a": "filesystem.copy_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "both paths must be inside allowed directories"
+"reason": "both paths must be inside allowed directories",
+"source": "opus"
 },
 {
 "a": "filesystem.copy_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the source file path"
+"reason": "finds the source file path",
+"source": "opus"
 },
 {
 "a": "filesystem.create_directory",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.create_directory",
 "b": "filesystem.list_directory",
 "kind": "state_read",
 "required": false,
-"reason": "shows the directories that already exist"
+"reason": "shows the directories that already exist",
+"source": "opus"
 },
 {
 "a": "filesystem.directory_tree",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "gives the root directories"
+"reason": "gives the root directories",
+"source": "opus"
 },
 {
 "a": "filesystem.edit_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.edit_file",
 "b": "filesystem.read_text_file",
 "kind": "parameter",
 "required": true,
-"reason": "oldText must match the file's current text exactly"
+"reason": "oldText must match the file's current text exactly",
+"source": "opus"
 },
 {
 "a": "filesystem.edit_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.get_file_info",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.get_file_info",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the path"
+"reason": "finds the path",
+"source": "opus"
 },
 {
 "a": "filesystem.list_directory",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "gives the root directories that can be listed"
+"reason": "gives the root directories that can be listed",
+"source": "opus"
 },
 {
 "a": "filesystem.list_directory_with_sizes",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "gives the root directories that can be listed"
+"reason": "gives the root directories that can be listed",
+"source": "opus"
 },
 {
 "a": "filesystem.move_file",
 "b": "filesystem.create_directory",
 "kind": "precondition",
 "required": false,
-"reason": "the destination's parent directory must exist"
+"reason": "the destination's parent directory must exist",
+"source": "opus"
 },
 {
 "a": "filesystem.move_file",
 "b": "filesystem.get_file_info",
 "kind": "precondition",
 "required": false,
-"reason": "the destination must not exist yet"
+"reason": "the destination must not exist yet",
+"source": "opus"
 },
 {
 "a": "filesystem.move_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "both paths must be inside allowed directories"
+"reason": "both paths must be inside allowed directories",
+"source": "opus"
 },
 {
 "a": "filesystem.move_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the source path"
+"reason": "finds the source path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.read_file",
 "b": "filesystem.list_directory",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_media_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.read_media_file",
 "b": "filesystem.list_directory",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_media_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_multiple_files",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "paths must be inside allowed directories"
+"reason": "paths must be inside allowed directories",
+"source": "opus"
 },
 {
 "a": "filesystem.read_multiple_files",
 "b": "filesystem.list_directory",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file paths"
+"reason": "finds the file paths",
+"source": "opus"
 },
 {
 "a": "filesystem.read_multiple_files",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file paths"
+"reason": "finds the file paths",
+"source": "opus"
 },
 {
 "a": "filesystem.read_text_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.read_text_file",
 "b": "filesystem.list_directory",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.read_text_file",
 "b": "filesystem.search_files",
 "kind": "parameter",
 "required": false,
-"reason": "finds the file path"
+"reason": "finds the file path",
+"source": "opus"
 },
 {
 "a": "filesystem.search_files",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "gives the root directory to search under"
+"reason": "gives the root directory to search under",
+"source": "opus"
 },
 {
 "a": "filesystem.write_file",
 "b": "filesystem.create_directory",
 "kind": "precondition",
 "required": false,
-"reason": "parent directory must exist"
+"reason": "parent directory must exist",
+"source": "opus"
 },
 {
 "a": "filesystem.write_file",
 "b": "filesystem.get_file_info",
 "kind": "precondition",
 "required": false,
-"reason": "checks whether a file would be overwritten"
+"reason": "checks whether a file would be overwritten",
+"source": "opus"
 },
 {
 "a": "filesystem.write_file",
 "b": "filesystem.list_allowed_directories",
 "kind": "parameter",
 "required": false,
-"reason": "path must resolve inside an allowed directory"
+"reason": "path must resolve inside an allowed directory",
+"source": "opus"
 },
 {
 "a": "filesystem.write_file",
 "b": "filesystem.read_text_file",
 "kind": "state_read",
 "required": false,
-"reason": "reads current content before overwriting"
+"reason": "reads current content before overwriting",
+"source": "opus"
 },
 {
 "a": "git.git_add",
 "b": "git.git_diff_unstaged",
 "kind": "state_read",
 "required": false,
-"reason": "Shows the unstaged changes that would be staged"
+"reason": "Shows the unstaged changes that would be staged",
+"source": "opus"
 },
 {
 "a": "git.git_add",
 "b": "git.git_status",
 "kind": "parameter",
 "required": false,
-"reason": "Lists the modified and untracked file paths that go into 'files'"
+"reason": "Lists the modified and untracked file paths that go into 'files'",
+"source": "opus"
 },
 {
 "a": "git.git_branch",
 "b": "git.git_log",
 "kind": "parameter",
 "required": false,
-"reason": "Provides the commit SHA for contains/not_contains"
+"reason": "Provides the commit SHA for contains/not_contains",
+"source": "opus"
 },
 {
 "a": "git.git_checkout",
 "b": "git.git_branch",
 "kind": "parameter",
 "required": true,
-"reason": "Gives the name of an existing branch to switch to"
+"reason": "Gives the name of an existing branch to switch to",
+"source": "opus"
 },
 {
 "a": "git.git_checkout",
 "b": "git.git_create_branch",
 "kind": "precondition",
 "required": false,
-"reason": "The target branch must exist; creates it if it does not"
+"reason": "The target branch must exist; creates it if it does not",
+"source": "opus"
 },
 {
 "a": "git.git_checkout",
 "b": "git.git_status",
 "kind": "state_read",
 "required": false,
-"reason": "Reads the current branch and whether there are uncommitted changes"
+"reason": "Reads the current branch and whether there are uncommitted changes",
+"source": "opus"
 },
 {
 "a": "git.git_commit",
 "b": "git.git_add",
 "kind": "precondition",
 "required": true,
-"reason": "changes must be staged before a commit"
+"reason": "changes must be staged before a commit",
+"source": "opus"
 },
 {
 "a": "git.git_commit",
 "b": "git.git_diff_staged",
 "kind": "state_read",
 "required": false,
-"reason": "reads what will be committed"
+"reason": "reads what will be committed",
+"source": "opus"
 },
 {
 "a": "git.git_commit",
 "b": "git.git_status",
 "kind": "precondition",
 "required": false,
-"reason": "checks that staged changes exist"
+"reason": "checks that staged changes exist",
+"source": "opus"
 },
 {
 "a": "git.git_create_branch",
 "b": "git.git_branch",
 "kind": "parameter",
 "required": false,
-"reason": "Lists existing branches for base_branch and avoids a duplicate branch_name"
+"reason": "Lists existing branches for base_branch and avoids a duplicate branch_name",
+"source": "opus"
 },
 {
 "a": "git.git_create_branch",
 "b": "git.git_log",
 "kind": "parameter",
 "required": false,
-"reason": "Provides a commit SHA to use as base_branch"
+"reason": "Provides a commit SHA to use as base_branch",
+"source": "opus"
 },
 {
 "a": "git.git_diff",
 "b": "git.git_branch",
 "kind": "parameter",
 "required": false,
-"reason": "gives the branch names for the target"
+"reason": "gives the branch names for the target",
+"source": "opus"
 },
 {
 "a": "git.git_diff",
 "b": "git.git_log",
 "kind": "parameter",
 "required": false,
-"reason": "gives the commit hashes for the target"
+"reason": "gives the commit hashes for the target",
+"source": "opus"
 },
 {
 "a": "git.git_diff",
 "b": "git.git_status",
 "kind": "precondition",
 "required": true,
-"reason": "Validates that the given repo_path is a reachable Git repository before computing a diff"
+"reason": "Validates that the given repo_path is a reachable Git repository before computing a diff",
+"source": "refine"
 },
 {
 "a": "git.git_diff_staged",
 "b": "git.git_add",
 "kind": "precondition",
 "required": false,
-"reason": "shows something only when changes are staged"
+"reason": "shows something only when changes are staged",
+"source": "opus"
 },
 {
 "a": "git.git_diff_staged",
 "b": "git.git_status",
 "kind": "precondition",
 "required": true,
-"reason": "Validates that the given repo_path is a Git repository and can be accessed before diffing staged changes"
+"reason": "Validates that the given repo_path is a Git repository and can be accessed before diffing staged changes",
+"source": "refine"
 },
 {
 "a": "git.git_diff_unstaged",
 "b": "git.git_status",
 "kind": "precondition",
 "required": true,
-"reason": "Ensures the given repo_path is a valid Git repository before diffing"
+"reason": "Ensures the given repo_path is a valid Git repository before diffing",
+"source": "refine"
 },
 {
 "a": "git.git_log",
 "b": "time.get_time_ago",
 "kind": "parameter",
 "required": false,
-"reason": "Can produce an absolute timestamp for start_timestamp/end_timestamp; relative dates are also accepted"
+"reason": "Can produce an absolute timestamp for start_timestamp/end_timestamp; relative dates are also accepted",
+"source": "opus"
 },
 {
 "a": "git.git_merge",
 "b": "git.git_branch",
 "kind": "parameter",
 "required": true,
-"reason": "Gives the name of an existing source_branch"
+"reason": "Gives the name of an existing source_branch",
+"source": "opus"
 },
 {
 "a": "git.git_merge",
 "b": "git.git_checkout",
 "kind": "precondition",
 "required": false,
-"reason": "Switches to the target branch the merge goes into"
+"reason": "Switches to the target branch the merge goes into",
+"source": "opus"
 },
 {
 "a": "git.git_merge",
 "b": "git.git_log",
 "kind": "state_read",
 "required": false,
-"reason": "Reads the current branch's commit history before the merge changes it"
+"reason": "Reads the current branch's commit history before the merge changes it",
+"source": "opus"
 },
 {
 "a": "git.git_merge",
 "b": "git.git_status",
 "kind": "precondition",
 "required": false,
-"reason": "Checks that the working tree is clean and which branch is current"
+"reason": "Checks that the working tree is clean and which branch is current",
+"source": "opus"
 },
 {
 "a": "git.git_reset",
 "b": "git.git_diff_staged",
 "kind": "state_read",
 "required": false,
-"reason": "Shows the staged changes that will be discarded from the index"
+"reason": "Shows the staged changes that will be discarded from the index",
+"source": "opus"
 },
 {
 "a": "git.git_reset",
 "b": "git.git_status",
 "kind": "state_read",
 "required": false,
-"reason": "Reads what is currently staged before unstaging it"
+"reason": "Reads what is currently staged before unstaging it",
+"source": "opus"
 },
 {
 "a": "git.git_show",
 "b": "git.git_log",
 "kind": "parameter",
 "required": true,
-"reason": "Provides the commit SHA used as revision"
+"reason": "Provides the commit SHA used as revision",
+"source": "opus"
 },
 {
 "a": "memory.add_observations",
 "b": "memory.create_entities",
 "kind": "precondition",
 "required": false,
-"reason": "the entity must already exist"
+"reason": "the entity must already exist",
+"source": "opus"
 },
 {
 "a": "memory.add_observations",
 "b": "memory.open_nodes",
 "kind": "state_read",
 "required": false,
-"reason": "reads the current observations"
+"reason": "reads the current observations",
+"source": "opus"
 },
 {
 "a": "memory.add_observations",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the exact entity name"
+"reason": "finds the exact entity name",
+"source": "opus"
 },
 {
 "a": "memory.create_entities",
 "b": "memory.open_nodes",
 "kind": "state_read",
 "required": false,
-"reason": "checks whether the exact names already exist"
+"reason": "checks whether the exact names already exist",
+"source": "opus"
 },
 {
 "a": "memory.create_entities",
 "b": "memory.search_nodes",
 "kind": "state_read",
 "required": false,
-"reason": "checks whether the names already exist; existing ones are skipped"
+"reason": "checks whether the names already exist; existing ones are skipped",
+"source": "opus"
 },
 {
 "a": "memory.create_relations",
 "b": "memory.create_entities",
 "kind": "precondition",
 "required": false,
-"reason": "both ends must be existing entities"
+"reason": "both ends must be existing entities",
+"source": "opus"
 },
 {
 "a": "memory.create_relations",
 "b": "memory.open_nodes",
 "kind": "state_read",
 "required": false,
-"reason": "reads the entities' existing relations"
+"reason": "reads the entities' existing relations",
+"source": "opus"
 },
 {
 "a": "memory.create_relations",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the exact entity names"
+"reason": "finds the exact entity names",
+"source": "opus"
 },
 {
 "a": "memory.delete_entities",
 "b": "memory.open_nodes",
 "kind": "state_read",
 "required": false,
-"reason": "reads the entity and its relations before an irreversible delete"
+"reason": "reads the entity and its relations before an irreversible delete",
+"source": "opus"
 },
 {
 "a": "memory.delete_entities",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the exact entity names"
+"reason": "finds the exact entity names",
+"source": "opus"
 },
 {
 "a": "memory.delete_observations",
 "b": "memory.open_nodes",
 "kind": "parameter",
 "required": true,
-"reason": "observations are matched by their exact stored text"
+"reason": "observations are matched by their exact stored text",
+"source": "opus"
 },
 {
 "a": "memory.delete_observations",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the entity and its observation text"
+"reason": "finds the entity and its observation text",
+"source": "opus"
 },
 {
 "a": "memory.delete_relations",
 "b": "memory.open_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "gives the exact stored from/to/relationType"
+"reason": "gives the exact stored from/to/relationType",
+"source": "opus"
 },
 {
 "a": "memory.delete_relations",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the relation's exact fields"
+"reason": "finds the relation's exact fields",
+"source": "opus"
 },
 {
 "a": "memory.open_nodes",
 "b": "memory.read_graph",
 "kind": "parameter",
 "required": false,
-"reason": "lists the entity names"
+"reason": "lists the entity names",
+"source": "opus"
 },
 {
 "a": "memory.open_nodes",
 "b": "memory.search_nodes",
 "kind": "parameter",
 "required": false,
-"reason": "finds the exact entity names"
+"reason": "finds the exact entity names",
+"source": "opus"
 }
 ]
 }

@@ -4,7 +4,7 @@
 export const LOAD = [
   "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words})",
   "UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b})\n" +
-  "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason}]->(b)",
+  "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
   "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]",
 ];
 
