@@ -306,7 +306,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
 
 - The page loads `site/graph.json` (the 43 tools and 79 dependencies of `demo.rl`, without the vectors) into an
   in-memory Relate database and creates the same full-text index, `tool_text`. Relate comes from the vendored
-  `@relate/relate-wasm` 1.5.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.2 MB, 2.6 MB gzipped).
+  `@relate/relate-wasm` 1.5.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.3 MB, 2.7 MB gzipped).
   Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `export_site.py` reads `demo.rl`
   (read-only) and writes the JSON.
 - The graph on screen is read back out of Relate with Cypher, not drawn from the JSON.
