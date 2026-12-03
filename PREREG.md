@@ -407,3 +407,15 @@ relevant skills that match the query" (its Table 16); with both (documents up to
 Amendment before the test look (API throughput, ~10 LLM calls per second shared with other runs): the SkillRet test
 look uses a random 600-query sample of the test half (seed 11), like the dev sample; the embedding arm is also
 reported on the whole test half.
+SkillRet dev (600), all arms: embedding 64.9 / 71.6 / 55.2, pick 67.6 / 72.1 / 55.7, graph 58.7 / 58.1 / 40.7,
+actions 70.6 / 78.6 / 66.2, graph + actions 58.8 / 58.4 / 41.3 (NDCG / Recall / Completeness @10). The REQUIRES
+closure (3.2 edges per skill, two hops) puts skills ahead of the embedding order that queries rarely need.
+Two dev variants, written before running them (no new LLM calls): "actions + req1" (the action picks, then their
+required REQUIRES skills one hop away, then the embedding order) and "actions + agree" (the action picks, then their
+REQUIRES skills within two hops that are also in the request's embedding top 20, then the embedding order). Same
+rule: the highest dev Completeness@10 goes to test.
+Dev results of the variants: SkillRet actions + req1 69.1 / 74.9 / 62.0, actions + agree 70.0 / 77.5 / 64.8 (both
+under actions, 66.2). SkillsBench dev (43 tasks): embedding 75.0 / 83.0 / 67.4, pick 77.9 / 83.0 / 67.4, graph
+68.5 / 71.4 / 60.5, actions 72.9 / 82.7 / 67.4, graph + actions 68.3 / 71.4 / 60.5, actions + req1 69.4 / 75.8 / 60.5,
+actions + agree 72.1 / 81.5 / 69.8. Arms for the one test look, by the rule: SkillRet "actions", SkillsBench
+"actions + agree" (one task ahead of the others on dev). Every arm is printed on test; only these are the claim.

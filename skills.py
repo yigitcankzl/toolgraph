@@ -433,9 +433,10 @@ def pick(task, hits, nm, sk):
     return decompose._cached("skillpick", f"{tg.LLM}|{task}|{'|'.join(hits)}", make)
 
 
-def requires(db, i, hops=2):
+def requires(db, i, hops=2, required=False):
+    req = " AND all(r IN relationships(p) WHERE r.required)" if required else ""
     return [r["d"] for r in db.execute(
-        f"MATCH p = (s:Skill {{id: $i}})-[:REQUIRES*1..{hops}]->(d:Skill) WHERE d <> s "
+        f"MATCH p = (s:Skill {{id: $i}})-[:REQUIRES*1..{hops}]->(d:Skill) WHERE d <> s{req} "
         "RETURN d.id AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d", {"i": i})]
 
 
@@ -462,7 +463,7 @@ def arms(qs, sk, rk, store, threads=16):
         got = dict(zip([q["id"] for q in qs], pool.map(one, qs)))
     db = store.exists() and relate.connect(str(store), read_only=True)
     req = (lambda n: requires(db, n)) if db else (lambda n: [])
-    out = {"embedding": {}, "pick": {}, "graph": {}, "actions": {}, "graph+actions": {}}
+    out = {"embedding": {}, "pick": {}, "graph": {}, "actions": {}, "graph+actions": {}, "actions+req1": {}, "actions+agree": {}}
     for q in qs:
         r, (main, seeds) = rk[q["id"]], got[q["id"]]
         out["embedding"][q["id"]] = r[:10]
@@ -470,10 +471,15 @@ def arms(qs, sk, rk, store, threads=16):
         out["graph"][q["id"]] = decompose.rank_main_first([main], lambda n: [req(n)], r, 10)
         out["actions"][q["id"]] = decompose.rank(seeds, lambda n: [], r, 10)
         out["graph+actions"][q["id"]] = decompose.rank_main_first(seeds, lambda n: [req(n)], r, 10)
+        if db:  # dev variants (PREREG "Two dev variants")
+            out["actions+req1"][q["id"]] = decompose.rank(seeds, lambda n: [requires(db, n, 1, True)], r, 10)
+            top = set(r[:20])
+            out["actions+agree"][q["id"]] = decompose.rank(seeds, lambda n: [[x for x in requires(db, n) if x in top]], r, 10)
     if db:
         db.close()
     else:
-        del out["graph"], out["graph+actions"]
+        for a in ("graph", "graph+actions", "actions+req1", "actions+agree"):
+            del out[a]
     return out
 
 
@@ -493,6 +499,16 @@ def evaluate_sb(part="dev"):
     print(f"SkillsBench {part}: {len(qs)} tasks, {sum(len(q['gold']) for q in qs)} gold skills, {len(sk)} skills")
     for arm, got in arms(qs, sk, rk, SB_STORE).items():
         report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
+
+
+def warm(part="test", n=600):
+    """Fill the LLM caches (picks, decompositions) for a part without scoring anything."""
+    from pathlib import Path
+    sk, qs = data()
+    rk = rankings(sk, qs)
+    qs = random.Random(11).sample(split(qs)[0 if part == "dev" else 1], int(n))
+    arms(qs, sk, rk, Path("/nonexistent.rl"), threads=4)
+    print(f"warmed {len(qs)} {part} queries (no scores computed)")
 
 
 def evaluate(part="dev", n=None):
@@ -524,5 +540,5 @@ if __name__ == "__main__":
     tg.api = patient(tg.api)
     assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
-    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),
+    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "warm": lambda: warm(*sys.argv[2:4]), "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),
      "sb-build": lambda: build(skillsbench_corpus()[0], SB_STORE), "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()
