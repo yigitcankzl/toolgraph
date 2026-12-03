@@ -5,3 +5,4 @@ cache/
 *.auth-token
 bench/logs/
 *.calls.jsonl
+data/skills/raw/
