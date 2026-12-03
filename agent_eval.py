@@ -194,11 +194,42 @@ def tool_result(name, args):
     return simulate(name, args if isinstance(args, str) else json.dumps(args))
 
 
+GATE = None  # -gate: the store whose graph warns about required prerequisites not called yet (trial W1)
+
+
+def gate_warning(db, name, called, tools):
+    """serve.checked_call's warning, limited to prerequisites the agent has (the loaded tools)."""
+    import serve
+    missing = [p for p, _, req, ran in serve.needs_first(db, name, set(called)) if req and not ran and p in tools]
+    return f"\nToolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session." if missing else ""
+
+
+def plan_warnings(db, src, tools):
+    """serve.check_plan, limited to prerequisites among the loaded tools."""
+    import serve
+    try:
+        calls = serve.calls_in(src)
+    except SyntaxError:
+        return []
+    first = {}
+    for line, t in calls:
+        first.setdefault(t, line)
+    warn = []
+    for t, line in first.items():
+        for p, _, req, _ in serve.needs_first(db, t, set()):
+            if req and p in tools and p not in first:
+                warn.append(f"line {line}: {t} needs {p} first, and the program never calls it")
+            elif req and p in tools and first[p] > line:
+                warn.append(f"line {line}: {t} is called before its prerequisite {p} (line {first[p]})")
+    return warn
+
+
 def run_one(model, q, tools, extra, main=None, require=None, code=False):
     """main: the tool Toolgraph picked as the main one; if given, an agent that stops before calling it is told once to
     finish the plan (arm "plan-nudge"). require: tool_choice "required" until this tool has been called (arm "-req")."""
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
     called, trace = [], []
+    gdb = relate.connect(str(tg.ROOT / GATE), read_only=True) if GATE else None
     for _ in range(15):
         body = {"model": model, "temperature": 0, "messages": msgs, "tools": [RUN] if code else [schema(t) for t in tools]}
         if require and require not in called:
@@ -231,10 +262,12 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
                     called.append(name)
                     trace.append({"tool": name, "args": arguments or {}, "result": res[:1500]})
                     return {"content": [{"type": "text", "text": res}]}
-                content = json.dumps(serve.run_code(src, call_tool))[:6000]
+                warn = plan_warnings(gdb, src, tools) if gdb else []
+                content = json.dumps({**({"plan_warnings": warn} if warn else {}), **serve.run_code(src, call_tool)})[:6000]
             else:
+                note = gate_warning(gdb, n, called, tools) if gdb else ""
                 called.append(n)
-                content = tool_result(n, a) if n in RAW else tool_result(n, "{}")
+                content = (tool_result(n, a) if n in RAW else tool_result(n, "{}")) + note
                 try:
                     trace.append({"tool": n, "args": json.loads(a), "result": content[:1500]})
                 except Exception:
@@ -249,7 +282,9 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
 def run(arm, model, part="test"):
     qs = queries(part)
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
-        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field))*)-(.+)", arm).groups()
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field|gate))*)-(.+)", arm).groups()
+        global GATE
+        GATE = stem + ".rl" if "gate" in flags else None
         sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
                 for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags, field="field" in flags).items()}
     else:

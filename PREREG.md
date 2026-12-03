@@ -375,6 +375,86 @@ page matches serve.find_tools without a key on 24 demo tasks.
 Demo side by side (descriptive, no test split involved; demo_agent.py, results/demo-agent-*.jsonl): 3 tasks on the
 real demo servers x 3 arms x 2 models x 3 runs. Done 18/18 in every arm; turns 3.3 / 3.4 / 5.7 (10 nearest / all 43 /
 Toolgraph); "Entity not found" on the memory task in 6/6, 5/6, 0/6 runs; prompt tokens 6,241 / 24,971 / 8,941.
+
+## Work group 4: raising the numbers on dev (2026-12-03; dev only, no test look; each trial written before it runs)
+
+Baselines on dev. Retrieval (705 dev requests without the 20 labelled tools, saved main picks): o5e complete@10 / @15
+0.661 / 0.773; o5v4 tier3 0.687 / 0.773. Agent (agent_dev.sh, SIM=1, the 100 dev requests, seed 17): code mode + keep,
+o5e, 15 tools, chain done qwen 0.75 / gpt-oss 0.73.
+
+Trial W1, the graph in the agent's call loop (agent_eval flag -gate). Non-code arm: when the agent calls a tool whose
+required prerequisites in the graph (serve.needs_first; only those among the loaded tools) have not been called yet in
+this request, the tool result gets the same warning serve.checked_call adds ("Toolgraph warning: X needs Y first, not
+called yet in this session."). Code mode: before run_code runs, serve.check_plan's warnings (same filter) are added to
+the reply as plan_warnings, as serve.py does. SIM results always succeed, so the recovery hint (after a failure) never
+fires here. Arms: plan-k15-gate vs plan-k15 (tool calling), plan-code-keep-k15-gate vs plan-code-keep-k15 (code
+mode), all on o5e, both models. Accepted per mode if chain done rises on both models and main_called falls on neither.
+Diagnosis before W2 (dev, no key): the gold main tool is in the embedding top 1 / 5 / 10 / 20 for 0.891 / 0.982 /
+0.993 / 0.996 of the 705 requests; the saved LLM pick is right for 0.929. With the gold main tool as the pick (an
+oracle), o5e gives 0.702 / 0.810: any main-pick change (W2, W4) can add at most +4.1 / +3.7.
+Trial W2, hybrid ranking (wg4_dev.py rrf): the ranking after the saved main pick is the reciprocal rank fusion
+(k = 60) of the embedding ranking (top 50) and Relate full-text hits (tool_text on the request words, top 50), instead
+of the embedding ranking alone. The main pick itself is unchanged (its top-10 pool already holds the gold main tool
+99.3% of the time). No API calls. Compared on dev with o5e plain closure (0.661 / 0.773) and o5v4 tier3
+(0.687 / 0.773). Accepted if complete@10 and @15 both rise on o5e and neither falls on o5v4 tier3.
+W2 result (dev): o5e 0.660 / 0.772 (baseline 0.661 / 0.773), o5v4 tier3 0.685 / 0.770 (0.687 / 0.773). Rejected:
+full-text ranks add nothing once the main tool and its chain are in.
+Trial W3, rule labels (wg4_rules.py): Claude Opus 5.5 (claude CLI, one call) reads the same 20 labelled tools with
+their labelled prerequisites (tg.examples(20, 3)) and the catalog (names and short descriptions), and writes general
+rules: which kind of tool needs which catalog tool first, with kind, required flag and reason. gpt-oss-120b then
+applies the rules to every tool (20 tools per call): for each tool, the ids of the rules that apply. Each applied rule
+gives the tool an edge to the rule's prerequisites (not to itself). The gold labels of other tools are never shown;
+edge precision / recall against them are diagnostic only. Dev arms: o5e + rule edges (plain closure), and o5v4 + rule
+edges counted as a fifth builder's votes, tier3. Accepted if, against o5v4 tier3 (0.687 / 0.773), complete@10 and
+@15 do not fall and at least one rises by 1 point or more.
+Trial W4, brand hedge (wg4_dev.py hedge). Of the 50 dev requests with a wrong main pick, most pick a same-function
+tool of another brand (add_google_calendar_reminder vs add_microsoft_calendar_reminder, set_alexa_... vs
+set_google_home_..., opentable_... vs resy_...). Rule, no LLM: two tool names are brand siblings when, after removing
+their common leading and trailing name tokens, each keeps a middle part of 1-2 tokens and the common part has 2+
+tokens. If the request does not mention the pick's middle part (its brand), the highest-ranked sibling of the pick in
+the embedding top 10 goes right after the pick, so the K budget holds the pick's chain, then the sibling and its
+chain, then the rest. Arms: o5e plain and o5v4 tier3, dev. Accepted with the same rule as W3 (against o5v4 tier3
+0.687 / 0.773: neither K falls, one rises by 1 point or more).
+W4 amendment, written before any W4 score was computed: the self-check showed the sibling rule also pairs
+get_wifi_status with set_wifi_status, so a middle part that is a verb (get, set, add, delete, update, create, list,
+check, find, search, book, cancel, start, stop, log, track, send, read, write, open, close, enable, disable, is, fetch,
+remove) does not count as a brand.
+W4 result (dev): 77 of 705 requests hedged; o5e 0.661 / 0.773, o5v4 tier3 0.687 / 0.773, identical to the baseline:
+the pick's own prerequisites fill the K budget before the sibling is reached. Rejected.
+Trial W4b (written after W4's result, before running W4b): of the 50 wrong picks, 35 pick a brand sibling of the
+gold main tool, and siblings share most prerequisites. Same sibling rule as W4 (with the verb amendment), but the
+sibling itself takes the second slot (pick, sibling, then the pick's chain, then the sibling's chain, then the rest):
+one slot of the budget instead of a whole chain. Same arms and acceptance rule as W4.
+W4b result (dev): o5e 0.661 / 0.772, o5v4 tier3 0.687 / 0.772 (baseline 0.661 / 0.773, 0.687 / 0.773). Rejected: the
+sibling alone completes nothing, because the sibling's own brand prerequisites (its login and the like) still miss
+the budget. Brand-ambiguous requests stay a known loss (their gold brand is not in the request).
+W5, representative label selection: skipped. A fair comparison needs the dev requests that touch neither label set,
+and carrying it into the retrieval candidate would mean rebuilding all four builder graphs of o5v4 (two Opus passes,
+gpt-oss, qwen) with the new labels; the label curve (10 / 20 / 40 labels: 52.7 / 59.7 / 62.0 on test, one builder)
+says the choice of labels is worth little next to that cost.
+W3 result (dev): Opus wrote 36 rules; gpt-oss applied them into 936 edges, precision 0.85 against the labels, 58 not
+in o5e (32 of those in the labels); o5e recall 0.86 -> 0.88. o5e + rule edges, plain: 0.685 / 0.772 (o5e 0.661 /
+0.773). o5v4 + rule edges as a fifth builder, tier3: 0.695 / 0.755 against 0.687 / 0.773: @15 falls, rejected.
+Trials W3b / W3c (written after W3's result, before running them): the fifth vote raised 878 existing edges by one, so
+more of them pass "3 votes" and the tier order changes. W3b: the same five-builder graph with the threshold scaled to
+the same share of builders (3 of 4 -> 4 of 5: tier4). W3c: o5v4 plus only the 58 rule edges it lacks (1 vote each),
+no added votes, tier3. Same acceptance rule as W3.
+W3b / W3c result (dev, complete counts of 705 at 10 / 15): o5v4 tier3 484 / 545; W3b (five builders, tier4) 493 / 544
+(0.699 / 0.772); W3c (o5v4 + the 58 missing rule edges, tier3) 493 / 544. +9 requests at 10, -1 at 15. By the rule
+(neither K falls) both are rejected; recorded as the closest miss of the round. The candidate stays o5v4 tier3.
+W1 result (dev, 100 requests, chain done / main_called, qwen / gpt-oss). Code mode + keep, o5e, 15 tools: without
+-gate 0.75 / 0.73 and 0.91 / 0.88; with -gate 0.79 / 0.70 and 0.93 / 0.84. Tool calling (plan, o5e, 15 tools): without
+0.74 / 0.54 and 0.88 / 0.65; with 0.70 / 0.58 and 0.86 / 0.68. Chain done rises on one model and falls on the other in
+both modes: rejected in both. (The warnings stay in serve.py as a product feature; they are not part of a scored arm.)
+
+Work group 4 summary (dev only; no test look was made). Tried: W1 graph warnings in the agent loop, W2 RRF ranking,
+W3 / W3b / W3c rule labels from Opus applied by gpt-oss, W4 / W4b brand hedge; W5 skipped. None passed its rule. The
+closest miss is W3c (o5v4 + 58 rule edges, tier3): +9 requests at 10 tools, -1 at 15. Ceiling found on the way: with
+the gold main tool picked by an oracle, o5e reaches only 0.702 / 0.810, so main-pick changes can add at most about 4
+points; the remaining loss is prerequisites the graphs lack.
+Proposed configuration for the combined test look, unchanged by this round: retrieval o5v4 tier3 (vote_rank.py,
+dev 0.687 / 0.773), reported next to o5e (0.661 / 0.773); agent: code mode + keep on o5e with 15 tools, 200 test
+requests, both models (dev 0.75 / 0.73).
 Experience memory (memory.py, memory_eval.py; pre-registered before any run). Question: does a memory that learns
 prerequisites from real failures (tool T fails, X runs, T succeeds: one unit of credit for "T needs X", shared among
 the tools in between; promoted after credit from 2 runs, while support > contradictions) cut errors and turns on later
