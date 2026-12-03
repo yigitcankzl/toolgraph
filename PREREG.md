@@ -799,3 +799,51 @@ truncation is simulated. By the same per-definition cost (86-164 tokens a tool),
      flat and all are unchanged.
 - The rest is unchanged: tasks, checks, arms, models, repeats, the retrieval mode choose picked (graph+actions),
   scoring, the expectation and what counts as an improvement. The restarted run re-runs all three arms.
+
+## Large real catalog, third run: ~1,000 tools (catalog does not fit) (2026-12-04, written before building the graph and before any run of it)
+
+Why: on the 126-tool catalog, loading every tool into the prompt also finishes 48/48, so there Toolgraph's only edge
+is 5.3x fewer prompt tokens. This run uses a real catalog that does not fit in either model's context.
+
+- **Catalog**: `catalog.1k.json` (commit e42bb55; `build_catalog_1k.py`, `data/catalog-1k-sources.md`): 1,003 tools
+  from 100 servers, the 126 of `catalog.large.json` unchanged plus 85 whole third-party servers (877 tools) from
+  automatelab/mcp-servers-tool-catalog (CC-BY-4.0, rev bd2ded9) and LiveMCPTool (Apache-2.0, commit 36a51a1),
+  chosen by a seeded shuffle after fixed filters (official packages, invalid schemas, empty descriptions, 2-30 tools,
+  duplicates of an official or kept server). All 1,003 definitions as the `all` arm sends them are 289,575 tokens
+  (tiktoken o200k_base). Context: gpt-oss-120b 131,072, qwen3.6-35b-a3b 262,144 (`/models`).
+- **Probes before writing this** (not runs): a plain-text prompt over the limit gets HTTP 400
+  `context_length_exceeded` on both models ("The input is too large for this model's context window"); every one of the
+  100 servers' tool definitions, sent alone with "hi" and `max_tokens` 1, is accepted by both models (0 rejections), so
+  a third-party schema cannot make a run fail by itself. One builder prompt with the 1,003-tool listing is 27,320
+  prompt tokens (gpt-oss-120b, about 3 s).
+- **Graph**: `large1k.rl`, built exactly as large.rl was: `toolgraph.py index catalog.1k.json large1k.rl` (builder
+  gpt-oss-120b, embedder qwen3-embedding-8b; first pass, refine, check -> fix, cross-server check), then
+  `contracts.py enrich large1k.rl` (graph type, types). No labels, no hand edits. `contracts.py check` is run and its
+  cycles are reported as found, not edited. Build time and LLM call count are reported.
+- **Mode**: chosen by the product's own step before any run, `decompose.py choose large1k.rl requests.large.json` (the
+  same 22 labelled requests as the second run; their tools keep their names in the bigger catalog). Whatever it picks
+  is stored on large1k.rl's (:Meta) and used; its scores are reported.
+- **Callable**: the same 8 servers (`servers.large.json`), sandbox `/tmp/tg-large`, reset before every run. The other
+  92 servers (the 7 listing-only official ones and all 85 third-party ones) are in the catalog and the graph but never
+  started; a call to one is an error.
+- **Arms**: `flat` = the 10 tools nearest the task (vector search on large1k.rl); `all` = every one of the 1,003 tools
+  in the request; `toolgraph` = find_tools + call_tool on large1k.rl. No truncation, no fallback for `all`.
+- **Harness**: the second run's (`large_agent.py v2`): tolerant call_tool, direct calls in the toolgraph arm run through
+  the same tolerant path and are marked `direct`, same system prompt, the same 8 tasks (SCENARIOS) and checks, both
+  models, temperature 0, up to 15 turns, 3 repeats -> 8 x 3 x 2 x 3 = **144 runs**. Raw runs:
+  `results/large-agent-1k-<model>.jsonl`; table: `large_agent.py score 1k`. No other file of earlier runs is touched.
+- **Context rejection**: a request the API refuses with `context_length_exceeded` ends that run at once. The run is
+  recorded as **not done**, with `error: "context"`, the turn it happened on, and the prompt tokens the API reported
+  before it (0 when the first request is refused). It is tried once, not redone, and is counted in every table (it is
+  a run, in the denominator). The real-state check is still logged next to it, for information only.
+- **Other API errors** keep the second run's rule: the run is redone from a fresh reset after 120 s, up to 4 tries.
+- **Harness fault** (the harness crashes or scores wrongly, not an agent mistake): fixed, and the whole 144-run set
+  restarts from zero; partial results are thrown away. An interruption from outside (the machine or the process
+  stops, no fault) resumes after the last completed run; completed runs are kept and none is rerun.
+- **Metrics**: done (on the real state), tool errors per run, turns, prompt tokens per run, per arm and model, the
+  per-task split, the count of context rejections per arm and model, failed calls by kind, direct calls.
+- **Success rule, fixed now**: Toolgraph done **>= 40/48 AND >= flat done + 10**. Both parts must hold.
+- **Expectation, written now**: `all` is refused on its first request in every run (48 context rejections, 0/48 done),
+  since 289,575 tokens exceed 262,144 even before the messages; toolgraph stays close to the second run (45/48 or more)
+  but may lose runs to the larger search space (`git-mcp` shares 11 tool names with `git`); flat at or below its
+  25/48. Whatever comes out is reported, including a toolgraph result below the rule.
