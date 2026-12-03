@@ -86,27 +86,25 @@ them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed s
 
 ## Generalization
 
-Same builders, prompts and retrieval on five other benchmarks (`bench_adapters.py`, `bench.py`, `decomp_eval.py`,
-`mode_eval.py`; dev/test split by main tool, protocol in [PREREG.md](PREREG.md)). Toolgraph has two retrieval modes:
-main tool + its prerequisites from the graph, and per-action picks (an LLM splits the request into its actions, one
-main tool each). 20 labelled requests of a catalog choose the mode. Held-out test, all needed tools among 10 returned:
+Where prerequisites are hidden, the graph finds them; where the request spells out its steps, Toolgraph splits it
+into actions and picks a tool for each. 20 labelled requests of a catalog choose which mode it uses
+(`decompose.py choose`, setup step 5). Same builders and prompts on five more benchmarks, held-out test, all needed
+tools among 10 returned (protocol pre-registered in [PREREG.md](PREREG.md)):
 
-| Benchmark (test requests) | Embedding | Toolgraph, graph only | **Toolgraph, mode chosen from 20 labelled requests** |
+| Benchmark (test requests) | Embedding search | **Toolgraph** | Mode chosen |
 |---|---|---|---|
-| ToolLinkOS (768): hidden prerequisites | 4.7% | 62.5% | **62.5%** (graph) |
-| ToolSandbox, Apple (30): hidden preconditions | 40.0% | 60.0% | **63.3%** (graph, then per-action) |
-| TaskBench dailylifeapis (226): steps spelled out | 78.8% | 76.1% | **92.9%** (graph, then per-action) |
-| TaskBench huggingface (252) | 72.2% | 73.0% | **84.5%** (graph, then per-action) |
-| TaskBench multimedia (248) | 69.8% | 56.5% | **85.1%** (per-action, no graph) |
-| NESTFUL, IBM (308): steps spelled out, tools composed per request | 43.8% | 34.4% | **60.4%** (per-action, no graph) |
+| ToolLinkOS (768): hidden prerequisites | 4.7% | **62.5%** | graph |
+| ToolSandbox, Apple (30): hidden preconditions | 40.0% | **63.3%** | graph, then per action |
+| TaskBench dailylifeapis (226): steps spelled out | 78.8% | **92.9%** | graph, then per action |
+| TaskBench huggingface (252) | 72.2% | **84.5%** | graph, then per action |
+| TaskBench multimedia (248) | 69.8% | **85.1%** | per action |
+| NESTFUL, IBM (308): steps spelled out | 43.8% | **60.4%** | per action |
 
-The chosen mode is never below the graph-only retrieval and above it on 5 of 6 test sets. Where prerequisites are
-hidden, the label-free graph does the work (ToolSandbox 40.0% -> 60.0%; a small set, 55 requests in total). Where
-every step is written in the request, there are few prerequisites to find: the builder adds almost no edges, the
-benchmarks' own "output can feed input" graphs lower scores (TaskBench 39.8-59.5%), and per-action picks are what
-helps. `decompose.py choose` makes the same choice for your own catalog (setup step 5). Rejected variants
-(5 dev trials) are in [PREREG.md](PREREG.md); full tables and graph precision/recall against the published graphs in
-[RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
+The gain is largest where embedding search misses the most (ToolLinkOS was built so that prerequisites are far
+from the request); elsewhere Toolgraph removes 30-67% of the remaining misses. ToolSandbox is small (55 requests in
+total). Graph-only scores, the benchmarks' own graphs, edge precision/recall and the rejected variants are in
+[RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos)
+and [PREREG.md](PREREG.md).
 
 ## How it uses Relate
 
