@@ -47,7 +47,7 @@ because it composes one-off code tools per request; those edges are not tool pro
 
 Bottom line: the graph generalizes where prerequisites are hidden (ToolSandbox test 0.400 -> 0.600; small sample).
 Where requests spell out their steps (TaskBench, NESTFUL), the graph does not help or hurts, and per-action
-retrieval is what helps (+12 to +29 points complete@10, no graph needed). No single ordering won on both kinds
+retrieval is what helps (+11 to +29 points complete@10 over the current retrieval, no graph needed). No single ordering won on both kinds
 without hurting ToolLinkOS, so the product's find() is unchanged.
 
 ## Fixes along the way
@@ -59,5 +59,3 @@ without hurting ToolLinkOS, so the product's find() is unchanged.
 ## Open
 - A gate that picks per request between "main tool + closure" and "per-action picks" (dev trials 3-5 did not find one).
 - ToolSandbox is small (55 requests); the 0.400 -> 0.600 test gain is 6 requests.
-- Decomposition helps where requests list their steps; a gate that knows when to use it without hurting ToolLinkOS
-  is not found yet.
