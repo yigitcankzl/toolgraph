@@ -31,8 +31,9 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
 - **Skills in the same graph**: on SkillRet (6,006 skills, 600 test queries) per-action retrieval lifts
   Completeness@10 from 54.5 to 67.5; the LLM-built skill-to-skill edges hurt on both skill benchmarks.
   [Details](#skills-in-the-same-graph-skillspy-prereg-skills).
-- **126 real tools** (`large_agent.py`, 144 runs on the real servers): 10 nearest tools 24/48 done, Toolgraph 45/48,
-  all 126 tools 48/48 at 5.4x the prompt tokens. [Details](#large-real-catalog-126-tools-from-15-official-mcp-servers-large_agentpy-prereg-large-real-catalog).
+- **126 real tools** (`large_agent.py`, real servers, pre-registered): second run, after the call_tool and
+  per-action fixes: 10 nearest tools 25/48 done, Toolgraph 48/48 (0.19 tool errors per run, 13.6k prompt tokens),
+  all 126 tools 48/48 (0.33, 71.2k). First run: 24 / 45 / 48. [Details](#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
   task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
 - **Runtime pre-flight** (the server runs read-only, no-argument prerequisites itself): no gain on dev, off by default.
@@ -618,7 +619,7 @@ Measured against the pre-registered expectation:
   (69k against 13k per run; 88k for qwen).
 - **Where the graph pays off:** fewer tokens. It does not finish more tasks than giving the model everything. The
   token gap grows with the catalog, and the context ceiling is the model's. This run does not test that ceiling.
-- **Errors are higher with toolgraph:** 0.88 tool errors per run against 0.27 for all. Of the 31 failed tool calls,
+- **Errors are higher with toolgraph:** 0.88 tool errors per run against 0.27 for all. Of the 42 failed tool calls (corrected on Dec 4: an earlier version said 31; `large_agent.py score` counts 11 malformed names, 20 argument errors, 11 other),
   16 were argument validation errors on memory tools: mostly qwen passing a string where a list was expected. 11 were
   calls with a malformed name (`server.memory...` or an empty name). It also takes more turns: 7.3 against 4.4.
 

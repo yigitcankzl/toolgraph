@@ -38,7 +38,8 @@ Who has this problem:
    prerequisites, and returns them in steps: tools in the same step can run in parallel, the main tool runs last.
    `plan_code` compiles the same subgraph into a Python program, `run_code` runs it against the real servers.
 3. **Guard and learn.** `call_tool` warns before a call whose prerequisites haven't run, and when a call fails it
-   says what the graph says should have run first. A second Relate store records every run and learns new
+   says what the graph says should have run first. It also accepts the names and argument types models actually send (host prefixes,
+   a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
 
 ## Explainable and governable
@@ -102,10 +103,14 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
   The skill-to-skill edges the LLM wrote hurt on both skill benchmarks (SkillRet: 54.5 to 38.8); we report that as
   measured.
 - **On 126 real tools** (definitions from 15 official MCP servers, 8 of them running in the test; 8 tasks, 2 models,
-  3 repeats, success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent finishes 24 of 48 runs, often reporting
-  success on a wrong end state (it creates a new table instead of reading the schema of the existing one); with
-  Toolgraph 45 of 48; with all 126 tools in the prompt 48 of 48, at 5.4x Toolgraph's prompt tokens (69k vs 13k per
-  run). Toolgraph's runs also take more turns and have more failed calls. `large.rl` is the graph.
+  3 repeats, success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent
+  finishes 25 of 48 runs, often reporting success on a wrong end state (it creates a new table instead of reading the
+  schema of the existing one). With Toolgraph it finishes 48 of 48; with all 126 tools in the prompt, also 48 of 48.
+  Toolgraph uses 5.3x fewer prompt tokens (13.6k vs 71k per run) and has fewer failed tool calls (0.19 vs 0.33 per
+  run), but takes more turns (6.0 vs 4.5). This is the second run, after two product fixes (call_tool accepts the
+  names and argument types models actually send; 22 labelled requests switched this catalog to per-action
+  retrieval); the first run got 45/48 at 0.88 errors per run, and part of the fix was chosen after seeing these tasks
+  ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)). `large.rl` is the graph.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
@@ -256,9 +261,11 @@ streams of the second), but neither met its rule for fewer errors on both models
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
-- On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks or
-  more; Toolgraph's advantage there is 4-5x fewer tokens, and over search, finished tasks. The gain in finished
-  tasks over everything-in-the-prompt is on catalogs too big to load, which we did not test on real servers.
+- On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks as
+  Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens and fewer failed calls, and over search, more
+  finished tasks. A gain in finished tasks over everything-in-the-prompt needs a catalog too big to load, which we
+  did not test: every model on our endpoint has at least 131k tokens of context, and one prompt with all 126
+  definitions is 11-21k tokens, so the limit would come at roughly 800-1,500 tools (arithmetic, not measured).
 
 ## More
 
