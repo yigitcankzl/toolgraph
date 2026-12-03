@@ -38,6 +38,20 @@ Who has this problem:
    says what the graph says should have run first. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
 
+## Explainable and governable
+
+Toolgraph is the procedural part of an agent's knowledge layer: which tools, in what order, and why.
+
+- **Explainable.** Every edge carries a kind and a one-line reason, and `find_tools` returns the reason with each
+  prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST` path and its reasons. A learned
+  edge names the runs it was learned from.
+- **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
+  goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
+  Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
+  change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
+  run, and every call is logged.
+- **Measured.** The benchmark results below follow a pre-registered protocol on held-out requests.
+
 ## Results
 
 Measured on [ToolLinkOS](https://github.com/EliasLumer/Graph-RAG-Tool-Fusion-ToolLinkOS): 573 tools, 1569 requests,
