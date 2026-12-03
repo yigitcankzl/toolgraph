@@ -105,12 +105,17 @@ def skill_entries(db, skills, found):
             for i, n in enumerate(skills) if n in rows]
 
 
+LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE last(s.steps) = $m RETURN s.name AS n ORDER BY n"
+
+
 def find_tools(db, task):
     names = tg.find(db, task)
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
-        found = sk.find_all(db, task, fill=False)
-        return skill_entries(db, [n for n in found if n.startswith("skill.")], names) + tool_entries(db, names)
+        found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
+        # plus accepted skills distilled from runs (memory.py accept-skill) whose chain ends with this task's main tool
+        found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
+        return skill_entries(db, found, names) + tool_entries(db, names)
     return tool_entries(db, names)
 
 
@@ -375,13 +380,14 @@ def learned_needs(mem, name, done, have=()):
 
 def with_learned(db, mem, tools):
     """find_tools' answer plus the promoted LEARNED prerequisites of its tools (source: learned), steps recomputed."""
+    skills, tools = [t for t in tools if t.get("kind") == "skill"], [t for t in tools if t.get("kind") != "skill"]
     for t in tools if mem is not None else []:  # alternatives the memory has seen for a tool that failed
         alts = memory.alternatives_of(mem, t["name"])
         if alts:
             t["alternatives"] = [{"tool": s, "source": "learned", "runs": r} for s, r in alts]
     add = {t["name"]: memory.promoted(mem, t["name"]) for t in tools} if mem is not None and tools else {}
     if not any(add.values()):
-        return tools
+        return skills + tools
     have = {t["name"]: t for t in tools}
     for t in list(tools):
         for p, sup, runs in add[t["name"]]:
@@ -397,7 +403,7 @@ def with_learned(db, mem, tools):
     step, checks = steps(main, {main: needs[main], **{n: v for n, v in needs.items() if n != main}})
     for n, t in have.items():
         t["step"] = step[n]
-    return sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))
+    return skills + sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))
 
 
 def calls_in(code):
@@ -593,6 +599,8 @@ if __name__ == "__main__":
         got = with_learned(rowdb, mem, [{"name": "s.b", "role": "main", "step": 1, "needs": [], "description": "", "input_schema": {}}])
         assert [(t["name"], t["step"]) for t in got] == [("s.a", 1), ("s.b", 2)] and got[1]["needs"][0]["source"] == "learned", got
         assert with_learned(rowdb, None, got[1:]) == got[1:]
+        sk = {"name": "skill.x", "kind": "skill"}  # skill entries pass through untouched, first
+        assert with_learned(rowdb, mem, [sk, {"name": "s.b", "role": "main", "step": 1, "needs": [], "description": "", "input_schema": {}}])[0] == sk
         assert "learned: s.b failed until s.a ran" in checked_call(rowdb, lambda n, a: {"isError": True}, "s.b", {}, set(), mem)["content"][-1]["text"]
         mem.close()
     edb = type("DB", (), {"execute": lambda self, q, p: [{"t": "memory.create_entities", "v": []}, {"t": "memory.delete_entities", "v": []},
