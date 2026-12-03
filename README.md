@@ -86,24 +86,27 @@ them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed s
 
 ## Generalization
 
-Same builders, prompts and retrieval on other benchmarks (`bench_adapters.py`, `bench.py`, `decomp_eval.py`; dev/test
-split by main tool, protocol in [PREREG.md](PREREG.md)). Held-out test, all needed tools among 10 returned:
+Same builders, prompts and retrieval on five other benchmarks (`bench_adapters.py`, `bench.py`, `decomp_eval.py`,
+`mode_eval.py`; dev/test split by main tool, protocol in [PREREG.md](PREREG.md)). Toolgraph has two retrieval modes:
+main tool + its prerequisites from the graph, and per-action picks (an LLM splits the request into its actions, one
+main tool each). 20 labelled requests of a catalog choose the mode. Held-out test, all needed tools among 10 returned:
 
-| Benchmark (test requests) | Embedding | Toolgraph, no labels | Toolgraph + per-action picks |
+| Benchmark (test requests) | Embedding | Toolgraph, graph only | **Toolgraph, mode chosen from 20 labelled requests** |
 |---|---|---|---|
-| ToolSandbox, Apple (30): hidden preconditions | 40.0% | **60.0%** | **63.3%** |
-| TaskBench dailylifeapis (226): steps spelled out | 78.8% | 76.1% | **92.9%** |
-| TaskBench huggingface (252) | 72.2% | 73.0% | **84.5%** |
-| TaskBench multimedia (248) | 69.8% | 56.5% | 61.3% (85.1% without the graph) |
-| NESTFUL, IBM (308): steps spelled out, tools composed per request | 43.8% | 34.4% | 48.7% (60.4% without the graph) |
+| ToolLinkOS (768): hidden prerequisites | 4.7% | 62.5% | **62.5%** (graph) |
+| ToolSandbox, Apple (30): hidden preconditions | 40.0% | 60.0% | **63.3%** (graph, then per-action) |
+| TaskBench dailylifeapis (226): steps spelled out | 78.8% | 76.1% | **92.9%** (graph, then per-action) |
+| TaskBench huggingface (252) | 72.2% | 73.0% | **84.5%** (graph, then per-action) |
+| TaskBench multimedia (248) | 69.8% | 56.5% | **85.1%** (per-action, no graph) |
+| NESTFUL, IBM (308): steps spelled out, tools composed per request | 43.8% | 34.4% | **60.4%** (per-action, no graph) |
 
-First result where prerequisites are hidden (ToolSandbox, like ToolLinkOS; one dataset so far): the label-free graph
-helps on test as well (dev, 25 requests, was flat). Where every step is written in the request (TaskBench, NESTFUL), there are few prerequisites to find:
-the builder adds almost no edges, and the benchmark's own "output can feed input" graph lowers scores (39.8-59.5%).
-There, splitting the request into its actions and picking a main tool per action is what helps. That variant was
-not added to `find_tools`: on the ToolLinkOS test split it scores 60.2% vs 62.5%. Small samples (ToolSandbox has
-55 requests in total). Rejected variants (5 dev trials) are in [PREREG.md](PREREG.md); full tables and graph
-precision/recall against the published graphs in [RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
+The chosen mode is never below the graph-only retrieval and above it on 5 of 6 test sets. Where prerequisites are
+hidden, the label-free graph does the work (ToolSandbox 40.0% -> 60.0%; a small set, 55 requests in total). Where
+every step is written in the request, there are few prerequisites to find: the builder adds almost no edges, the
+benchmarks' own "output can feed input" graphs lower scores (TaskBench 39.8-59.5%), and per-action picks are what
+helps. The mode choice is measured, not yet wired into `find_tools` (which uses the graph mode). Rejected variants
+(5 dev trials) are in [PREREG.md](PREREG.md); full tables and graph precision/recall against the published graphs in
+[RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
 
 ## How it uses Relate
 
@@ -418,7 +421,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `evalsplit.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
 | `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
-| `bench_adapters.py`, `bench.py`, `decompose.py`, `decomp_eval.py`, `bench_build.sh`, `bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
+| `bench_adapters.py`, `bench.py`, `decompose.py`, `decomp_eval.py`, `mode_eval.py`, `bench_build.sh`, `bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
 
 ## Limitations
 

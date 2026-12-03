@@ -42,21 +42,26 @@ because it composes one-off code tools per request; those edges are not tool pro
 - Trial 4, trial 2 only for 3+ actions: never above trial 2 on dev; rejected (no test look).
 - Trial 5, follow only edges marked required: breaks ToolLinkOS (dev 0.660 -> 0.100; its optional edges such as
   get_current_date are in many chains), helps multimedia and NESTFUL; rejected.
+- Trial 6, 20 labelled dev requests per catalog choose the mode (current / trial 2 / per-action without graph):
+  adopted on dev (better on 5 datasets, equal on ToolLinkOS). Test, chosen mode vs current complete@10: ToolLinkOS
+  0.625 = 0.625, ToolSandbox 0.633 vs 0.600, huggingface 0.845 vs 0.730, multimedia 0.851 vs 0.565, dailylife
+  0.929 vs 0.761, NESTFUL 0.604 vs 0.344. Never below current. Not yet wired into find_tools.
 - NESTFUL test (same arms, no change for it): per-action picks without a graph 0.604 vs current 0.344, embedding
   0.438.
 
-Bottom line: first result that the graph carries over where prerequisites are hidden (ToolSandbox test 0.400 ->
-0.600; one dataset, small sample).
-Where requests spell out their steps (TaskBench, NESTFUL), the graph does not help or hurts, and per-action
-retrieval is what helps (+11 to +29 points complete@10 over the current retrieval, no graph needed). No single ordering won on both kinds
-without hurting ToolLinkOS, so the product's find() is unchanged.
+Bottom line: with the mode chosen per catalog from 20 labelled requests, Toolgraph beats its graph-only retrieval
+on 5 of 6 test sets and never loses (test results on 6 datasets). The graph carries over where prerequisites are
+hidden (ToolSandbox 0.400 -> 0.600, small sample); where requests spell out their steps (TaskBench, NESTFUL),
+per-action picks do the work and the graph adds little or hurts.
 
 ## Fixes along the way
 - bench closure is a one-hop BFS (path counting ran out of memory on the near-complete dailylife graph).
 - add_vectors writes in batches (Relate's 256 MB commit cap at 4202 x 4096 vectors).
-- Repaired an embedding cache that two parallel builds wrote at once (the first NESTFUL builds crashed on it).
+- Repaired an embedding cache that two parallel builds wrote at once (the first NESTFUL builds crashed on it);
+  decompose.py cache writes are atomic now (one step embedding had been written by two threads at once).
 - Old scripts give the same numbers (fair_eval.py re-run: 0.618 / 0.873 / 0.794 on test, as in README).
 
 ## Open
-- A gate that picks per request between "main tool + closure" and "per-action picks" (dev trials 3-5 did not find one).
+- Wire the per-catalog mode choice into find_tools / serve.py (a `choose` step at index time with 20 labelled requests).
+- A per-request gate without labels (dev trials 3-5 did not find one).
 - ToolSandbox is small (55 requests); the 0.400 -> 0.600 test gain is 6 requests.
