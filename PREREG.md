@@ -375,3 +375,27 @@ page matches serve.find_tools without a key on 24 demo tasks.
 Demo side by side (descriptive, no test split involved; demo_agent.py, results/demo-agent-*.jsonl): 3 tasks on the
 real demo servers x 3 arms x 2 models x 3 runs. Done 18/18 in every arm; turns 3.3 / 3.4 / 5.7 (10 nearest / all 43 /
 Toolgraph); "Entity not found" on the memory task in 6/6, 5/6, 0/6 runs; prompt tokens 6,241 / 24,971 / 8,941.
+
+## Skills (skills.py; registered before any skill result except the embedding baseline below)
+
+Separate benchmarks for skills; tool numbers are not touched (new files, existing stores unchanged).
+SkillRet (arXiv 2605.05726, Apache-2.0): the corrected evaluation set, 6,006 skills and 4,392 queries (1.64 gold
+skills per query, 51% need two or more). Queries split in halves by id (seed 5): dev 2,196 for every choice, test
+2,196 looked at once at the end. Metrics as in the paper, at 10: NDCG, Recall, Completeness (all gold skills in the
+top 10). Skill text name | description | SKILL.md cut at 8,000 characters, embedded with qwen3-embedding-8b, queries
+with a skill-retrieval instruction (the paper does the same for Qwen3-Embedding; its corrected-set row for
+Qwen3-Embedding-8B is 63.6 / 70.3 / 54.1). Arms: embedding; LLM main pick (gpt-oss-120b, top 20) then the embedding
+order; graph (the pick, then its REQUIRES skills, then the embedding order); per action (decompose.py: one pick per
+action of the request); graph + actions. The skill graph is built by gpt-oss-120b from each skill's name, description
+and SKILL.md start, with its 40 nearest skills as candidates; no labels are shown. Dev picks the arm reported on test
+(highest Completeness@10; ties to the simpler arm). A dev sample of 600 queries (seed 11) may be used for LLM arms.
+SkillsBench (Apache-2.0, 87 tasks, 232 gold skill labels from environment/skills/): task.md without front matter as
+the query; corpus = its 195 skills with a SKILL.md plus SkillRet's 6,006 test skills as distractors (IBM's study used
+27,210 skills, so numbers are not directly comparable). Recall@10 and Completeness@10; same arms; tasks split in halves
+(seed 5), dev picks, one test look.
+Skills and tools together (skills/demo-skills.rl = demo.rl + the 18 Apache-2.0 skills of anthropics/skills with
+REQUIRES / USES / GUIDED_BY edges from gpt-oss-120b): 24 requests written and labelled by us
+(data/skills/combined.json, committed before the graph was built). Arms: embedding over tools and skills; Toolgraph
+tools only (demo.rl find, then search hits); one graph (main tool or skill, then DEPENDS_ON / USES / REQUIRES);
+one graph + actions. Complete@10, recall@10, all-skills-found; no tuning on this set, reported once. GUIDED_BY edges
+are not followed (decided from reading the edges, before any evaluation: the LLM linked write_file to unrelated skills).

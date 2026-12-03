@@ -167,15 +167,20 @@ def report(name, rows):
 
 
 def frontmatter(text):
-    """(fields, body) of a Markdown file with a YAML-ish front matter (name: / description: lines only)."""
+    """(fields, body) of a Markdown file with a YAML front matter: name and description, including folded (>, |) values."""
     if not text.startswith("---"):
         return {}, text
     head, _, body = text[3:].partition("\n---")
-    meta = {}
+    meta, key = {}, None
     for line in head.splitlines():
         k, _, v = line.partition(":")
-        if k.strip() in ("name", "description") and v.strip():
-            meta[k.strip()] = v.strip().strip('"').strip("'")
+        if not line.startswith((" ", "\t")) and k.strip():
+            key = k.strip() if k.strip() in ("name", "description") else None
+            if key:
+                v = v.strip()
+                meta[key] = "" if v in (">", "|", ">-", "|-") else v.strip('"').strip("'")
+        elif key and line.strip():
+            meta[key] = (meta[key] + " " + line.strip()).strip()
     return meta, body.lstrip("-\n")
 
 
@@ -199,6 +204,192 @@ def skillsbench():
     return sb, tasks
 
 
+COMBINED = """An AI agent has MCP tools and skills (SKILL.md instruction files it loads on demand). For the skill below,
+list what an agent doing this skill's job must also have:
+- requires: other skills from the skill list whose rules or output this skill's work depends on;
+- uses: tools from the tool list the work needs (to read its input, write or save its output, look something up);
+- guides: tools whose correct use this skill explains (it says how to call them or what to pass).
+Only list what this skill's typical job needs; leave a list empty if nothing applies. Mark required=true only if the
+job usually cannot be done without it.
+
+Skill:
+{skill}
+
+Skills (name: description):
+{skills}
+
+Tools (name: description):
+{tools}
+
+Reply with JSON only:
+{{"requires": [{{"name": "skill name", "required": true, "reason": "short reason"}}],
+  "uses": [{{"name": "tool name", "required": true, "reason": "short reason"}}],
+  "guides": [{{"name": "tool name", "required": true, "reason": "short reason"}}]}}"""
+
+SKILLS_DIR = tg.ROOT / "data/skills/anthropic"
+COMBINED_STORE = tg.ROOT / "skills/demo-skills.rl"
+
+
+def local_skills(d=SKILLS_DIR):
+    """{"skill.<name>": {name, description, body, path}} from <dir>/<name>/SKILL.md."""
+    out = {}
+    for f in sorted(d.glob("*/SKILL.md")):
+        meta, body = frontmatter(f.read_text())
+        out[f"skill.{f.parent.name}"] = {"description": meta.get("description", ""), "body": body,
+                                         "path": str(f.relative_to(tg.ROOT))}
+    return out
+
+
+def add_skills(store, sk, prefix):
+    """Skill nodes (with vectors and a full-text index) and their REQUIRES / USES / GUIDED_BY edges, added to a store
+    that already holds the tools. One LLM call per skill sees every skill and tool name."""
+    db = relate.connect(str(store))
+    tools = {r["n"]: r["d"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d")}
+    db.close()
+    emb = embed([f"{n} | {s['description']} | {s['body'][:8000]}" for n, s in sk.items()], f"{prefix}-skills").tolist()
+    skills_list = "\n".join(f"- {n}: {s['description'][:160]}" for n, s in sk.items())
+    tools_list = "\n".join(f"- {n}: {d[:110]}" for n, d in tools.items())
+    (tg.CACHE / prefix).mkdir(exist_ok=True)
+
+    def one(n):
+        f = tg.CACHE / prefix / f"{n}.json"
+        if f.exists():
+            return json.load(open(f))
+        s = sk[n]
+        text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": COMBINED.format(
+            skill=f"name: {n}\ndescription: {s['description']}\nSKILL.md (start):\n{s['body'][:3000]}",
+            skills=skills_list, tools=tools_list)}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        except Exception:
+            got = {}
+        json.dump(got, open(f, "w"))
+        return got
+
+    with ThreadPoolExecutor(8) as pool:
+        got = dict(zip(sk, pool.map(one, sk)))
+    edges = []
+    for n, g in got.items():
+        for key, rel, ok in (("requires", "REQUIRES", sk), ("uses", "USES", tools), ("guides", "GUIDED_BY", tools)):
+            for d in g.get(key) or []:
+                if isinstance(d, dict) and d.get("name") in ok and d["name"] != n:
+                    a, b = (d["name"], n) if rel == "GUIDED_BY" else (n, d["name"])  # every edge points from what needs to what is needed
+                    edges.append({"rel": rel, "a": a, "b": b, "required": d.get("required") is not False, "reason": d.get("reason") or ""})
+    db = relate.connect(str(store))
+    db.execute("UNWIND $s AS s CREATE (:Skill {name: s.name, description: s.d, body: s.body, path: s.path, emb: s.emb, "
+               "words: replace(replace(replace(s.name, '.', ' '), '-', ' '), '_', ' ')})",
+               {"s": [{"name": n, "d": s["description"], "body": s["body"][:4000], "path": s["path"], "emb": e} for (n, s), e in zip(sk.items(), emb)]})
+    db.execute("CREATE VECTOR INDEX skill_emb IF NOT EXISTS FOR (s:Skill) ON s.emb OPTIONS {indexConfig: "
+               f"{{`vector.dimensions`: {len(emb[0])}, `vector.similarity_function`: 'cosine'}}}}")
+    db.execute("CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.words, s.description]")
+    for rel, la, lb in (("REQUIRES", "Skill", "Skill"), ("USES", "Skill", "Tool"), ("GUIDED_BY", "Tool", "Skill")):
+        db.execute(f"UNWIND $e AS e MATCH (a:{la} {{name: e.a}}), (b:{lb} {{name: e.b}}) CREATE (a)-[:{rel} {{required: e.required, reason: e.reason}}]->(b)",
+                   {"e": [e for e in edges if e["rel"] == rel]})
+    db.close()
+    from collections import Counter
+    print(f"{store}: {len(sk)} skills; " + ", ".join(f"{r} {c}" for r, c in Counter(e["rel"] for e in edges).items()))
+
+
+def combined():
+    """skills/demo-skills.rl: the demo store's 43 tools and their graph, plus the 18 Apache-2.0 skills of anthropics/skills."""
+    import shutil
+    COMBINED_STORE.parent.mkdir(exist_ok=True)
+    shutil.copy(tg.ROOT / "demo.rl", COMBINED_STORE)
+    add_skills(COMBINED_STORE, local_skills(), "demo-skills")
+
+
+MAIN_ANY = tg.MAIN.replace("Which ONE of these tools performs", "Which ONE of these tools or skills performs").replace(
+    "Tools (name: description)", "Tools and skills (name: description)")
+NEEDS = """MATCH p = (s {name: $n})-[:DEPENDS_ON|USES|REQUIRES*1..2]->(d) WHERE (s:Tool OR s:Skill) AND d <> s
+  AND all(r IN tail(relationships(p)) WHERE r.required)
+RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d"""
+# ponytail: GUIDED_BY (a skill explains a tool) is shown, not followed: on the demo graph the LLM linked write_file to
+# mcp-builder, canvas-design and algorithmic-art, which no write_file call needs
+
+
+def has_skills(db):
+    return bool(list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")))
+
+
+def search_any(db, task, n=20):
+    """Tools and skills by vector similarity, merged by score (full-text when there is no key)."""
+    import os
+    rows = []
+    if os.environ.get("OPENAI_API_KEY"):
+        q = decompose.embed_one(task)
+        for idx in ("tool_emb", "skill_emb"):
+            rows += db.execute(f"CALL db.index.vector.queryNodes('{idx}', $k, $q) YIELD node, score "
+                               "RETURN node.name AS n, node.description AS d, score", {"q": q, "k": n})
+    else:
+        import re
+        words = " ".join(re.findall(r"\w+", task)) or "tool"
+        for idx in ("tool_text", "skill_text"):
+            rows += db.execute(f"CALL db.index.fulltext.queryNodes('{idx}', $q) YIELD node, score "
+                               "RETURN node.name AS n, node.description AS d, score LIMIT $k", {"q": words, "k": n})
+    rows = sorted(rows, key=lambda r: -r["score"])[:n]
+    return {r["n"]: r["d"] or "" for r in rows}
+
+
+def pick_any(task, hits):
+    def make():
+        text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": MAIN_ANY.format(
+            task=task, tools="\n".join(f"- {h}: {hits[h][:150]}" for h in hits))}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tool")
+        except Exception:
+            got = None
+        return got if got in hits else next(iter(hits))
+    return decompose._cached("pickany", f"{tg.LLM}|{task}|{'|'.join(hits)}", make)
+
+
+def find_all(db, task, k=15, mode="graph"):
+    """The main tool or skill, then everything it needs through DEPENDS_ON / USES / REQUIRES (graph+actions: the same
+    for each action of the request), then the rest of the search hits."""
+    import os
+    hits = search_any(db, task)
+    if not hits:
+        return []
+    seeds = [pick_any(task, hits) if os.environ.get("OPENAI_API_KEY") else next(iter(hits))]
+    if mode == "graph+actions":
+        for st in decompose.steps(task):
+            p = pick_any(st, search_any(db, st))
+            if p not in seeds:
+                seeds.append(p)
+    out = []
+    for n in seeds + list(hits):
+        for x in [n] + [r["d"] for r in db.execute(NEEDS, {"n": n})]:
+            if x not in out:
+                out.append(x)
+            if len(out) >= k:
+                return out
+    return out
+
+
+def evaluate_combined(k=10):
+    """The 24 hand-written requests (data/skills/combined.json, labelled before the graph was built); no tuning."""
+    qs = json.load(open(tg.ROOT / "data/skills/combined.json"))
+    tg.V = "v5"
+    arms = {
+        "embedding (tools + skills)": lambda db, q: list(search_any(db, q))[:k],
+        "Toolgraph, tools only (demo.rl find)": lambda db, q: (lambda f: f + [x for x in search_any(db, q) if x not in f])(
+            tg.find(db, q, k, mode="graph", tail_required=True))[:k],
+        "Toolgraph, one graph": lambda db, q: find_all(db, q, k),
+        "Toolgraph, one graph + actions": lambda db, q: find_all(db, q, k, "graph+actions"),
+    }
+    db = relate.connect(str(COMBINED_STORE), read_only=True)
+    print(f"skills + tools, {len(qs)} requests, {k} returned")
+    out = {}
+    for name, f in arms.items():
+        got = [f(db, q["user_query"]) for q in qs]
+        comp = sum(set(q["golden_function_names"]) <= set(g) for q, g in zip(qs, got)) / len(qs)
+        rec = sum(len(set(q["golden_function_names"]) & set(g)) / len(q["golden_function_names"]) for q, g in zip(qs, got)) / len(qs)
+        sk = sum({x for x in q["golden_function_names"] if x.startswith("skill.")} <= set(g) for q, g in zip(qs, got)) / len(qs)
+        print(f"  {name:38} complete@{k} {comp:.3f}  recall@{k} {rec:.3f}  all skills found {sk:.3f}")
+        out[name] = got
+    db.close()
+    return out
+
+
 def evaluate(part="dev", n=None):
     sk, qs = data()
     rk = rankings(sk, qs)
@@ -210,5 +401,6 @@ def evaluate(part="dev", n=None):
 
 
 if __name__ == "__main__":
+    assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
-    {"fetch": fetch, "build": build, "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()
+    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()
