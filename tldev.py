@@ -4,10 +4,14 @@ server would. The dataset labels are used for scoring and for the failure analys
 
   .venv/bin/python tldev.py why      # failure analysis, o5v4 tier3 and o5e plain
   .venv/bin/python tldev.py trials   # every variant, complete@10 / @15
+  .venv/bin/python tldev.py d2       # amendment D2
+  .venv/bin/python tldev.py test     # the single test look (786 test requests)
 """
 import collections
 import json
+import shutil
 import sys
+from pathlib import Path
 
 import relate
 
@@ -83,5 +87,74 @@ def why():
         db.close()
 
 
+def conventions(path, near=1):
+    """A1: a copy of the store with CONVENTION edges learned from the 20 labelled tools (PREREG "Ranking settings")."""
+    out = Path(f"/tmp/tldev/{Path(path).stem}-conv{near}.rl")
+    if out.exists():
+        return out
+    out.parent.mkdir(exist_ok=True)
+    shutil.copy(tg.ROOT / path, out)
+    raw = {t["name"]: t for t in json.load(open(tg.ROOT / "data/tl_regular_tools.json"))}
+    lab = {n: {d["name"] for d in raw[n]["depends_on"]} for n in tg.examples(20, 3)[0]}  # the 20 labelled tools only
+    seen = collections.Counter(x for v in lab.values() for x in v)
+    conv = {x for x, c in seen.items() if c >= 2}
+    db = relate.connect(str(out))
+    direct = {r["a"]: set(r["b"]) for r in db.execute("MATCH (a:Tool)-[:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, collect(b.name) AS b", {})}
+    jac = lambda a, b: len(a & b) / len(a | b) if a | b else 0
+    edges = []
+    for t in [r["n"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n", {})]:
+        mine = direct.get(t, set())
+        best = sorted((L for L in lab if L != t and jac(mine, lab[L]) > 0),
+                      key=lambda L: (-jac(mine, lab[L]), -jac(set(t.split("_")), set(L.split("_"))), L))[:near]
+        got = collections.Counter(x for L in best for x in lab[L] & conv)
+        edges += [{"a": t, "b": x} for x, c in got.items() if c >= (1 if near == 1 else 2) and x != t and x not in mine]
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[:CONVENTION]->(b)", {"e": edges})
+    db.close()
+    print(f"{out.name}: {len(conv)} conventions ({', '.join(sorted(conv))}); {len(edges)} CONVENTION edges")
+    return out
+
+
+BEST_HOPS = {"o5v4": 5, "o5e": 6}  # the better of 5 / 6 hops per store, from the hop sweep before PREREG
+
+
+def trials():
+    for name, path in STORES.items():
+        base = tg.config(relate.connect(str(tg.ROOT / path), read_only=True))["closure"]
+        arms = [(path, base)] + [(path, base + m) for m in ("+ask", "+askdrop", "+hits", "+hitsdrop")] + \
+               [(conventions(path, n), base + "+conv") for n in (1, 3)]
+        for hops in (4, 5, 6):
+            for i, (store, closure) in enumerate(arms if hops in (4, BEST_HOPS[name]) else arms[:1]):
+                db = relate.connect(str(store), read_only=True)
+                r = score(db, {"closure": closure, "hops": hops, "fill": True})
+                db.close()
+                label = closure + (f" (A1-{Path(str(store)).stem[-1]})" if "conv" in closure else "")
+                print(f"| {name} | {label} | {hops} | {r[0]:.3f} | {r[1]:.3f} |", flush=True)
+
+
+def d2():
+    """Amendment D2: o5v4, tier3 with single-builder edges never followed in the second walk."""
+    db = relate.connect(str(tg.ROOT / STORES["o5v4"]), read_only=True)
+    for hops in (4, 5):
+        r = score(db, {"closure": "tier3min2", "hops": hops, "fill": True})
+        print(f"| o5v4 | tier3min2 | {hops} | {r[0]:.3f} | {r[1]:.3f} |", flush=True)
+
+
+def test():
+    """The single test look (PREREG "Ranking settings"): each store's current setting and the one chosen on dev."""
+    qs = split.split()[1]
+    pk = json.load(open(tg.ROOT / "results/main-pick-test.json"))
+    rank = lambda q: [pk[q["user_query"]]] + [x for x in RK[q["user_query"]] if x != pk[q["user_query"]]]
+    arms = [("o5v4", STORES["o5v4"], "tier3", 4), ("o5v4", STORES["o5v4"], "tier3", 5),
+            ("o5e", STORES["o5e"], "plain", 4), ("o5e", STORES["o5e"], "plain", 6),
+            ("gold (descriptive)", str(tg.CACHE / "gold.rl"), "plain", 4), ("gold (descriptive)", str(tg.CACHE / "gold.rl"), "plain", 5),
+            ("gold (descriptive)", str(tg.CACHE / "gold.rl"), "plain", 6)]
+    for name, path, closure, hops in arms:
+        db = relate.connect(str(tg.ROOT / path), read_only=True)
+        cfg = {"closure": closure, "hops": hops, "fill": True}
+        r = [sum(set(q["golden_function_names"]) <= set(tg.rank_tools(db, rank(q), k, cfg, q["user_query"])) for q in qs) for k in (10, 15)]
+        db.close()
+        print(f"| {name} | {closure} | {hops} | {r[0] / len(qs):.3f} ({r[0]}) | {r[1] / len(qs):.3f} ({r[1]}) |", flush=True)
+
+
 if __name__ == "__main__":
-    {"why": why}[sys.argv[1]]()
+    {"why": why, "trials": trials, "d2": d2, "test": test}[sys.argv[1]]()

@@ -706,3 +706,12 @@ get/set_airplane_mode_status as the top unneeded tools (146 / 132 budget slots a
 single-builder edge get_wifi_status -> get_airplane_mode_status. D2 (o5v4 only; o5e has no votes): closure
 "tier3min2", tier3 as now but the second walk follows only edges at least 2 of the 4 builder graphs have (1-vote edges
 never followed), at 4 and 5 hops. Same margin rule; it joins the candidate list on equal terms.
+Dev results (NOTES-tldev.md section 2, all 34 arms): A3 in every form -9 to -57 points at 10 (the dataset counts
+optional prerequisites as needed whatever the wording); A1 / A1-3 equal at 10, -0.1 to -0.6 at 15; D2 0.689 / 0.742
+(rejected). Candidates under the margin rule: o5v4 tier3 at 5 hops 0.702 / 0.835 (495 / 589 of 705, +1.6 / +6.2),
+tier3+conv at 5 hops 0.702 / 0.834, tier3 at 6 hops 0.702 / 0.830; o5e plain at 6 hops 0.674 / 0.835 (475 / 589,
++1.3 / +6.2), plain+conv at 6 hops the same numbers. Chosen for the single test look, committed before it: **o5v4
+tier3, 5 hops** and **o5e plain, 6 hops** (highest dev sum; for o5e the tie goes to the setting without CONVENTION
+edges). Both are the existing `hops` setting, so adoption is a (:Meta {hops}) value, no new code path. The test look
+runs `tldev.py test` (keyless, saved rankings and picks, the 786 test requests, through rank_tools), and also prints
+the gold graph at the same hop limits as a descriptive reference.

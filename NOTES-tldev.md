@@ -48,3 +48,58 @@ the optional (INDIRECTLY) prerequisites of the main tool in 96% (parameter) and 
 wording. So nothing in a request's words decides whether "weather" or "date" is needed here; A3 can only help where
 its matches happen to coincide with the main tool's optional edges. It is still tried below, as asked, but the
 benchmark cannot reward it by design.
+
+## 2. Variants on dev (`tldev.py trials`, `tldev.py d2`; PREREG "Ranking settings")
+
+Every arm is `rank_tools` with the config shown; 705 dev requests; complete@10 / @15. Margin rule (PREREG, fixed
+before the trials): +1.5 points at one K, no more than -1.0 at the other.
+
+| Store | closure | hops | @10 | @15 | note |
+|---|---|---|---|---|---|
+| o5v4 | tier3 (baseline) | 4 | 0.687 | 0.773 | 484 / 545 |
+| o5v4 | tier3+ask (A3 lexical) | 4 | 0.569 | 0.773 | |
+| o5v4 | tier3+askdrop | 4 | 0.143 | 0.163 | |
+| o5v4 | tier3+hits (A3 top-20 hits) | 4 | 0.594 | 0.773 | |
+| o5v4 | tier3+hitsdrop | 4 | 0.116 | 0.128 | |
+| o5v4 | tier3+conv (A1, nearest labelled tool) | 4 | 0.687 | 0.769 | 261 CONVENTION edges |
+| o5v4 | tier3+conv (A1-3, 2 of 3 nearest) | 4 | 0.687 | 0.767 | 324 edges |
+| o5v4 | **tier3 (D1)** | **5** | **0.702** | **0.835** | 495 / 589: +1.6 / +6.2, candidate |
+| o5v4 | tier3+ask | 5 | 0.582 | 0.835 | |
+| o5v4 | tier3+askdrop | 5 | 0.140 | 0.163 | |
+| o5v4 | tier3+hits | 5 | 0.610 | 0.835 | |
+| o5v4 | tier3+hitsdrop | 5 | 0.116 | 0.128 | |
+| o5v4 | tier3+conv (A1) | 5 | 0.702 | 0.834 | candidate, lower sum |
+| o5v4 | tier3+conv (A1-3) | 5 | 0.702 | 0.834 | candidate, lower sum |
+| o5v4 | tier3 (D1) | 6 | 0.702 | 0.830 | candidate, lower sum |
+| o5v4 | tier3min2 (D2, no 1-vote edges) | 4 | 0.689 | 0.742 | fails @15 |
+| o5v4 | tier3min2 (D2) | 5 | 0.689 | 0.742 | fails @15 |
+| o5e | plain (baseline) | 4 | 0.661 | 0.773 | 466 / 545 |
+| o5e | plain+ask | 4 | 0.573 | 0.772 | |
+| o5e | plain+askdrop | 4 | 0.143 | 0.160 | |
+| o5e | plain+hits | 4 | 0.579 | 0.772 | |
+| o5e | plain+hitsdrop | 4 | 0.116 | 0.126 | |
+| o5e | plain+conv (A1) | 4 | 0.661 | 0.769 | 253 edges |
+| o5e | plain+conv (A1-3) | 4 | 0.661 | 0.769 | 336 edges |
+| o5e | plain (D1) | 5 | 0.658 | 0.779 | |
+| o5e | **plain (D1)** | **6** | **0.674** | **0.835** | 475 / 589: +1.3 / +6.2, candidate |
+| o5e | plain+ask | 6 | 0.584 | 0.833 | |
+| o5e | plain+askdrop | 6 | 0.142 | 0.163 | |
+| o5e | plain+hits | 6 | 0.589 | 0.834 | |
+| o5e | plain+hitsdrop | 6 | 0.116 | 0.126 | |
+| o5e | plain+conv (A1) | 6 | 0.674 | 0.835 | candidate, tie: more mechanism |
+| o5e | plain+conv (A1-3) | 6 | 0.674 | 0.835 | candidate, tie: more mechanism |
+
+Why A1 and A3 fail:
+
+- **A3** (request-conditional optional edges) loses 9-12 points at 10 in every form. Moving unmatched optional
+  edges to the back pushes needed tools out, because the dataset counts optional prerequisites as needed whatever the
+  wording (see section 1), and fix tools (get_wifi_status -> set_wifi_status) are optional edges in the graph that the
+  labels always want. Dropping them ("drop") is a collapse: the required-only closure of the right main tool holds
+  the whole needed set in only 54 of 705 dev requests.
+- **A1** (conventions appended last) never changes @10 (the chain fills 10 before the conventions are reached) and
+  costs 0.1-0.6 at 15: the nearest labelled tool's conventions are mostly ones the chain already has (wifi, email,
+  location) and the rest (screen brightness, system language, user profile) are as often wrong as right.
+- **D2** (no single-builder edges in tier3's second walk) removes airplane mode but also needed tools: -3.1 at 15.
+- **D1** (hop limit 5 for o5v4, 6 for o5e) is the only gain, and it comes from the failure analysis: the fix tool at
+  the end of a long convention chain (get_cellular_service_status -> set_cellular_service_status) sits one hop past
+  the limit.
