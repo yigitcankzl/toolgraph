@@ -269,3 +269,19 @@ without a graph (highest complete@10 on the 20; ties to current). Test split:
 
 The choice matched the best mode on test in 5 of 6 cases (huggingface a tie; on dailylife per-action without graph
 was 0.942). Hidden-prerequisite catalogs keep the graph; spelled-out-step catalogs drop it or put per-action picks first.
+
+## Claude Opus 5.5 as the builder (opus_build.py; PREREG "Round after the overnight run", eleventh test look)
+
+Same 20 labels and BUILD_FEW conventions; Opus writes the first pass (30 tools per call, through the Claude Code
+CLI), gpt-oss-120b runs refine and check -> fix as in f5. o5e = o5 union f5e (accepted on dev: +4.0 at 15, -0.9 at
+10). Label transfer (transfer.py) was rejected on dev (+0.9 at 15, -4 to -5 at 10).
+
+| Graph | Edges | Precision / recall vs dataset | Dev complete@10 / @15 (705) | **Test complete@10 / @15 (786)** | Test recall@10 / mAP@10 |
+|---|---|---|---|---|---|
+| f5e: gpt-oss + qwen, 20 labels | 1575 | 0.75 / 0.79 | 0.670 / 0.733 | 0.618 / 0.705 | 0.873 / 0.794 |
+| o5: Opus 5.5, 20 labels | 1605 | 0.78 / 0.84 | 0.699 / 0.740 | 0.668 / 0.724 | 0.896 / 0.806 |
+| **o5e: o5 + f5e** | 1779 | 0.72 / 0.86 | 0.661 / 0.773 | **0.637 / 0.776** | 0.893 / 0.803 |
+
+Diagnosis before the trials (missed_edges.py, dev): the 15-tool gap to the hand-made graph is missing edges, not
+extra ones (adding all 313 missing dataset edges: 0.733 -> 0.945; removing all 394 extra ones: 0.733 -> 0.738),
+mostly family conventions (logins -> cellular status and installed apps, airline tools -> airplane mode).

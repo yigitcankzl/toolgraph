@@ -310,3 +310,6 @@ T2 result (dev, 705 requests; edges, precision / recall against the dataset, com
 o5e (o5 union f5e) 1779, 0.72 / 0.86, 0.661 / 0.773. o5e meets the rule (+4.0 at 15, -0.9 at 10): accepted. o5
 alone misses it (+0.7 at 15) although it is +2.9 at 10. Test look for this round: f5e, o5 and o5e on all test
 requests without the 20 labelled tools (complete@10, @15; fair_eval-style recall/mAP), reported whatever it shows.
+Result (test, 786 requests; complete@10 / @15, recall@10, mAP@10): f5e 0.618 / 0.705, 0.873, 0.794; o5 0.668 /
+0.724, 0.896, 0.806; o5e 0.637 / 0.776, 0.893, 0.803. The accepted o5e is +1.9 at 10 and +7.1 at 15; o5 is best at 10
+on test but was not the dev choice, so it is reported, not adopted.

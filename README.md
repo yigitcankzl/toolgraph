@@ -39,12 +39,14 @@ Full tables: [RESULTS.md](RESULTS.md).
 | Embedding search | 4.6% | 5.0% |
 | Model sees all 573 tools and picks (300-request sample; qwen3.6 / gpt-oss) | 2.3% / 4.7% | – |
 | **Toolgraph**, no labels at all | **46.3%** | **59.2%** |
-| **Toolgraph**, plus 20 hand-labelled example tools, two builder models | **61.8%** | **70.5%** |
+| **Toolgraph**, plus 20 hand-labelled example tools, two open builder models | **61.8%** | **70.5%** |
+| **Toolgraph**, same 20 labels, Claude Opus 5.5 builder added to the two open models | **63.7%** | **77.6%** |
 | Fully hand-labelled graph, upper bound | 76.2% | 98.1% |
 
 The pre-registered metric is 10 tools; 15 is the product default (`find_tools`), because a chain that is cut off
 after 10 tools is still a failed chain. More labels: 10 labelled tools 52.7%, 40 labelled tools 62.0% (10 tools
-returned; [RESULTS.md](RESULTS.md#label-curve-curve_evalpy-no-key-eighth-test-look-descriptive)).
+returned; [RESULTS.md](RESULTS.md#label-curve-curve_evalpy-no-key-eighth-test-look-descriptive)). Opus 5.5 alone
+as the builder: 66.8% / 72.4% (`opus_build.py`, built through the Claude Code CLI; [RESULTS.md](RESULTS.md)).
 
 **Against the paper that made the benchmark.** ToolLinkOS comes from
 [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223) (GRTF), which retrieves the same way (vector search, then a

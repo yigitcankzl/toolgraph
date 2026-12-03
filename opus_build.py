@@ -90,5 +90,26 @@ def evaluate(stores=("toollinkos-f5e.rl", "toollinkos-o5.rl", "toollinkos-o5e.rl
               f"dev ({len(dev)}) complete@10 {row[0]:.3f}  complete@15 {row[1]:.3f}")
 
 
+def test():
+    """The round's test look (PREREG): all 786 test requests, as in README; complete@10/@15, recall@10, mAP@10."""
+    from fair_eval import ap
+    qs = split.split()[1]
+    rk = tg.rankings()
+    pk = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
+    tg.V = "f5"
+    for store in ("toollinkos-f5e.rl", "toollinkos-o5.rl", "toollinkos-o5e.rl"):
+        db = relate.connect(str(tg.ROOT / store), read_only=True)
+        out = {}
+        for k in (10, 15):
+            tg.K = k
+            got = [tg.graph_rank(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]]) for q in qs]
+            out[k] = sum(set(q["golden_function_names"]) <= set(g) for q, g in zip(qs, got)) / len(qs)
+            if k == 10:
+                rec = sum(len(set(q["golden_function_names"]) & set(g)) / len(q["golden_function_names"]) for q, g in zip(qs, got)) / len(qs)
+                mp = sum(ap(g, set(q["golden_function_names"])) for q, g in zip(qs, got)) / len(qs)
+        db.close()
+        print(f"{store}: test ({len(qs)}) complete@10 {out[10]:.3f}  complete@15 {out[15]:.3f}  recall@10 {rec:.3f}  mAP@10 {mp:.3f}")
+
+
 if __name__ == "__main__":
-    {"build": build, "eval": evaluate}[sys.argv[1]]()
+    {"build": build, "eval": evaluate, "test": test}[sys.argv[1]]()
