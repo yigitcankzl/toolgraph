@@ -75,7 +75,10 @@ def main(part, names):
         arms = {"current (one main + closure)": lambda q, k: base(db, q, k),
                 "decomposed, no graph": lambda q, k: decompose.rank(sd[q["user_query"]], lambda s: [], rk[q["user_query"]], k),
                 "decomposed + graph": lambda q, k: decompose.rank(sd[q["user_query"]], layers, rk[q["user_query"]], k),
-                "decomposed, main closure first": lambda q, k: decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k)}
+                "decomposed, main closure first": lambda q, k: decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k),
+                "trial 3: main closure, seeds": lambda q, k: decompose.rank_seeds_next(sd[q["user_query"]], layers, rk[q["user_query"]], k),
+                "trial 4: decompose if 3+ acts": lambda q, k: (decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k)
+                                                              if len(decompose.steps(q["user_query"])) >= 3 else base(db, q, k))}
         print(f"{name} {part}: {len(qs)} requests; graph {store.name}; mean actions per request "
               f"{np.mean([len(decompose.steps(q['user_query'])) for q in qs]):.2f}")
         for arm, f in arms.items():

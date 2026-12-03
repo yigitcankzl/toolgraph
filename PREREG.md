@@ -222,3 +222,12 @@ huggingface / multimedia) embedding 0.788 / 0.722 / 0.698, v5 0.761 / 0.730 / 0.
 benchmark graph 0.398 / 0.595 / 0.540, trial 2 0.929 / 0.845 / 0.613, per-action picks without graph 0.942 / 0.845
 / 0.851; ToolLinkOS current 0.625, trial 2 0.602 (@15 0.710 -> 0.712). Trial 2 helps on 4 of 5 test sets but loses
 2.3 points at @10 on ToolLinkOS, so the product's find() stays as it is; full tables in RESULTS.md.
+
+## Generalization: trials 3 and 4 (2026-12-03, dev only, after the test look above)
+Trial 3 (decompose.rank_seeds_next): the request's own main tool and its whole closure first, then every other
+action's main tool, then their prerequisites by depth. Trial 4: trial 2 only when the request splits into 3 or more
+actions, otherwise the current retrieval. Dev complete@10 (current / trial 2 / trial 3 / trial 4): ToolLinkOS 0.660
+/ 0.673 / 0.600 / 0.673; ToolSandbox 0.400 / 0.480 / 0.480 / 0.440; huggingface 0.715 / 0.818 / 0.818 / 0.818;
+multimedia 0.553 / 0.591 / 0.659 / 0.582; dailylife 0.794 / 0.940 / 0.940 / 0.940. Trial 3 hurts ToolLinkOS:
+rejected. Trial 4 is never above trial 2 on dev; choosing it only because trial 2 lost on the ToolLinkOS test split
+would be selecting on test, so it is rejected too and gets no test look.
