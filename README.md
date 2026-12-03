@@ -286,7 +286,8 @@ streams of the second), but neither met its rule for fewer errors on both models
   request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
-  sets the threshold was set on); the chain is still returned.
+  sets the threshold was set on); the chain is still returned. Two keyless misses on demo.rl: "undo my last commit"
+  gets the commit chain, and "delete a file" a memory tool (the filesystem server has no delete tool).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
