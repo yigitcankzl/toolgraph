@@ -802,3 +802,54 @@ What is left, and what this run does not show:
 
 Raw runs: `results/large-agent-v2-<model>.jsonl`. Table: `.venv/bin/python large_agent.py score v2`. The first run's
 files are unchanged.
+
+## Large real catalog, third run: 1,003 tools, the catalog does not fit (large_agent.py 1k; PREREG "Large real catalog, third run")
+
+Why: on 126 tools, loading every tool into the prompt also finishes 48/48. This run uses 1,003 real tool definitions
+(the 126 plus 85 whole third-party servers, `catalog.1k.json`, sources and licenses in `data/catalog-1k-sources.md`),
+289,575 tokens of definitions, more than either model's context (131k, 262k). Pre-registered before the graph was
+built and before any run (commit b5bf7c1).
+
+**Graph** (`large1k.rl`, the normal product path, no labels, no hand edits): 1,622 `DEPENDS_ON` edges; 449 cross-server
+edges proposed, 342 removed by the cross-server check; `contracts.py enrich`: 1,543 types. Build about 37.5 min (index
+34 min, enrich 3 min). `contracts.py check` finds 19 cycles over 28 tools, all inside third-party servers (none in the
+15 official ones), left as found. Mode chosen by `decompose.py choose` on the same 22 requests: graph+actions 19,
+graph 16, actions 15 (complete@10). The 208 MB store is on the `large1k` branch as `large1k.rl.part0..4` (GitHub's
+file limit); `large_agent.py 1k` joins and checks them.
+
+**Runs**: the second run's harness and checks, the same 8 servers running in `/tmp/tg-large`; the other 92 servers are
+in the catalog and the graph but not started, so a call to one is an error. 8 tasks x 2 models x 3 repeats per arm.
+
+| model | arm | done | tool errors / run | turns | prompt tokens / run |
+|---|---|---|---|---|---|
+| both | all | **0/48** (48 context rejections, all on the first request) | 0 | 1.0 | 0 |
+| both | flat | 25/48 | 1.33 | 4.4 | 12,831 |
+| both | toolgraph | **38/48** | 2.00 | 8.3 | 28,647 |
+| gpt-oss-120b | flat / toolgraph | 13/24 / 15/24 | 1.17 / 2.54 | 4.2 / 8.4 | 10,105 / 31,822 |
+| qwen3.6-35b-a3b | flat / toolgraph | 12/24 / 23/24 | 1.50 / 1.46 | 4.5 / 8.2 | 15,557 / 25,472 |
+
+Per task (sqlite_insert, memory_obs, memory_relation, git_branch, fs_nested, fs_move, time_to_db, git_to_file):
+
+| arm | | | | | | | | |
+|---|---|---|---|---|---|---|---|---|
+| flat | 0/6 | 0/6 | 6/6 | 4/6 | 6/6 | 6/6 | 3/6 | 0/6 |
+| toolgraph | 2/6 | 6/6 | 6/6 | 3/6 | 6/6 | 6/6 | 3/6 | 6/6 |
+
+**Against the pre-registered rule** (toolgraph done >= 40/48 AND >= flat + 10): **not met.** The margin over flat
+holds (+13), the absolute bar misses by 2 (38/48). The expectation written beforehand (all 0/48, toolgraph 45/48 or
+more, flat at or below 25/48) was right for all and flat, wrong for toolgraph.
+
+Where toolgraph lost:
+
+- Every one of its 10 failed runs called a server that is in the catalog but not running, a look-alike of a running
+  one: `postgres-mcp-server` for the shop database (sqlite), `git-mcp` (11 tool names shared with `git`, noted in the
+  PREREG), `basic-memory` and `agentschat-mcp` (a tool-group loader). 9 of the 10 are gpt-oss; qwen lost one run.
+  54 failed calls in the toolgraph arm were to servers not running, 51 in flat.
+- In a deployment every server in the catalog would run, so these calls would reach a real server (and might do the
+  wrong thing there). This run cannot say how many would then finish: only 8 of the 100 servers can run here.
+- 51 calls in the toolgraph arm were direct (past call_tool), forwarded by the harness as in the second run; 3 failed.
+- Toolgraph uses 2.2x flat's prompt tokens: its runs take more turns (8.3 vs 4.4), many spent recovering from the
+  look-alike calls.
+
+Raw runs: `results/large-agent-1k-<model>.jsonl`. Table: `.venv/bin/python large_agent.py score 1k` (needs the store
+parts from the `large1k` branch only to rerun, not to score).

@@ -122,6 +122,12 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
   45/48 at 0.88 errors per run, and part of the fix was chosen after seeing these tasks. In 10 of the 48 Toolgraph
   runs the model also called tools directly, past call_tool; the harness forwards them, a strict MCP host would not
   ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)). `large.rl` is the graph.
+- **On 1,003 real tools, more than any model's context** (the 126 plus 85 third-party servers, 290k tokens of
+  definitions; pre-registered before the graph was built): with every tool in the prompt the API refuses all 48 runs;
+  with the 10 nearest tools the agent finishes 25 of 48; with Toolgraph, 38 of 48 (qwen 23/24, gpt-oss 15/24). That
+  misses the pre-registered bar of 40 by 2. Only 8 of the 100 servers run in the test, and each of the 10 lost runs
+  called a look-alike that isn't running (`postgres-mcp-server` for the sqlite shop, `git-mcp` for `git`)
+  ([RESULTS.md](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run)).
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
@@ -287,9 +293,9 @@ streams of the second), but neither met its rule for fewer errors on both models
   booking a table, today's date when a request says "tomorrow").
 - On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks as
   Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens and fewer failed calls, and over search, more
-  finished tasks. A gain in finished tasks over everything-in-the-prompt needs a catalog too big to load, which we
-  did not test: every model on our endpoint has at least 131k tokens of context, and one prompt with all 126
-  definitions is 11-21k tokens, so the limit would come at roughly 800-1,500 tools (arithmetic, not measured).
+  finished tasks. On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
+  pre-registered 40: in a big catalog, servers that do almost the same thing compete, and the graph has no notion
+  of which ones the host actually runs.
 
 ## More
 
