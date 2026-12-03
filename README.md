@@ -84,6 +84,26 @@ When the whole chain is among the 10 tools (59% of requests), the agents finish 
 them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed successfully" result: embedding
 5.5% / 5.0%, first graph + notes 28.1% / 26.0%, graph f5 + run plan 40.9% / 32.5% ([RESULTS.md](RESULTS.md)).
 
+## Generalization
+
+Same builders, prompts and retrieval on other benchmarks (`bench_adapters.py`, `bench.py`, `decomp_eval.py`; dev/test
+split by main tool, protocol in [PREREG.md](PREREG.md)). Held-out test, all needed tools among 10 returned:
+
+| Benchmark (test requests) | Embedding | Toolgraph, no labels | Toolgraph + per-action picks |
+|---|---|---|---|
+| ToolSandbox, Apple (30): hidden preconditions | 40.0% | **60.0%** | **63.3%** |
+| TaskBench dailylifeapis (226): steps spelled out | 78.8% | 76.1% | **92.9%** |
+| TaskBench huggingface (252) | 72.2% | 73.0% | **84.5%** |
+| TaskBench multimedia (248) | 69.8% | 56.5% | 61.3% (85.1% without the graph) |
+
+Where prerequisites are hidden (ToolSandbox, like ToolLinkOS), the label-free graph helps on test as well (dev, 25
+requests, was flat). Where every step is written in the request (TaskBench), there are few prerequisites to find:
+the builder adds almost no edges, and the benchmark's own "output can feed input" graph lowers scores (39.8-59.5%).
+There, splitting the request into its actions and picking a main tool per action is what helps. That variant was
+not added to `find_tools`: on the ToolLinkOS test split it scores 60.2% vs 62.5%. Small samples (ToolSandbox has
+55 requests in total); full tables, graph precision/recall against the published graphs, and rejected trials in
+[RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
+
 ## How it uses Relate
 
 **Mode: embedded, single-file stores (`.rl`).** Relate runs inside the Python process (`relate-db`). There is no
@@ -397,6 +417,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `evalsplit.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
 | `order_dev.py`, `support_dev.py` | Dev-split experiments that were rejected (kept for the record) |
+| `bench_adapters.py`, `bench.py`, `decompose.py`, `decomp_eval.py`, `bench_build.sh`, `bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
 
 ## Limitations
 
