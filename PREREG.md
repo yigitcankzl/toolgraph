@@ -191,3 +191,18 @@ dailylife (218) embedding 0.798/0.853/0.941, v5 0.794/0.853/0.933, f5 0.358/0.38
 0.558/0.692/0.803. Reading: TaskBench requests name every step and the catalog is 40 tools, so embedding already
 finds them; "can follow" edges fill the K slots with followers of one main tool. Bench closure expands one hop at a
 time (no path counts: path counting exhausted memory on the near-complete dailylife graph).
+
+## Generalization: research and trial list (2026-12-03 04:00, dev only)
+Literature scan: GRTF on ToolSandbox used all 1032 scenarios (augmented variants), ada-002, and needed a GPT-4o
+reranker for its Recall@10 gain (0.663 naive -> 0.598 GRTF -> 0.704 GRTF + rerank), so not comparable with our 55.
+No retrieval paper on NESTFUL; on TaskBench the closest is graph-constrained planning (GNN4TaskPlan: decompose, then
+pick each next tool among graph neighbours). For multi-step requests, decomposing the request and retrieving per step
+raises recall (ToolQP: zero-shot query planning C@10 27.0 -> 33.0 on ToolRet), and plan-first loses on single-tool
+requests unless the original query is kept as one of the queries.
+Trial 1 (decompose.py, decomp_eval.py): one LLM call splits the request into 1-6 actions; the request's own LLM pick
+plus one pick per action (embedding top 20 each) are placed first, then their prerequisites one depth at a time, then
+the request's embedding ranking. Arms: current, decomposed without graph, decomposed + graph (ToolLinkOS: f5e, 4
+hops; bench: v5, 2 hops). Dev, up to 300 requests per dataset without labelled tools. Adopted only if it helps on at
+least 2 datasets and does not hurt ToolLinkOS.
+ToolSandbox dev (25): current 0.400 / 0.400 / 0.773 (complete@10, @15, recall@10), decomposed without graph
+0.400 / 0.480 / 0.707, decomposed + graph 0.480 / 0.520 / 0.767.

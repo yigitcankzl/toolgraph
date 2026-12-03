@@ -1,0 +1,93 @@
+"""Decomposition (generalization phase, dev trial): one LLM call splits a request into the actions it asks for; each
+action (and the request itself) gets an embedding search and an LLM main-tool pick; the returned list is every picked
+main tool in step order, then their prerequisites one depth at a time, then the request's own embedding ranking.
+"""
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+
+import toolgraph as tg
+
+DECOMPOSE = """Split this request to an AI agent into the separate actions it asks for, in order (1 to 6 actions). If it
+asks for one thing, return exactly one action. Do not add checks, logins or lookups the user did not ask for.
+
+Request: {task}
+
+Reply with JSON only: {{"steps": ["short action", ...]}}"""
+
+
+def _cached(kind, key, make):
+    f = tg.CACHE / "decompose" / f"{kind}-{hashlib.sha1(key.encode()).hexdigest()}.json"
+    if f.exists():
+        return json.load(open(f))
+    v = make()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    json.dump(v, open(f, "w"))
+    return v
+
+
+def steps(task):
+    def make():
+        text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [
+            {"role": "user", "content": DECOMPOSE.format(task=task)}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("steps", [])
+        except Exception:
+            got = []
+        return [s for s in got if isinstance(s, str) and s.strip()][:6] or [task]
+    return _cached("steps", f"{tg.LLM}|{task}", make)
+
+
+def embed_one(text):
+    return _cached("emb", f"{tg.EMBEDDER}|{text}", lambda: tg.api("/embeddings", {"model": tg.EMBEDDER, "input": [text]})["data"][0]["embedding"])
+
+
+def pick(task, hits, describe):
+    return _cached("pick", f"{tg.LLM}|{task}|{'|'.join(hits)}", lambda: tg.pick_main(task, hits, describe))
+
+
+def seeds(task, names, tool_vecs, describe, main):
+    """Main tools in step order: the request's own pick first (main), then one pick per action."""
+    out = [main]
+    for s in steps(task):
+        v = np.array(embed_one(s))
+        hits = [names[i] for i in np.argsort(-(tool_vecs @ (v / np.linalg.norm(v))))[:20]]
+        p = pick(s, hits, describe)
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def rank(seed_list, layers, ranking, k):
+    """seed_list, then each seed's prerequisites at depth 1, then depth 2..., then the embedding ranking.
+    layers(name) -> [[depth-1 prerequisites], [depth 2], ...]."""
+    out = list(dict.fromkeys(seed_list))[:k]
+    per = [layers(s) for s in seed_list]
+    for d in range(max((len(p) for p in per), default=0)):
+        for p in per:
+            for n in (p[d] if d < len(p) else []):
+                if n not in out:
+                    out.append(n)
+                if len(out) >= k:
+                    return out[:k]
+    for n in ranking:
+        if n not in out:
+            out.append(n)
+        if len(out) >= k:
+            break
+    return out[:k]
+
+
+def prepare(tasks, names, tool_vecs, describe, mains, threads=16):
+    """Fill the caches (decomposition, step embeddings, step picks) in parallel; returns {task: seeds}."""
+    with ThreadPoolExecutor(threads) as pool:
+        got = list(pool.map(lambda t: seeds(t, names, tool_vecs, describe, mains[t]), tasks))
+    return dict(zip(tasks, got))
+
+
+if __name__ == "__main__":
+    out = rank(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]]}[s], ["x", "a", "y"], 6)
+    assert out == ["a", "b", "a1", "b1", "a2", "x"], out
+    print("ok")
