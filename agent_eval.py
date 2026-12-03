@@ -80,7 +80,7 @@ def plans(qs, store, var=False, k=10, code=False, keep=False):
     rk = tg.rankings()
     picks = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
     db = relate.connect(str(tg.ROOT / store), read_only=True)
-    tg.V = "f5" if "-f" in store else "v5"
+    tg.V = "f5" if "-f" in store or "-o" in store else "v5"  # few-shot (f*) and Opus (o*) graphs: 4 hops
     tg.K = k
     out = {}
     for q in qs:
