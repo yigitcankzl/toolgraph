@@ -102,8 +102,8 @@ requests, was flat). Where every step is written in the request (TaskBench, NEST
 the builder adds almost no edges, and the benchmark's own "output can feed input" graph lowers scores (39.8-59.5%).
 There, splitting the request into its actions and picking a main tool per action is what helps. That variant was
 not added to `find_tools`: on the ToolLinkOS test split it scores 60.2% vs 62.5%. Small samples (ToolSandbox has
-55 requests in total); full tables, graph precision/recall against the published graphs, and rejected trials in
-[RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
+55 requests in total). Rejected variants (5 dev trials) are in [PREREG.md](PREREG.md); full tables and graph
+precision/recall against the published graphs in [RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
 
 ## How it uses Relate
 
