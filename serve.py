@@ -27,6 +27,7 @@ import toolgraph as tg
 from mcp_tools import Session
 
 tg.V = "v5"  # final retrieval settings (two-hop closure)
+tg.TRIES, tg.TIMEOUT = 2, 30  # a live request falls back to full-text instead of waiting minutes
 RUN_TIMEOUT = 60  # seconds for run_code
 NO_MATCH = "No tool in this catalog can do this task (the main-tool pick found none among the search hits)."
 

@@ -34,6 +34,7 @@ HOPS = 2
 
 
 API_REFUSED = None
+TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
 
 
 def api(path, body):
@@ -45,18 +46,18 @@ def api(path, body):
         raise RuntimeError(API_REFUSED)
     req = urllib.request.Request(os.environ["OPENAI_API_BASE"].rstrip("/") + path, json.dumps(body).encode(),
                                  {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
-    for attempt in range(5):
+    for attempt in range(TRIES):
         try:
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if 400 <= e.code < 500 and e.code != 429:  # wrong key, unknown model...: retrying won't help
                 API_REFUSED = f"{path}: HTTP {e.code} {e.reason}"
                 raise
-            if attempt == 4:
+            if attempt == TRIES - 1:
                 raise
         except Exception:
-            if attempt == 4:
+            if attempt == TRIES - 1:
                 raise
         import time; time.sleep(5 * (attempt + 1))
 
