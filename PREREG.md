@@ -432,3 +432,10 @@ W5, representative label selection: skipped. A fair comparison needs the dev req
 and carrying it into the retrieval candidate would mean rebuilding all four builder graphs of o5v4 (two Opus passes,
 gpt-oss, qwen) with the new labels; the label curve (10 / 20 / 40 labels: 52.7 / 59.7 / 62.0 on test, one builder)
 says the choice of labels is worth little next to that cost.
+W3 result (dev): Opus wrote 36 rules; gpt-oss applied them into 936 edges, precision 0.85 against the labels, 58 not
+in o5e (32 of those in the labels); o5e recall 0.86 -> 0.88. o5e + rule edges, plain: 0.685 / 0.772 (o5e 0.661 /
+0.773). o5v4 + rule edges as a fifth builder, tier3: 0.695 / 0.755 against 0.687 / 0.773: @15 falls, rejected.
+Trials W3b / W3c (written after W3's result, before running them): the fifth vote raised 878 existing edges by one, so
+more of them pass "3 votes" and the tier order changes. W3b: the same five-builder graph with the threshold scaled to
+the same share of builders (3 of 4 -> 4 of 5: tier4). W3c: o5v4 plus only the 58 rule edges it lacks (1 vote each),
+no added votes, tier3. Same acceptance rule as W3.
