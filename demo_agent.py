@@ -161,13 +161,17 @@ def score():
     for (model, sc, arm), rs in sorted(out.items()):
         print(f"{model:16} {sc:7} {arm:9} done {sum(r['done'] for r in rs)}/{len(rs)}  turns {sum(r['turns'] for r in rs) / len(rs):.1f}  "
               f"errors {sum(r['errors'] for r in rs) / len(rs):.1f}  prompt tokens {sum(r['prompt_tokens'] for r in rs) / len(rs):.0f}")
-    board = {"models": sorted({r["model"] for r in rows}), "tasks": SCENARIOS, "arms": {
+    write_board(rows, "Agent runs on the real servers (43 tools)")
+    return out
+
+
+def write_board(rows, title):  # site/scoreboard.json, read by both pages; large_agent.py score v2 writes it too
+    board = {"title": title, "models": sorted({r["model"] for r in rows}), "tasks": SCENARIOS, "arms": {
         arm: {"done": sum(r["done"] for r in rs), "runs": len(rs), "turns": round(sum(r["turns"] for r in rs) / len(rs), 1),
               "errors": round(sum(r["errors"] for r in rs) / len(rs), 2), "prompt_tokens": round(sum(r["prompt_tokens"] for r in rs) / len(rs)),
               "by_task": {sc: f"{sum(r['done'] for r in rs if r['scenario'] == sc)}/{sum(r['scenario'] == sc for r in rs)}" for sc in SCENARIOS}}
         for arm in ARMS for rs in [[r for r in rows if r["arm"] == arm]] if rs}}
-    json.dump(board, open(ROOT / "site/scoreboard.json", "w"), indent=1)  # read by both pages
-    return out
+    json.dump(board, open(ROOT / "site/scoreboard.json", "w"), indent=1)
 
 
 if __name__ == "__main__":

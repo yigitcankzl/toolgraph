@@ -141,6 +141,8 @@ def score(tag=""):
         direct = [c for r in rows if r["arm"] == arm for c in r["calls"] if c.get("direct")]  # v2: not via call_tool
         print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")"
               + (f"; direct calls {len(direct)}, failed {sum(c['error'] for c in direct)}" if direct else ""))
+    if tag == "v2":  # the current run is what the pages show
+        d.write_board(rows, "Agent runs on 126 real MCP tools (15 servers)")
 
 
 if __name__ == "__main__":

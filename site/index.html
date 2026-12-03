@@ -145,6 +145,7 @@ fetch("scoreboard.json").then(r => r.ok ? r.json() : null).then(b => {
   $("boardbody").innerHTML = `<table><tr><th></th><th>done</th><th>turns</th><th>tool errors</th><th>prompt tokens</th></tr>` +
     Object.entries(b.arms).map(([a, s]) => `<tr><td>${esc(label[a] || a)}</td><td>${s.done}/${s.runs}</td><td>${s.turns}</td><td>${s.errors}</td><td>${s.prompt_tokens}</td></tr>`).join("") +
     `</table><p class="why">Per run (means), ${esc(b.models.join(" and "))}, tasks: ${Object.values(b.tasks).map(esc).join(" · ")}</p>`;
+  if (b.title) document.querySelector("#board summary").textContent = b.title;
   $("board").hidden = false;
 });
 

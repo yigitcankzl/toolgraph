@@ -1,48 +1,69 @@
 {
+ "title": "Agent runs on 126 real MCP tools (15 servers)",
  "models": [
   "gpt-oss-120b",
   "qwen3.6-35b-a3b"
  ],
  "tasks": {
-  "memory": "Add the observation 'likes graphs' to Ada in the memory knowledge graph.",
-  "git": "Commit my changes in /tmp/tg-sandbox with the message 'Add notes'.",
-  "fetch": "Fetch https://example.com and save the page text to /tmp/tg-sandbox/example.md."
+  "sqlite_insert": "Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+  "memory_obs": "Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.",
+  "memory_relation": "Record in the memory knowledge graph that Ada mentors Grace.",
+  "git_branch": "In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.",
+  "fs_nested": "Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.",
+  "fs_move": "Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.",
+  "time_to_db": "Write the current date in Tokyo as a new note in the shop database.",
+  "git_to_file": "Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt."
  },
  "arms": {
   "flat": {
-   "done": 18,
-   "runs": 18,
-   "turns": 3.3,
-   "errors": 0.33,
-   "prompt_tokens": 6241,
+   "done": 25,
+   "runs": 48,
+   "turns": 4.1,
+   "errors": 0.38,
+   "prompt_tokens": 6792,
    "by_task": {
-    "memory": "6/6",
-    "git": "6/6",
-    "fetch": "6/6"
+    "sqlite_insert": "0/6",
+    "memory_obs": "0/6",
+    "memory_relation": "6/6",
+    "git_branch": "3/6",
+    "fs_nested": "6/6",
+    "fs_move": "6/6",
+    "time_to_db": "4/6",
+    "git_to_file": "0/6"
    }
   },
   "all": {
-   "done": 18,
-   "runs": 18,
-   "turns": 3.4,
-   "errors": 0.28,
-   "prompt_tokens": 24971,
+   "done": 48,
+   "runs": 48,
+   "turns": 4.5,
+   "errors": 0.33,
+   "prompt_tokens": 71249,
    "by_task": {
-    "memory": "6/6",
-    "git": "6/6",
-    "fetch": "6/6"
+    "sqlite_insert": "6/6",
+    "memory_obs": "6/6",
+    "memory_relation": "6/6",
+    "git_branch": "6/6",
+    "fs_nested": "6/6",
+    "fs_move": "6/6",
+    "time_to_db": "6/6",
+    "git_to_file": "6/6"
    }
   },
   "toolgraph": {
-   "done": 18,
-   "runs": 18,
-   "turns": 5.7,
-   "errors": 0.33,
-   "prompt_tokens": 8941,
+   "done": 48,
+   "runs": 48,
+   "turns": 6.0,
+   "errors": 0.19,
+   "prompt_tokens": 13563,
    "by_task": {
-    "memory": "6/6",
-    "git": "6/6",
-    "fetch": "6/6"
+    "sqlite_insert": "6/6",
+    "memory_obs": "6/6",
+    "memory_relation": "6/6",
+    "git_branch": "6/6",
+    "fs_nested": "6/6",
+    "fs_move": "6/6",
+    "time_to_db": "6/6",
+    "git_to_file": "6/6"
    }
   }
  }
