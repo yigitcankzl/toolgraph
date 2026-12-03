@@ -4,6 +4,7 @@
 """
 import json
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -14,6 +15,20 @@ import contracts
 import serve
 
 PAGE = Path(__file__).resolve().parent / "web/index.html"
+
+
+class Recorder:
+    """The store, recording each statement run through it (text, parameters, row count, time) for the page."""
+    def __init__(self, db):
+        self.db, self.ran = db, []
+
+    def execute(self, q, p=None):
+        t = time.perf_counter()
+        rows = list(self.db.execute(q, p or {}))
+        self.ran.append({"cypher": q.strip(), "rows": len(rows), "ms": round((time.perf_counter() - t) * 1000, 2), "params": {
+            k: f"[{len(v)} numbers: the request's embedding]" if isinstance(v, list) and v and isinstance(v[0], float) else v
+            for k, v in (p or {}).items()}})
+        return rows
 
 
 def main(store, port=8000):
@@ -39,9 +54,11 @@ def main(store, port=8000):
                 body, kind = (PAGE.parent.parent / "site/scoreboard.json").read_bytes(), "application/json"
             elif url.path == "/api/graph":
                 body, kind = json.dumps(graph).encode(), "application/json"
-            elif url.path == "/api/find":
+            elif url.path == "/api/find":  # the result, and every Cypher statement find_tools ran on Relate for it
                 task = parse_qs(url.query).get("task", [""])[0][:500]
-                body, kind = json.dumps(serve.find_tools(db, task) if task.strip() else []).encode(), "application/json"
+                rec = Recorder(db)
+                tools = serve.find_tools(rec, task) if task.strip() else []
+                body, kind = json.dumps({"tools": tools, "cypher": rec.ran}).encode(), "application/json"
             elif url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 q = parse_qs(url.query)
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", [""])[0], "b": q.get("b", [""])[0]}))

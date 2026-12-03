@@ -57,6 +57,9 @@
   #board { margin:0 0 14px; font-size:13px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
   .why.weak { color:var(--main); }
+  details.ran { margin:14px 0 0; font-size:12.5px; color:var(--dim); } details.ran summary { cursor:pointer; color:var(--pre); }
+  details.ran .q { margin-top:8px; } details.ran pre { margin:3px 0 0; padding:6px 8px; background:var(--panel); border-radius:6px; white-space:pre-wrap;
+    font:11.5px/1.4 ui-monospace, monospace; color:var(--text); } details.ran pre b { color:var(--main); font-weight:500; }
 </style>
 </head>
 <body>
@@ -194,7 +197,8 @@ async function find() {
   closeWhy();
   relayout();
   let found;
-  try { found = await (await fetch("/api/find?task=" + encodeURIComponent(task))).json(); }
+  let cypher = [];
+  try { ({tools: found, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task))).json()); }
   catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
@@ -220,7 +224,7 @@ async function find() {
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
   }).join("") + (extra.length ? `<details class="cands"><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
-    (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : ""));
+    (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "")) + ranBox(cypher);
   if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
   showCode(task);
   cy.elements().removeClass("faded main pre skillon on");
@@ -245,6 +249,11 @@ async function find() {
   lay.run();
   if (main) detail(main.name);
 }
+// every Cypher statement find_tools ran on Relate for this request (app.py records them), with its rows and time
+const kw = s => esc(s).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|LIMIT|CALL|YIELD|AND|OR|NOT|IN|DESC|DISTINCT|UNWIND|CASE|WHEN|THEN|ELSE|END|SHORTEST)\b/g, '<b>$1</b>');
+const ranBox = qs => !qs.length ? "" : `<details class="ran"><summary>Cypher Relate ran for this: ${qs.length} statements, ` +
+  `${qs.reduce((a, q) => a + q.ms, 0).toFixed(1)} ms</summary>` + qs.map((q, i) => `<div class="q">${i + 1}. ${q.rows} row${q.rows === 1 ? "" : "s"} · ` +
+  `${q.ms} ms${Object.keys(q.params).length ? ` · ${esc(JSON.stringify(q.params).slice(0, 160))}` : ""}<pre>${kw(q.cypher)}</pre></div>`).join("") + "</details>";
 async function showCode(task) {
   if ($("code").hidden) return;
   const code = await (await fetch("/api/code?task=" + encodeURIComponent(task))).text();

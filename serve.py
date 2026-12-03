@@ -114,8 +114,21 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task"
 
 
+class Once:
+    """One find_tools call reads the graph only: a statement it runs twice with the same parameters (the store's
+    settings, the main tool's walk, read again when its steps are set) goes to Relate once."""
+    def __init__(self, db):
+        self.db, self.seen = db, {}
+
+    def execute(self, q, p=None):
+        key = (q, json.dumps(p or {}, sort_keys=True, default=str))
+        if key not in self.seen:
+            self.seen[key] = list(self.db.execute(q, p or {}))
+        return self.seen[key]
+
+
 def find_tools(db, task):
-    found = _find_tools(db, task)
+    found = _find_tools(Once(db), task)
     main = next((t for t in found if t.get("role") == "main"), None)
     if main and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
         main["weak_match"] = WEAK
