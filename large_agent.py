@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import urllib.error
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -143,7 +144,15 @@ if __name__ == "__main__":
                 for sc in SCENARIOS:
                     for arm in d.ARMS:
                         t = time.time()
-                        r = d.run_one(model, arm, sc, db)
+                        for attempt in range(4):  # API down (503 after tg.api's own retries): redo the run from a fresh reset
+                            try:
+                                r = d.run_one(model, arm, sc, db)
+                                break
+                            except urllib.error.HTTPError as e:
+                                if attempt == 3:
+                                    raise
+                                print(f"API {e.code}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
+                                time.sleep(120)
                         f.write(json.dumps(r) + "\n")
                         f.flush()
                         print(f"{model} {sc} {arm} rep{rep}: done {r['done']} turns {r['turns']} errors {r['errors']} "
