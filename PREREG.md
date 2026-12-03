@@ -529,3 +529,21 @@ counts it as an error, as in the first trial, where it happened 4 times in all);
 the memory on and 0 with it off. Without those calls qwen's errors at occurrences 3-4 are 0.50 on vs 0.78 off
 (descriptive). Held-out families: gpt-oss h-fs errors 1.00 -> 0.00, others unchanged; done 3/3 everywhere with the
 fixed check.
+
+## Runtime pre-flight (2026-12-03; dev only, no test look; written before running it)
+Change: when the agent calls a tool, the runtime first runs that tool's required graph prerequisites that are
+read-only (t.mutates false, or with no risk label a name that starts with a read verb and holds no write verb) and take
+no required input, if they have not run in the session, and returns their results labelled "Toolgraph ran first"
+(serve.preflight; one hop; never a mutating tool, never a tool that needs arguments; TOOLGRAPH_PREFLIGHT=off turns it
+off). In the SIM harness (agent_eval.py -preflight) the same function runs against the simulator; like a real server,
+it may run a prerequisite outside the 15 loaded tools. Arms: plan-k15-preflight-toollinkos-o5e (tool calling) and
+plan-code-keep-k15-preflight-toollinkos-o5e (code mode), qwen3.6-35b-a3b and gpt-oss-120b, the 100 dev requests,
+temperature 0, simulator results cached as before. Baselines (same graph, same 15 tools, no pre-flight), chain done /
+main called: tool calling qwen 0.74 / 0.88, gpt-oss 0.54 / 0.65; code mode qwen 0.75 / 0.91, gpt-oss 0.73 / 0.88.
+Metric: "chain done, agent + runtime" (the gold required chain is a subset of everything that ran, by the agent or the
+runtime). It is a separate metric family and does not replace the agent-only numbers above. Rule, per mode: the
+pre-flight is claimed for a mode if chain done (agent + runtime) is higher than that mode's baseline on BOTH models AND
+main called is not lower on either model. Default: TOOLGRAPH_PREFLIGHT stays on if it is claimed in at least one mode
+and chain done falls on no model in either mode; otherwise the default flips to off. Also reported, descriptive:
+requests where the runtime ran something, tools it ran per request, agent-only chain done inside the pre-flight arm
+(runtime-run calls removed), and the demo-server check (servers.demo.json, private /tmp sandbox).
