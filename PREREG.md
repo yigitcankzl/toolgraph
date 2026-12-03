@@ -399,3 +399,11 @@ of the embedding ranking alone. The main pick itself is unchanged (its top-10 po
 (0.687 / 0.773). Accepted if complete@10 and @15 both rise on o5e and neither falls on o5v4 tier3.
 W2 result (dev): o5e 0.660 / 0.772 (baseline 0.661 / 0.773), o5v4 tier3 0.685 / 0.770 (0.687 / 0.773). Rejected:
 full-text ranks add nothing once the main tool and its chain are in.
+Trial W3, rule labels (wg4_rules.py): Claude Opus 5.5 (claude CLI, one call) reads the same 20 labelled tools with
+their labelled prerequisites (tg.examples(20, 3)) and the catalog (names and short descriptions), and writes general
+rules: which kind of tool needs which catalog tool first, with kind, required flag and reason. gpt-oss-120b then
+applies the rules to every tool (20 tools per call): for each tool, the ids of the rules that apply. Each applied rule
+gives the tool an edge to the rule's prerequisites (not to itself). The gold labels of other tools are never shown;
+edge precision / recall against them are diagnostic only. Dev arms: o5e + rule edges (plain closure), and o5v4 + rule
+edges counted as a fifth builder's votes, tier3. Accepted if, against o5v4 tier3 (0.687 / 0.773), complete@10 and
+@15 do not fall and at least one rises by 1 point or more.
