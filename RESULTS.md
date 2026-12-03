@@ -360,6 +360,9 @@ instead of f5e. 15 tools beat 10 on dev (qwen / gpt-oss chain done 0.75 / 0.73),
 
 All needed tools were among the 15 in 80.5% of requests, so the agents finish 83% (qwen) and 78% (gpt-oss) of the
 chains they were given. Records: `results/agent-plan-code-keep-k15-toollinkos-o5e-*-sim.jsonl`.
+The embedding column's simulated-results run is `results/third-run/agent-embedding-*-sim.jsonl` (0.050 / 0.055);
+`results/agent-embedding-*.jsonl` (fixed "completed" results) gives the same 0.050 / 0.055. The arms load 10 vs 15 tools;
+with 15 nearest tools the whole chain is loaded in 5.0% of requests (README table), so the embedding arm's ceiling stays near 5%.
 
 ## Agent runs on the real demo servers (demo_agent.py)
 
