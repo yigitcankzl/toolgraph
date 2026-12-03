@@ -428,3 +428,7 @@ one slot of the budget instead of a whole chain. Same arms and acceptance rule a
 W4b result (dev): o5e 0.661 / 0.772, o5v4 tier3 0.687 / 0.772 (baseline 0.661 / 0.773, 0.687 / 0.773). Rejected: the
 sibling alone completes nothing, because the sibling's own brand prerequisites (its login and the like) still miss
 the budget. Brand-ambiguous requests stay a known loss (their gold brand is not in the request).
+W5, representative label selection: skipped. A fair comparison needs the dev requests that touch neither label set,
+and carrying it into the retrieval candidate would mean rebuilding all four builder graphs of o5v4 (two Opus passes,
+gpt-oss, qwen) with the new labels; the label curve (10 / 20 / 40 labels: 52.7 / 59.7 / 62.0 on test, one builder)
+says the choice of labels is worth little next to that cost.
