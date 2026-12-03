@@ -329,3 +329,8 @@ between brands (Google vs Microsoft calendar, Resy vs OpenTable): not pursued. R
 arbitrary conventions (get_cellular_service_status for logins, GDP and calendar tools).
 Trial T3, Opus refine (opus_build.py refine): the refine pass of o5 done by Opus instead of gpt-oss (same NEIGHBORS
 candidates from the Opus first pass, 30 tools per call), then check -> fix; graphs o6, o6e (o6 union f5e).
+T3 result (dev): Opus refine added 43 edges (518 tools with candidates); o6 1517 edges, precision 0.83 / recall 0.84,
+complete@10 0.702, @15 0.736 (o5 0.699 / 0.740); o6e 0.658 / 0.770 (o5e 0.661 / 0.773). No gain: rejected.
+Agent dev runs restarted after a harness fix: agent_eval chose the 2-hop closure for any store whose name lacks
+"-f", so Opus graphs (o*) were run with 2 hops; they now use 4 hops like the few-shot graphs. The partial o5e runs
+made before the fix were deleted.

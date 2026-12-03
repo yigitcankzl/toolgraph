@@ -57,6 +57,73 @@ def first_pass(ts, shots):
     return edges
 
 
+REFINE_BATCH = tg.REFINE.replace("one tool in a catalog", "several tools in a catalog").replace(
+    "before this tool", "before each tool").replace("Tools similar to it need", "For each tool, tools similar to it need").replace("apply to this tool itself.", "apply to that tool itself.").replace(
+    """Tool:
+{tool}
+
+Already listed as prerequisites: {have}
+
+Candidates (name: description, how many similar tools need it):
+{cands}
+
+Reply with JSON only:
+{{"depends_on": [""", """{tools}
+
+Reply with JSON only, one entry per tool (empty list if none):
+{{"tools": {{"tool name": [""").replace("""  "reason": "short reason"}}]}}""", """  "reason": "short reason"}}]}}}}""")
+
+
+def refine(ts, edges, store):
+    """Trial T3: tg.refine's candidates (what similar tools need), judged by Opus, 30 tools per call."""
+    db = relate.connect(str(store), read_only=True)
+    cand_of = {t["name"]: {r["p"]: r for r in db.execute(tg.NEIGHBORS, {"n": t["name"]}) if r["votes"] >= 2} for t in ts}
+    db.close()
+    have = {}
+    for a, b in edges:
+        have.setdefault(a, []).append(b)
+    todo = [t for t in ts if cand_of[t["name"]]]
+    batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
+
+    def block(t):
+        c = cand_of[t["name"]]
+        return (f"Tool: {json.dumps(t)}\nAlready listed as prerequisites: {', '.join(have.get(t['name'], [])) or 'none'}\n"
+                "Candidates (name: description, how many similar tools need it):\n"
+                + "\n".join(f"- {n}: {r['d'][:110]} ({r['votes']})" for n, r in c.items()))
+
+    def one(i):
+        f = tg.CACHE / "opus" / f"refine-{i}.json"
+        if f.exists():
+            return json.load(open(f))
+        text = ask(REFINE_BATCH.format(tools="\n\n".join(block(t) for t in batches[i])))
+        got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tools", {})
+        json.dump(got, open(f, "w"))
+        return got
+
+    added = {}
+    with ThreadPoolExecutor(4) as pool:
+        for got in pool.map(one, range(len(batches))):
+            for a, ds in got.items():
+                for d in ds if a in cand_of else []:
+                    d = d if isinstance(d, dict) else {"tool": d}
+                    if d.get("tool") in cand_of[a]:
+                        added[(a, d["tool"])] = {"kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or ""}
+    print(f"Opus refine: {len(todo)} tools with candidates, {len(added)} edges added")
+    return {**edges, **added}
+
+
+def build_o6():
+    ts = tg.tools()
+    edges = first_pass(ts, tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}"))
+    store = tg.ROOT / "toollinkos-o6.rl"
+    tg.load(ts, edges, store)
+    tg.add_vectors(store, ts, tg.embed(None, "tools"))
+    edges = tg.fixes(ts, refine(ts, edges, store), "fixv5b")
+    tg.load(ts, edges, store)
+    tg.load(ts, {**edges_of(tg.ROOT / "toollinkos-f5e.rl"), **edges}, tg.ROOT / "toollinkos-o6e.rl")
+    print(f"o6 {len(edges)} edges")
+
+
 def build():
     ts = tg.tools()
     shots = tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}")
@@ -112,4 +179,7 @@ def test():
 
 
 if __name__ == "__main__":
-    {"build": build, "eval": evaluate, "test": test}[sys.argv[1]]()
+    if sys.argv[1] == "eval" and len(sys.argv) > 2:
+        evaluate(sys.argv[2:])
+    else:
+        {"build": build, "refine": build_o6, "eval": evaluate, "test": test}[sys.argv[1]]()
