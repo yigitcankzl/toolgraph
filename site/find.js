@@ -32,7 +32,7 @@ const wordset = (text, stop) => new Set(((text || "").toLowerCase().replaceAll("
   .map(w => w.replace(/s+$/, "")).filter(w => !stop.has(w)));
 export function weakMatch(task, mainText, stop) {
   const w = wordset(task, stop), m = wordset(mainText, stop);
-  return w.size > 0 && [...w].filter(x => m.has(x)).length / w.size < 0.2;
+  return w.size === 0 || [...w].filter(x => m.has(x)).length / w.size < 0.2;  // no content word: nothing matched either
 }
 
 export function find(ex, task, stop = new Set()) {

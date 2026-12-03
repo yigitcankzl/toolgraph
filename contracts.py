@@ -353,7 +353,10 @@ if __name__ == "__main__":
     elif cmd == "next":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":
-        print(json.dumps(query(store, WHY, a=rest[0], b=rest[1]), indent=1))
+        rows = query(store, WHY, a=rest[0], b=rest[1])
+        known = {r["n"] for r in query(store, "MATCH (t:Tool) WHERE t.name IN $n RETURN t.name AS n", n=rest[:2])}
+        missing = [n for n in rest[:2] if n not in known]
+        print(json.dumps(rows, indent=1) if rows or not missing else f"not a tool in {store}: {', '.join(missing)}")
     elif cmd == "risk":
         risk(store, rest[0] if rest else None)
     elif cmd == "blast":

@@ -918,7 +918,7 @@ def weak_match(task, main_text):
     (7 of 8 off-catalog requests on demo.rl and large.rl; 1 of 24 and 7 of 54 in-catalog ones, the sets the 0.2 was
     set on). site/find.js does the same with graph.json's stop words."""
     w = words(task)
-    return bool(w) and len(w & words(main_text)) / len(w) < 0.2
+    return not w or len(w & words(main_text)) / len(w) < 0.2  # no content word at all ("a"): nothing matched either
 
 
 def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
