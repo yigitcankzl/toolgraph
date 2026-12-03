@@ -82,7 +82,7 @@ ORDER BY needed_by DESC LIMIT 5</textarea>
 import init, { RelateDb } from "./vendor/relate-wasm/relate.js";
 import { LOAD, find } from "./find.js";
 
-const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "write a file"];
+const EXAMPLES = ["commit my changes to git", "merge a branch", "add an observation about Alice to the knowledge graph", "write a file"];
 const COLORS = ["#7ee787", "#d2a8ff", "#a0aec0", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

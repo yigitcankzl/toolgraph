@@ -85,7 +85,7 @@
 <div id="whybox" hidden></div>
 <div class="legend" id="legend">Arrow = "needs this first" · dashed = optional · dotted = fixes what a check reports · white ring = hand-labelled · click a tool for details, an arrow for why</div>
 <script>
-const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "convert 3pm New York time to Tokyo"];
+const EXAMPLES = ["commit my changes to git", "merge a branch", "add an observation about Alice to the knowledge graph", "convert 3pm New York time to Tokyo"];
 const COLORS = ["#7ee787", "#d2a8ff", "#a0aec0", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
 const SKILL_EDGES = ["USES", "REQUIRES", "GUIDED_BY"];  // skills.py: (Skill)-[:USES]->(Tool), (Skill)-[:REQUIRES]->(Skill), (Tool)-[:GUIDED_BY]->(Skill)
 const SOURCES = {opus: "written by Claude Opus from the tool definitions", refine: "added by the refine pass (what similar tools need)",
