@@ -111,7 +111,18 @@ def skill_entries(db, skills, found):
 LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE last(s.steps) = $m RETURN s.name AS n ORDER BY n"
 
 
+WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task"
+
+
 def find_tools(db, task):
+    found = _find_tools(db, task)
+    main = next((t for t in found if t.get("role") == "main"), None)
+    if main and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
+        main["weak_match"] = WEAK
+    return found
+
+
+def _find_tools(db, task):
     mains = []  # per-action mode: the main tool of the request and of each action
     names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)

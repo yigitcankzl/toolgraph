@@ -902,6 +902,14 @@ def words(text):
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", (text or "").lower().replace("_", " "))} - STOP
 
 
+def weak_match(task, main_text):
+    """Keyless search matches words: a main tool sharing under a fifth of the request's words may not do it at all
+    (7 of 8 off-catalog requests on demo.rl and large.rl; 1 of 24 and 7 of 54 in-catalog ones, the sets the 0.2 was
+    set on). site/find.js does the same with graph.json's stop words."""
+    w = words(task)
+    return bool(w) and len(w & words(main_text)) / len(w) < 0.2
+
+
 def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
     """A tool's prerequisites, nearest first, then reached by more paths. required_tail: beyond the first hop, required
     edges only (the demo store). tier3: edges at least 3 builder graphs agree on first, then the rest (vote_rank.py).

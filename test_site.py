@@ -33,13 +33,14 @@ const ex = (q, p) => { const r = JSON.parse(db.execute(q, p ? JSON.stringify(p) 
 const data = JSON.parse(fs.readFileSync("%s/graph.json"));
 for (const q of LOAD) ex(q, data);
 const tasks = JSON.parse(fs.readFileSync(0));
-console.log(JSON.stringify(tasks.map(t => find(ex, t).tools.map(x => [x.name, x.role, x.step]))));
+const stop = new Set(data.stop);
+console.log(JSON.stringify(tasks.map(t => find(ex, t, stop).tools.map(x => [x.name, x.role, x.step, !!x.weak_match]))));
 """
 
 
 def main():
     db = relate.connect(str(SITE.parent / "demo.rl"), read_only=True)
-    want = [[[x["name"], x["role"], x["step"]] for x in serve.find_tools(db, t)] for t in TASKS]
+    want = [[[x["name"], x["role"], x["step"], bool(x.get("weak_match"))] for x in serve.find_tools(db, t)] for t in TASKS]
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as f:
         f.write(JS % ((SITE,) * 4))
     got = json.loads(subprocess.run(["node", f.name], input=json.dumps(TASKS), capture_output=True, text=True, check=True).stdout)

@@ -56,6 +56,7 @@
   #whybox pre { margin:8px 0 0; color:var(--dim); font:12px/1.4 ui-monospace, monospace; white-space:pre-wrap; }
   #board { margin:0 0 14px; font-size:13px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
+  .why.weak { color:var(--main); }
 </style>
 </head>
 <body>
@@ -202,6 +203,7 @@ async function find() {
     `${esc(x.reason)}${src(x, x.source)}${stale(x)}</div>`;
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
+    (t.weak_match ? `<div class="why weak">⚠ ${esc(t.weak_match)}</div>` : "") +
     (main && t !== main && t.step != null ? `<a class="whylink" data-b="${esc(t.name)}">why?</a>` : "") +
     (t.needs || []).map(need).join("") + "</li>";
   // skills (skill stores): what to read before writing the code, and why the task needs it
@@ -212,8 +214,7 @@ async function find() {
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  const note = graph.keyless ? "<p class='why desc'>No API key: search matches words, so a request this catalog can't do still gets the closest-sounding chain.</p>" : "";
-  $("result").innerHTML = note + (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
+  $("result").innerHTML = (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
     (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";

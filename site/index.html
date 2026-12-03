@@ -44,6 +44,7 @@
   .legend { position:fixed; right:16px; bottom:12px; color:var(--dim); font-size:12px; }
   #board { margin:0 0 14px; font-size:12px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
+  .why.weak { color:#ffb000; }
 </style>
 </head>
 <body>
@@ -170,9 +171,10 @@ function search() {
   const task = $("task").value.trim();
   if (!task) return;
   cy.layout(layout).run();  // a new search starts from the full graph layout
-  const {tools, ran} = find(ex, task);
+  const {tools, ran} = find(ex, task, new Set(data.stop || []));
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
+    (t.weak_match ? `<div class="why weak">⚠ few of the request's words match this tool (word match only, no LLM here): it may not be able to do this task</div>` : "") +
     t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}${src(x.source)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);

@@ -28,7 +28,15 @@ export const QUERIES = {
 };
 
 // Returns {tools, ran}: tools as serve.find_tools returns them (name, role, step, only_if, needs), ran = [{name, cypher, params, rows, ms}].
-export function find(ex, task) {
+// toolgraph.words / weak_match: a main tool sharing under a fifth of the request's words may not do it (keyless)
+const wordset = (text, stop) => new Set(((text || "").toLowerCase().replaceAll("_", " ").match(/[a-z]{3,}/g) || [])
+  .map(w => w.replace(/s+$/, "")).filter(w => !stop.has(w)));
+export function weakMatch(task, mainText, stop) {
+  const w = wordset(task, stop), m = wordset(mainText, stop);
+  return w.size > 0 && [...w].filter(x => m.has(x)).length / w.size < 0.2;
+}
+
+export function find(ex, task, stop = new Set()) {
   const ran = [];
   const run = (name, params) => {
     const t = performance.now(), rows = ex(QUERIES[name], params);
@@ -57,5 +65,6 @@ export function find(ex, task) {
   const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
+    ...(n === main && weakMatch(task, `${n} ${rows[n].description || ""}`, stop) ? {weak_match: true} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }
