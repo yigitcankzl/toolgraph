@@ -723,3 +723,26 @@ tokens on gpt-oss-120b, 15,858 on gemma-4-26b and 20,419-20,635 on the qwen mode
 sum over a run's turns, not one prompt. So the all arm cannot overflow any of these contexts on this catalog, and no
 truncation is simulated. By the same per-definition cost (86-164 tokens a tool), one prompt with every tool reaches
 131k tokens at roughly 800 (qwen) to 1,500 (gpt-oss) tools; that is arithmetic, not a measurement.
+
+### Amendment: the second run restarted (2026-12-03, written before the restart)
+
+- The first attempt crashed after 93 of 144 runs. An API read timeout outlasted tg.api's retries, and the harness
+  only redid runs after HTTP errors. That is a harness fault, so the rule above applies: the attempt is thrown away and
+  the 144 runs start again. Its partial results are kept outside the repo and not scored. The harness now redoes a run
+  after any API error (OSError), up to 4 tries as before.
+- The partial results did show two things, and both are fixed before the restart. Fixing them was decided after
+  seeing these 8 tasks, so this part is not blind. It is reported as such.
+  1. **A product bug in per-action mode** (serve.py `tool_entries`, fixed in 9f413ea). In per-action mode every one
+     of the 15 returned tools got a step, including the search hits that only fill the slots (gitlab and github file
+     tools in step 1 of "save a file"). With that plan, gpt-oss called find_tools again and again and gave up
+     ("no tool can write a local file"): toolgraph finished 8 of its first 24 runs. Now only the main tool of the
+     request and of each action, with their prerequisites, get steps (role main / prerequisite). The fill stays a
+     candidate without a step, as in graph mode. Graph mode is unchanged (test_site 24/24).
+  2. **Direct calls in the toolgraph arm.** The models often call a tool directly by name (`memory.open_nodes`,
+     `search_nodes`) even though this arm offers only find_tools and call_tool, and the harness forwards such calls
+     to the server. In a short smoke test (qwen on memory_relation, 3 runs, not scored), every argument-type error
+     came from direct calls, which never pass through call_tool. In the toolgraph arm, the harness now runs a direct
+     call like `call_tool(name, arguments)`, through the same tolerant function, and marks it `direct` in the log.
+     flat and all are unchanged.
+- The rest is unchanged: tasks, checks, arms, models, repeats, the retrieval mode choose picked (graph+actions),
+  scoring, the expectation and what counts as an improvement. The restarted run re-runs all three arms.
