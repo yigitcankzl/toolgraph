@@ -600,8 +600,9 @@ def load(ts, edges, store):
     db.close()
 
 
-def closure(db, name):
-    """Prerequisites in breadth-first order (nearest first)."""
+def closure(db, name, tail_required=False):
+    """Prerequisites in breadth-first order (nearest first). tail_required (the MCP server's find_tools, not the evals):
+    beyond the first hop, follow required edges only, so an optional prerequisite doesn't bring its own optional ones."""
     if V == "v1":  # the pre-registered first run, kept as it was
         rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
@@ -612,7 +613,8 @@ def closure(db, name):
                           "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
         hops = 4 if V.startswith("f") else HOPS  # few-shot graphs are precise enough to follow 4 hops (dev)
-        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t "
+        tail = " AND all(r IN tail(relationships(p)) WHERE r.required)" if tail_required else ""
+        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t{tail} "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]
@@ -754,7 +756,7 @@ def store_mode(db):
     return m if m and os.environ.get("OPENAI_API_KEY") else "graph"
 
 
-def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+def find(db, task, k=15, mode=None, tail_required=False):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
     """The main tool for a task, then its prerequisites from the graph (nearest first). Stores whose 20 labelled
     requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
     mode = mode or store_mode(db)
@@ -765,7 +767,7 @@ def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test
     if not hits:
         return []
     main = pick_main(task, list(hits)[:10], hits) if os.environ.get("OPENAI_API_KEY") else next(iter(hits))
-    return ([main] + closure(db, main))[:k]
+    return ([main] + closure(db, main, tail_required))[:k]
 
 
 if __name__ == "__main__":

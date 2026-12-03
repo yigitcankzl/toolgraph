@@ -366,3 +366,9 @@ Descriptive, no score claimed: contracts.py mines CALLED_AFTER edges from call l
 of the o5e 15-tool arm (both models) into a copy of o5e, the "called before, not linked, not siblings" query returns
 48 pairs seen at least twice, none of them in the dataset labels: those agents follow the plan, so their order adds
 no new prerequisites.
+Demo switch (Dec 3, product only, no score involved): demo-opus.rl became demo.rl (the gpt-oss demo graph is kept as
+demo-gptoss.rl). serve.find_tools and the in-browser page now follow only required edges beyond the first hop
+(toolgraph.find(tail_required=True)); evaluation scripts keep the plain closure (o5e dev 0.661 / 0.773 unchanged).
+With it, the Opus graph gives commit = status -> add -> diff_staged -> commit, remember = search_nodes -> open_nodes ->
+create_entities -> add_observations, merge = 5 tools (was 7 with get_time_ago and create_branch). test_site.py: the
+page matches serve.find_tools without a key on 24 demo tasks.

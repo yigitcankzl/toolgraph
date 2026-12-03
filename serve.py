@@ -68,7 +68,7 @@ def steps(main, needs):
 
 
 def find_tools(db, task):
-    names = tg.find(db, task)
+    names = tg.find(db, task, tail_required=True)
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, "
