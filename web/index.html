@@ -6,34 +6,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/cytoscape.min.js"></script>
 <style>
-  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --main:#ffb000; --pre:#4cc2ff; }
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --main:#ffb000; --pre:#4cc2ff; --skill:#f778ba; --stale:#ff7b72; }
   * { box-sizing: border-box; }
-  body { margin:0; height:100vh; display:grid; grid-template-columns: 400px 1fr; background:var(--bg); color:var(--text);
-         font: 14px/1.45 system-ui, sans-serif; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns: 440px 1fr; background:var(--bg); color:var(--text);
+         font: 15px/1.45 system-ui, sans-serif; }
   aside { background:var(--panel); border-right:1px solid var(--line); padding:20px; overflow:auto; }
-  h1 { font-size:20px; margin:0 0 4px; } h1 span { color:var(--main); }
+  h1 { font-size:21px; margin:0 0 4px; } h1 span { color:var(--main); }
   .sub { color:var(--dim); margin:0 0 16px; }
   form { display:flex; gap:8px; }
-  input { flex:1; padding:10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-size:14px; }
+  input { flex:1; padding:10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-size:15px; }
   button { padding:10px 14px; border:0; border-radius:6px; background:var(--main); color:#000; font-weight:600; cursor:pointer; }
   .examples { margin:10px 0 18px; display:flex; flex-wrap:wrap; gap:6px; }
-  .examples a { color:var(--dim); border:1px solid var(--line); border-radius:12px; padding:2px 9px; cursor:pointer; font-size:12px; }
+  .examples a { color:var(--dim); border:1px solid var(--line); border-radius:12px; padding:2px 9px; cursor:pointer; font-size:13px; }
   .examples a:hover { color:var(--text); }
-  ol { padding-left:0; margin:0; list-style:none; } li { margin-bottom:12px; list-style:none; } #result p { margin:14px 0 6px; text-transform:uppercase; font-size:11px; letter-spacing:.06em; }
-  code { font: 13px ui-monospace, monospace; }
-  .tag { font-size:11px; border-radius:4px; padding:1px 6px; margin-left:6px; color:#000; }
-  .tag.main { background:var(--main); } .tag.prerequisite { background:var(--pre); }
-  .why { color:var(--dim); font-size:13px; margin-top:3px; }
+  ol { padding-left:0; margin:0; list-style:none; } li { margin-bottom:12px; list-style:none; } #result p { margin:14px 0 6px; text-transform:uppercase; font-size:11.5px; letter-spacing:.06em; }
+  code { font: 14px ui-monospace, monospace; }
+  .tag { font-size:11.5px; border-radius:4px; padding:1px 6px; margin-left:6px; color:#000; }
+  .tag.main { background:var(--main); } .tag.prerequisite { background:var(--pre); } .tag.skill { background:var(--skill); margin:0 6px 0 0; }
+  .why { color:var(--dim); font-size:14px; margin-top:3px; }
   .why b { color:var(--text); font-weight:500; }
+  /* where an edge came from (d.source) and whether its tool changed since (d.stale, toolgraph.py drift) */
+  .src { font: 11px ui-monospace, monospace; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:4px; white-space:nowrap; }
+  .tag.stale { background:none; color:var(--stale); border:1px solid var(--stale); }
+  .why.stale { color:#c9a3a0; }
+  .whylink { color:var(--pre); cursor:pointer; font-size:12.5px; margin-left:8px; }
+  .whylink:hover { text-decoration:underline; }
+  .skillcard { border:1px solid var(--line); border-left:3px solid var(--skill); border-radius:6px; padding:8px 10px; margin-bottom:10px; }
+  .skillcard .why.desc { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .skillcard .path { font-size:12.5px; color:var(--dim); margin-top:5px; } .skillcard .path code { font-size:12.5px; color:var(--text); }
+  details.cands summary { cursor:pointer; color:var(--dim); font-size:13px; margin:14px 0 8px; }
   #detail { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
-  #cy { width:100%; height:100vh; }
-  .legend { position:fixed; right:16px; bottom:12px; color:var(--dim); font-size:12px; }
+  #right { display:flex; flex-direction:column; min-width:0; height:100vh; }
+  #cy { flex:1; min-height:0; }
+  /* headline numbers, as in README.md "Results" (tables and every test look: RESULTS.md) */
+  #numbers { display:flex; gap:34px; padding:12px 22px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #numbers .n { font-size:21px; font-weight:600; font-variant-numeric:tabular-nums; } #numbers .n s { color:var(--dim); text-decoration:none; font-weight:500; }
+  #numbers .n b { color:var(--main); } #numbers .n i { color:var(--dim); font-style:normal; margin:0 6px; }
+  #numbers .c { color:var(--dim); font-size:12.5px; max-width:390px; }
+  .legend { position:fixed; right:16px; bottom:12px; color:var(--dim); font-size:12.5px; }
   .tag.cond { background:var(--dim); }
-  #codebtn { display:inline-block; margin-top:6px; color:var(--pre); cursor:pointer; font-size:13px; }
-  #code { position:fixed; top:16px; left:416px; right:16px; bottom:40px; margin:0; padding:16px 18px; overflow:auto; z-index:5; white-space:pre-wrap;
-          background:rgba(14,17,22,.97); border:1px solid var(--line); border-radius:8px; font:12.5px/1.5 ui-monospace, monospace; }
+  #codebtn { display:inline-block; margin-top:6px; color:var(--pre); cursor:pointer; font-size:14px; }
+  #code { position:fixed; top:16px; left:456px; right:16px; bottom:40px; margin:0; padding:16px 18px; overflow:auto; z-index:5; white-space:pre-wrap;
+          background:rgba(14,17,22,.97); border:1px solid var(--line); border-radius:8px; font:13px/1.5 ui-monospace, monospace; }
   #code .c { color:var(--dim); } #code .arg { color:var(--main); }
-  #board { margin:0 0 14px; font-size:12px; color:var(--dim); } #board summary { cursor:pointer; }
+  #whybox { position:fixed; left:460px; bottom:44px; max-width:760px; z-index:6; padding:12px 16px 10px; background:rgba(22,27,34,.97);
+            border:1px solid var(--line); border-left:3px solid var(--main); border-radius:8px; }
+  #whybox .x { float:right; color:var(--dim); cursor:pointer; margin-left:16px; font-size:18px; line-height:1; }
+  #whybox .hop { margin-top:6px; } #whybox .hop .why { margin:1px 0 0 18px; }
+  #whybox pre { margin:8px 0 0; color:var(--dim); font:12px/1.4 ui-monospace, monospace; white-space:pre-wrap; }
+  #board { margin:0 0 14px; font-size:13px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
 </style>
 </head>
@@ -47,43 +68,79 @@
   <div id="result"></div>
   <div id="detail"></div>
 </aside>
-<div id="cy"></div>
+<div id="right">
+  <!-- hard-coded from README.md "Results" (RESULTS.md has the tables): keep the two identical -->
+  <div id="numbers">
+    <div><div class="n"><s>4.6%</s><i>→</i><b>66.8%</b></div>
+      <div class="c">requests that get every tool they need (573 tools, 786 held-out requests): embedding search → Toolgraph</div></div>
+    <div><div class="n"><s>5%</s><i>→</i><b>67% / 63%</b></div>
+      <div class="c">chains an agent completes (200 held-out requests, two models): 10 nearest tools → Toolgraph</div></div>
+    <div><div class="n"><s>24/48</s><i>→</i><b>45/48</b></div>
+      <div class="c">agent runs done on 126 real MCP tools: 10 nearest tools → Toolgraph (all 126 in the prompt: 48/48, 5.4x the tokens)</div></div>
+  </div>
+  <div id="cy"></div>
+</div>
 <pre id="code" hidden></pre>
-<div class="legend">Arrow = "needs this first" · dashed = optional · white ring = hand-labelled · click a tool for details</div>
+<div id="whybox" hidden></div>
+<div class="legend" id="legend">Arrow = "needs this first" · dashed = optional · dotted = fixes what a check reports · white ring = hand-labelled · click a tool for details, an arrow for why</div>
 <script>
 const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "convert 3pm New York time to Tokyo"];
 const COLORS = ["#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
+const SKILL_EDGES = ["USES", "REQUIRES", "GUIDED_BY"];  // skills.py: (Skill)-[:USES]->(Tool), (Skill)-[:REQUIRES]->(Skill), (Tool)-[:GUIDED_BY]->(Skill)
+const SOURCES = {opus: "written by Claude Opus from the tool definitions", refine: "added by the refine pass (what similar tools need)",
+                 fix: "added by the check -> fix pass", label: "hand label", learned: "learned from fail -> fix runs (memory.py)", vote: "kept by the vote across builder graphs"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let cy, graph;
+const short = n => n.split(".").pop();
+// an edge's provenance and staleness as small tags (older stores have neither: nothing is shown)
+// (find_tools entries carry it as source; /api/graph edges as provenance, since source is the edge's start there)
+const src = (x, s) => s ? `<span class="src" title="${esc(SOURCES[s] || (s.startsWith("llm:") ? "first pass of the builder model " + s.slice(4) : s))}">` +
+  `${esc(s.replace(/^llm:/, ""))}${x.runs ? ` · ${esc(x.runs)} runs` : ""}</span>` : "";
+const stale = x => x.stale ? `<span class="tag stale" title="this tool's definition changed after the edge was written (toolgraph.py drift)">stale</span>` : "";
+let cy, graph, mainTool = null;
 
 fetch("/api/graph").then(r => r.json()).then(g => {
   graph = g;
-  const servers = [...new Set(g.nodes.map(n => n.server || n.id.split(".")[0]))];
+  const servers = [...new Set(g.nodes.filter(n => !n.skill).map(n => n.server || n.id.split(".")[0]))];
+  if (g.nodes.some(n => n.skill)) $("legend").textContent += " · pink square = skill (SKILL.md)";
   cy = cytoscape({
-    container: $("cy"),
+    container: $("cy"), maxZoom: 2.2,  // a short chain is not blown up to fill the screen
     elements: [
-      ...g.nodes.map(n => ({data: {id: n.id, labelled: !!n.labelled, label: n.id.split(".").pop(), color: COLORS[servers.indexOf(n.server || n.id.split(".")[0]) % COLORS.length]}})),
-      ...g.edges.map((e, i) => ({data: {id: "e" + i, source: e.source, target: e.target, optional: e.required === false}})),
+      ...g.nodes.map(n => ({data: {id: n.id, labelled: !!n.labelled, skill: !!n.skill, label: n.id.split(".").pop(),
+                                   color: n.skill ? "#f778ba" : COLORS[servers.indexOf(n.server || n.id.split(".")[0]) % COLORS.length]}})),
+      ...g.edges.map((e, i) => ({data: {id: "e" + i, source: e.source, target: e.target, optional: e.required === false,
+                                        stale: !!e.stale, fix: e.kind === "fix", skill: SKILL_EDGES.includes(e.kind)}})),
     ],
     layout: {name: "cose", animate: false, nodeRepulsion: () => 400000, idealEdgeLength: () => 110, nodeOverlap: 40, padding: 40},
     style: [
       {selector: "node", style: {"background-color": "data(color)", label: "data(label)", color: "#e6edf3", "font-size": 10,
                                  "text-valign": "bottom", "text-margin-y": 4, width: 14, height: 14}},
+      {selector: "node[?skill]", style: {shape: "round-rectangle", width: 16, height: 12}},
       {selector: "edge", style: {width: 1, "line-color": "#3b4452", "target-arrow-color": "#3b4452", "target-arrow-shape": "triangle",
                                  "arrow-scale": .7, "curve-style": "bezier"}},
       {selector: "edge[?optional]", style: {"line-style": "dashed"}},
+      {selector: "edge[?skill]", style: {"line-color": "#4d3442", "target-arrow-color": "#4d3442"}},
+      {selector: "edge[?stale]", style: {"line-color": "#6e3431", "target-arrow-color": "#6e3431"}},
       {selector: "node[?labelled]", style: {"border-width": 3, "border-color": "#ffffff"}},
       {selector: ".faded", style: {opacity: .12}},
       {selector: "node.faded", style: {label: ""}},
       {selector: "node.main", style: {"background-color": "#ffb000", width: 26, height: 26, "font-size": 13, "font-weight": 700}},
       {selector: "node.pre", style: {"background-color": "#4cc2ff", width: 20, height: 20, "font-size": 12}},
+      {selector: "node.skillon", style: {"background-color": "#f778ba", width: 26, height: 20, "font-size": 12}},
       {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff", "z-index": 1}},
-      {selector: "node.main, node.pre", style: {"text-background-color": "#0d1117", "text-background-opacity": .85,
-                                               "text-background-padding": 2, "z-index": 2}},
+      {selector: "edge.on[?skill]", style: {"line-color": "#f778ba", "target-arrow-color": "#f778ba"}},
+      {selector: "edge.on[?fix]", style: {"line-style": "dotted", "line-color": "#8b949e", "target-arrow-color": "#8b949e"}},
+      {selector: "edge.on[?stale]", style: {"line-color": "#ff7b72", "target-arrow-color": "#ff7b72"}},
+      {selector: "edge.path", style: {width: 4.5, "line-color": "#ffb000", "target-arrow-color": "#ffb000", opacity: 1, "z-index": 3}},
+      {selector: "node.main, node.pre, node.skillon", style: {"text-background-color": "#0d1117", "text-background-opacity": .85,
+                                                             "text-background-padding": 2, "z-index": 2}},
     ],
   });
   cy.on("tap", "node", e => detail(e.target.id()));
+  cy.on("tap", "edge", e => why(e.target.data("source"), e.target.data("target")));
+  // the stores in the README get their own example too: skills (skills/demo-skills.rl), 126 real tools (large.rl)
+  if (g.nodes.some(n => n.id === "skill.pptx")) EXAMPLES.push("make a slide deck summarizing the last 10 commits");
+  if (g.nodes.some(n => n.id === "sqlite.write_query")) EXAMPLES.push("insert a row into the notes table of my sqlite database");
   $("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
   $("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; find(); } };
   const q = new URLSearchParams(location.search).get("task");  // ?task=... runs it on load (shareable link)
@@ -91,49 +148,99 @@ fetch("/api/graph").then(r => r.json()).then(g => {
 });
 
 function detail(id) {
-  const n = graph.nodes.find(n => n.id === id);
+  const n = graph.nodes.find(n => n.id === id) || {id};
   const needs = graph.edges.filter(e => e.source === id), by = graph.edges.filter(e => e.target === id);
-  $("detail").innerHTML = `<code>${esc(id)}</code>${n.labelled ? '<span class="tag main">hand-labelled</span>' : ""}<div class="why">${esc(n.description)}</div>` +
-    (needs.length ? `<p><b>Needs first</b></p>` + needs.map(e => `<div class="why"><code>${esc(e.target)}</code>${e.required === false ? " (optional)" : ""}: ${esc(e.reason)}</div>`).join("") : "") +
+  const line = (e, other) => `<div class="why${e.stale ? " stale" : ""}"><code>${esc(other)}</code>${e.required === false ? " (optional)" : ""}${SKILL_EDGES.includes(e.kind) ? ` (${esc(e.kind.toLowerCase().replace("_", " "))})` : ""}: ` +
+    `${esc(e.reason)}${src(e, e.provenance)}${stale(e)}</div>`;
+  $("detail").innerHTML = `<code>${esc(id)}</code>${n.labelled ? '<span class="tag main">hand-labelled</span>' : ""}${n.skill ? '<span class="tag skill" style="margin-left:6px">skill</span>' : ""}` +
+    `<div class="why">${esc(n.description)}</div>` + (n.path ? `<div class="why">SKILL.md: <code>${esc(n.path)}</code></div>` : "") +
+    (mainTool && id !== mainTool && !n.skill && cy.getElementById(id).hasClass("pre") ? `<a class="whylink" style="margin:0" data-b="${esc(id)}">why does ${esc(short(mainTool))} need it?</a>` : "") +
+    (needs.length ? `<p><b>${n.skill ? "Uses" : "Needs first"}</b></p>` + needs.map(e => line(e, e.target)).join("") : "") +
     (by.length ? `<p><b>Needed by</b></p><div class="why">${by.map(e => `<code>${esc(e.source)}</code>`).join(", ")}</div>` : "");
 }
+
+// "why does a need b?": the SHORTEST DEPENDS_ON path from a to b (contracts.py why), its edges lit up on the graph
+async function why(a, b) {
+  cy.edges().removeClass("path");
+  const edge = graph.edges.find(e => e.source === a && e.target === b);
+  const hop = (x, y, e, s) => `<div class="hop"><code>${esc(short(x))}</code> → <code>${esc(short(y))}</code>${e.kind && e.kind !== s ? ` <span class="src">${esc(e.kind)}</span>` : ""}` +
+    `${src(e, s)}${stale(e)}<div class="why">${esc(e.reason)}</div></div>`;
+  let body;
+  if (edge && SKILL_EDGES.includes(edge.kind)) body = hop(a, b, edge, null);  // skill edges: the reason on the edge itself
+  else {
+    const r = await (await fetch(`/api/why?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)).json();
+    const p = r.path;
+    body = !p ? `<div class="why">No DEPENDS_ON path from ${esc(a)} to ${esc(b)} in this graph.</div>` :
+      p.chain.slice(1).map((y, i) => hop(p.chain[i], y, {...graph.edges.find(e => e.source === p.chain[i] && e.target === y), reason: p.reasons[i]}, p.sources[i])).join("") +
+      `<pre>// contracts.py why, run by Relate\n${esc(r.query.trim())}</pre>`;
+    if (p) p.chain.slice(1).forEach((y, i) => cy.edges(`[source = "${p.chain[i]}"][target = "${y}"]`).addClass("path"));
+  }
+  const verb = {USES: "uses", REQUIRES: "requires", GUIDED_BY: "is guided by"}[edge && edge.kind];
+  const q = verb ? `<code>${esc(short(a))}</code> ${verb} <code>${esc(short(b))}</code>` :
+    edge && edge.kind === "fix" ? `What does <code>${esc(short(b))}</code> fix for <code>${esc(short(a))}</code>?` : `Why does <code>${esc(short(a))}</code> need <code>${esc(short(b))}</code>?`;
+  $("whybox").innerHTML = `<a class="x" title="close">×</a><b>${q}</b>` + body;
+  $("whybox").hidden = false;
+  $("whybox").querySelector(".x").onclick = closeWhy;
+}
+const closeWhy = () => { $("whybox").hidden = true; cy.edges().removeClass("path"); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeWhy(); });
+document.addEventListener("click", e => { if (e.target.classList.contains("whylink")) why(mainTool, e.target.dataset.b); });
 
 async function find() {
   const task = $("task").value.trim();
   if (!task) return;
   $("result").innerHTML = "<p class='why'>Searching…</p>";
+  closeWhy();
   relayout();
-  const tools = await (await fetch("/api/find?task=" + encodeURIComponent(task))).json();
-  const short = n => n.split(".").pop();
+  let found;
+  try { found = await (await fetch("/api/find?task=" + encodeURIComponent(task))).json(); }
+  catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
+  const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
+  const main = tools.find(t => t.role === "main");
+  mainTool = main ? main.name : null;
+  const need = x => `<div class="why${x.stale ? " stale" : ""}">${x.kind === "fix" ? `if it reports a problem, <b>${esc(short(x.tool))}</b> fixes it` : `needs <b>${esc(short(x.tool))}</b>`}: ` +
+    `${esc(x.reason)}${src(x, x.source)}${stale(x)}</div>`;
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
-    (t.needs || []).map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
+    (main && t !== main && t.step != null ? `<a class="whylink" data-b="${esc(t.name)}">why?</a>` : "") +
+    (t.needs || []).map(need).join("") + "</li>";
+  // skills (skill stores): what to read before writing the code, and why the task needs it
+  const card = k => `<div class="skillcard"><span class="tag skill">skill</span><code>${esc(short(k.name))}</code>` +
+    ((k.needed_by || []).length ? k.needed_by.map(x => `<div class="why">${esc(x)}</div>`).join("") : `<div class="why desc">${esc(k.description)}</div>`) +
+    ((k.uses || []).length ? `<div class="why">uses ${k.uses.map(esc).join("; ")}</div>` : "") +
+    (k.path ? `<div class="path">read first: <code>${esc(k.path)}</code></div>` : "") + "</div>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : steps.map(s => {
+  $("result").innerHTML = !found.length ? "<p class='why'>No tools found.</p>" :
+    (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
-  }).join("") + (extra.length ? `<p class="why">Other candidates</p>${extra.map(item).join("")}` : "") + `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>`;
-  $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
+  }).join("") + (extra.length ? `<details class="cands"><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
+    (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "");
+  if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
   showCode(task);
-  const names = new Set(tools.map(t => t.name)), main = tools.find(t => t.role === "main");
-  cy.elements().removeClass("faded main pre on");
-  if (!names.size) return;
+  cy.elements().removeClass("faded main pre skillon on");
+  const chain = cy.nodes().filter(n => tools.some(t => t.name === n.id() && t.step != null));
+  const sk = cy.nodes().filter(n => skills.some(k => k.name === n.id()));
+  if (!chain.length && !sk.length) return;
+  const shown = chain.union(sk), names = new Set(shown.map(n => n.id()));
   cy.elements().addClass("faded");
-  tools.forEach(t => cy.getElementById(t.name).removeClass("faded").addClass(t.role === "main" ? "main" : "pre"));
-  const chain = cy.nodes().filter(n => names.has(n.id()) && tools.find(t => t.name === n.id()).step != null);
-  const links = cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id()));
-  links.removeClass("faded").addClass("on");
-  // the chain in run order: one column per step, left to right, the main tool last; arrows point to what runs first
-  const bb = cy.elements().boundingBox(), pos = {};
+  chain.removeClass("faded").forEach(n => n.addClass(n.id() === mainTool ? "main" : "pre"));
+  sk.removeClass("faded").addClass("skillon");
+  cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id())).removeClass("faded").addClass("on");
+  // the chain in run order: one column per step, left to right, the main tool last; arrows point to what runs first.
+  // Skills sit in a row above the main tool.
+  const bb = cy.elements().boundingBox(), pos = {}, cx = bb.x1 + bb.w / 2, cyy = bb.y1 + bb.h / 2;
   steps.forEach((st, i) => tools.filter(t => t.step === st).forEach((t, j, g) =>
-    pos[t.name] = {x: bb.x1 + bb.w / 2 + (i - (steps.length - 1) / 2) * 200, y: bb.y1 + bb.h / 2 + (j - (g.length - 1) / 2) * 110 + (g.length > 1 ? 0 : i % 2 ? 60 : -60)}));  // zigzag: edges that skip a step stay visible
+    pos[t.name] = {x: cx + (i - (steps.length - 1) / 2) * 200, y: cyy + (j - (g.length - 1) / 2) * 110 + (g.length > 1 ? 0 : i % 2 ? 60 : -60)}));  // zigzag: edges that skip a step stay visible
+  const top = Math.min(cyy, ...Object.values(pos).map(p => p.y)) - 150, mx = main && pos[main.name] ? pos[main.name].x : cx;
+  skills.forEach((k, i) => pos[k.name] = {x: mx + (i - (skills.length - 1) / 2) * 200, y: top});
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  chain.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false}).run();
-  if (still) cy.fit(chain, 70);
-  else setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
+  const lay = shown.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false});
+  lay.one("layoutstop", () => still ? cy.fit(shown, 70) : cy.animate({fit: {eles: shown, padding: 70}}, {duration: 400}));  // fit once the nodes are in place
+  lay.run();
   if (main) detail(main.name);
 }
 async function showCode(task) {
