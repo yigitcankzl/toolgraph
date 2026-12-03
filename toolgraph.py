@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -32,20 +33,32 @@ REQUIRED_ONLY = os.environ.get("REQUIRED_ONLY") == "1"
 HOPS = 2
 
 
+API_REFUSED = None
+
+
 def api(path, body):
     if not os.environ.get("OPENAI_API_KEY") or not os.environ.get("OPENAI_API_BASE"):
         sys.exit(f"this step calls the model API ({path}) and has no saved result to use: set OPENAI_API_BASE and "
                  "OPENAI_API_KEY in .env (see .env.example). The keyless steps are in the README Quickstart.")
+    global API_REFUSED
+    if API_REFUSED:  # the endpoint refused this key or model earlier in this process: don't wait on it again
+        raise RuntimeError(API_REFUSED)
     req = urllib.request.Request(os.environ["OPENAI_API_BASE"].rstrip("/") + path, json.dumps(body).encode(),
                                  {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
     for attempt in range(5):
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500 and e.code != 429:  # wrong key, unknown model...: retrying won't help
+                API_REFUSED = f"{path}: HTTP {e.code} {e.reason}"
+                raise
+            if attempt == 4:
+                raise
         except Exception:
             if attempt == 4:
                 raise
-            import time; time.sleep(5 * (attempt + 1))
+        import time; time.sleep(5 * (attempt + 1))
 
 
 def tools():
@@ -190,8 +203,9 @@ def fixes(ts, edges, prefix):
             {"role": "user", "content": FIX.format(tool=json.dumps(t), catalog=catalog)}]})["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("fix", [])
-        except Exception:
-            got = []
+        except Exception:  # unparseable reply: log it and don't cache it, so a rerun asks again
+            print(f"{prefix}: unparseable reply for {t['name']}", file=sys.stderr)
+            return []
         got = [{"tool": d["tool"], "kind": "fix", "required": False, "reason": d.get("reason") or ""}
                for d in got if isinstance(d, dict) and d.get("tool") in names and d["tool"] != t["name"]]
         json.dump(got, open(f, "w"))
@@ -237,8 +251,9 @@ def hub_pass(ts, edges, prefix, chunk=96):
             hub=json.dumps(h), chunk="\n".join(map(line, part)))}]})["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tools", [])
-        except Exception:
-            got = []
+        except Exception:  # unparseable reply: log it and don't cache it, so a rerun asks again
+            print(f"{prefix}: unparseable reply for {h['name']}", file=sys.stderr)
+            return []
         got = [{"tool": d["tool"], "reason": d.get("reason") or ""} for d in got
                if isinstance(d, dict) and d.get("tool") in names and d["tool"] != h["name"]]
         json.dump(got, open(f, "w"))
@@ -345,8 +360,9 @@ def refine(ts, edges, store, prefix, prompt=REFINE, cand_of=None):
                 cands="\n".join(f"- {n}: {r['d'][:110]} ({r['votes']})" for n, r in cands.items()))}]})["choices"][0]["message"]["content"] or ""
             try:
                 got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
-            except Exception:
-                got = []
+            except Exception:  # unparseable reply: log it and don't cache it, so a rerun asks again
+                print(f"{prefix}: unparseable reply for {t['name']}", file=sys.stderr)
+                return []
             got = [{"tool": d["tool"], "kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or ""}
                    for d in got if isinstance(d, dict) and d.get("tool") in cands]
         json.dump(got, open(f, "w"))
@@ -499,8 +515,9 @@ def infer_edges(ts, prompt, prefix, shots=None, only=None):
         )["choices"][0]["message"]["content"] or ""
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("depends_on", [])
-        except Exception:
-            got = []
+        except Exception:  # unparseable reply: log it and don't cache it, so a rerun asks again
+            print(f"{prefix}: unparseable reply for {t['name']}", file=sys.stderr)
+            return []
         got = [d if isinstance(d, dict) else {"tool": d} for d in got]
         got = [{"tool": d["tool"], "kind": d.get("kind"), "required": d.get("required") is not False,
                 "reason": d.get("reason") or ""} for d in got if d.get("tool") in names and d.get("tool") != t["name"]]
@@ -837,6 +854,9 @@ def search(db, task, n=20):
     except Exception as e:  # wrong provider/model/key: say so once, then search like without a key
         print(f"embedding call failed ({str(e)[:120]}); using the full-text index", file=sys.stderr)
         q = None
+    if q and len(q) != dims[0]["n"]:
+        print(f"the embedder returns {len(q)} dimensions, the store holds {dims[0]['n']}: using the full-text index "
+              "(re-index the store with this embedder for vector search)", file=sys.stderr)
     if q and len(q) == dims[0]["n"]:
         rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d", {"q": q, "k": n})

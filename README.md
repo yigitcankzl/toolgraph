@@ -5,9 +5,9 @@ in Relate, so asking for a task returns the tool for it plus every lookup, check
 before it, in run order, with the reason for each.**
 
 An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
-every tool a request needs 4.6% of the time; Toolgraph does it 66.8% of the time, with a graph an LLM built from
-plain tool definitions; agents given that chain complete it 63-67% of the time instead of 5%. Connected context makes
-the agent more reliable.
+every tool a request needs 4.6% of the time. Toolgraph, with a graph an LLM built from plain tool definitions, does it
+46.3% of the time with no labels, and 66.8% with 20 hand-labelled example tools and four builder graphs. Agents given
+the graph's plan complete the chain 63-67% of the time instead of 5%. Connected context makes the agent more reliable.
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
 
@@ -15,8 +15,8 @@ the agent more reliable.
 
 "What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
 working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
-fails or guesses. Loading the whole catalog doesn't fix it: shown all 573 tools, models name the main tool and skip
-its prerequisites (2-5% of chains complete). And it costs context: the 573 definitions take 60,554 tokens, the 15
+fails or guesses. Loading the whole catalog doesn't fix it: shown all 573 tools and asked which ones a request needs,
+models name the main tool and skip its prerequisites (their picks hold every needed tool 2-5% of the time). And it costs context: the 573 definitions take 60,554 tokens, the 15
 tools Toolgraph returns take 942.
 
 Who has this problem:
@@ -83,20 +83,23 @@ because a chain cut off after 10 is still a failed chain.
   graph. On its metrics (all 1569 requests), its graph gets recall@10 0.943 / mAP@10 0.856; Toolgraph's graph, built
   by an LLM from 20 labelled tools, gets 0.885 / 0.804, without the hand labelling.
 - **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
-  with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph (15 tools, code mode), 67.0%
-  (qwen3.6-35b) and 63.0% (gpt-oss-120b).
+  with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's 15 tools and its plan as a code
+  template, 67.0% (qwen3.6-35b) and 63.0% (gpt-oss-120b). A chain counts as finished when the main tool and every
+  required prerequisite were called; the simulated results never fail.
 - **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
-  of embedding search's misses. Where requests spell out their steps, it splits them into actions instead; 20
-  labelled requests choose the mode per catalog.
+  of embedding search's misses. The graph alone helps where preconditions are hidden (ToolSandbox: 40% to 60%); on
+  the four catalogs whose requests spell out their steps it is flat or worse, and the gain comes from splitting the
+  request into actions and finding a tool for each. 20 labelled requests choose the mode per catalog.
 - **Skills in the same graph.** Agent skills (SKILL.md files) sit next to the tools, linked by `USES` and
   `REQUIRES`, so one walk returns the skill and the tools its job needs. On SkillRet (6,006 skills), splitting the
   request into actions lifts Completeness@10 from 54.5 to 67.5, above the best off-the-shelf retriever in that paper.
-  The skill-to-skill edges the LLM wrote did not help on either skill benchmark; we report that as measured.
-- **On 126 real tools** from 15 official MCP servers (8 tasks, 2 models, 3 repeats, success checked on the real
-  state afterwards, pre-registered): with the 10 nearest tools the agent finishes 24 of 48 runs, often reporting
+  The skill-to-skill edges the LLM wrote hurt on both skill benchmarks (SkillRet: 54.5 to 38.8); we report that as
+  measured.
+- **On 126 real tools** (definitions from 15 official MCP servers, 8 of them running in the test; 8 tasks, 2 models,
+  3 repeats, success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent finishes 24 of 48 runs, often reporting
   success on a wrong end state (it creates a new table instead of reading the schema of the existing one); with
   Toolgraph 45 of 48; with all 126 tools in the prompt 48 of 48, at 5.4x Toolgraph's prompt tokens (69k vs 13k per
-  run). Toolgraph's runs also take more turns. `large.rl` is the graph.
+  run). Toolgraph's runs also take more turns and have more failed calls. `large.rl` is the graph.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
@@ -112,9 +115,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Type a task on the page ("commit my changes", "rename a file") to see the chain drawn in run order, with the reason
 for each edge and the same plan as code. Without a key, search uses Relate's full-text index.
 
-Nothing installed at all: `site/` runs Relate itself in the browser as WebAssembly
-(`cd site && python3 -m http.server 8001`), and `relate serve -d demo.rl --read-only --bolt 7687` opens the graph
-in Neo4j Browser ([how](docs/details.md#open-the-graph-in-neo4j-browser)).
+Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
+e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai),
+`relate serve -d demo.rl --read-only --bolt 7687` opens the graph in Neo4j Browser
+([how](docs/details.md#open-the-graph-in-neo4j-browser)).
 
 ## How it uses Relate
 
@@ -130,14 +134,17 @@ number can be inspected.
 ```
 
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, a reason that
-isn't a string, two tools with one name.
+isn't a string, two tools with one name (the name is a key, which also indexes it).
 
-**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`):
+**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`). The two queries as they
+run on the benchmark store `stores/toollinkos-o5v4.rl` (each store sets its own rule in a `(:Meta)` node; `demo.rl`
+follows only required edges after the first hop):
 
 ```cypher
-CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // the main tool
-MATCH p = (node)-[:DEPENDS_ON*1..4]->(d:Tool)                         // its prerequisites, nearest first
-WHERE all(r IN relationships(p) WHERE r.votes >= 3)                  // edges at least 3 of 4 builders agree on
+CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
+
+MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..4]->(d:Tool)       // its prerequisites, nearest first
+WHERE d <> t AND all(r IN relationships(p) WHERE r.votes >= 3)      // edges at least 3 of 4 builders agree on first
 RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
 ```
 

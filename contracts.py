@@ -37,7 +37,10 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Skill => {name :: STRING NOT NULL, path :: STRING, description :: STRING, status :: STRING, steps :: LIST<STRING NOT NULL>}),
   (:Skill)-[:REQUIRES => {reason :: STRING, required :: BOOLEAN}]->(:Skill),
   (:Skill)-[:USES => {reason :: STRING, required :: BOOLEAN, i :: INTEGER}]->(:Tool),
-  (:Tool)-[:GUIDED_BY => {reason :: STRING, required :: BOOLEAN}]->(:Skill)
+  (:Tool)-[:GUIDED_BY => {reason :: STRING, required :: BOOLEAN}]->(:Skill),
+  CONSTRAINT FOR (t:Tool) REQUIRE t.name IS KEY,
+  CONSTRAINT FOR (t:Type) REQUIRE t.name IS KEY,
+  CONSTRAINT FOR (s:Skill) REQUIRE s.name IS KEY
 }"""
 
 CYCLES = """MATCH p = (t:Tool)-[:DEPENDS_ON*1..6]->(t) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
