@@ -7,6 +7,10 @@
 - `contracts.GRAPH_TYPE` gained `Skill`, `REQUIRES`, `USES`, `GUIDED_BY`.
 - Raw benchmark data lives in `data/skills/raw/` (git-ignored, `skills.py fetch` for SkillRet; SkillsBench files
   were fetched from raw.githubusercontent.com, see `skills.py skillsbench()` for the layout).
+- `web/` (app.py page) does not draw skill entries yet (they have no `step`); the README text points at the MCP server.
+- Product path on a skills store: the tool chain is the usual `find` (graph mode); skills come from `skills.find_all`
+  (main pick over tools + skills, then DEPENDS_ON / USES / REQUIRES, no search fill). The REQUIRES edges over-link
+  (e.g. brand-guidelines -> docx, pptx, canvas-design, theme-factory), which is what the skill benchmarks measure.
 - Vectors are cached as `.npy` in `cache/` (`emb-skillret-skills-full.npy` ~98 MB, queries ~72 MB).
 
 ## README text (new section after "Generalization")
@@ -63,5 +67,5 @@ for embedding search; the set is small and ours, so treat it as a demo, not a be
 samples; the paper's rows are on its whole test set. Protocol and every dev number: [PREREG.md](PREREG.md), "Skills".
 
 `skills/demo-skills.rl` holds the demo's 43 tools and 18 Apache-2.0 skills from
-[anthropics/skills](https://github.com/anthropics/skills) (`data/skills/anthropic/`). `.venv/bin/python app.py
-skills/demo-skills.rl`, or point the MCP server at it.
+[anthropics/skills](https://github.com/anthropics/skills) (`data/skills/anthropic/`); point the MCP server at it
+(`serve.py servers.demo.json skills/demo-skills.rl`).
