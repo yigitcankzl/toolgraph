@@ -415,3 +415,16 @@ tokens. If the request does not mention the pick's middle part (its brand), the 
 the embedding top 10 goes right after the pick, so the K budget holds the pick's chain, then the sibling and its
 chain, then the rest. Arms: o5e plain and o5v4 tier3, dev. Accepted with the same rule as W3 (against o5v4 tier3
 0.687 / 0.773: neither K falls, one rises by 1 point or more).
+W4 amendment, written before any W4 score was computed: the self-check showed the sibling rule also pairs
+get_wifi_status with set_wifi_status, so a middle part that is a verb (get, set, add, delete, update, create, list,
+check, find, search, book, cancel, start, stop, log, track, send, read, write, open, close, enable, disable, is, fetch,
+remove) does not count as a brand.
+W4 result (dev): 77 of 705 requests hedged; o5e 0.661 / 0.773, o5v4 tier3 0.687 / 0.773, identical to the baseline:
+the pick's own prerequisites fill the K budget before the sibling is reached. Rejected.
+Trial W4b (written after W4's result, before running W4b): of the 50 wrong picks, 35 pick a brand sibling of the
+gold main tool, and siblings share most prerequisites. Same sibling rule as W4 (with the verb amendment), but the
+sibling itself takes the second slot (pick, sibling, then the pick's chain, then the sibling's chain, then the rest):
+one slot of the budget instead of a whole chain. Same arms and acceptance rule as W4.
+W4b result (dev): o5e 0.661 / 0.772, o5v4 tier3 0.687 / 0.772 (baseline 0.661 / 0.773, 0.687 / 0.773). Rejected: the
+sibling alone completes nothing, because the sibling's own brand prerequisites (its login and the like) still miss
+the budget. Brand-ambiguous requests stay a known loss (their gold brand is not in the request).
