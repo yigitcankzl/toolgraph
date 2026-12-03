@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import relate
 
+import contracts
 import serve
 
 PAGE = Path(__file__).resolve().parent / "web/index.html"
@@ -20,7 +21,12 @@ def main(store, port=8000):
     graph = {"nodes": list(db.execute("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description, t.labelled AS labelled "
                                  "ORDER BY id", {})),
              "edges": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, "
-                                 "d.kind AS kind, d.required AS required, d.reason AS reason", {}))}
+                                 "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance, d.stale AS stale", {}))}
+    # skill stores (skills.py): SKILL.md nodes and their USES / REQUIRES / GUIDED_BY edges, drawn next to the tools
+    graph["nodes"] += [dict(r, skill=True) for r in db.execute("MATCH (s:Skill) RETURN s.name AS id, s.description AS description, "
+                                                               "s.path AS path ORDER BY id", {})]
+    graph["edges"] += list(db.execute("MATCH (a)-[r:USES|REQUIRES|GUIDED_BY]->(b) RETURN a.name AS source, b.name AS target, "
+                                      "type(r) AS kind, r.required AS required, r.reason AS reason", {}))
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -36,6 +42,10 @@ def main(store, port=8000):
             elif url.path == "/api/find":
                 task = parse_qs(url.query).get("task", [""])[0][:500]
                 body, kind = json.dumps(serve.find_tools(db, task) if task.strip() else []).encode(), "application/json"
+            elif url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
+                q = parse_qs(url.query)
+                rows = list(db.execute(contracts.WHY, {"a": q.get("a", [""])[0], "b": q.get("b", [""])[0]}))
+                body, kind = json.dumps({"query": contracts.WHY, "path": rows[0] if rows else None}).encode(), "application/json"
             elif url.path == "/api/code":
                 task = parse_qs(url.query).get("task", [""])[0][:500]
                 body, kind = serve.plan_code(db, task).encode() if task.strip() else b"", "text/plain; charset=utf-8"
@@ -46,7 +56,8 @@ def main(store, port=8000):
             self.end_headers()
             self.wfile.write(body)
 
-    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes'])} tools, {len(graph['edges'])} dependencies)")
+    skills = sum(1 for n in graph["nodes"] if n.get("skill"))
+    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes']) - skills} tools, {skills} skills, {len(graph['edges'])} edges)")
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 

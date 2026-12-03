@@ -24,7 +24,7 @@ export const QUERIES = {
          "WITH t, max(length(p)) AS longest\n" +
          "OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain\n" +
          "RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,\n" +
-         "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason} END) AS needs",
+         "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason, source: d.source} END) AS needs",
 };
 
 // Returns {tools, ran}: tools as serve.find_tools returns them (name, role, step, only_if, needs), ran = [{name, cypher, params, rows, ms}].
