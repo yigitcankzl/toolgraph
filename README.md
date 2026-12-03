@@ -52,6 +52,10 @@ An agent with many tools can't load them all, so it searches for tools by meanin
 request, so they are never loaded and the agent fails or guesses. Seeing the whole catalog doesn't fix it either:
 models name the main tool and skip its prerequisites (results below).
 
+Context cost (`tokens.py`, tiktoken o200k_base): the 43 demo tool definitions take 8,179 tokens, while `find_tools`
+returns 738 on average over 24 demo tasks, reasons and steps included. On ToolLinkOS, all 573 definitions take 60,554
+tokens and the 15 tools Toolgraph returns 942.
+
 Who benefits: anyone running an agent over more tools than fit in its context, such as MCP hosts, agent frameworks
 and internal tool platforms. Point Toolgraph at your MCP servers and it builds the graph for you.
 
@@ -477,6 +481,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`), `CALLED_AFTER` mining, the `check` / `next` / `why` / `learned` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
+| `tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |
