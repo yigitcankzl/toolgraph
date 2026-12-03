@@ -195,3 +195,40 @@ most of all for gpt-oss (+11 points), which in plan mode often stops after the p
 written before any result exists, so it passes far fewer earlier results on (data flow 0.20-0.28 vs 0.54-0.71).
 The plan re-run matches the third run (0.470 / 0.385). Dev only, not adopted: code mode + keep with 15 tools
 (qwen 0.660, gpt-oss 0.640 vs 0.646 / 0.630 with 10). Files: results/agent-*-sim.jsonl.
+
+## Generalization: other benchmarks (bench.py, decomp_eval.py; first test look on them, tenth on ToolLinkOS)
+
+Same builders and prompts as on ToolLinkOS; dev/test split by main tool (seed 5); LLM main pick from the embedding
+top 20. Requests touching the labelled tools (a tenth of the catalog: 4 on dailylife and multimedia, 2 on
+huggingface) are left out of every arm. Trial 2 ("main closure first", PREREG "Generalization: research and trial
+list") was adopted on dev before this look. Edges are compared with the benchmark's published graph where one exists.
+
+Test split, complete@10 / complete@15 / recall@10:
+
+| Dataset (test requests) | Embedding | Graph v5 (no labels) | Graph f5 (few labels) | Benchmark's graph | Trial 2: v5 + per-action picks | Per-action picks, no graph |
+|---|---|---|---|---|---|---|
+| ToolSandbox (30) | 0.400 / 0.467 / 0.636 | 0.600 / 0.700 / 0.796 | - | - (none published) | **0.633 / 0.733 / 0.829** | 0.433 / 0.500 / 0.669 |
+| TaskBench dailylifeapis (226) | 0.788 / 0.872 / 0.934 | 0.761 / 0.845 / 0.923 | 0.438 / 0.456 / 0.703 | 0.398 / 0.429 / 0.645 | 0.929 / 0.951 / 0.982 | **0.942 / 0.960 / 0.986** |
+| TaskBench huggingface (252) | 0.722 / 0.873 / 0.898 | 0.730 / 0.873 / 0.903 | 0.583 / 0.718 / 0.818 | 0.595 / 0.730 / 0.807 | **0.845 / 0.929 / 0.949** | **0.845 / 0.929 / 0.949** |
+| TaskBench multimedia (248) | 0.698 / 0.758 / 0.874 | 0.565 / 0.661 / 0.788 | 0.560 / 0.629 / 0.775 | 0.540 / 0.649 / 0.777 | 0.613 / 0.774 / 0.817 | **0.851 / 0.883 / 0.956** |
+| ToolLinkOS (768, graph f5e) | - | **0.625 / 0.710 / 0.876** (current) | | | 0.602 / 0.712 / 0.873 | 0.047 / 0.051 / 0.286 |
+
+"Per-action picks + graph, seeds first" (trial 1, rejected on dev): ToolSandbox 0.533 / 0.533 / 0.819, dailylife
+0.929 / 0.956 / 0.984, huggingface 0.845 / 0.929 / 0.949, multimedia 0.835 / 0.871 / 0.949, ToolLinkOS 0.479 /
+0.591 / 0.831. Mean actions per request: ToolSandbox 1.07, ToolLinkOS 1.61, TaskBench 3.0-3.5.
+
+Edges built vs the benchmark's graph (precision / recall): dailylife f5 803 edges 1.00 / 0.51, v5 14 edges 1.00 /
+0.01; huggingface f5 115 edges 0.87 / 0.44, v5 0 edges; multimedia f5 388 edges 0.91 / 0.79, v5 94 edges 0.74 /
+0.16. ToolSandbox v5: 52 edges (no published graph).
+
+Reading:
+- Hidden prerequisites (ToolSandbox, like ToolLinkOS): the label-free graph lifts complete@10 from 0.400 to 0.600 on
+  test (dev was flat at 0.400 on 25 requests); per-action picks add one more request (0.633).
+- Spelled-out steps (TaskBench): the published "output can feed input" graph and our few-shot graph that copies it
+  hurt every domain, because they fill the K slots with tools that may follow, not tools that are needed. The v5
+  builder adds almost no edges there (it asks for prerequisites, and these tools have none), so it stays close to
+  embedding. What helps is splitting the request into its actions: +12 to +29 points complete@10.
+- Trial 2 kept the main tool's closure first so it would not hurt ToolLinkOS. On test it is 2.3 points lower at
+  @10 (0.625 -> 0.602; dev was +1.3) and equal at @15 (0.710 -> 0.712), so it is not added to the product's
+  find(). On multimedia, where several actions have their own prerequisites, putting the whole main closure first
+  costs most of the decomposition gain (0.613 vs 0.851 without graph).

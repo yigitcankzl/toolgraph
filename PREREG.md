@@ -217,3 +217,8 @@ Test look (tenth on ToolLinkOS, first on the others), reported whatever it shows
 and the three TaskBench domains (embedding, v5, f5, benchmark graph), and decomp_eval.py test (current vs trial 2,
 plus the other two arms) on ToolLinkOS (all test requests without the 20 labelled tools), ToolSandbox and TaskBench.
 NESTFUL follows the same protocol when its graphs finish.
+Result (test, complete@10): ToolSandbox embedding 0.400, v5 0.600, trial 2 0.633; TaskBench (dailylife /
+huggingface / multimedia) embedding 0.788 / 0.722 / 0.698, v5 0.761 / 0.730 / 0.565, f5 0.438 / 0.583 / 0.560,
+benchmark graph 0.398 / 0.595 / 0.540, trial 2 0.929 / 0.845 / 0.613, per-action picks without graph 0.942 / 0.845
+/ 0.851; ToolLinkOS current 0.625, trial 2 0.602 (@15 0.710 -> 0.712). Trial 2 helps on 4 of 5 test sets but loses
+2.3 points at @10 on ToolLinkOS, so the product's find() stays as it is; full tables in RESULTS.md.
