@@ -206,3 +206,14 @@ hops; bench: v5, 2 hops). Dev, up to 300 requests per dataset without labelled t
 least 2 datasets and does not hurt ToolLinkOS.
 ToolSandbox dev (25): current 0.400 / 0.400 / 0.773 (complete@10, @15, recall@10), decomposed without graph
 0.400 / 0.480 / 0.707, decomposed + graph 0.480 / 0.520 / 0.767.
+Trial 1 dev (complete@10; current -> decomposed + graph): huggingface 0.715 -> 0.818, multimedia 0.553 -> 0.832
+(0.870 without graph), dailylife 0.794 -> 0.940, ToolLinkOS 0.660 -> 0.563 (the actions' picks push the main tool's
+prerequisites past 10). Rejected as is.
+Trial 2 dev ("main closure first": the request's own pick and its whole closure first, as now, then each action's
+pick with its closure, then the embedding ranking): ToolLinkOS 0.660 -> 0.673 (@15 0.730 -> 0.730), ToolSandbox
+0.400 -> 0.480, huggingface 0.715 -> 0.818, dailylife 0.794 -> 0.940, multimedia 0.553 -> 0.591. Helps on 4 datasets,
+does not hurt ToolLinkOS: adopted.
+Test look (tenth on ToolLinkOS, first on the others), reported whatever it shows: bench.py eval test for ToolSandbox
+and the three TaskBench domains (embedding, v5, f5, benchmark graph), and decomp_eval.py test (current vs trial 2,
+plus the other two arms) on ToolLinkOS (all test requests without the 20 labelled tools), ToolSandbox and TaskBench.
+NESTFUL follows the same protocol when its graphs finish.

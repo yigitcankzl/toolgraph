@@ -35,7 +35,7 @@ def setup(name, part):
         ts = tg.tools()
         picked = set(tg.examples(20, 3)[0])
         qs = [q for q in tl_split.split()[0 if part == "dev" else 1] if not picked & set(q["golden_function_names"])]
-        qs = random.Random(1).sample(qs, min(300, len(qs)))
+        qs = random.Random(1).sample(qs, min(300, len(qs))) if part == "dev" else qs
         te = np.array(tg.embed(None, "tools"))
         rk = tg.rankings()
         pk = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
@@ -54,7 +54,7 @@ def setup(name, part):
         qs = bench.split(allq)[0 if part == "dev" else 1]
         labelled = set(bench.labels(allq, ts, gold)[0]) if gold else set()
         qs = [q for q in qs if not labelled & set(q["golden_function_names"])]
-        qs = random.Random(1).sample(qs, min(300, len(qs)))
+        qs = random.Random(1).sample(qs, min(300, len(qs))) if part == "dev" else qs
         te = bench.tool_vectors(name, ts)
         pk = bench.picks(name, ts, qs, rk)
         store, hops = tg.ROOT / f"bench/{name}-v5.rl", 2
@@ -74,7 +74,8 @@ def main(part, names):
         layers = layers_fn(db, hops)
         arms = {"current (one main + closure)": lambda q, k: base(db, q, k),
                 "decomposed, no graph": lambda q, k: decompose.rank(sd[q["user_query"]], lambda s: [], rk[q["user_query"]], k),
-                "decomposed + graph": lambda q, k: decompose.rank(sd[q["user_query"]], layers, rk[q["user_query"]], k)}
+                "decomposed + graph": lambda q, k: decompose.rank(sd[q["user_query"]], layers, rk[q["user_query"]], k),
+                "decomposed, main closure first": lambda q, k: decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k)}
         print(f"{name} {part}: {len(qs)} requests; graph {store.name}; mean actions per request "
               f"{np.mean([len(decompose.steps(q['user_query'])) for q in qs]):.2f}")
         for arm, f in arms.items():

@@ -80,6 +80,19 @@ def rank(seed_list, layers, ranking, k):
     return out[:k]
 
 
+def rank_main_first(seed_list, layers, ranking, k):
+    """Trial 2: the request's own main tool and its whole closure first (the current retrieval), then each action's
+    main tool with its closure, then the embedding ranking."""
+    out = []
+    for s in list(dict.fromkeys(seed_list)) + list(ranking):
+        for n in [s] + [x for layer in layers(s) for x in layer]:
+            if n not in out:
+                out.append(n)
+            if len(out) >= k:
+                return out
+    return out
+
+
 def prepare(tasks, names, tool_vecs, describe, mains, threads=16):
     """Fill the caches (decomposition, step embeddings, step picks) in parallel; returns {task: seeds}."""
     with ThreadPoolExecutor(threads) as pool:
@@ -90,4 +103,6 @@ def prepare(tasks, names, tool_vecs, describe, mains, threads=16):
 if __name__ == "__main__":
     out = rank(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]]}[s], ["x", "a", "y"], 6)
     assert out == ["a", "b", "a1", "b1", "a2", "x"], out
+    out = rank_main_first(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]], "x": []}.get(s, []), ["x"], 5)
+    assert out == ["a", "a1", "a2", "b", "b1"], out
     print("ok")
