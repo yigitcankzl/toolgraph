@@ -7,6 +7,7 @@ the LLM (once; cached).
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
+  contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
 
 Call logs: serve.py appends one line per call to <store>.calls.jsonl ({"run", "tool", "error"}); agent-test
@@ -42,6 +43,17 @@ UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT 
 RETURN a.name AS tool, b.name AS called_before, c.n AS times ORDER BY times DESC LIMIT 20"""
 HOT = """MATCH (c:Chain) WHERE c.n >= $min
 RETURN c.tools AS chain, c.n AS runs ORDER BY runs DESC, size(c.tools) DESC LIMIT 20"""
+REDUNDANT = """MATCH (a:Tool)-[r:DEPENDS_ON]->(d:Tool), (a)-[r1:DEPENDS_ON]->(b:Tool)-[r2:DEPENDS_ON]->(d)
+WHERE b <> d AND a <> b AND none(x IN [r, r1, r2] WHERE x.kind = 'fix')
+RETURN a.name AS tool, d.name AS also_through, collect(b.name)[0] AS via"""
+SAME_STATE = """MATCH (x:Tool)-[:DEPENDS_ON {kind: 'state_read'}]->(g:Tool)<-[:DEPENDS_ON {kind: 'state_read'}]-(y:Tool)
+WHERE x.name < y.name RETURN x.name AS a, y.name AS b, collect(g.name) AS state"""
+PLAN_NEEDS = """MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
+RETURN t.name AS name, collect(CASE WHEN p IS NULL THEN NULL ELSE [p.name, d.kind] END) AS needs"""
+DEMO_TASKS = ["commit my changes to git", "write a file", "rename notes.txt to old-notes.txt", "remember that Ada likes graphs",
+              "add an observation about Alice to the knowledge graph", "merge a branch", "what time is it in Tokyo",
+              "fetch a web page and save it to a file", "show the diff of my staged changes", "delete a relation in memory",
+              "copy a file", "create a new branch"]
 UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_AFTER]->() } AND NOT (a)-[:CALLED_AFTER]->(b)
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
 
@@ -186,6 +198,48 @@ def check(stores):
     sys.exit(bad and 1)
 
 
+def audit(store, plans):
+    """(1) edges a -> d that a -> b -> d already implies; (2) diamonds: calls a plan saves because branches share
+    prerequisites; (3) tools that change the same state (state_read edges to one tool) put in the same parallel step.
+    plans: lists of tool names, main first (find_tools order)."""
+    import serve
+    red, same = query(store, REDUNDANT), query(store, SAME_STATE)
+    print(f"{store}: {len(red)} redundant edges (implied by a two-hop path), {len(same)} tool pairs changing the same state")
+    for r in red[:3]:
+        print(f"  {r['tool']} -> {r['also_through']} is implied by {r['tool']} -> {r['via']} -> {r['also_through']}")
+    pair = {frozenset((r["a"], r["b"])): r["state"] for r in same}
+    db = relate.connect(str(store), read_only=True)
+    naive = saved = 0
+    clash = []
+    for names in plans:
+        needs = {r["name"]: [tuple(x) for x in r["needs"] if x] for r in db.execute(PLAN_NEEDS, {"n": names})}
+        needs = {n: needs[n] for n in names if n in needs}
+        if not needs:
+            continue
+        def tree(n, seen=()):  # calls if every branch ran its own prerequisites
+            return 1 + sum(tree(p, seen + (n,)) for p, k in needs.get(n, []) if k != "fix" and p not in seen)
+        t = tree(names[0])
+        reach = {names[0]} | {p for n in needs for p, k in needs[n] if k != "fix"}
+        naive, saved = naive + t, saved + t - len(reach & set(needs))
+        step, fixes = serve.steps(names[0], needs)  # fix-only tools run one by one after their check: never in parallel
+        clash += [(a, b, pair[frozenset((a, b))]) for a in needs for b in needs if a < b and frozenset((a, b)) in pair
+                  and step.get(a) == step.get(b) and a not in fixes and b not in fixes]
+    db.close()
+    print(f"  {len(plans)} plans: {naive} calls if each branch ran its own prerequisites, {saved} saved by shared ones "
+          f"(diamonds); {len(clash)} same-step pairs that change the same state")
+    for c in clash[:5]:
+        print("  same step:", c)
+    return clash
+
+
+def plans_for(store, tasks):
+    import serve
+    db = relate.connect(str(store), read_only=True)
+    out = [[t["name"] for t in sorted(serve.find_tools(db, task), key=lambda t: t["role"] != "main")] for task in tasks]
+    db.close()
+    return out
+
+
 def query(store, q, **p):
     db = relate.connect(str(store), read_only=True)
     rows = list(db.execute(q, p))
@@ -209,6 +263,8 @@ if __name__ == "__main__":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":
         print(json.dumps(query(store, WHY, a=rest[0], b=rest[1]), indent=1))
+    elif cmd == "audit":
+        audit(store, plans_for(store, DEMO_TASKS))
     elif cmd == "hot":
         print(json.dumps(query(store, HOT, min=int(rest[0]) if rest else 2), indent=1))
     elif cmd == "learned":

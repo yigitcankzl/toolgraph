@@ -22,4 +22,8 @@ assert step == {"y": 1, "x": 2, "m": 3}, step
 # cycle: one tool per step, main tool last
 step, _ = steps("m", {"m": [("a", "parameter")], "a": [("b", "parameter")], "b": [("a", "parameter")]})
 assert step == {"b": 1, "a": 2, "m": 3}, step
+# two tools that read the same state before changing it don't share a step
+step, _ = steps("m", {"m": [("set_wifi", "precondition"), ("set_airplane", "precondition")],
+                      "set_wifi": [("get_wifi", "state_read")], "set_airplane": [("get_wifi", "state_read")], "get_wifi": []})
+assert step == {"get_wifi": 1, "set_airplane": 2, "set_wifi": 3, "m": 4}, step
 print("steps: ok")

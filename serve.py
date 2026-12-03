@@ -43,15 +43,9 @@ CALL = {"name": "call_tool", "description": "Run a tool returned by find_tools, 
                         "required": ["name"]}}
 
 
-def steps(main, needs):
-    """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
-
-    Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
-    check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
-    fix_only = {p for ds in needs.values() for p, k in ds if k == "fix"} - \
-               {p for ds in needs.values() for p, k in ds if k != "fix"} - {main}
-    ordered = [n for n in needs if n not in fix_only]
-    ts = TopologicalSorter({n: [p for p, k in needs[n] if k != "fix" and p in needs] for n in ordered})
+def levels(ordered, needs, after):
+    """Topological levels of ordered over non-fix edges, plus after: {tool: [tools it must follow]}."""
+    ts = TopologicalSorter({n: [p for p, k in needs[n] if k != "fix" and p in needs] + after.get(n, []) for n in ordered})
     step, level = {}, 0
     try:
         ts.prepare()
@@ -61,6 +55,29 @@ def steps(main, needs):
             ts.done(*ready)
     except CycleError:  # no levels in a cycle: one tool per step, main tool last
         step = {n: i for i, n in enumerate(reversed(ordered), 1)}
+    return step
+
+
+def steps(main, needs):
+    """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
+
+    Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
+    check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
+    fix_only = {p for ds in needs.values() for p, k in ds if k == "fix"} - \
+               {p for ds in needs.values() for p, k in ds if k != "fix"} - {main}
+    ordered = [n for n in needs if n not in fix_only]
+    # Two tools that read the same state before changing it (state_read edges to one tool, e.g. set_wifi_status and
+    # set_airplane_mode_status) must not share a step: the later name waits for the earlier. No such pair: unchanged.
+    state = {n: {p for p, k in needs[n] if k == "state_read"} for n in ordered}
+    after = {}
+    while True:
+        step = levels(ordered, needs, after)
+        same = [(a, b) for a in ordered for b in ordered
+                if main not in (a, b) and a < b and state[a] & state[b] and step[a] == step[b]]
+        if not same:
+            break
+        for a, b in same:
+            after.setdefault(b, []).append(a)
     step[main] = max([s for n, s in step.items() if n != main], default=0) + 1
     checks = {f: [c for c in ordered if (f, "fix") in needs[c]] for f in fix_only}
     step.update({f: max([step[c] for c in cs], default=1) for f, cs in checks.items()})
