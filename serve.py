@@ -172,6 +172,36 @@ def field(result, key):
     raise ValueError(f'field("{key}"): no such field; fields: {", ".join(k for k, _ in leaves)[:300]}')
 
 
+GATE = os.environ.get("TOOLGRAPH_GATE", "warn")  # "block": call_tool refuses a tool whose required prerequisites haven't run
+
+
+def needs_first(db, name, done):
+    """name's prerequisites from the graph (fix edges left out): [(tool, reason, required, already run)]."""
+    return [(r["p"], " ".join(str(r["why"] or "").split()), r["req"] is not False, r["p"] in done) for r in db.execute(
+        "MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) WHERE coalesce(d.kind, '') <> 'fix' "
+        "RETURN p.name AS p, d.reason AS why, d.required AS req ORDER BY req DESC, p", {"n": name})]
+
+
+def checked_call(db, call, name, arguments, done):
+    """call_tool with the graph in the loop. Before: a required prerequisite that hasn't run in this session adds a
+    warning (TOOLGRAPH_GATE=block: the call is refused). After a failure: what the tool needs first, and what ran."""
+    needs = needs_first(db, name, done)
+    missing = [p for p, _, req, ran in needs if req and not ran]
+    say = lambda out, note: {**out, "content": out.get("content", []) + [{"type": "text", "text": note}]}
+    if missing and GATE == "block":
+        return say({"isError": True}, f"Toolgraph: not called. {name} needs first: {', '.join(missing)}.")
+    try:
+        out = call(name, arguments)
+    except Exception as e:
+        out = {"content": [{"type": "text", "text": str(e)[:500]}], "isError": True}
+    if out.get("isError") and needs:
+        return say(out, f"Toolgraph: {name} failed. It needs first: " + "; ".join(
+            f"{p} ({why})" + ("" if req else " [optional]") + ("" if ran else " [not called yet]") for p, why, req, ran in needs))
+    if missing:
+        return say(out, f"Toolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session.")
+    return out
+
+
 def run_code(code, call_tool):
     """Runs a plan_code-style program. call() forwards to call_tool and is logged; print() goes to a buffer."""
     # Trust model: the code runs in this process with the same reach as call_tool (any tool of the configured servers,
@@ -224,6 +254,7 @@ def main(servers_path, store):
     specs = json.load(open(servers_path))["mcpServers"]
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
+    done = set()  # tools that ran without error in this session (checked_call)
 
     def call(name, arguments):
         server, tool = name.split(".", 1)
@@ -239,6 +270,8 @@ def main(servers_path, store):
         finally:
             log.write(json.dumps({"run": run, "tool": name, "error": bool(out.get("isError"))}) + "\n")
             log.flush()
+            if not out.get("isError"):
+                done.add(name)
 
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
@@ -261,7 +294,7 @@ def main(servers_path, store):
                 out = run_code(a["code"], call)
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
-                result = call(a["name"], a.get("arguments"))
+                result = checked_call(db, call, a["name"], a.get("arguments"), done)
             elif m == "ping":
                 result = {}
             else:
@@ -275,4 +308,7 @@ def main(servers_path, store):
 if __name__ == "__main__":
     assert field('{"contact": {"id": 7}}', "contact_id") == 7 and field('{"timezone": "UTC"}', "timezone") == "UTC"
     assert field('{"date": "2026-12-03"}', "start_date") == "2026-12-03" and field("plain text", "x") == "plain text"
+    stub = type("DB", (), {"execute": lambda self, q, p: [{"p": "s.a", "why": "w", "req": True}]})()
+    assert "needs first: s.a (w) [not called yet]" in checked_call(stub, lambda n, a: {"isError": True}, "s.b", {}, set())["content"][-1]["text"]
+    assert "warning" in checked_call(stub, lambda n, a: {"content": []}, "s.b", {}, set())["content"][-1]["text"]
     main(sys.argv[1], sys.argv[2])
