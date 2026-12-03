@@ -6,3 +6,4 @@ cache/
 bench/logs/
 *.calls.jsonl
 *.memory.rl
+data/skills/raw/

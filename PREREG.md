@@ -565,3 +565,55 @@ list_allowed_directories run first, a second read_file ran nothing, create_entit
 open_nodes got read_graph run first plus "plan steps that never ran: memory.search_nodes" after find_tools, run_code
 reported toolgraph_ran_first and dropped the moot plan warning, TOOLGRAPH_PREFLIGHT=off gave the old warning only. On
 demo.rl (the README store) nothing runs: its no-argument read-only prerequisite edges are all optional.
+
+## Skills (skills.py; registered before any skill result except the embedding baseline below)
+
+Separate benchmarks for skills; tool numbers are not touched (new files, existing stores unchanged).
+SkillRet (arXiv 2605.05726, Apache-2.0): the corrected evaluation set, 6,006 skills and 4,392 queries (1.64 gold
+skills per query, 51% need two or more). Queries split in halves by id (seed 5): dev 2,196 for every choice, test
+2,196 looked at once at the end. Metrics as in the paper, at 10: NDCG, Recall, Completeness (all gold skills in the
+top 10). Skill text name | description | SKILL.md cut at 8,000 characters, embedded with qwen3-embedding-8b, queries
+with a skill-retrieval instruction (the paper does the same for Qwen3-Embedding; its corrected-set row for
+Qwen3-Embedding-8B is 63.6 / 70.3 / 54.1). Arms: embedding; LLM main pick (gpt-oss-120b, top 20) then the embedding
+order; graph (the pick, then its REQUIRES skills, then the embedding order); per action (decompose.py: one pick per
+action of the request); graph + actions. The skill graph is built by gpt-oss-120b from each skill's name, description
+and SKILL.md start, with its 40 nearest skills as candidates; no labels are shown. Dev picks the arm reported on test
+(highest Completeness@10; ties to the simpler arm). A dev sample of 600 queries (seed 11) may be used for LLM arms.
+SkillsBench (Apache-2.0, 87 tasks, 232 gold skill labels from environment/skills/): task.md without front matter as
+the query; corpus = its 195 skills with a SKILL.md plus SkillRet's 6,006 test skills as distractors (IBM's study used
+27,210 skills, so numbers are not directly comparable). Recall@10 and Completeness@10; same arms; tasks split in halves
+(seed 5), dev picks, one test look.
+Skills and tools together (skills/demo-skills.rl = demo.rl + the 18 Apache-2.0 skills of anthropics/skills with
+REQUIRES / USES / GUIDED_BY edges from gpt-oss-120b): 24 requests written and labelled by us
+(data/skills/combined.json, committed before the graph was built). Arms: embedding over tools and skills; Toolgraph
+tools only (demo.rl find, then search hits); one graph (main tool or skill, then DEPENDS_ON / USES / REQUIRES);
+one graph + actions. Complete@10, recall@10, all-skills-found; no tuning on this set, reported once. GUIDED_BY edges
+are not followed (decided from reading the edges, before any evaluation: the LLM linked write_file to unrelated skills).
+Amendment before any LLM arm ran (embedding only): with SKILL.md cut at 8,000 characters and our own query
+instruction, the dev embedding baseline was 54.9 / 62.1 / 46.5, well under the paper's Qwen3-Embedding-8B row. The
+paper encodes the whole document (up to the model's 32k tokens) and uses "Given a skill search query, retrieve
+relevant skills that match the query" (its Table 16); with both (documents up to 60,000 characters), dev is
+64.6 / 71.3 / 55.1, the paper's row within a point. All skill arms use this embedding.
+Amendment before the test look (API throughput, ~10 LLM calls per second shared with other runs): the SkillRet test
+look uses a random 600-query sample of the test half (seed 11), like the dev sample; the embedding arm is also
+reported on the whole test half.
+SkillRet dev (600), all arms: embedding 64.9 / 71.6 / 55.2, pick 67.6 / 72.1 / 55.7, graph 58.7 / 58.1 / 40.7,
+actions 70.6 / 78.6 / 66.2, graph + actions 58.8 / 58.4 / 41.3 (NDCG / Recall / Completeness @10). The REQUIRES
+closure (3.2 edges per skill, two hops) puts skills ahead of the embedding order that queries rarely need.
+Two dev variants, written before running them (no new LLM calls): "actions + req1" (the action picks, then their
+required REQUIRES skills one hop away, then the embedding order) and "actions + agree" (the action picks, then their
+REQUIRES skills within two hops that are also in the request's embedding top 20, then the embedding order). Same
+rule: the highest dev Completeness@10 goes to test.
+Dev results of the variants: SkillRet actions + req1 69.1 / 74.9 / 62.0, actions + agree 70.0 / 77.5 / 64.8 (both
+under actions, 66.2). SkillsBench dev (43 tasks): embedding 75.0 / 83.0 / 67.4, pick 77.9 / 83.0 / 67.4, graph
+68.5 / 71.4 / 60.5, actions 72.9 / 82.7 / 67.4, graph + actions 68.3 / 71.4 / 60.5, actions + req1 69.4 / 75.8 / 60.5,
+actions + agree 72.1 / 81.5 / 69.8. Arms for the one test look, by the rule: SkillRet "actions", SkillsBench
+"actions + agree" (one task ahead of the others on dev). Every arm is printed on test; only these are the claim.
+Test look (once). SkillRet, 600 test queries (seed 11): embedding 63.1 / 70.5 / 54.5, pick 66.3 / 71.3 / 55.2, graph
+56.2 / 56.8 / 38.8, actions 69.3 / 78.9 / 67.5 (the registered arm), graph + actions 56.0 / 56.2 / 38.7, actions +
+req1 66.8 / 72.1 / 59.5, actions + agree 68.0 / 75.7 / 63.7; embedding on the whole test half (2,196) 62.9 / 69.6 /
+53.5. SkillsBench test (44 tasks, 115 gold skills): embedding 76.0 / 80.7 / 61.4, pick 75.4 / 80.7 / 61.4, graph
+62.1 / 65.9 / 47.7, actions 72.1 / 82.8 / 63.6, graph + actions 59.1 / 59.4 / 43.2, actions + req1 67.5 / 73.7 /
+56.8, actions + agree 70.2 / 79.0 / 61.4 (the registered arm: no gain over embedding). Reading: on skills, splitting
+the request into actions and picking a skill per action is what helps (+13 Completeness@10 on SkillRet); the
+LLM-built REQUIRES graph lowers every score it touches on both benchmarks.

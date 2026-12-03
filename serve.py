@@ -87,8 +87,34 @@ def steps(main, needs):
     return step, checks
 
 
+SKILL_WHY = """MATCH (s:Skill) WHERE s.name IN $s
+OPTIONAL MATCH (x)-[r:REQUIRES|GUIDED_BY]->(s) WHERE x.name IN $all
+OPTIONAL MATCH (s)-[u:USES|REQUIRES]->(y) WHERE y.name IN $all
+RETURN s.name AS name, s.description AS description, s.path AS path,
+       collect(DISTINCT CASE WHEN x IS NULL THEN NULL ELSE x.name + ' needs it: ' + r.reason END) AS needed_by,
+       collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason END) AS uses"""
+
+
+def skill_entries(db, skills, found):
+    """Skills for the task: what each is for, why it is needed, and where its SKILL.md is (loaded only on demand)."""
+    if not skills:
+        return []
+    rows = {r["name"]: r for r in db.execute(SKILL_WHY, {"s": skills, "all": skills + found})}
+    return [{"name": n, "kind": "skill", "path": rows[n]["path"],
+             "description": (rows[n]["description"] or "")[:300], "needed_by": rows[n]["needed_by"], "uses": rows[n]["uses"]}
+            for i, n in enumerate(skills) if n in rows]
+
+
 def find_tools(db, task):
     names = tg.find(db, task)
+    if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
+        import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
+        found = sk.find_all(db, task, fill=False)
+        return skill_entries(db, [n for n in found if n.startswith("skill.")], names) + tool_entries(db, names)
+    return tool_entries(db, names)
+
+
+def tool_entries(db, names):
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
@@ -113,7 +139,9 @@ def find_tools(db, task):
 
 def plan_code(db, task):
     """find_tools as a program: one block per step, a step's tools in parallel, fixes as if-branches after their check."""
-    tools = [t for t in find_tools(db, task) if t["step"] is not None]  # graph mode: the main tool's chain only
+    found = find_tools(db, task)  # graph mode: the main tool's chain only (fill candidates have no step)
+    tools = [t for t in found if t.get("kind") != "skill" and t["step"] is not None]
+    skills = [t for t in found if t.get("kind") == "skill"]
     task = " ".join(task.split())
     if not tools:
         return f"# No tools found for: {task}\n"
@@ -130,6 +158,7 @@ def plan_code(db, task):
            "# One block per step of the dependency graph; the tools inside a step don't depend on each other.",
            "# Before running: replace each ARG(...) with a value (earlier results are in r), and each problem(...)",
            "# with a test on the check's result. call() returns the tool's text output.",
+           *[f"# Skill {k['name']}: read {k['path']} before writing this code. {' '.join(k['description'].split())[:200]}" for k in skills],
            "from concurrent.futures import ThreadPoolExecutor", "", "r = {}  # tool name -> result text"]
     for s in sorted({t["step"] for t in tools}):
         group = [t for t in tools if t["step"] == s and "only_if" not in t]

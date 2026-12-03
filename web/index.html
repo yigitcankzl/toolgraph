@@ -107,7 +107,7 @@ async function find() {
   const short = n => n.split(".").pop();
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
-    t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
+    (t.needs || []).map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
