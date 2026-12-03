@@ -617,3 +617,21 @@ req1 66.8 / 72.1 / 59.5, actions + agree 68.0 / 75.7 / 63.7; embedding on the wh
 56.8, actions + agree 70.2 / 79.0 / 61.4 (the registered arm: no gain over embedding). Reading: on skills, splitting
 the request into actions and picking a skill per action is what helps (+13 Completeness@10 on SkillRet); the
 LLM-built REQUIRES graph lowers every score it touches on both benchmarks.
+
+## Successful chains become skills (memory.py distil, skill_demo.py; written before any run of it)
+Descriptive demonstration, no effect claimed. Rule (memory.chains): a run's main tool is its last successful call that
+changes state (Tool.mutates in the graph, else contracts.mutates_by_name), else its last successful call; the run
+counts if the main tool does not fail again later in it. Its chain is the distinct tools that ran without error before
+that call, in the order of their first success, then the main tool. Chains of 2 or more tools that are identical (same
+main tool, same prerequisites in the same order) in at least 2 runs become one skill candidate in the memory store,
+with DISTILLED_FROM edges to those runs; every failed call before the main tool in those runs becomes an anti-pattern
+(the tool, the chain steps before it that had not run yet, the error) with GROUNDED_IN edges to the run and step.
+Candidates go into the authored graph only by `memory.py accept-skill`. Setup: memory_eval's base graph (demo-gptoss.rl
+without add_observations -> create_entities and write_file -> create_directory), the real filesystem / git / memory
+servers in a fresh /tmp sandbox, gpt-oss-120b at temperature 0 driving serve.py itself over stdio (find_tools +
+call_tool, memory on, each serve.py session one run), the 12 learning tasks of memory_eval in one order (seed 1),
+server state reset before every task. Reported whatever comes out: every candidate with its steps, runs and
+anti-patterns (also if there is none). One check, decided now: for each candidate, every pair in memory_eval.TRUE
+whose two tools are both in its steps must have the prerequisite before the dependent (consistent pairs / pairs), and
+every anti-pattern on a dependent tool of TRUE must list that tool's TRUE prerequisite among the steps it ran before
+(anti-patterns that do / anti-patterns on such tools). The result is not used to change the rule.
