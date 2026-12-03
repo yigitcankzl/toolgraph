@@ -319,6 +319,8 @@ Same harness as the fourth run (SIM=1, code mode + keep), graph o5e instead of f
 and gpt-oss-120b, on the 100 dev requests first. f5e dev reference (chain done): 10 tools qwen 0.64 / gpt-oss 0.63,
 15 tools 0.66 / 0.64. The K with the higher mean on dev goes to the 200 test requests, compared with the fourth run
 (code mode + keep on f5e, 10 tools: 0.485 / 0.490). Reported whatever it shows.
+Result (2026-12-03, thirteenth test look): 15 tools won on dev; test chain done qwen 0.670 / gpt-oss 0.630, main
+called 0.940 / 0.865, data flow 0.217 / 0.266.
 
 ## Dev round before the next test look (2026-12-03; dev pushed as far as it goes first)
 No test look until this round ends. So far on dev (705 requests, complete@10 / @15): closure ordering on o5e's

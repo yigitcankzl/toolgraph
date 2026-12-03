@@ -22,8 +22,8 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   0.856; Toolgraph's LLM-built graph from 20 labels 0.885 / 0.804; plain vector search 0.257 (paper) and 0.277 (ours).
   On the test split, o5v4 tier3 reaches 0.897 / 0.826. [Details](#the-benchmark-papers-own-metrics-fair_evalpy-no-key).
 - **Agent test** (200 test requests, real tool-calling loop, simulated tool results): embedding top 10 finishes
-  5.0-5.5% of chains; Toolgraph code mode 48.5% (qwen3.6) and 49.0% (gpt-oss).
-  [Details](#agent-test-fourth-run-code-mode-prereg-agent-test-fourth-run-ninth-test-look).
+  5.0-5.5% of chains; Toolgraph (graph o5e, 15 tools, code mode) 67.0% (qwen3.6) and 63.0% (gpt-oss).
+  [Details](#agent-test-fifth-run-code-mode-on-graph-o5e-15-tools-thirteenth-test-look).
 - **Five more benchmarks** (ToolSandbox, three TaskBench catalogs, NESTFUL): Toolgraph removes 30-67% of embedding
   search's misses. [Details](#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
@@ -336,6 +336,19 @@ labelled tools. tier3 first walks the edges at least 3 of the 4 graphs agree on,
 | o5e (Opus + the two open builders, plain closure) | 0.637 | 0.776 | 0.893 | 0.803 |
 | o5v4, plain closure | 0.615 | 0.771 | | |
 | **o5v4, tier3** | **0.668** | **0.768** | **0.897** | **0.826** |
+
+## Agent test, fifth run: code mode on graph o5e, 15 tools (thirteenth test look)
+
+PREREG "Agent test, fifth run". Same 200 test requests, harness and simulated results as the fourth run; graph o5e
+instead of f5e. 15 tools beat 10 on dev (qwen / gpt-oss chain done 0.75 / 0.73), so 15 went to test:
+
+| Model | Embedding top 10 | Fourth run (f5e, 10 tools, code mode) | **Fifth run (o5e, 15 tools, code mode)** | main tool called | data flow |
+|---|---|---|---|---|---|
+| qwen3.6-35b-a3b | 5.5% | 48.5% | **67.0%** | 94.0% | 21.7% of 415 |
+| gpt-oss-120b | 5.0% | 49.0% | **63.0%** | 86.5% | 26.6% of 327 |
+
+All needed tools were among the 15 in 80.5% of requests, so the agents finish 83% (qwen) and 78% (gpt-oss) of the
+chains they were given. Records: `results/agent-plan-code-keep-k15-toollinkos-o5e-*-sim.jsonl`.
 
 ## Agent runs on the real demo servers (demo_agent.py)
 

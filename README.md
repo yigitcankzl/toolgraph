@@ -63,8 +63,8 @@ because a chain cut off after 10 is still a failed chain.
   graph. On its metrics (all 1569 requests), its graph gets recall@10 0.943 / mAP@10 0.856; Toolgraph's graph, built
   by an LLM from 20 labelled tools, gets 0.885 / 0.804, without the hand labelling.
 - **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
-  with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's code mode, 48.5% (qwen3.6-35b)
-  and 49.0% (gpt-oss-120b).
+  with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph (15 tools, code mode), 67.0%
+  (qwen3.6-35b) and 63.0% (gpt-oss-120b).
 - **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
   of embedding search's misses. Where requests spell out their steps, it splits them into actions instead; 20
   labelled requests choose the mode per catalog.
