@@ -4,8 +4,10 @@
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
 
-On a 573-tool benchmark, embedding search returns every tool a request needs 4.6% of the time; Toolgraph does it
-66.8% of the time, with a graph an LLM built from plain tool definitions.
+An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
+every tool a request needs 4.6% of the time; Toolgraph does it 66.8% of the time, with a graph an LLM built from
+plain tool definitions; agents given that chain complete it 63-67% of the time instead of 5%. Connected context makes
+the agent more reliable.
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
 
