@@ -138,7 +138,9 @@ def score(tag=""):
                       "arguments" if "validation error" in c["result"].lower() else "other")
     for arm in d.ARMS:  # descriptive: failed tool calls by kind (name not resolved / argument validation / other)
         bad = [kind(c) for r in rows if r["arm"] == arm for c in r["calls"] if c["error"]]
-        print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")")
+        direct = [c for r in rows if r["arm"] == arm for c in r["calls"] if c.get("direct")]  # v2: not via call_tool
+        print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")"
+              + (f"; direct calls {len(direct)}, failed {sum(c['error'] for c in direct)}" if direct else ""))
 
 
 if __name__ == "__main__":
