@@ -10,9 +10,37 @@ An MCP server then gives the agent `find_tools` and `call_tool` in place of ever
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
 
-**Try it with nothing installed:** `site/` is a static page where Relate itself runs in your browser as WebAssembly
+**Quickstart** (no API key):
+
+```bash
+git clone https://github.com/yigitcankzl/toolgraph && cd toolgraph
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py demo.rl          # the graph page: http://127.0.0.1:8000
+.venv/bin/python evalsplit.py test       # reproduce the retrieval numbers from the committed stores
+```
+
+Nothing installed at all: `site/` runs Relate itself in the browser as WebAssembly
 ([below](#try-it-in-the-browser-relate-webassembly)), and `demo.rl` opens in Neo4j Browser
-([below](#open-the-graph-in-neo4j-browser)).
+([below](#open-the-graph-in-neo4j-browser)). To give an agent Toolgraph, see [setup step 4](#setup-and-run).
+
+## The idea: tools as graphs
+
+Toolgraph builds the project sketched in Michael Hunger's
+[Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md) idea for Relate: "with
+tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries". Where each part lives:
+
+| The idea asks for | In Toolgraph |
+|---|---|
+| Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector (or full-text) search for the main tool, then a `DEPENDS_ON` traversal for its prerequisites |
+| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`; the main tool is the last |
+| Parallelism: independent branches are independent calls | tools with the same step run together (thread pool in code mode) |
+| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it against the real servers |
+| The tool registry ships as a file beside the MCP server | each graph is one committed `.rl` file, opened embedded by the MCP server |
+| An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS plus five other benchmarks ([Results](#results)) |
+
+The idea's edges come from typed schemas and from agent traces. Toolgraph's edges come from an LLM that reads the
+tool definitions, because most real "needs X first" relations (log in, check connectivity, read the current value)
+are not visible in the types.
 
 ## Use case
 
@@ -83,8 +111,7 @@ finishes more chains, but the program is written before any result exists, so va
 next call less often (20-28% of parameter hand-offs vs 54-71% when the agent calls tools one by one).
 
 When the whole chain is among the 10 tools (59% of requests), the agents finish 80% (qwen) and 65% (gpt-oss) of
-them; the rest of the loss is retrieval. Earlier runs, with a fixed "completed successfully" result: embedding
-5.5% / 5.0%, first graph + notes 28.1% / 26.0%, graph f5 + run plan 40.9% / 32.5% ([RESULTS.md](RESULTS.md)).
+them; the rest of the loss is retrieval. Earlier runs are in [RESULTS.md](RESULTS.md).
 
 ## Generalization
 
@@ -167,42 +194,28 @@ step 4  filesystem.write_file                                       (main)
 `plan_code(task)` for the same subgraph as a Python program. It is generated from the graph, no LLM involved: one
 block per step, a step's tools in a thread pool, the reason for each prerequisite as a comment, fixes as `if`
 branches after their check, results in a dict `r`. Required inputs from each tool's schema are left as `ARG("name")`
-for the agent to fill. The real output for "write a file":
+for the agent to fill. The output for "write a file", shortened:
 
 ```python
-# Toolgraph plan for: write a file
-# One block per step of the dependency graph; the tools inside a step don't depend on each other.
-# Before running: replace each ARG(...) with a value (earlier results are in r), and each problem(...)
-# with a test on the check's result. call() returns the tool's text output.
-from concurrent.futures import ThreadPoolExecutor
-
 r = {}  # tool name -> result text
 
 # Step 1
-# create_directory needs list_allowed_directories: Need allowed directories to validate that the target path resolves within permitted locations
-# get_file_info needs list_allowed_directories: Validate that the provided path is inside the server's allowed directories
-# list_directory needs list_allowed_directories: Provides the set of allowed base directories so the caller can verify that the supplied 'path' resolves inside an allowed location.
-# write_file needs list_allowed_directories: Provides the set of allowed directories so the `path` argument can be validated against the server's access policy.
+# write_file needs list_allowed_directories: Provides the set of allowed directories so the `path` argument can be validated ...
 r["filesystem.list_allowed_directories"] = call("filesystem.list_allowed_directories", {})
 
 # Step 2, in parallel
 with ThreadPoolExecutor() as ex:
     jobs = {
-        # write_file needs create_directory: The parent directory of the target file must exist; `write_file` will fail otherwise, so the directory must be created first.
+        # write_file needs create_directory: The parent directory of the target file must exist ...
         "filesystem.create_directory": ex.submit(call, "filesystem.create_directory", {"path": ARG("path")}),
-        # list_directory needs get_file_info: Reads metadata for the supplied path to confirm it exists and is a directory before attempting to list its contents.
         "filesystem.get_file_info": ex.submit(call, "filesystem.get_file_info", {"path": ARG("path")}),
     }
 r.update({name: job.result() for name, job in jobs.items()})
 
-# Step 3
-# write_file needs list_directory: Reads the current contents of a directory to confirm that the required parent directory exists before attempting to create it.
-r["filesystem.list_directory"] = call("filesystem.list_directory", {"path": ARG("path")})
+# Step 3 ... list_directory
 
 # Step 4 (main tool)
 r["filesystem.write_file"] = call("filesystem.write_file", {"path": ARG("path"), "content": ARG("content")})
-
-print(r["filesystem.write_file"])
 ```
 
 `run_code(code)` runs such a program in the server: `call()` goes to the real MCP servers through the same sessions
