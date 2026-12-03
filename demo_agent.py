@@ -87,7 +87,7 @@ def run_one(model, arm, scenario, db):
     sessions = {}
 
     def call(name, args):
-        server, tool = name.split(".", 1)
+        server, _, tool = name.partition(".")  # a bare tool name is an unknown server, not a crash
         if server not in SPECS:
             return {"isError": True, "content": [{"type": "text", "text": f"unknown server {server}"}]}
         if server not in sessions:
@@ -102,9 +102,9 @@ def run_one(model, arm, scenario, db):
         tools, extra = META, "To find tools, " + TG_NOTE
     else:
         names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
-        tools, extra = [fn(n) for n in names], "The sandbox directory is /tmp/tg-sandbox."
+        tools, extra = [fn(n) for n in names], f"The sandbox directory is {BOX}."
     if arm == "toolgraph":
-        extra += " The sandbox directory is /tmp/tg-sandbox."
+        extra += f" The sandbox directory is {BOX}."
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": task}]
     log, turns, prompt_tokens = [], 0, 0
     try:

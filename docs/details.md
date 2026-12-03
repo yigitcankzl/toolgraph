@@ -464,6 +464,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
 | `toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
 | `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
+| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 134 dependencies (no labels); `large_agent.py` runs the side-by-side |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
 | `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`export_site.py`) |

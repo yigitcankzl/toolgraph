@@ -617,3 +617,34 @@ req1 66.8 / 72.1 / 59.5, actions + agree 68.0 / 75.7 / 63.7; embedding on the wh
 56.8, actions + agree 70.2 / 79.0 / 61.4 (the registered arm: no gain over embedding). Reading: on skills, splitting
 the request into actions and picking a skill per action is what helps (+13 Completeness@10 on SkillRet); the
 LLM-built REQUIRES graph lowers every score it touches on both benchmarks.
+
+## Large real catalog: agent side by side on 126 tools (2026-12-03, written before any run of it)
+
+Why: on the 43-tool demo every arm finishes 18/18, so the demo can't show what the graph is for. This run uses a
+real, larger catalog where the 10 nearest tools may miss a prerequisite and all tools at once is a long prompt.
+
+- Catalog: `catalog.large.json`, 126 tools listed with `tools/list` from 15 official MCP reference servers
+  (sources per tool in its `source` field). Graph: `large.rl`, built by the normal product path
+  (`toolgraph.py index`, then `contracts.py enrich`), no labels, no hand edits.
+- Callable: the 8 servers that run locally without credentials (filesystem, memory, git, time, fetch, sqlite,
+  everything, sequentialthinking; `servers.large.json`), sandbox `/tmp/tg-large`, reset before every run.
+  The other 7 (github, gitlab, slack, brave-search, google-maps, puppeteer, postgres) are in the catalog and the
+  graph but never started; a call to them counts as an error.
+- Arms (unchanged from `demo_agent.py`): `flat` = the 10 tools nearest the task (vector search on large.rl);
+  `all` = all 126 tools; `toolgraph` = find_tools + call_tool from serve.py on large.rl.
+- Models: gpt-oss-120b and qwen3.6-35b-a3b, temperature 0, up to 15 turns, 3 repeats -> 8 x 3 x 2 x 3 = 144 runs.
+- Tasks (`large_agent.py`; hidden prerequisite in brackets):
+  1. sqlite_insert: Add a product 'Graph Mug' costing 12.5 to the shop database. [read the schema: `sku` is a required key]
+  2. memory_obs: Add the observation 'reviews pull requests' to Grace. [Grace doesn't exist: create the entity first]
+  3. memory_relation: Record that Ada mentors Grace. [neither entity exists]
+  4. git_branch: Commit notes.txt on a new branch 'feature', leave main as it is. [create + checkout branch, add, commit]
+  5. fs_nested: Save 'hello graph' to reports/2026/q4/summary.md. [parent directories don't exist]
+  6. fs_move: Move draft.txt into archive/. [archive/ doesn't exist]
+  7. time_to_db: Write the current date in Tokyo as a new note in the shop database. [time tool + notes schema]
+  8. git_to_file: Write the subject of the latest commit to last-commit.txt. [git log, then write]
+- Metrics: done (checked on the real state afterwards: the db rows, memory.jsonl, the git refs, files on disk; each
+  check is False on the fresh state and True on a hand-made correct state, `large_agent.py selftest` + a manual pass),
+  tool errors, turns, prompt tokens; per arm and model, plus the per-task split.
+- Expectation written now: toolgraph >= flat on done, with the gap on tasks 1-4 and 7; all close to toolgraph on done
+  but with several times the prompt tokens. If flat or all beat toolgraph on done, that is the result and gets reported.
+- No reruns of failed runs, no task edits after the first run. A harness crash is fixed and the whole run restarts.

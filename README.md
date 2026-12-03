@@ -88,10 +88,11 @@ because a chain cut off after 10 is still a failed chain.
   `REQUIRES`, so one walk returns the skill and the tools its job needs. On SkillRet (6,006 skills), splitting the
   request into actions lifts Completeness@10 from 54.5 to 67.5, above the best off-the-shelf retriever in that paper.
   The skill-to-skill edges the LLM wrote did not help on either skill benchmark; we report that as measured.
-- **On real MCP servers** (filesystem, git, memory, time, fetch; success checked on the real state): every arm
-  finishes the three tasks. Toolgraph is the only one with no failed first call on the memory task (0 of 6 runs, vs
-  6 of 6 with the 10 nearest tools), and uses 64% fewer prompt tokens than loading all 43 tools, at the cost of more
-  turns.
+- **On 126 real tools** from 15 official MCP servers (8 tasks, 2 models, 3 repeats, success checked on the real
+  state afterwards, pre-registered): with the 10 nearest tools the agent finishes 24 of 48 runs, often reporting
+  success on a wrong end state (it creates a new table instead of reading the schema of the existing one); with
+  Toolgraph 45 of 48; with all 126 tools in the prompt 48 of 48, at 5.4x Toolgraph's prompt tokens (69k vs 13k per
+  run). Toolgraph's runs also take more turns. `large.rl` is the graph.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
@@ -226,8 +227,9 @@ streams of the second), but neither met its rule for fewer errors on both models
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.8%), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
-- On the small real catalog every arm finishes; Toolgraph's advantage there is fewer failed calls and tokens, not
-  more tasks done. The gain is on catalogs too big to load.
+- On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks or
+  more; Toolgraph's advantage there is 4-5x fewer tokens, and over search, finished tasks. The gain in finished
+  tasks over everything-in-the-prompt is on catalogs too big to load, which we did not test on real servers.
 
 ## More
 
