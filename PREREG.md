@@ -296,3 +296,12 @@ once per call instead of once per tool), through the Claude Code CLI (subscripti
 check -> fix stay gpt-oss as in f5. Graphs: o5 (Opus first pass + refine + fixes) and o5e (o5 union f5e, like the
 f5e ensemble). Same acceptance rule as T1, on dev only; edge precision/recall against the dataset reported for
 diagnosis.
+T1 result (dev): f5t (f5e + 203 transferred edges) complete@10 0.670 -> 0.617, @15 0.733 -> 0.742: rejected.
+Transferred edges have precision 0.29 against the dataset; the worst are another service's login copied from the
+example (lufthansa_user_login added to 46 tools, temu_user_login to 15), while the convention edges hold
+(get_installed_applications 15 of 18, get_screen_brightness 10 of 13, convert_to_desired_unit 9 of 13,
+get_cellular_service_status 11 of 20). T1b (second and last try): the same answers, minus edges whose prerequisite
+belongs to the example's own service (same name prefix before the first "_", or the MCP server before ".") unless
+the tool belongs to that service too. Same acceptance rule.
+T1b result (dev): 137 of 203 edges kept, complete@10 0.626, @15 0.742 (f5e 0.670 / 0.733): rejected. Longer
+closures push needed tools past 10. Label transfer stops here (two tries).
