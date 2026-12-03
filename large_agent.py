@@ -8,6 +8,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python large_agent.py score
   .venv/bin/python large_agent.py v2 [repeats]  # second run (PREREG "Large real catalog, second run"): tolerant
   .venv/bin/python large_agent.py score v2      # call_tool, large.rl's (:Meta) mode -> results/large-agent-v2-<model>.jsonl
+  .venv/bin/python large_agent.py 1k [repeats]  # third run (PREREG "Large real catalog, third run"): the v2 harness on
+  .venv/bin/python large_agent.py score 1k      # catalog.1k.json / large1k.rl -> results/large-agent-1k-<model>.jsonl
 """
 import json
 import os
@@ -122,6 +124,25 @@ d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
 d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
 
 
+class Turn:
+    """1k: the agent's own requests (they carry tools) in the current run, and a context rejection among them."""
+    context = None
+
+
+def api_1k(path, body, _api=tg.api):
+    """tg.api; a context-length rejection of an agent request (HTTP 400 context_length_exceeded) is not raised: it comes
+    back as a final reply without tool calls, so run_one ends the run there and returns its log. Tried once."""
+    try:
+        return _api(path, body)
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace") if e.code == 400 else ""
+        if "tools" not in body or "context_length_exceeded" not in text:
+            raise
+        tg.API_REFUSED = None  # tg.api stops calling after a 4xx; this one is about this request only
+        Turn.context = json.loads(text).get("error", {}).get("message", text)[:300]
+        return {"choices": [{"message": {"role": "assistant", "content": f"[context_length_exceeded] {Turn.context}"}}], "usage": {}}
+
+
 def score(tag=""):
     files = [ROOT / f"results/large-agent-{m}.jsonl" for m in d.MODELS] if not tag else sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl"))
     rows = [json.loads(line) for f in files for line in open(f)]
@@ -141,6 +162,12 @@ def score(tag=""):
         direct = [c for r in rows if r["arm"] == arm for c in r["calls"] if c.get("direct")]  # v2: not via call_tool
         print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")"
               + (f"; direct calls {len(direct)}, failed {sum(c['error'] for c in direct)}" if direct else ""))
+    for (model, arm), rs in sorted(groups.items()):  # 1k: runs ended by a context-length rejection (not done, in the counts)
+        ctx = [r for r in rs if r.get("error") == "context"]
+        if ctx:
+            print(f"{model:17} {arm:9} context rejections {len(ctx)}/{len(rs)} (turn " +
+                  ", ".join(f"{t}: {sum(r['turns'] == t for r in ctx)}" for t in sorted({r['turns'] for r in ctx})) +
+                  f"; real-state check true in {sum(r['state_done'] for r in ctx)})")
     if tag == "v2":  # the current run is what the pages show
         d.write_board(rows, "Agent runs on 126 real MCP tools (15 servers)")
 
@@ -156,29 +183,46 @@ if __name__ == "__main__":
             assert not done(s), s
         print("selftest ok")
         sys.exit()
-    tag = ""
+    tag, store = "", "large.rl"
     if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
         tag, d.TOLERANT = "v2-", True
         sys.argv.pop(1)
+    elif sys.argv[1:2] == ["1k"]:  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
+        tag, store, d.TOLERANT = "1k-", "large1k.rl", True
+        d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.1k.json"))}
+        assert len(d.CATALOG) == 1003 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
+        tg.api = api_1k
+        sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    db = relate.connect(str(ROOT / "large.rl"), read_only=True)
-    print(f"large.rl retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
+    db = relate.connect(str(ROOT / store), read_only=True)
+    print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
-        with open(ROOT / f"results/large-agent-{tag}{model}.jsonl", "a") as f:
+        out = ROOT / f"results/large-agent-{tag}{model}.jsonl"
+        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag == "1k-" and out.exists() else set()
+        with open(out, "a") as f:
             for rep in range(reps):
                 for sc in SCENARIOS:
                     for arm in d.ARMS:
+                        if (rep, sc, arm) in have:  # 1k resumes after an interruption: completed runs are kept, not rerun
+                            continue
                         t = time.time()
                         for attempt in range(4):  # API down (503 after tg.api's own retries): redo the run from a fresh reset
+                            Turn.context = None
                             try:
                                 r = d.run_one(model, arm, sc, db)
                                 break
                             except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
                                 if attempt == 3:
                                     raise
+                                if tag == "1k-":
+                                    tg.API_REFUSED = None  # a 4xx other than context: the redo gets a fresh try too
                                 print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
+                        if tag == "1k-":
+                            r["rep"] = rep
+                            if Turn.context:  # PREREG: not done, error kind "context", the state check kept for information
+                                r.update(error="context", state_done=r["done"], done=False, context_message=Turn.context)
                         f.write(json.dumps(r) + "\n")
                         f.flush()
                         print(f"{model} {sc} {arm} rep{rep}: done {r['done']} turns {r['turns']} errors {r['errors']} "
-                              f"({time.time() - t:.0f}s)", flush=True)
+                              + (f"CONTEXT " if r.get("error") == "context" else "") + f"({time.time() - t:.0f}s)", flush=True)
