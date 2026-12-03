@@ -718,6 +718,7 @@ if __name__ == "__main__":
         ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
     assert error_producers(edb, "memory.add_observations", "") == []
     GATE = saved_gate
+    print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2])
