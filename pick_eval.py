@@ -1,7 +1,7 @@
 """The LLM picks the main tool among the top-10 search hits, then the graph expands it (PREREG "Builder v5").
 Picks are saved in results/, so the scores reproduce without a key.
 
-  .venv/bin/python pick_eval.py test toollinkos-v5.rl
+  .venv/bin/python pick_eval.py test stores/toollinkos-v5.rl
 """
 import json
 import sys
@@ -24,7 +24,7 @@ with ThreadPoolExecutor(8) as pool:  # only runs for queries without a saved pic
     for q, m in zip(todo, pool.map(lambda q: tg.pick_main(q, rk[q][:10], desc), todo)):
         picks[q] = m
 json.dump(picks, open(f, "w"))
-for store in sys.argv[2:] or ["toollinkos-v5.rl"]:
+for store in sys.argv[2:] or ["stores/toollinkos-v5.rl"]:
     db = relate.connect(store, read_only=True)
     for name, order in (("search order", lambda q: rk[q]), ("LLM main first", lambda q: [picks[q]] + [x for x in rk[q] if x != picks[q]])):
         c = r = 0

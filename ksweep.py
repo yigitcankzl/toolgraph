@@ -11,7 +11,7 @@ rk = tg.rankings(); picks = {**json.load(open("results/main-pick-dev.json")), **
 gold = tg.CACHE / "gold.rl"
 if not gold.exists(): tg.load(tg.tools(), {e: {} for e in tg.gold_edges()}, gold)
 print(part, len(qs), "requests; complete@K for K =", [5, 10, 15, 20, 30])
-for name, store, v in [("embedding", None, None), ("v5 no labels", "toollinkos-v5.rl", "v5"), ("f5e 20 labels", "toollinkos-f5e.rl", "f5"), ("hand-made", str(gold), "f5")]:
+for name, store, v in [("embedding", None, None), ("v5 no labels", "stores/toollinkos-v5.rl", "v5"), ("f5e 20 labels", "stores/toollinkos-f5e.rl", "f5"), ("hand-made", str(gold), "f5")]:
     db = store and relate.connect(store, read_only=True); tg.V = v or "v1"; row = []
     for K in (5, 10, 15, 20, 30):
         tg.K = K

@@ -1,7 +1,7 @@
 """Dev trial V (PREREG "Dev round"): o5e's edges with a vote count (how many of the builder graphs o5 / f5 / f5q have
 the edge); the closure puts edges more builders agree on first. No API calls.
 
-  .venv/bin/python vote_rank.py build     # -> toollinkos-o5v.rl (same edges as o5e, plus e.votes)
+  .venv/bin/python vote_rank.py build     # -> stores/toollinkos-o5v.rl (same edges as o5e, plus e.votes)
   .venv/bin/python vote_rank.py eval dev
 """
 import json
@@ -13,10 +13,10 @@ import split
 import toolgraph as tg
 from transfer import edges_of
 
-STORE = tg.ROOT / "toollinkos-o5v.rl"
-PARTS = ("toollinkos-o5.rl", "toollinkos-f5.rl", "toollinkos-f5q.rl")
+STORE = tg.ROOT / "stores/toollinkos-o5v.rl"
+PARTS = ("stores/toollinkos-o5.rl", "stores/toollinkos-f5.rl", "stores/toollinkos-f5q.rl")
 if len(sys.argv) > 1 and sys.argv[1].endswith("4"):  # T4: "build4" / "eval4" add the second Opus run o5b
-    STORE, PARTS = tg.ROOT / "toollinkos-o5v4.rl", PARTS + ("toollinkos-o5b.rl",)
+    STORE, PARTS = tg.ROOT / "stores/toollinkos-o5v4.rl", PARTS + ("stores/toollinkos-o5b.rl",)
 
 
 def build():

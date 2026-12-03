@@ -4,7 +4,7 @@ source: d.source on the DEPENDS_ON edges of the demo stores. Each store's
 build is replayed from the LLM caches only (no API key, no Claude CLI; a cache miss stops it) through the same index
 code that now writes the source; an edge gets the replay's source only if the replay has it with the same kind,
 required flag and reason, otherwise 'unknown'. Stores that carry a graph type get the current one. The merged
-ToolLinkOS graph toollinkos-o5v4.rl gets 'vote' (vote_rank.py writes every edge of it); the other ToolLinkOS stores
+ToolLinkOS graph stores/toollinkos-o5v4.rl gets 'vote' (vote_rank.py writes every edge of it); the other ToolLinkOS stores
 are left without a source.
 
 def_hash: t.def_hash on the tools of the demo stores, from catalog.demo.json, for each tool whose stored description,
@@ -75,10 +75,10 @@ def source():
             for s in src.values():
                 count[s] = count.get(s, 0) + 1
             print(f"{store}: {len(rows)} edges, " + ", ".join(f"{s} {n}" for s, n in sorted(count.items(), key=lambda x: -x[1])))
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5v4.rl"))  # vote_rank.py wrote every edge of it, with its votes
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5v4.rl"))  # vote_rank.py wrote every edge of it, with its votes
     n = list(db.execute("MATCH ()-[d:DEPENDS_ON]->() WHERE d.votes IS NOT NULL SET d.source = 'vote' RETURN count(d) AS n", {}))[0]["n"]
     db.close()
-    print(f"toollinkos-o5v4.rl: {n} edges, vote {n}")
+    print(f"stores/toollinkos-o5v4.rl: {n} edges, vote {n}")
 
 
 def def_hash():

@@ -25,8 +25,8 @@ def main():
     picks = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
     gold = tg.CACHE / "gold.rl"
     tg.load(tg.tools(), {e: {} for e in tg.gold_edges()}, gold)
-    arms = [("embedding top-10", None, None), ("graph v5, no labels", "toollinkos-v5.rl", "v5"),
-            ("graph f5e, 20 labels", "toollinkos-f5e.rl", "f5"), ("dataset's hand-made graph", gold, "f5")]
+    arms = [("embedding top-10", None, None), ("graph v5, no labels", "stores/toollinkos-v5.rl", "v5"),
+            ("graph f5e, 20 labels", "stores/toollinkos-f5e.rl", "f5"), ("dataset's hand-made graph", gold, "f5")]
     parts = {"all 1569": json.load(open(tg.ROOT / "data/tl_instances.json")), "test 786": split.split()[1]}
     print(f"{'':28}" + "".join(f"{p:>30}" for p in parts))
     print(f"{'':28}" + "   complete   recall   mAP@10" * len(parts))

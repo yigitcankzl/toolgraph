@@ -35,7 +35,7 @@ def main():
     rk = tg.rankings()
     pk = json.load(open(tg.ROOT / "results/main-pick-test.json"))
     tg.V, tg.K = "f5", 15
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5e.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5e.rl"), read_only=True)
     qs = split.split()[1]
     got = [count("[" + ",".join(defs[n] for n in tg.graph_rank(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]])) + "]")
            for q in qs]

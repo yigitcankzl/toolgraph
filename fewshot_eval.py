@@ -1,7 +1,7 @@
 """Few-shot builder check (PREREG "Few-shot"): scores exclude every request whose needed tools include one of the
 20 labelled example tools, so no request is scored on labels the builder saw.
 
-  .venv/bin/python fewshot_eval.py dev toollinkos-v3.rl toollinkos-f3.rl
+  .venv/bin/python fewshot_eval.py dev stores/toollinkos-v3.rl stores/toollinkos-f3.rl
 """
 import json
 import sys

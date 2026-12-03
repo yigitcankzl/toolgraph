@@ -2,7 +2,7 @@
 import collections, json, sys
 import relate, split, toolgraph as tg
 part = sys.argv[1] if len(sys.argv) > 1 else "dev"
-stores = ["toollinkos-f5.rl", "toollinkos-f7r.rl", "toollinkos-f7s.rl"]
+stores = ["stores/toollinkos-f5.rl", "stores/toollinkos-f7r.rl", "stores/toollinkos-f7s.rl"]
 picked = set(tg.examples()[0]) | set(tg.examples(40)[0]) | set(tg.examples(40, spread=True)[0])
 qs = [q for q in split.split()[0 if part == "dev" else 1] if not picked & set(q["golden_function_names"])]
 rk = tg.rankings(); picks = json.load(open(f"results/main-pick-{part}.json"))

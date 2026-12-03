@@ -1,6 +1,6 @@
 """Trial T1 (PREREG "Round after the overnight run"): label transfer. Each unlabelled tool is shown its 2 nearest
 labelled tools (embedding) with their labelled prerequisites; the LLM keeps the ones this tool needs for the same
-reason. The kept edges are added to graph f5e -> toollinkos-f5t.rl. Same 20 labels as f5e.
+reason. The kept edges are added to graph f5e -> stores/toollinkos-f5t.rl. Same 20 labels as f5e.
 
   .venv/bin/python transfer.py build      # needs a key (cached in cache/tr1-*.json)
   .venv/bin/python transfer.py eval       # dev complete@10/@15, f5e vs f5t (no key)
@@ -91,18 +91,18 @@ def build():
     raw = {t["name"]: t for t in json.load(open(tg.ROOT / "data/tl_regular_tools.json"))}
     labels = {p: [(d["name"], "parameter" if d["dependence_type"].startswith("PARAMETER") else "precondition")
                   for d in raw[p].get("depends_on", [])] for p in picked}
-    edges = edges_of(tg.ROOT / "toollinkos-f5e.rl")
+    edges = edges_of(tg.ROOT / "stores/toollinkos-f5e.rl")
     add = transfer(ts, edges, picked, lines, labels)
-    tg.load(ts, {**edges, **add}, tg.ROOT / "toollinkos-f5t.rl")
-    print(f"f5e {len(edges)} edges + {len(add)} transferred -> toollinkos-f5t.rl")
+    tg.load(ts, {**edges, **add}, tg.ROOT / "stores/toollinkos-f5t.rl")
+    print(f"f5e {len(edges)} edges + {len(add)} transferred -> stores/toollinkos-f5t.rl")
     names = [t["name"] for t in ts]
     e = np.array(tg.embed(None, "tools"))
     e /= np.linalg.norm(e, axis=1, keepdims=True)
     li = [names.index(p) for p in picked]
     near = {n: [picked[j] for j in np.argsort(-(e[li] @ e[names.index(n)]))[:2]] for n in {a for a, _ in add}}
     kept = own_service(add, near)
-    tg.load(ts, {**edges, **kept}, tg.ROOT / "toollinkos-f5tb.rl")
-    print(f"T1b: {len(kept)} of {len(add)} transferred edges kept -> toollinkos-f5tb.rl")
+    tg.load(ts, {**edges, **kept}, tg.ROOT / "stores/toollinkos-f5tb.rl")
+    print(f"T1b: {len(kept)} of {len(add)} transferred edges kept -> stores/toollinkos-f5tb.rl")
 
 
 def evaluate():
@@ -110,7 +110,7 @@ def evaluate():
     dev = [q for q in split.split()[0] if not picked & set(q["golden_function_names"])]
     rk, pk = tg.rankings(), json.load(open(tg.ROOT / "results/main-pick-dev.json"))
     tg.V = "f5"
-    for store in ("toollinkos-f5e.rl", "toollinkos-f5t.rl", "toollinkos-f5tb.rl"):
+    for store in ("stores/toollinkos-f5e.rl", "stores/toollinkos-f5t.rl", "stores/toollinkos-f5tb.rl"):
         db = relate.connect(str(tg.ROOT / store), read_only=True)
         row = []
         for k in (10, 15):

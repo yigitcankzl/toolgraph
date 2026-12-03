@@ -26,7 +26,7 @@ def fulltext_ranks(qs, n=50):
     if f.exists():
         return json.load(open(f))
     tmp = "/tmp/wg4-ft.rl"
-    shutil.copy(tg.ROOT / "toollinkos-o5e.rl", tmp)
+    shutil.copy(tg.ROOT / "stores/toollinkos-o5e.rl", tmp)
     db = relate.connect(tmp)
     db.execute(tg.WORDS, {})
     db.execute(tg.TEXT_INDEX, {})
@@ -56,12 +56,12 @@ def score(order, label, seeds=lambda q: 0):
     """order(q) -> ranking with the main pick first. o5e plain closure and o5v4 tier3, complete@10/@15."""
     tg.V = "f5"
     out = []
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5e.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5e.rl"), read_only=True)
     for k in (10, 15):
         tg.K = k
         out.append(sum(set(q["golden_function_names"]) <= set(seeded(lambda r: tg.graph_rank(db, r), order(q), seeds(q))[:k]) for q in DEV) / len(DEV))
     db.close()
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5v4.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5v4.rl"), read_only=True)
     for k in (10, 15):
         out.append(sum(set(q["golden_function_names"]) <= set(seeded(lambda r: vote_rank.rank(db, r, "tier3", k), order(q), seeds(q))[:k]) for q in DEV) / len(DEV))
     db.close()

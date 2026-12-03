@@ -98,11 +98,11 @@ def build():
     print(f"{len(add)} rule edges")
     json.dump([[a, b, d] for (a, b), d in add.items()], open(tg.CACHE / "wg4-rule-edges.json", "w"))
     ts = tg.tools()
-    tg.load(ts, {**edges_of(tg.ROOT / "toollinkos-o5e.rl"), **add}, tg.ROOT / "toollinkos-o5r.rl")
+    tg.load(ts, {**edges_of(tg.ROOT / "stores/toollinkos-o5e.rl"), **add}, tg.ROOT / "stores/toollinkos-o5r.rl")
     # o5v4 + the rule edges as a fifth builder's votes
-    shutil.copy(tg.ROOT / "toollinkos-o5v4.rl", tg.ROOT / "toollinkos-o5v4r.rl")
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5v4r.rl"))
-    old = set(edges_of(tg.ROOT / "toollinkos-o5v4.rl"))
+    shutil.copy(tg.ROOT / "stores/toollinkos-o5v4.rl", tg.ROOT / "stores/toollinkos-o5v4r.rl")
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5v4r.rl"))
+    old = set(edges_of(tg.ROOT / "stores/toollinkos-o5v4.rl"))
     db.execute("UNWIND $e AS e MATCH (:Tool {name: e.a})-[r:DEPENDS_ON]->(:Tool {name: e.b}) SET r.votes = r.votes + 1, r.w = r.w + 1",
                {"e": [{"a": a, "b": b} for a, b in add if (a, b) in old]})
     db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[:DEPENDS_ON {kind: e.k, required: e.r, reason: e.why, votes: 1, w: 1}]->(b)",
@@ -114,12 +114,12 @@ def evaluate():
     import wg4_dev
     gold = tg.gold_edges()
     add = {(a, b) for a, b, _ in json.load(open(tg.CACHE / "wg4-rule-edges.json"))}
-    o5e = set(edges_of(tg.ROOT / "toollinkos-o5e.rl"))
+    o5e = set(edges_of(tg.ROOT / "stores/toollinkos-o5e.rl"))
     print(f"rule edges {len(add)}: precision {len(add & gold) / max(1, len(add)):.2f}, new (not in o5e) {len(add - o5e)}, "
           f"new and in the labels {len((add - o5e) & gold)}; o5e recall {len(o5e & gold) / len(gold):.2f} -> {len((o5e | add) & gold) / len(gold):.2f}")
     order = lambda q: wg4_dev.main_first(wg4_dev.PK[q["user_query"]], wg4_dev.RK[q["user_query"]])
     tg.V = "f5"
-    for store, mode in (("toollinkos-o5r.rl", None), ("toollinkos-o5v4r.rl", "tier3")):
+    for store, mode in (("stores/toollinkos-o5r.rl", None), ("stores/toollinkos-o5v4r.rl", "tier3")):
         db = relate.connect(str(tg.ROOT / store), read_only=True)
         row = []
         for k in (10, 15):
@@ -133,9 +133,9 @@ def evaluate():
 def build_c():
     """W3c: o5v4 plus only the rule edges it lacks (1 vote each)."""
     add = {(a, b): d for a, b, d in json.load(open(tg.CACHE / "wg4-rule-edges.json"))}
-    old = set(edges_of(tg.ROOT / "toollinkos-o5v4.rl"))
-    shutil.copy(tg.ROOT / "toollinkos-o5v4.rl", tg.ROOT / "toollinkos-o5v4c.rl")
-    db = relate.connect(str(tg.ROOT / "toollinkos-o5v4c.rl"))
+    old = set(edges_of(tg.ROOT / "stores/toollinkos-o5v4.rl"))
+    shutil.copy(tg.ROOT / "stores/toollinkos-o5v4.rl", tg.ROOT / "stores/toollinkos-o5v4c.rl")
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-o5v4c.rl"))
     db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[:DEPENDS_ON {kind: e.k, required: e.r, reason: e.why, votes: 1, w: 1}]->(b)",
                {"e": [{"a": a, "b": b, "k": d["kind"], "r": d["required"], "why": d["reason"]} for (a, b), d in add.items() if (a, b) not in old]})
     db.close()
@@ -144,7 +144,7 @@ def build_c():
 def evaluate_bc():
     import wg4_dev
     order = lambda q: wg4_dev.main_first(wg4_dev.PK[q["user_query"]], wg4_dev.RK[q["user_query"]])
-    for store, mode in (("toollinkos-o5v4r.rl", "tier4"), ("toollinkos-o5v4c.rl", "tier3")):
+    for store, mode in (("stores/toollinkos-o5v4r.rl", "tier4"), ("stores/toollinkos-o5v4c.rl", "tier3")):
         db = relate.connect(str(tg.ROOT / store), read_only=True)
         row = [sum(set(q["golden_function_names"]) <= set(vote_rank.rank(db, order(q), mode, k)) for q in wg4_dev.DEV) / len(wg4_dev.DEV) for k in (10, 15)]
         db.close()

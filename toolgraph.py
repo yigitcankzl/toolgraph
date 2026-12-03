@@ -1,6 +1,6 @@
 """Tool graph: an LLM reads plain tool definitions and writes their dependencies into Relate; retrieval follows them.
 
-  .venv/bin/python toolgraph.py build      # LLM builds the dependency graph -> toollinkos.rl (no dataset labels)
+  .venv/bin/python toolgraph.py build      # LLM builds the dependency graph -> stores/toollinkos.rl (no dataset labels)
   .venv/bin/python toolgraph.py eval       # embedding top-10 vs auto graph vs gold graph on all queries
   .venv/bin/python toolgraph.py index <catalog.json> <store.rl> [labels.json]   # any MCP catalog -> store
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
@@ -23,10 +23,10 @@ for line in open(ROOT / ".env") if (ROOT / ".env").exists() else []:  # KEY=valu
 LLM = os.environ.get("LLM_MODEL", "gpt-oss-120b")
 EMBEDDER = os.environ.get("EMBED_MODEL", "qwen3-embedding-8b")
 CACHE = ROOT / "cache"
-STORE = ROOT / "toollinkos.rl"
+STORE = ROOT / "stores/toollinkos.rl"
 K = 10
 V = os.environ.get("BUILDER", "v1")  # v1: first builder (pre-registered run); v2: dev-split improvement
-STORE = ROOT / ("toollinkos.rl" if V == "v1" else f"toollinkos-{V}.rl")
+STORE = ROOT / ("stores/toollinkos.rl" if V == "v1" else f"stores/toollinkos-{V}.rl")
 PREFIX = "dep" if V == "v1" else f"dep{V}"
 REQUIRED_ONLY = os.environ.get("REQUIRED_ONLY") == "1"
 HOPS = 2
@@ -363,7 +363,7 @@ def qbc_pick(n=20):
     import split
     out = {}
     for part in ("f5", "f5q"):
-        db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+        db = relate.connect(str(ROOT / f"stores/toollinkos-{part}.rl"), read_only=True)
         for r in db.execute("MATCH (a:Tool)-[:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b", {}):
             out.setdefault(r["a"], [set(), set()])[part == "f5q"].add(r["b"])
         db.close()
@@ -539,7 +539,7 @@ def build():
         LLM = {"p9q": "qwen3.6-35b-a3b"}.get(V, LLM)
         edges = {}
         for part in ["f5", "f5q"]:
-            db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+            db = relate.connect(str(ROOT / f"stores/toollinkos-{part}.rl"), read_only=True)
             for r in db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, "
                                 "d.required AS required, d.reason AS reason", {}):
                 edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})
@@ -549,7 +549,7 @@ def build():
     elif V in ("f5e", "f5e40"):  # ensemble: the union of graphs built from the same labels by different builder models
         edges = {}
         for part in ["f5", "f5q"] + (["f5b"] if V == "f5e40" else []):
-            db = relate.connect(str(ROOT / f"toollinkos-{part}.rl"), read_only=True)
+            db = relate.connect(str(ROOT / f"stores/toollinkos-{part}.rl"), read_only=True)
             for r in db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, "
                                 "d.required AS required, d.reason AS reason", {}):
                 edges.setdefault((r["a"], r["b"]), {k: r[k] for k in ("kind", "required", "reason")})

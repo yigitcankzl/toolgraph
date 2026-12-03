@@ -43,7 +43,7 @@ def setup(name, part):
         te = np.array(tg.embed(None, "tools"))
         rk = tg.rankings()
         pk = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
-        store, hops = tg.ROOT / "toollinkos-f5e.rl", 4
+        store, hops = tg.ROOT / "stores/toollinkos-f5e.rl", 4
         tg.V = "f5"
 
         def base(db, q, k):

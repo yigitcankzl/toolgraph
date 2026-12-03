@@ -10,8 +10,8 @@ import relate
 import split
 import toolgraph as tg
 
-GRAPHS = {"toollinkos.rl": "v1", "toollinkos-v2.rl": "v2", "toollinkos-v3.rl": "v3", "toollinkos-v4.rl": "v4",
-          "toollinkos-v5.rl": "v5", "toollinkos-f5.rl": "f5"}
+GRAPHS = {"stores/toollinkos.rl": "v1", "stores/toollinkos-v2.rl": "v2", "stores/toollinkos-v3.rl": "v3", "stores/toollinkos-v4.rl": "v4",
+          "stores/toollinkos-v5.rl": "v5", "stores/toollinkos-f5.rl": "f5"}
 
 
 def main(part):

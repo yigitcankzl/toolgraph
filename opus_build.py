@@ -1,7 +1,7 @@
 """Trial T2 (PREREG): Claude Opus 5.5 writes the first pass of the f5 recipe, through the Claude Code CLI
 (`claude -p`, the user's subscription; no API billing). 30 tools per call, same 20 labels and conventions as f5.
 
-  .venv/bin/python opus_build.py build    # cache/opus/batch-*.json, then gpt-oss refine + fixes -> toollinkos-o5.rl, o5e
+  .venv/bin/python opus_build.py build    # cache/opus/batch-*.json, then gpt-oss refine + fixes -> stores/toollinkos-o5.rl, o5e
   .venv/bin/python opus_build.py eval     # dev complete@10/@15 and edge precision/recall (no key)
 """
 import json
@@ -122,12 +122,12 @@ def refine(ts, edges, store):
 def build_o6():
     ts = tg.tools()
     edges = first_pass(ts, tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}"))
-    store = tg.ROOT / "toollinkos-o6.rl"
+    store = tg.ROOT / "stores/toollinkos-o6.rl"
     tg.load(ts, edges, store)
     tg.add_vectors(store, ts, tg.embed(None, "tools"))
     edges = tg.fixes(ts, refine(ts, edges, store), "fixv5b")
     tg.load(ts, edges, store)
-    tg.load(ts, {**edges_of(tg.ROOT / "toollinkos-f5e.rl"), **edges}, tg.ROOT / "toollinkos-o6e.rl")
+    tg.load(ts, {**edges_of(tg.ROOT / "stores/toollinkos-f5e.rl"), **edges}, tg.ROOT / "stores/toollinkos-o6e.rl")
     print(f"o6 {len(edges)} edges")
 
 
@@ -145,7 +145,7 @@ def build_o5b():
     ts = tg.tools()
     order = random.Random(7).sample(ts, len(ts))
     edges = first_pass(order, tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}"), tag="o5b")
-    store = tg.ROOT / "toollinkos-o5b.rl"
+    store = tg.ROOT / "stores/toollinkos-o5b.rl"
     tg.load(ts, edges, store)
     tg.add_vectors(store, ts, tg.embed(None, "tools"))
     edges = tg.fixes(ts, tg.refine(ts, edges, store, "depo5br"), "fixv5b")
@@ -165,16 +165,16 @@ def build():
     shots = tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}")
     edges = first_pass(ts, shots)
     print(f"Opus first pass: {len(edges)} edges")
-    store = tg.ROOT / "toollinkos-o5.rl"
+    store = tg.ROOT / "stores/toollinkos-o5.rl"
     tg.load(ts, edges, store)
     tg.add_vectors(store, ts, tg.embed(None, "tools"))
     edges = tg.fixes(ts, tg.refine(ts, edges, store, "depo5r"), "fixv5b")
     tg.load(ts, edges, store)
-    tg.load(ts, {**edges_of(tg.ROOT / "toollinkos-f5e.rl"), **edges}, tg.ROOT / "toollinkos-o5e.rl")
+    tg.load(ts, {**edges_of(tg.ROOT / "stores/toollinkos-f5e.rl"), **edges}, tg.ROOT / "stores/toollinkos-o5e.rl")
     print(f"o5 {len(edges)} edges")
 
 
-def evaluate(stores=("toollinkos-f5e.rl", "toollinkos-o5.rl", "toollinkos-o5e.rl")):
+def evaluate(stores=("stores/toollinkos-f5e.rl", "stores/toollinkos-o5.rl", "stores/toollinkos-o5e.rl")):
     picked = set(tg.examples(20, 3)[0])
     dev = [q for q in split.split()[0] if not picked & set(q["golden_function_names"])]
     rk, pk = tg.rankings(), json.load(open(tg.ROOT / "results/main-pick-dev.json"))
@@ -200,7 +200,7 @@ def test():
     rk = tg.rankings()
     pk = {**json.load(open(tg.ROOT / "results/main-pick-dev.json")), **json.load(open(tg.ROOT / "results/main-pick-test.json"))}
     tg.V = "f5"
-    for store in ("toollinkos-f5e.rl", "toollinkos-o5.rl", "toollinkos-o5e.rl"):
+    for store in ("stores/toollinkos-f5e.rl", "stores/toollinkos-o5.rl", "stores/toollinkos-o5e.rl"):
         db = relate.connect(str(tg.ROOT / store), read_only=True)
         out = {}
         for k in (10, 15):

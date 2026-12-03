@@ -143,7 +143,7 @@ def plans(qs, store, var=False, k=10, code=False, keep=False, field=False):
 
 def toolsets(qs):
     rk = tg.rankings()
-    db = relate.connect(str(tg.ROOT / "toollinkos-v3.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/toollinkos-v3.rl"), read_only=True)
     out = {}
     for q in qs:
         ranking = rk[q["user_query"]]
@@ -314,10 +314,11 @@ def run(arm, model, part="test"):
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
         flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field|gate|preflight))*)-(.+)", arm).groups()
         global GATE, PRE
-        GATE = stem + ".rl" if "gate" in flags else None
-        PRE = stem + ".rl" if "preflight" in flags else None
+        path = ("stores/" if stem.startswith("toollinkos") else "") + stem + ".rl"
+        GATE = path if "gate" in flags else None
+        PRE = path if "preflight" in flags else None
         sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
-                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags, field="field" in flags).items()}
+                for k, v in plans(qs, path, var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags, field="field" in flags).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)

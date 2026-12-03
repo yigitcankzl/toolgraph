@@ -484,12 +484,12 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 |---|---|
 | `demo.rl` | Relate store: 43 real MCP tools, 79 dependencies (Opus 5.5 first pass), vector + full-text index, typed contracts |
 | `demo-gptoss.rl` | The same catalog built by gpt-oss-120b alone (62 dependencies); the demo graph until Dec 3 |
-| `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
-| `toollinkos-f5e.rl` | Relate store: ToolLinkOS graph with 20 labelled examples, built by two models (1575 dependencies) |
-| `toollinkos-o5e.rl` | The same, with Claude Opus 5.5 as a third builder |
-| `toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
-| `toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
-| `toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
+| `stores/toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
+| `stores/toollinkos-f5e.rl` | Relate store: ToolLinkOS graph with 20 labelled examples, built by two models (1575 dependencies) |
+| `stores/toollinkos-o5e.rl` | The same, with Claude Opus 5.5 as a third builder |
+| `stores/toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
+| `stores/toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
+| `stores/toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
 | `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 134 dependencies (no labels); `large_agent.py` runs the side-by-side |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
@@ -561,7 +561,7 @@ matched; none is `unknown`:
 | `skills/demo-skills.rl` (copy of demo.rl + skills) | 79 | opus 75, refine 4 |
 | `demo-gptoss.rl` (built as `demo.rl`) | 62 | llm:gpt-oss-120b 53, refine 9 |
 | `demo-labelled.rl` | 52 | llm:gpt-oss-120b 39, refine 8, label 5 |
-| `toollinkos-o5v4.rl` | 1834 | vote 1834 (vote_rank.py wrote every edge, all carry votes) |
+| `stores/toollinkos-o5v4.rl` | 1834 | vote 1834 (vote_rank.py wrote every edge, all carry votes) |
 
 What could not be derived from the caches: the model name. The cache files hold answers, not the model; `gpt-oss-120b`
 is toolgraph's default `LLM` (no `LLM_MODEL` in `.env`) and what docs/details.md says built these graphs. The

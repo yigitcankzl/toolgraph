@@ -17,7 +17,7 @@ LABELS = {"f5": lambda: tg.examples(20, 3), "f5q": lambda: tg.examples(20, 3), "
 
 
 def edges(name):
-    db = relate.connect(str(tg.ROOT / f"toollinkos-{name}.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / f"stores/toollinkos-{name}.rl"), read_only=True)
     out = {(r["a"], r["b"]): {k: r[k] for k in ("kind", "required", "reason")} for r in db.execute(
         "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, d.required AS required, "
         "d.reason AS reason", {})}
@@ -29,7 +29,7 @@ def union_store(spec):
     """'f5+f5q' -> path of a store holding the union of their edges."""
     parts = spec.split("+")
     if len(parts) == 1:
-        return tg.ROOT / f"toollinkos-{spec}.rl"
+        return tg.ROOT / f"stores/toollinkos-{spec}.rl"
     merged = {}
     for p in parts:
         merged.update({e: m for e, m in edges(p).items() if e not in merged})

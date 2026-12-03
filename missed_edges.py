@@ -3,7 +3,7 @@
 them to the chain (dependence type), and whether a per-request pass could see them (in the embedding top 20 / among
 the common optional prerequisites).
 
-  .venv/bin/python missed_edges.py [store.rl]   # default toollinkos-f5e.rl
+  .venv/bin/python missed_edges.py [store.rl]   # default stores/toollinkos-f5e.rl
 """
 import collections
 import json
@@ -21,7 +21,7 @@ dev = [q for q in split.split()[0] if not picked & set(q["golden_function_names"
 rk = tg.rankings()
 pk = json.load(open(tg.ROOT / "results/main-pick-dev.json"))
 tg.V, tg.K = "f5", 15
-db = relate.connect(str(tg.ROOT / (sys.argv[1] if len(sys.argv) > 1 else "toollinkos-f5e.rl")), read_only=True)
+db = relate.connect(str(tg.ROOT / (sys.argv[1] if len(sys.argv) > 1 else "stores/toollinkos-f5e.rl")), read_only=True)
 
 # how often each tool is an optional (INDIRECTLY) prerequisite in the dataset: the "common optional" pool
 opt = collections.Counter(b for (a, b), t in dtype.items() if "INDIRECTLY" in t)

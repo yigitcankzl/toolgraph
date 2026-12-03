@@ -20,10 +20,10 @@ if not gold.exists():
     tg.load(tg.tools(), {e: {} for e in tg.gold_edges()}, gold)
 
 ROWS = [("Embedding search", None),
-        ("Toolgraph, no labels (toollinkos-v5.rl)", "toollinkos-v5.rl"),
-        ("Toolgraph, 20 labelled tools, two open builder models (toollinkos-f5e.rl)", "toollinkos-f5e.rl"),
-        ("Toolgraph, + Claude Opus 5.5 builder (toollinkos-o5e.rl)", "toollinkos-o5e.rl"),
-        ("Toolgraph, four builder graphs, vote-ordered (toollinkos-o5v4.rl)", "toollinkos-o5v4.rl"),
+        ("Toolgraph, no labels (stores/toollinkos-v5.rl)", "stores/toollinkos-v5.rl"),
+        ("Toolgraph, 20 labelled tools, two open builder models (stores/toollinkos-f5e.rl)", "stores/toollinkos-f5e.rl"),
+        ("Toolgraph, + Claude Opus 5.5 builder (stores/toollinkos-o5e.rl)", "stores/toollinkos-o5e.rl"),
+        ("Toolgraph, four builder graphs, vote-ordered (stores/toollinkos-o5v4.rl)", "stores/toollinkos-o5v4.rl"),
         ("Hand-made graph from the benchmark's labels (upper bound)", str(gold))]
 
 print(f"{'all needed tools returned, test split (' + str(len(qs)) + ' requests)':78} 10 tools  15 tools")
