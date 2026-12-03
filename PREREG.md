@@ -290,3 +290,9 @@ Trial T1, label transfer (transfer.py, graph f5t): each unlabelled tool is shown
 reason; they are added to f5e. Same 20 labels, no new labels. Accepted if dev complete@15 rises by at least 2 points
 and complete@10 does not fall by more than 1 (dev, 705 requests without labelled tools, cached main picks). Accepted
 changes get one combined test look at the end of this round.
+Trial T2, Claude Opus 5.5 as the builder (opus_build.py; the user asked for it): the f5 recipe with Opus writing the
+first pass instead of gpt-oss-120b, same 20 labels and BUILD_FEW conventions, 30 tools per call (the catalog is sent
+once per call instead of once per tool), through the Claude Code CLI (subscription, no API billing); refine and
+check -> fix stay gpt-oss as in f5. Graphs: o5 (Opus first pass + refine + fixes) and o5e (o5 union f5e, like the
+f5e ensemble). Same acceptance rule as T1, on dev only; edge precision/recall against the dataset reported for
+diagnosis.
