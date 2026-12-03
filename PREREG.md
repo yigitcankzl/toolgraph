@@ -256,3 +256,11 @@ ToolLinkOS 0.660 / 0.103 / 0.673 / 0.100; ToolSandbox 0.400 / 0.360 / 0.480 / 0.
 get_current_date, get_system_language and the "turn on" fixes such as set_location_service_status, are in many
 labelled chains): rejected, no test look. Third rejected trial in a row
 after the test look; no further retrieval trials tonight.
+
+## Generalization: trial 6, retrieval mode chosen per catalog from 20 labelled requests (written before running it)
+Trials 3-5 looked for one ordering for every catalog. Trial 6 instead lets 20 labelled dev requests per catalog
+(drawn with seed 23 from decomp_eval's dev sample; the f5 analogue: a user labels 20 requests of their own catalog)
+choose among three modes: current (main tool + closure), trial 2 (main closure first, then per-action picks with
+closures), per-action picks without graph. Highest complete@10 on the 20 wins; ties go to current, then trial 2.
+Dev is scored on the dev sample minus the 20; the test look scores the chosen mode on all test requests, with the
+same 20 dev requests choosing. Reported whatever it shows. Script: mode_eval.py (no API calls; uses decompose caches).
