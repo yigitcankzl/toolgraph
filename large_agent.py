@@ -169,10 +169,10 @@ if __name__ == "__main__":
                             try:
                                 r = d.run_one(model, arm, sc, db)
                                 break
-                            except urllib.error.HTTPError as e:
+                            except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
                                 if attempt == 3:
                                     raise
-                                print(f"API {e.code}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
+                                print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
                         f.write(json.dumps(r) + "\n")
                         f.flush()

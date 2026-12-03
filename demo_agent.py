@@ -123,10 +123,12 @@ def run_one(model, arm, scenario, db):
                     a = json.loads(c["function"].get("arguments") or "{}")
                 except Exception:
                     a = {}
+                # TOLERANT: a tool the model calls directly in the toolgraph arm (not offered there) runs like call_tool
+                direct = TOLERANT and arm == "toolgraph" and n not in ("find_tools", "call_tool")
                 if n == "find_tools":
                     res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
-                elif n == "call_tool":
-                    n, args = a.get("name", ""), a.get("arguments")
+                elif n == "call_tool" or direct:
+                    n, args = (n, a) if direct else (a.get("name", ""), a.get("arguments"))
                     try:
                         n, args = serve.tolerant(known, n, args) if TOLERANT else (n, args)
                         res = call(n, args)
@@ -137,7 +139,8 @@ def run_one(model, arm, scenario, db):
                     res = call(n.replace("__", ".", 1), a)
                     n = n.replace("__", ".", 1)
                 text = "\n".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text")
-                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200]})
+                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200],
+                            **({"direct": True} if direct else {})})
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text[:6000]})
     finally:
         for s in sessions.values():  # servers exit when stdin closes
