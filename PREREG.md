@@ -275,3 +275,18 @@ per-action without graph 0.851 / 0.883 (0.565 / 0.661); dailylife trial 2 0.929 
 per-action without graph 0.604 / 0.633 (0.344 / 0.419). Never below current; above it on 5 of 6 test sets. The 20
 choosing requests come from dev; on ToolSandbox they are 20 of its 25 dev requests. One stale step-embedding cache
 file (written by two threads at once) was deleted and recomputed before this run; decompose.py now writes atomically.
+
+## Round after the overnight run: missed edges and label transfer (2026-12-03, dev only; written before the trial)
+Diagnosis (missed_edges.py, dev, f5e, K=15; dataset edges used for diagnosis only, never by a method): 188 of 705
+dev requests incomplete; 150 with the right main tool but a needed tool outside its closure, 38 wrong main tool. Of
+the missing tools, 26% are among the 15 most common optional prerequisites and 3% in the request's embedding top 20,
+so a per-request pass over common optional tools could recover at most a quarter. Oracle (adding dataset edges to
+f5e): all 313 missing edges 0.733 -> 0.945 at K=15; removing all 394 extra edges 0.733 -> 0.738; missing
+TOOL_DIRECTLY edges alone (141) 0.817. Those are mostly family conventions already present in the 20 labels
+(logins -> get_cellular_service_status 53, get_installed_applications 28; airline tools -> get_airplane_mode_status
+27; get_screen_brightness 37 optional), which the builder did not carry over to look-alike tools.
+Trial T1, label transfer (transfer.py, graph f5t): each unlabelled tool is shown its 2 nearest labelled tools
+(embedding) with their labelled prerequisites; the LLM (gpt-oss-120b) keeps the ones this tool needs for the same
+reason; they are added to f5e. Same 20 labels, no new labels. Accepted if dev complete@15 rises by at least 2 points
+and complete@10 does not fall by more than 1 (dev, 705 requests without labelled tools, cached main picks). Accepted
+changes get one combined test look at the end of this round.
