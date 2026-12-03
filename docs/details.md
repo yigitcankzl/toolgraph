@@ -29,7 +29,7 @@ isn't a boolean, a second tool with the same name: all rejected):
 ```
 (:Tool)-[:CONSUMES {required}]->(:Type {name})     each input in the tool's JSON Schema
 (:Tool)-[:PRODUCES {via}]->(:Type)                 the LLM names, per parameter edge, the inputs whose value it returns
-(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)           mined from serve.py's call log (<store>.calls.jsonl)
+(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)           mined from serve.py's call log (<store>.calls.jsonl) or agent runs
 ```
 
 | Question | Query (`contracts.py <cmd> demo.rl ...`) | On `demo.rl` |
@@ -41,7 +41,12 @@ isn't a boolean, a second tool with the same name: all rejected):
 
 Mined from the agent-test records instead of real use, `learned` finds no missing edges (0 of 48 candidates seen
 twice are in the benchmark's labels): those agents follow Toolgraph's own plan, so their order adds nothing new.
-The call log is for real deployments, where agents also call tools no plan suggested. `check` does catch real
+The call log is for real deployments, where agents also call tools no plan suggested. demo.rl and large.rl carry
+`CALLED_AFTER` and `(:Chain)` mined from the real-server agent runs in `results/` (`contracts.py mine demo.rl
+results/demo-agent-*.jsonl results/memory-eval*.jsonl`: 57 edges, 32 chains from 1,056 calls; large.rl from the
+126-tool runs: 169 edges, 63 chains from 1,096 calls). There `learned` flags `write_file` called after `fetch` in
+18 runs with no edge between them: the "fetch a page and save it" tasks, two actions rather than a missing
+prerequisite, which is the kind of judgement the review step is for. `check` does catch real
 problems in other committed graphs: two-tool loops such as `get_user_settings <-> get_user_profile` (o5v4) and many
 cycles in the TaskBench and NESTFUL graphs, where tools convert into each other. Retrieval works on them anyway, but
 `find_tools` then gives one tool per step, so nothing runs in parallel.

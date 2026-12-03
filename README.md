@@ -157,7 +157,7 @@ a key, the embedding and the LLM's pick over the network take far longer.
 ```
 (:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
-(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from the MCP server's call log
+(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
 (:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory
 ```
 
@@ -243,7 +243,7 @@ tools as nodes, selection, sequencing, parallelism, and code-mode composition be
 | Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
 | The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
 | Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
-| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` from the call log, `contracts.py learned` and `author` |
+| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |
 | An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS and five more benchmarks |
 
 The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM reading the definitions,

@@ -187,14 +187,16 @@ def enrich(store):
 
 
 def runs(path):
-    """Tool-call sequences from a serve.py call log or from agent-test records: [[(tool, failed)]]."""
+    """Tool-call sequences from a serve.py call log, agent-test records or agent runs: [[(tool, failed)]]."""
     out = collections.defaultdict(list)
     for i, line in enumerate(open(path)):
         r = json.loads(line)
-        if "trace" in r:
+        if "calls" in r:  # agent runs on the real servers (demo_agent.py, large_agent.py, memory_eval*.py)
+            out[i] = [(c["tool"], bool(c.get("error"))) for c in r["calls"] if c["tool"] not in ("find_tools", "plan_code", "run_code")]
+        elif "trace" in r:
             out[i] = [(c["tool"], '"error"' in str(c.get("result", ""))[:200]) for c in r["trace"]]  # ponytail: SIM results flag errors as JSON
-        else:
-            out[r["run"]].append((r["tool"], bool(r.get("error"))))
+        elif "run" in r:
+            out[r["run"]].append((r["tool"], bool(r.get("error"))))  # other lines (an eval's summary) have no calls
     return list(out.values())
 
 
