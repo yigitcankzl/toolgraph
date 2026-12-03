@@ -15,11 +15,15 @@ import split as tl_split
 import toolgraph as tg
 
 
-def layers_fn(db, hops):
+def layers_fn(db, hops, required=False):
+    """required=True (trial 5): follow only edges the builder marked required."""
+    where = " AND coalesce(e.required, true)" if required else ""
+
     def layers(name):
         seen, frontier, out = {name}, [name], []
         for _ in range(hops):
-            rows = db.execute("MATCH (t:Tool)-[:DEPENDS_ON]->(d:Tool) WHERE t.name IN $f RETURN DISTINCT d.name AS d ORDER BY d", {"f": frontier})
+            rows = db.execute("MATCH (t:Tool)-[e:DEPENDS_ON]->(d:Tool) WHERE t.name IN $f" + where +
+                              " RETURN DISTINCT d.name AS d ORDER BY d", {"f": frontier})
             frontier = [r["d"] for r in rows if r["d"] not in seen]
             if not frontier:
                 break
@@ -72,13 +76,16 @@ def main(part, names):
         sd = decompose.prepare([q["user_query"] for q in qs], names_, te, describe, pk)
         db = relate.connect(str(store), read_only=True)
         layers = layers_fn(db, hops)
+        req = layers_fn(db, hops, required=True)
         arms = {"current (one main + closure)": lambda q, k: base(db, q, k),
                 "decomposed, no graph": lambda q, k: decompose.rank(sd[q["user_query"]], lambda s: [], rk[q["user_query"]], k),
                 "decomposed + graph": lambda q, k: decompose.rank(sd[q["user_query"]], layers, rk[q["user_query"]], k),
                 "decomposed, main closure first": lambda q, k: decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k),
                 "trial 3: main closure, seeds": lambda q, k: decompose.rank_seeds_next(sd[q["user_query"]], layers, rk[q["user_query"]], k),
                 "trial 4: decompose if 3+ acts": lambda q, k: (decompose.rank_main_first(sd[q["user_query"]], layers, rk[q["user_query"]], k)
-                                                              if len(decompose.steps(q["user_query"])) >= 3 else base(db, q, k))}
+                                                              if len(decompose.steps(q["user_query"])) >= 3 else base(db, q, k)),
+                "current, required edges only": lambda q, k: decompose.rank_main_first([pk[q["user_query"]]], req, rk[q["user_query"]], k),
+                "trial 5: trial 2, required only": lambda q, k: decompose.rank_main_first(sd[q["user_query"]], req, rk[q["user_query"]], k)}
         print(f"{name} {part}: {len(qs)} requests; graph {store.name}; mean actions per request "
               f"{np.mean([len(decompose.steps(q['user_query'])) for q in qs]):.2f}")
         for arm, f in arms.items():

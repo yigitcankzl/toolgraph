@@ -245,3 +245,13 @@ and decomp_eval.py test with the same arms, reported whatever they show.
 Result (test, 308 requests; complete@10 / @15 / recall@10): embedding 0.438 / 0.516 / 0.579, v5 0.344 / 0.419 /
 0.526, f5 0.302 / 0.331 / 0.505, request-edge graph 0.539 / 0.597 / 0.649; decomposed without graph 0.604 / 0.633 /
 0.683, decomposed + graph 0.562, trial 2 0.487, trial 3 0.526, trial 4 0.367. Same reading as on dev.
+
+## Generalization: trial 5, required edges only (2026-12-03, dev only)
+Most NESTFUL and multimedia v5 edges are marked optional (4469 of 5884; 82 of 94), most ToolLinkOS f5e edges
+required (1365 of 1575). Trial 5: follow only edges marked required (decomp_eval.py layers_fn(required=True)), for
+the current retrieval and for trial 2. Dev complete@10 (current / current, required only / trial 2 / trial 5):
+ToolLinkOS 0.660 / 0.103 / 0.673 / 0.100; ToolSandbox 0.400 / 0.360 / 0.480 / 0.400; huggingface 0.715 / 0.715 /
+0.818 / 0.818; multimedia 0.553 / 0.692 / 0.591 / 0.870; dailylife 0.794 / 0.789 / 0.940 / 0.940; NESTFUL 0.220 /
+0.257 / 0.270 / 0.320. It helps where steps are spelled out and breaks ToolLinkOS (the optional edges there, like
+the connectivity checks, are part of almost every chain): rejected, no test look. Third rejected trial in a row
+after the test look; no further retrieval trials tonight.
