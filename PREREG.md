@@ -669,3 +669,57 @@ anti-patterns (also if there is none). One check, decided now: for each candidat
 whose two tools are both in its steps must have the prerequisite before the dependent (consistent pairs / pairs), and
 every anti-pattern on a dependent tool of TRUE must list that tool's TRUE prerequisite among the steps it ran before
 (anti-patterns that do / anti-patterns on such tools). The result is not used to change the rule.
+
+## Large real catalog, second run: the product after the runtime fix (2026-12-03, written before `decompose.py choose` on large.rl and before any run of it)
+
+Why: in the first run toolgraph made 0.88 tool errors per run against 0.27 for all, mostly calls with a malformed
+name (`server.memory.add_observations`, a bare `read_query`, an empty name) and qwen sending list arguments as JSON
+text; and two multi-action tasks (git_branch, time_to_db) fall outside the chain of one main tool.
+
+What changes, in the toolgraph arm only (both are product changes, nothing task-specific):
+
+1. **Tolerant call_tool** (serve.py `tolerant`, commit be317b9): a name is resolved exactly, else without host
+   prefixes (`functions.`, `server.`, `mcp__...`), case-insensitively on server.tool, or by its bare tool name when one
+   tool has it; an empty, unknown or ambiguous name is not called and the error lists close matches (it never picks
+   between two tools). Argument values sent as JSON text are parsed when the tool's input schema declares an array,
+   object, number, integer or boolean there. The harness's call_tool goes through the same function
+   (`demo_agent.TOLERANT`, set by `large_agent.py v2`). call_tool's description and every prompt stay as they were.
+2. **Retrieval mode chosen for large.rl by the product's own step**: `decompose.py choose large.rl requests.large.json`.
+   `requests.large.json` has 22 requests over the 15 servers with the tools each needs, written and committed
+   (c527407) before choose ran; none is one of the 8 agent tasks. choose scores complete@10 per mode (ties go to
+   graph, then graph+actions) and stores the winner on large.rl's (:Meta); `find_tools` then uses it. Whatever mode it
+   picks is used and its scores are reported. If it picks graph, change 1 is the only change.
+
+Unchanged: the 8 tasks and their checks, the 3 arms, both models, temperature 0, up to 15 turns, 3 repeats
+(144 runs), the sandbox, the servers, the system prompt.
+
+All three arms are re-run with the same harness on the same day, so any endpoint or model drift since the first run
+hits every arm alike; flat and all have no code change. Raw runs: `results/large-agent-v2-<model>.jsonl`; table:
+`large_agent.py score v2`. The first run's files are not touched.
+
+Metrics as in the first run (done on the real state, tool errors, turns, prompt tokens, per arm, model and task),
+plus a descriptive split of toolgraph's tool errors into name not resolved / argument validation / other.
+
+Expectation, written now: toolgraph's tool errors per run fall from 0.88 to under 0.5; toolgraph done stays at 45/48
+or above; if choose picks a per-action mode, git_branch and time_to_db reach 6/6 and turns fall. all is expected to
+stay at or near 48/48.
+
+What counts as an improvement (decided now): toolgraph tool errors per run below the first run's 0.88 **and** toolgraph
+done not below 45/48. Turns under 7.3 and done of 47/48 or more are reported as secondary. The main table puts the
+second run's three arms side by side, with the first run's numbers next to them. If toolgraph still finishes fewer
+tasks than all, or gets worse on any metric, that is the result and gets reported.
+
+Restarts: a harness fault (the harness crashes or scores wrongly, not an agent mistake) is fixed and the whole 144-run
+set restarts from zero; partial results are thrown away and not used. An API error that outlasts tg.api's retries
+redoes that one run from a fresh reset after 120 s (up to 4 tries, as in the first run). No completed run is rerun or
+dropped, and no task is edited.
+
+**Small-context run: not run, because no model on the endpoint has a small enough context.** Measured before writing
+this: the endpoint's `/models` metadata gives a context length of 131,072 tokens for gemma-4-26b, gpt-oss-120b and
+qwen3-next-80b-instruct and 262,144 for qwen3.6-35b-a3b and qwen3.8-27b. A probe on gemma-4-26b with growing plain-text
+prompts was accepted at 30k, 100k and 128k prompt tokens and rejected at 140k (`context_length_exceeded`, "131,072
+tokens"). One first-turn request of the all arm (all 126 definitions, the sqlite_insert task) takes 10,858 prompt
+tokens on gpt-oss-120b, 15,858 on gemma-4-26b and 20,419-20,635 on the qwen models; the first run's 69k per run is the
+sum over a run's turns, not one prompt. So the all arm cannot overflow any of these contexts on this catalog, and no
+truncation is simulated. By the same per-definition cost (86-164 tokens a tool), one prompt with every tool reaches
+131k tokens at roughly 800 (qwen) to 1,500 (gpt-oss) tools; that is arithmetic, not a measurement.
