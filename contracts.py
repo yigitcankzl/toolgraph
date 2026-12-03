@@ -32,9 +32,9 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
   (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
   (:Chain => {n :: INTEGER NOT NULL}),
-  (:Skill => {name :: STRING NOT NULL, path :: STRING}),
+  (:Skill => {name :: STRING NOT NULL, path :: STRING, description :: STRING, status :: STRING, steps :: LIST<STRING NOT NULL>}),
   (:Skill)-[:REQUIRES => {reason :: STRING, required :: BOOLEAN}]->(:Skill),
-  (:Skill)-[:USES => {reason :: STRING, required :: BOOLEAN}]->(:Tool),
+  (:Skill)-[:USES => {reason :: STRING, required :: BOOLEAN, i :: INTEGER}]->(:Tool),
   (:Tool)-[:GUIDED_BY => {reason :: STRING, required :: BOOLEAN}]->(:Skill)
 }"""
 

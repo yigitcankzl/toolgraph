@@ -23,6 +23,16 @@ unit for "S got done what T was asked for" (promoted after 2 runs). Kept apart f
   .venv/bin/python memory.py show <store.rl>                      # the learned edges, promoted or not
   .venv/bin/python memory.py review <store.rl>                    # learned edges and alternatives, with their runs
   .venv/bin/python memory.py accept <store.rl> <tool> <prereq>    # write it into the graph as DEPENDS_ON {kind: learned}
+
+Skills (procedural memory): a chain of calls that did a task in 2+ runs becomes a skill candidate (chains() has the
+rule), with its provenance and the failures seen on the way as anti-patterns:
+
+  (:Skill {name, description, steps, status})-[:USES {i, reason}]->(:Tool),  (:Skill)-[:DISTILLED_FROM]->(:Run)
+  (:Skill)-[:AVOIDS]->(:AntiPattern {tool, before, error})-[:GROUNDED_IN {i}]->(:Run)
+
+  .venv/bin/python memory.py skills <store.rl>                        # distil, then list the candidates
+  .venv/bin/python memory.py export-skill <store.rl> <name> <dir>     # <dir>/<name>/SKILL.md
+  .venv/bin/python memory.py accept-skill <store.rl> <name> [dir]     # into the graph as a Skill (find_tools returns it)
 """
 import json
 import os
@@ -41,7 +51,13 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING}]->(:Tool),
   (:Tool)-[:LEARNED => {support :: FLOAT, contra :: INTEGER, runs :: LIST<STRING NOT NULL>, valid_from :: INTEGER,
                         invalidated_at :: INTEGER, verified :: BOOLEAN, accepted :: BOOLEAN}]->(:Tool),
-  (:Tool)-[:ALTERNATIVE => {support :: INTEGER, runs :: LIST<STRING NOT NULL>}]->(:Tool)
+  (:Tool)-[:ALTERNATIVE => {support :: INTEGER, runs :: LIST<STRING NOT NULL>}]->(:Tool),
+  (:Skill => {name :: STRING NOT NULL, description :: STRING, steps :: LIST<STRING NOT NULL>, status :: STRING}),
+  (:Skill)-[:USES => {i :: INTEGER, reason :: STRING}]->(:Tool),
+  (:Skill)-[:DISTILLED_FROM =>]->(:Run),
+  (:AntiPattern => {tool :: STRING NOT NULL, before :: LIST<STRING NOT NULL>, error :: STRING}),
+  (:Skill)-[:AVOIDS =>]->(:AntiPattern),
+  (:AntiPattern)-[:GROUNDED_IN => {i :: INTEGER}]->(:Run)
 }"""
 SAFE = set(os.environ.get("TOOLGRAPH_REPLAY_SERVERS", "filesystem,git,memory,time").split(","))  # servers replayed in a sandbox
 MIN_RUNS = 2
@@ -109,9 +125,9 @@ def record(mem, run_id, task, steps):
     seq, checked = old.get("s"), old.get("c") or "[]"
     if seq is None:
         seq = next(iter(mem.execute("MATCH (r:Run) RETURN count(r) AS c")))["c"] + 1
-    mem.execute("MATCH (r:Run {id: $id}) DETACH DELETE r", {"id": run_id})
+    mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps} | {x for _, x in sup})})
-    mem.execute("CREATE (r:Run {id: $id, seq: $seq, task: $task, ok: $ok, sup: $sup, first: $first, alt: $alt, checked: $checked}) WITH r "
+    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.sup = $sup, r.first = $first, r.alt = $alt, r.checked = $checked WITH r "
                 "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"],
                  "sup": json.dumps([[t, x, c] for (t, x), c in sup.items()]),
@@ -319,6 +335,194 @@ def show(mem):
                             "e.contra AS contra, e.runs AS runs, e.valid_from AS valid_from, e.invalidated_at AS invalidated_at ORDER BY tool, needs"))
 
 
+# Skills: successful chains of calls, distilled from the runs (procedural memory). No API call except the optional
+# description.
+def chains(runs, changes):
+    """Skill candidates from runs [(run id, task, [(tool, ok, error)])]. A run's main tool is its last successful call
+    that changes state (changes(tool)), else its last successful call; the run counts if the main tool does not fail
+    again later. Its chain: the distinct tools that ran ok before that call, in the order of their first success, then
+    the main tool. A chain of 2+ tools seen in MIN_RUNS runs is a candidate. Anti-patterns: the failed calls before the
+    main tool in those runs, per tool, with the chain steps before it that had not run yet at any of its failures.
+    Returns {chain: {"runs": [(run id, task)], "avoid": {tool: (missing steps, [(run id, i, error)])}}}."""
+    groups = {}
+    for rid, task, steps in runs:
+        ok = [i for i, (_, o, _) in enumerate(steps) if o]
+        k = next((i for i in reversed(ok) if changes(steps[i][0])), ok[-1] if ok else None)
+        if k is None or any(t == steps[k][0] and not o for t, o, _ in steps[k + 1:]):
+            continue
+        main = steps[k][0]
+        chain = tuple(dict.fromkeys(t for t, o, _ in steps[:k] if o and t != main)) + (main,)
+        if len(chain) > 1:
+            groups.setdefault(chain, []).append((rid, task, steps[:k]))
+    out = {}
+    for chain, rs in groups.items():
+        if len(rs) < MIN_RUNS:
+            continue
+        avoid = {}
+        for rid, _, steps in rs:
+            for i, (t, o, e) in enumerate(steps):
+                if not o:
+                    ran = {x for x, ok_, _ in steps[:i] if ok_}
+                    miss, seen = avoid.get(t, (chain[:chain.index(t) if t in chain else -1], []))
+                    avoid[t] = (tuple(x for x in miss if x not in ran), seen + [(rid, i, e)])
+        out[chain] = {"runs": [(rid, task) for rid, task, _ in rs], "avoid": avoid}
+    return out
+
+
+def message(error):
+    """The text of a stored error (serve stores the tool result's JSON, cut at 300 characters)."""
+    import re
+    try:
+        return " ".join(c.get("text", "") for c in json.loads(error).get("content", [])).strip() or error
+    except (ValueError, AttributeError):
+        got = re.findall(r'"text": "((?:[^"\\]|\\.)*)', error or "")
+        return (got[0] if got else error or "").replace("\\n", " ").strip()
+
+
+def skill_name(chain):
+    return "-then-".join(t.split(".")[-1].replace("_", "-") for t in chain)
+
+
+DESCRIBE = """Successful tool-call runs of an AI agent were distilled into a reusable skill. Write the skill's description:
+one sentence of at most 30 words that starts with "Use when" and says which kind of request it serves (generalise
+from the tasks: no names or values from them).
+
+Tool calls, in order: {steps}
+Tasks it worked for:
+{tasks}
+Failures seen before it worked:
+{avoid}
+
+Reply with the sentence only."""
+
+
+def describe(chain, tasks, avoid=()):
+    """The skill's description: one LLM sentence (cached), or a template without a key or when the call fails."""
+    short = [t.split(".")[-1] for t in chain]
+    template = f"Use when a request needs {short[-1]}: run {', then '.join(short)}. Worked in {len(tasks)} runs, e.g. {tasks[0][:80]}"
+    import decompose
+    import toolgraph as tg  # reads .env
+    if not os.environ.get("OPENAI_API_KEY"):
+        return template
+    try:
+        body = DESCRIBE.format(steps=" -> ".join(chain), tasks="\n".join(f"- {t}" for t in sorted(set(tasks))),
+                               avoid="\n".join(f"- {t} called before {', '.join(b) or 'nothing missing'}: {message(e)[:150]}" for t, b, e in avoid) or "- none")
+        text = decompose._cached("skilldesc", f"{tg.LLM}|{body}", lambda: tg.api("/chat/completions", {
+            "model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": body}]})["choices"][0]["message"]["content"] or "")
+        return " ".join(text.split()).strip('"') or template
+    except (Exception, SystemExit):
+        return template
+
+
+def distil(mem, graph=None):
+    """Writes the skill candidates of chains() into the memory store (rewritten each time; a skill keeps its status and
+    description). graph: the authored store, read for Tool.mutates and the DEPENDS_ON reasons of the steps."""
+    import contracts
+    runs = {}
+    for r in mem.execute("MATCH (r:Run)-[s:STEP]->(t:Tool) RETURN r.seq AS seq, r.id AS id, r.task AS task, s.i AS i, "
+                         "s.ok AS ok, s.error AS e, t.name AS t ORDER BY seq, i"):
+        runs.setdefault((r["seq"], r["id"], r["task"]), []).append((r["t"], r["ok"], r["e"] or ""))
+    m = {r["n"]: r["m"] for r in graph.execute("MATCH (t:Tool) WHERE t.mutates IS NOT NULL RETURN t.name AS n, t.mutates AS m")} if graph else {}
+    found = chains([(rid, task, st) for (_, rid, task), st in sorted(runs.items())], lambda t: m[t] if t in m else contracts.mutates_by_name(t))
+    for chain, c in found.items():
+        name, rids = skill_name(chain), [r for r, _ in c["runs"]]
+        old = next(iter(mem.execute("MATCH (s:Skill {name: $n}) RETURN s.description AS d", {"n": name})), {})
+        mem.execute("MERGE (s:Skill {name: $n}) ON CREATE SET s.status = 'candidate' SET s.description = $d, s.steps = $st",
+                    {"n": name, "d": old.get("d") or describe(chain, [t for _, t in c["runs"]], [(t, b, seen[0][2]) for t, (b, seen) in c["avoid"].items()]), "st": list(chain)})
+        mem.execute("MATCH (:Skill {name: $n})-[:AVOIDS]->(a:AntiPattern) DETACH DELETE a", {"n": name})
+        mem.execute("MATCH (:Skill {name: $n})-[e:USES|DISTILLED_FROM]->() DELETE e", {"n": name})
+        mem.execute("UNWIND $u AS u MATCH (s:Skill {name: $n}), (t:Tool {name: u.t}) CREATE (s)-[:USES {i: u.i, reason: u.r}]->(t)",
+                    {"n": name, "u": [{"i": i, "t": t, "r": r} for i, (t, r) in enumerate(zip(chain, reasons(chain, rids, mem, graph)))]})
+        mem.execute("UNWIND $r AS id MATCH (s:Skill {name: $n}), (r:Run {id: id}) CREATE (s)-[:DISTILLED_FROM]->(r)", {"n": name, "r": rids})
+        for t, (before, seen) in c["avoid"].items():
+            mem.execute("MATCH (s:Skill {name: $n}) CREATE (s)-[:AVOIDS]->(a:AntiPattern {tool: $t, before: $b, error: $e}) WITH a "
+                        "UNWIND $g AS g MATCH (r:Run {id: g.r}) CREATE (a)-[:GROUNDED_IN {i: g.i}]->(r)",
+                        {"n": name, "t": t, "b": list(before), "e": message(seen[0][2])[:200], "g": [{"r": r, "i": i} for r, i, _ in seen]})
+    return [skill_name(ch) for ch in found]
+
+
+def reasons(chain, rids, mem, graph):
+    """Why each step comes where it does: an authored DEPENDS_ON from a later step, else a LEARNED edge, else the runs."""
+    q = "MATCH (a:Tool)-[e:{}]->(b:Tool) WHERE a.name IN $n AND b.name IN $n {} RETURN a.name AS a, b.name AS b, {} AS r"
+    why = {(r["a"], r["b"]): r["r"] for r in (graph.execute(q.format("DEPENDS_ON", "", "e.reason"), {"n": list(chain)}) if graph else [])}
+    for r in mem.execute(q.format("LEARNED", "AND e.invalidated_at IS NULL", "e.runs"), {"n": list(chain)}):
+        why.setdefault((r["a"], r["b"]), f"learned: {r['a']} failed until {r['b']} ran (runs {', '.join(r['r'][-3:])})")
+    out = []
+    for j, t in enumerate(chain[:-1]):
+        u = next((u for u in chain[j + 1:] if (u, t) in why), None)
+        out.append(f"{u} needs it: {why[(u, t)]}" if u else f"ran before {chain[-1]} in every source run")
+    return out + [f"the main tool: the call that did the task in runs {', '.join(rids[-3:])}"]
+
+
+def skills_of(mem):
+    return list(mem.execute("MATCH (s:Skill) OPTIONAL MATCH (s)-[:DISTILLED_FROM]->(r:Run) WITH s, r ORDER BY r.seq WITH s, collect(r.id) AS runs "
+                            "OPTIONAL MATCH (s)-[:AVOIDS]->(a:AntiPattern) RETURN s.name AS name, s.status AS status, s.steps AS steps, "
+                            "runs, count(a) AS anti_patterns, s.description AS description ORDER BY name"))
+
+
+def skill_md(mem, name):
+    """SKILL.md text of a distilled skill: front matter, the steps and their reasons, a Don't section, the source runs."""
+    s = next(iter(mem.execute("MATCH (s:Skill {name: $n}) RETURN s.description AS d, s.status AS st", {"n": name})), None)
+    if s is None:
+        raise SystemExit(f"no skill {name}; memory.py skills <store> lists them")
+    uses = list(mem.execute("MATCH (:Skill {name: $n})-[u:USES]->(t:Tool) RETURN t.name AS t, u.reason AS r ORDER BY u.i", {"n": name}))
+    runs = list(mem.execute("MATCH (:Skill {name: $n})-[:DISTILLED_FROM]->(r:Run) RETURN r.id AS id, r.task AS task ORDER BY r.seq", {"n": name}))
+    avoid = list(mem.execute("MATCH (:Skill {name: $n})-[:AVOIDS]->(a:AntiPattern)-[g:GROUNDED_IN]->(r:Run) WITH a, g, r ORDER BY r.seq, g.i "
+                             "RETURN a.tool AS t, a.before AS b, "
+                             "a.error AS e, collect(r.id + ' step ' + toString(g.i)) AS at ORDER BY t", {"n": name}))
+    out = ["---", f"name: {name}", f"description: {json.dumps(s['d'])}", "---", "", f"# {name}", "",
+           f"Distilled by Toolgraph's experience memory from {len(runs)} successful runs (status: {s['st']}). The steps come from",
+           "`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.",
+           "", "## Steps", ""]
+    out += [f"{i}. `{u['t']}`{' (main tool)' if i == len(uses) else ''}: {u['r']}" for i, u in enumerate(uses, 1)]
+    if avoid:
+        out += ["", "## Don't", ""]
+        out += [f"- Don't call `{a['t']}`" + (f" before {', '.join(f'`{b}`' for b in a['b'])}" if a["b"] else " with the arguments used here")
+                + f": it failed with \"{a['e']}\" ({', '.join(a['at'])})." for a in avoid]
+    out += ["", "## Source runs", ""] + [f"- `{r['id']}`: {r['task']}" for r in runs]
+    return "\n".join(out) + "\n"
+
+
+def export_skill(mem, name, out):
+    f = Path(out) / name / "SKILL.md"
+    text = skill_md(mem, name)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+    return f
+
+
+def accept_skill(store, mem, name, out=None):
+    """Write a distilled skill into the authored graph (explicit command only), as skills.py does: (:Skill
+    {name: 'skill.<name>', description, path})-[:USES {required, reason, i}]->(:Tool), plus its SKILL.md file and the
+    search indexes find_tools reads. Marks it accepted in the memory store."""
+    mem.execute("MATCH (s:Skill {name: $n}) SET s.status = 'accepted'", {"n": name})
+    f = export_skill(mem, name, out or Path(store).parent / "skills" / "learned")
+    import contracts
+    import skills
+    body = skills.frontmatter(f.read_text())[1]
+    d = next(iter(mem.execute("MATCH (s:Skill {name: $n}) RETURN s.description AS d", {"n": name})))["d"]
+    uses = list(mem.execute("MATCH (:Skill {name: $n})-[u:USES]->(t:Tool) RETURN t.name AS t, u.reason AS r, u.i AS i ORDER BY u.i", {"n": name}))
+    n = f"skill.{name}"
+    db = relate.connect(str(store))
+    db.execute(contracts.GRAPH_TYPE)
+    db.execute("MERGE (s:Skill {name: $n}) SET s.description = $d, s.body = $b, s.path = $p, s.status = 'accepted', s.steps = $st, "
+               "s.words = replace(replace(replace($n, '.', ' '), '-', ' '), '_', ' ')",
+               {"n": n, "d": d, "b": body[:4000], "p": str(f), "st": [u["t"] for u in uses]})
+    db.execute("MATCH (:Skill {name: $n})-[u:USES]->() DELETE u", {"n": n})
+    db.execute("UNWIND $u AS u MATCH (s:Skill {name: $n}), (t:Tool {name: u.t}) CREATE (s)-[:USES {i: u.i, required: true, reason: u.r}]->(t)",
+               {"n": n, "u": uses})
+    db.execute("CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.words, s.description]")
+    dims = next(iter(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS d LIMIT 1")), {}).get("d")
+    if dims:  # skills.search_any queries skill_emb whenever there is a key
+        db.execute("CREATE VECTOR INDEX skill_emb IF NOT EXISTS FOR (s:Skill) ON s.emb OPTIONS {indexConfig: "
+                   f"{{`vector.dimensions`: {dims}, `vector.similarity_function`: 'cosine'}}}}")
+        import decompose  # reads .env
+        if os.environ.get("OPENAI_API_KEY"):
+            db.execute("MATCH (s:Skill {name: $n}) SET s.emb = $e", {"n": n, "e": decompose.embed_one(f"{n} | {d} | {body[:8000]}")})
+    db.close()
+    return n, f
+
+
 def _selfcheck():
     s, f = evidence([("a", False), ("x", True), ("a", True)])
     assert s == {("a", "x"): 1.0} and f == {"x": set(), "a": {"x"}}
@@ -381,6 +585,51 @@ def _selfcheck():
         assert accept(main, mem, "b", "y") == 1 and accept(main, mem, "b", "y") == 0
         assert review(mem)["learned prerequisites"][0]["accepted"]
         mem.close()
+    _skillcheck()
+
+
+def _skillcheck():
+    import toolgraph  # noqa: F401  reads .env; the check runs without the key (template descriptions)
+    key = os.environ.pop("OPENAI_API_KEY", None)
+    E = '{"content": [{"type": "text", "text": "Entity with name a1 not found"}], "isError": true}'
+    changes = lambda t: t in ("c", "a")  # c and a change state
+    r1 = [("a", False, E), ("s", True, ""), ("c", True, ""), ("a", True, ""), ("s", True, "")]  # the trailing read is not part of it
+    r2 = [("s", True, ""), ("a", False, E), ("c", True, ""), ("a", True, "")]
+    got = chains([("r1", "t1", r1), ("r2", "t2", r2)], changes)
+    assert list(got) == [("s", "c", "a")] and got[("s", "c", "a")]["runs"] == [("r1", "t1"), ("r2", "t2")]
+    assert got[("s", "c", "a")]["avoid"] == {"a": (("c",), [("r1", 0, E), ("r2", 1, E)])}  # s had run before r2's failure
+    assert chains([("r1", "t", r1)], changes) == {}  # one run is not enough
+    assert chains([("r1", "t", r1), ("r3", "t", [("s", True, ""), ("c", True, ""), ("a", True, ""), ("a", False, E)])], changes) == {}  # a failed again
+    assert chains([("r1", "t", r1), ("r4", "t", [("c", True, ""), ("s", True, ""), ("a", True, "")])], changes) == {}  # another order
+    assert list(chains([(r, "t", [("s", True, ""), ("q", True, "")]) for r in ("x1", "x2")], changes)) == [("s", "q")]  # nothing changes state: last call
+    assert chains([(r, "t", [("s", False, ""), ("c", True, "")]) for r in ("x1", "x2")], changes) == {}  # one tool is not a chain
+    assert message(E) == "Entity with name a1 not found" and message(E[:62]) == "Entity with name a1 not"
+    with tempfile.TemporaryDirectory() as d:
+        mem = open_store(None, Path(d) / "m.rl")
+        for rid, steps in (("r1", r1), ("r2", r2)):
+            record(mem, rid, f"task {rid}", [{"tool": t, "ok": o, "error": e} for t, o, e in steps])
+        g = relate.connect(str(Path(d) / "g.rl"))
+        g.execute("CREATE (:Tool {name: 'a', mutates: true}), (:Tool {name: 'c', mutates: true}), (:Tool {name: 's', mutates: false}), "
+                  "(:Tool {name: 'q'})")
+        g.execute("MATCH (a:Tool {name: 'a'}), (c:Tool {name: 'c'}) CREATE (a)-[:DEPENDS_ON {reason: 'the entity must exist', required: true}]->(c)")
+        assert distil(mem, g) == ["s-then-c-then-a"] and distil(mem, g) == ["s-then-c-then-a"]  # rerun: same graph
+        assert [(k["name"], k["status"], k["runs"], k["anti_patterns"]) for k in skills_of(mem)] == [("s-then-c-then-a", "candidate", ["r1", "r2"], 1)]
+        assert len(list(mem.execute("MATCH (:AntiPattern)-[g:GROUNDED_IN]->(:Run) RETURN g.i AS i"))) == 2
+        record(mem, "r1", "task r1", [{"tool": t, "ok": o, "error": e} for t, o, e in r1])  # a rewritten run keeps its provenance
+        assert skills_of(mem)[0]["runs"] == ["r1", "r2"]
+        md = skill_md(mem, "s-then-c-then-a")
+        assert "2. `c`: a needs it: the entity must exist" in md and "3. `a` (main tool)" in md and "description: \"Use when" in md
+        assert "- Don't call `a` before `c`: it failed with \"Entity with name a1 not found\" (r1 step 0, r2 step 1)." in md, md
+        g.close()
+        n, f = accept_skill(Path(d) / "g.rl", mem, "s-then-c-then-a", Path(d) / "out")
+        assert n == "skill.s-then-c-then-a" and f.read_text() == md.replace("status: candidate", "status: accepted") and skills_of(mem)[0]["status"] == "accepted"
+        g = relate.connect(str(Path(d) / "g.rl"), read_only=True)
+        assert [(r["t"], r["i"]) for r in g.execute("MATCH (:Skill {name: $n})-[u:USES]->(t:Tool) RETURN t.name AS t, u.i AS i ORDER BY i", {"n": n})] == [("s", 0), ("c", 1), ("a", 2)]
+        assert [r["n"] for r in g.execute("CALL db.index.fulltext.queryNodes('skill_text', 'then') YIELD node RETURN node.name AS n")] == [n]
+        g.close()
+        mem.close()
+    if key:
+        os.environ["OPENAI_API_KEY"] = key
 
 
 if __name__ == "__main__":
@@ -393,3 +642,13 @@ if __name__ == "__main__":
     elif cmd == ["accept"]:
         m = open_store(sys.argv[2])
         print(f"{accept(sys.argv[2], m, sys.argv[3], sys.argv[4])} edge written to {sys.argv[2]}")
+    elif cmd == ["skills"]:
+        m = open_store(sys.argv[2])
+        g = relate.connect(sys.argv[2], read_only=True) if Path(sys.argv[2]).exists() else None
+        distil(m, g)
+        print(json.dumps(skills_of(m), indent=1))
+    elif cmd == ["export-skill"]:
+        print(export_skill(relate.connect(str(path_of(sys.argv[2])), read_only=True), sys.argv[3], sys.argv[4]))
+    elif cmd == ["accept-skill"]:
+        n, f = accept_skill(sys.argv[2], open_store(sys.argv[2]), sys.argv[3], *sys.argv[4:5])
+        print(f"{n} written to {sys.argv[2]} (SKILL.md: {f})")
