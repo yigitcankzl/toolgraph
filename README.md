@@ -150,7 +150,9 @@ e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://re
 
 **Embedded, one file per graph.** Relate runs inside the Python process (`relate-db`); the MCP server and the page
 open the `.rl` store directly, with no server to start. Each graph is committed, so the exact graph behind every
-number can be inspected.
+number can be inspected. In-process, the graph part of `find_tools` costs milliseconds (`latency.py`, median
+without a key: 1.5 ms on 43 tools, 4.4 ms on 126, 14.7 ms on 1,003; a 4096-dim vector top-20 query 0.5-3.7 ms); with
+a key, the embedding and the LLM's pick over the network take far longer.
 
 ```
 (:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
