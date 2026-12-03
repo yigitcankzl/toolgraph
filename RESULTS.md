@@ -238,3 +238,17 @@ Reading:
   @10 (0.625 -> 0.602; dev was +1.3) and equal at @15 (0.710 -> 0.712), so it is not added to the product's
   find(). On multimedia, where several actions have their own prerequisites, putting the whole main closure first
   costs most of the decomposition gain (0.613 vs 0.851 without graph).
+
+Where retrieval fails (failure_split.py, dev, graph v5, no API calls), share of requests:
+
+| Dataset (dev) | Complete | Wrong main tool | Needed tool outside the main tool's closure | Closure longer than 10 |
+|---|---|---|---|---|
+| ToolLinkOS (705, graph f5e) | 67% | 6% | 24% | 3% |
+| ToolSandbox (25) | 40% | 28% | 32% | 0 |
+| TaskBench dailylife (218) | 79% | 18% | 2% | 0 |
+| TaskBench huggingface (214) | 71% | 21% | 7% | 0 |
+| TaskBench multimedia (208) | 55% | 21% | 23% | 1% |
+| NESTFUL (504) | 21% | 74% | 4% | 0 |
+
+On ToolLinkOS the loss is missing edges; on TaskBench and NESTFUL it is mostly "wrong main": requests there list
+several actions and the single main pick takes another action's tool, which is what per-action picks fix.
