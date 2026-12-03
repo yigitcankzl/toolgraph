@@ -319,3 +319,13 @@ Same harness as the fourth run (SIM=1, code mode + keep), graph o5e instead of f
 and gpt-oss-120b, on the 100 dev requests first. f5e dev reference (chain done): 10 tools qwen 0.64 / gpt-oss 0.63,
 15 tools 0.66 / 0.64. The K with the higher mean on dev goes to the 200 test requests, compared with the fourth run
 (code mode + keep on f5e, 10 tools: 0.485 / 0.490). Reported whatever it shows.
+
+## Dev round before the next test look (2026-12-03; the user asked to push dev as far as it goes first)
+No test look until this round ends. So far on dev (705 requests, complete@10 / @15): closure ordering on o5e's
+edges by builder agreement (vote_rank.py; votes = how many of o5, f5, f5q have the edge): plain 0.661 / 0.773,
+"votes" (nearest first, then the best-agreed path) 0.674 / 0.774, tier2 0.689 / 0.766, tier3 0.674 / 0.774;
+Opus-weighted votes and required-first ordering no better. Wrong main tool picks (50 on dev) are mostly ambiguous
+between brands (Google vs Microsoft calendar, Resy vs OpenTable): not pursued. Remaining missed edges on o5e are
+arbitrary conventions (get_cellular_service_status for logins, GDP and calendar tools).
+Trial T3, Opus refine (opus_build.py refine): the refine pass of o5 done by Opus instead of gpt-oss (same NEIGHBORS
+candidates from the Opus first pass, 30 tools per call), then check -> fix; graphs o6, o6e (o6 union f5e).
