@@ -88,7 +88,7 @@ def find_tools(db, task):
     names = tg.find(db, task)
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
-        "RETURN t.name AS name, t.description AS description, t.schema AS schema, "
+        "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
         "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason} END) AS needs", {"n": names})}
     names = [n for n in names if n in rows]
     if not names:
@@ -99,6 +99,7 @@ def find_tools(db, task):
     other = "prerequisite" if tg.store_mode(db) == "graph" else "candidate"  # per-action mode: other actions' tools too
     return [{"name": n, "role": "main" if n == names[0] else other, "step": step[n],
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
+             **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
              "needs": needs[n]} for n in order]
 
@@ -116,7 +117,8 @@ def plan_code(db, task):
         for x in t["needs"]:
             why.setdefault(x["tool"], []).append((t["name"], x["kind"], one(x["reason"])))
     args = lambda t: "{" + ", ".join(f'{json.dumps(k)}: ARG({json.dumps(k)})' for k in t["input_schema"].get("required", [])) + "}"
-    notes = lambda t: [f"# {short(u)} needs {short(t['name'])}: {r}" for u, k, r in why.get(t["name"], []) if k != "fix"]
+    notes = lambda t: [f"# {short(u)} needs {short(t['name'])}: {r}" for u, k, r in why.get(t["name"], []) if k != "fix"] + (
+        [f"# {short(t['name'])} changes state: check the arguments before running"] if t.get("changes_state") else [])
     out = [f"# Toolgraph plan for: {task}",
            "# One block per step of the dependency graph; the tools inside a step don't depend on each other.",
            "# Before running: replace each ARG(...) with a value (earlier results are in r), and each problem(...)",

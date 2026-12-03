@@ -7,6 +7,8 @@ the LLM (once; cached).
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
+  contracts.py risk <store.rl> [servers.json]     # t.mutates / t.destructive: MCP annotations, else a name rule
+  contracts.py blast <store.rl> <tool>           # what depends on a tool (what breaks if it fails or is removed)
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
 
@@ -21,7 +23,7 @@ import sys
 import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
-  (:Tool => {name :: STRING NOT NULL}),
+  (:Tool => {name :: STRING NOT NULL, mutates :: BOOLEAN, destructive :: BOOLEAN}),
   (:Type => {name :: STRING NOT NULL, json :: STRING}),
   (:Type)-[:FITS =>]->(:Type),
   (:Tool)-[:DEPENDS_ON => {reason :: STRING}]->(:Tool),
@@ -54,6 +56,15 @@ DEMO_TASKS = ["commit my changes to git", "write a file", "rename notes.txt to o
               "add an observation about Alice to the knowledge graph", "merge a branch", "what time is it in Tokyo",
               "fetch a web page and save it to a file", "show the diff of my staged changes", "delete a relation in memory",
               "copy a file", "create a new branch"]
+BLAST = """MATCH p = (u:Tool)-[:DEPENDS_ON*1..6]->(:Tool {name: $n}) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
+RETURN u.name AS tool, min(length(p)) AS hops, max(CASE WHEN all(r IN relationships(p) WHERE coalesce(r.required, true))
+  THEN 1 ELSE 0 END) = 1 AS required, u.mutates AS mutates ORDER BY required DESC, hops, tool"""
+READ_VERBS = {"get", "list", "read", "search", "find", "show", "check", "validate", "is", "fetch", "query", "view", "open",
+              "lookup", "calculate", "compute", "convert", "count", "verify", "describe", "diff", "status", "log"}
+WRITE_VERBS = {"write", "edit", "delete", "remove", "create", "move", "rename", "commit", "set", "add", "push", "merge",
+               "reset", "update", "checkout", "install", "uninstall", "book", "cancel", "send", "post", "pay", "upload",
+               "append", "insert", "drop", "clear", "enable", "disable", "login", "logout", "order", "schedule", "submit",
+               "transfer", "save", "store", "launch", "copy", "play", "start", "stop", "turn", "change", "make", "reserve", "buy"}
 UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_AFTER]->() } AND NOT (a)-[:CALLED_AFTER]->(b)
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
 
@@ -240,6 +251,36 @@ def plans_for(store, tasks):
     return out
 
 
+def mutates_by_name(name):
+    """LLM-free fallback: a tool changes something unless its name starts with a read verb and holds no write verb."""
+    w = words(name.split(".")[-1])
+    return bool(w) and w[0] not in READ_VERBS and bool(set(w) & WRITE_VERBS)
+
+
+def risk(store, servers=None):
+    """t.mutates / t.destructive: MCP annotations (readOnlyHint, destructiveHint) from the live servers when a
+    servers file is given, else the name rule."""
+    import mcp_tools
+    ann = {}
+    for s, spec in (json.load(open(servers))["mcpServers"].items() if servers else []):
+        try:
+            se = mcp_tools.Session(s, spec)
+            ann.update({f"{s}.{t['name']}": t["annotations"] for t in se.tools() if t.get("annotations")})
+            se.close()
+        except Exception as e:
+            print(f"  {s}: no annotations ({str(e)[:80]}); name rule")
+    db = relate.connect(str(store))
+    db.execute(GRAPH_TYPE)
+    names = [r["n"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n")]
+    rows = [{"n": n, "m": not ann[n].get("readOnlyHint", False), "d": bool(ann[n].get("destructiveHint"))} if n in ann
+            else {"n": n, "m": mutates_by_name(n), "d": False} for n in names]
+    db.execute("UNWIND $r AS r MATCH (t:Tool {name: r.n}) SET t.mutates = r.m, t.destructive = r.d", {"r": rows})
+    db.close()
+    agree = [r["m"] == mutates_by_name(r["n"]) for r in rows if r["n"] in ann]
+    print(f"{store}: {sum(r['m'] for r in rows)} of {len(rows)} tools change state ({len(ann)} from annotations, "
+          f"name rule agrees on {sum(agree)} of {len(agree)}), {sum(r['d'] for r in rows)} destructive")
+
+
 def query(store, q, **p):
     db = relate.connect(str(store), read_only=True)
     rows = list(db.execute(q, p))
@@ -252,6 +293,8 @@ if __name__ == "__main__":
     assert fits(("paths", "array:string"), ("path", "string")) and fits(("path", "string"), ("repo_path", "string"))
     assert not fits(("branch_name", "string"), ("entityName", "string")) and not fits(("path", "string"), ("paths", "array:integer"))
     assert not fits(("source", "string"), ("source_branch", "string")) and fits(("timezone", "string"), ("target_timezone", "string"))
+    assert mutates_by_name("git.git_commit") and mutates_by_name("lufthansa_book_flight") and not mutates_by_name("get_user_settings")
+    assert not mutates_by_name("filesystem.read_text_file") and not mutates_by_name("get_reset_time")
     cmd, store, *rest = sys.argv[1:]
     if cmd == "enrich":
         enrich(store)
@@ -263,6 +306,10 @@ if __name__ == "__main__":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":
         print(json.dumps(query(store, WHY, a=rest[0], b=rest[1]), indent=1))
+    elif cmd == "risk":
+        risk(store, rest[0] if rest else None)
+    elif cmd == "blast":
+        print(json.dumps(query(store, BLAST, n=rest[0]), indent=1))
     elif cmd == "audit":
         audit(store, plans_for(store, DEMO_TASKS))
     elif cmd == "hot":
