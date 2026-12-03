@@ -29,7 +29,8 @@ because it composes one-off code tools per request; those edges are not tool pro
 
 ## Phase 3: analysis
 - Failure split (dev, failure_split.py): ToolSandbox ok 10 / outside closure 8 / wrong main 7; TaskBench losses are
-  mostly "wrong main" (dailylife 40, huggingface 45, multimedia 44) plus outside closure on multimedia (47).
+  mostly "wrong main" (dailylife 40, huggingface 45, multimedia 44) plus outside closure on multimedia (47); NESTFUL
+  74% wrong main. ToolLinkOS by contrast: 6% wrong main, 24% missing edges. Table in RESULTS.md.
 - TaskBench requests name every step; a "can follow" graph fills K with followers. Research (GRTF on ToolSandbox,
   ToolQP query planning, GNN4TaskPlan) pointed to per-step retrieval.
 
@@ -45,11 +46,11 @@ because it composes one-off code tools per request; those edges are not tool pro
 - Trial 6, 20 labelled dev requests per catalog choose the mode (current / trial 2 / per-action without graph):
   adopted on dev (better on 5 datasets, equal on ToolLinkOS). Test, chosen mode vs current complete@10: ToolLinkOS
   0.625 = 0.625, ToolSandbox 0.633 vs 0.600, huggingface 0.845 vs 0.730, multimedia 0.851 vs 0.565, dailylife
-  0.929 vs 0.761, NESTFUL 0.604 vs 0.344. Never below current.
+  0.929 vs 0.761, NESTFUL 0.604 vs 0.344. Never below current. On ToolSandbox the 20 are 20 of its 25 dev requests.
 - Product: `decompose.py choose <store> <labelled.json>` stores the chosen mode on a :Meta node;
   toolgraph.find / find_tools use it (other actions' tools get role "candidate"). Stores without it behave as
   before (checked on demo.rl; test_steps.py ok). Checked on copies of the multimedia and ToolSandbox graphs: same
-  choices as mode_eval.py (actions; graph+actions).
+  choices as mode_eval.py (actions; graph+actions). Without an API key the stored mode falls back to graph.
 - NESTFUL test (same arms, no change for it): per-action picks without a graph 0.604 vs current 0.344, embedding
   0.438.
 
