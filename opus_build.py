@@ -60,7 +60,7 @@ def first_pass(ts, shots, prompt=PROMPT, tag="batch"):
                 for d in ds if a in names else []:
                     d = d if isinstance(d, dict) else {"tool": d}
                     if d.get("tool") in names and d["tool"] != a:
-                        edges[(a, d["tool"])] = {"kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or ""}
+                        edges[(a, d["tool"])] = {"kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or "", "source": "opus"}
     return edges
 
 
@@ -114,7 +114,7 @@ def refine(ts, edges, store):
                 for d in ds if a in cand_of else []:
                     d = d if isinstance(d, dict) else {"tool": d}
                     if d.get("tool") in cand_of[a]:
-                        added[(a, d["tool"])] = {"kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or ""}
+                        added[(a, d["tool"])] = {"kind": d.get("kind"), "required": d.get("required") is not False, "reason": d.get("reason") or "", "source": "refine"}
     print(f"Opus refine: {len(todo)} tools with candidates, {len(added)} edges added")
     return {**edges, **added}
 

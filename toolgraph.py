@@ -195,7 +195,7 @@ def fixes(ts, edges, prefix):
         return got
 
     with ThreadPoolExecutor(8) as pool:
-        added = {(t["name"], d["tool"]): d for t, ds in zip(checks, pool.map(ask, checks)) for d in ds}
+        added = {(t["name"], d["tool"]): {**d, "source": "fix"} for t, ds in zip(checks, pool.map(ask, checks)) for d in ds}
     print(f"{len(checks)} checks, {len(added)} fix edges")
     return {**added, **edges}
 
@@ -350,7 +350,7 @@ def refine(ts, edges, store, prefix, prompt=REFINE, cand_of=None):
         return got
 
     with ThreadPoolExecutor(16) as pool:
-        added = {(t["name"], d["tool"]): d for t, ds in zip(ts, pool.map(more, ts)) for d in ds}
+        added = {(t["name"], d["tool"]): {**d, "source": "refine"} for t, ds in zip(ts, pool.map(more, ts)) for d in ds}
     return {**edges, **added}
 
 
@@ -504,7 +504,7 @@ def infer_edges(ts, prompt, prefix, shots=None):
         return got
 
     with ThreadPoolExecutor(16) as pool:
-        return {(t["name"], d["tool"] if isinstance(d, dict) else d): (d if isinstance(d, dict) else {})
+        return {(t["name"], d["tool"] if isinstance(d, dict) else d): {**(d if isinstance(d, dict) else {}), "source": f"llm:{LLM}"}
                 for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
 
 
@@ -596,8 +596,8 @@ def load(ts, edges, store):
                {"t": [{"name": t["name"], "description": t["description"], "p": json.dumps(t["parameters"])} for t in ts]})
     meta = edges if isinstance(edges, dict) else {}
     db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) "
-               "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason}]->(b)",
-               {"e": [{"a": a, "b": b, "kind": meta.get((a, b), {}).get("kind"),
+               "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
+               {"e": [{"a": a, "b": b, "kind": meta.get((a, b), {}).get("kind"), "source": meta.get((a, b), {}).get("source"),
                        "required": meta.get((a, b), {}).get("required", True),
                        "reason": meta.get((a, b), {}).get("reason", "")} for a, b in edges]})
     db.close()
@@ -673,7 +673,7 @@ def read_labels(path, names):
 def apply_labels(edges, labels):
     """A labelled tool's prerequisites are exactly its labels."""
     kept = {e: m for e, m in edges.items() if e[0] not in labels}
-    return {**kept, **{(t, d["tool"]): {"kind": "label", "required": True, "reason": d.get("reason") or "hand-labelled"}
+    return {**kept, **{(t, d["tool"]): {"kind": "label", "required": True, "reason": d.get("reason") or "hand-labelled", "source": "label"}
                        for t, ds in labels.items() for d in ds}}
 
 

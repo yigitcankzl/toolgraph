@@ -9,6 +9,7 @@ the LLM (once; cached).
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
   contracts.py risk <store.rl> [servers.json]     # t.mutates / t.destructive: MCP annotations, else a name rule
   contracts.py blast <store.rl> <tool>           # what depends on a tool (what breaks if it fails or is removed)
+  contracts.py provenance <store.rl>             # DEPENDS_ON edges by source (llm:<model>, opus, refine, fix, label, ...)
   contracts.py author <store.rl> [log.jsonl]...  # hubs, tools nothing needs / nothing called, optional-only, cross-server
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
@@ -27,7 +28,7 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL, mutates :: BOOLEAN, destructive :: BOOLEAN}),
   (:Type => {name :: STRING NOT NULL, json :: STRING}),
   (:Type)-[:FITS =>]->(:Type),
-  (:Tool)-[:DEPENDS_ON => {reason :: STRING}]->(:Tool),
+  (:Tool)-[:DEPENDS_ON => {reason :: STRING, source :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
   (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
@@ -44,7 +45,9 @@ NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reaso
 NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS*0..1]-(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
 WHY = """MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
-RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons"""
+RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons, [r IN relationships(p) | r.source] AS sources"""
+PROVENANCE = """MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool)
+RETURN coalesce(d.source, '(not recorded)') AS source, count(*) AS edges ORDER BY edges DESC, source"""
 UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT (a)-[:DEPENDS_ON*1..2]-(b)
   AND NOT EXISTS { MATCH (x:Tool)-[:DEPENDS_ON*1..2]->(a) WHERE (x)-[:DEPENDS_ON*1..2]->(b) }  // not siblings in one plan
 RETURN a.name AS tool, b.name AS called_before, c.n AS times ORDER BY times DESC LIMIT 20"""
@@ -346,6 +349,8 @@ if __name__ == "__main__":
         print(json.dumps(query(store, BLAST, n=rest[0]), indent=1))
     elif cmd == "author":
         author(store, rest)
+    elif cmd == "provenance":
+        print(json.dumps(query(store, PROVENANCE), indent=1))
     elif cmd == "audit":
         audit(store, plans_for(store, DEMO_TASKS))
     elif cmd == "hot":

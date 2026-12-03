@@ -307,7 +307,7 @@ def accept(store, mem, tool, prereq):
     why = f"learned: {tool} failed until {prereq} ran (runs {', '.join(e['runs'][-3:])}" + ("; verified by replay)" if e["v"] else ")")
     db = relate.connect(str(store))
     n = list(db.execute("MATCH (a:Tool {name: $t}), (b:Tool {name: $p}) WHERE NOT (a)-[:DEPENDS_ON]->(b) "
-                        "CREATE (a)-[:DEPENDS_ON {kind: 'learned', required: true, reason: $r}]->(b) RETURN count(*) AS n",
+                        "CREATE (a)-[:DEPENDS_ON {kind: 'learned', required: true, reason: $r, source: 'learned'}]->(b) RETURN count(*) AS n",
                         {"t": tool, "p": prereq, "r": why}))
     db.close()
     mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED]->(:Tool {name: $p}) WHERE e.invalidated_at IS NULL SET e.accepted = true", {"t": tool, "p": prereq})

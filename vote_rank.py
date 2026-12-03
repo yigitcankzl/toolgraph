@@ -28,7 +28,7 @@ def build():
     tg.load(tg.tools(), meta, STORE)
     db = relate.connect(str(STORE))
     opus = set(edges_of(tg.ROOT / PARTS[0]))
-    db.execute("UNWIND $e AS e MATCH (:Tool {name: e.a})-[r:DEPENDS_ON]->(:Tool {name: e.b}) SET r.votes = e.v, r.w = e.w",
+    db.execute("UNWIND $e AS e MATCH (:Tool {name: e.a})-[r:DEPENDS_ON]->(:Tool {name: e.b}) SET r.votes = e.v, r.w = e.w, r.source = 'vote'",
                {"e": [{"a": a, "b": b, "v": v, "w": v + ((a, b) in opus)} for (a, b), v in votes.items()]})
     db.close()
     print(f"{len(votes)} edges; votes " + ", ".join(f"{k}: {sum(v == k for v in votes.values())}" for k in range(1, len(PARTS) + 1)))
