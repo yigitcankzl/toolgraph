@@ -504,6 +504,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
 | `memory.py`, `memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
+| `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, /tmp/tg-learn) |
 | `skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |

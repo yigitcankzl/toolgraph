@@ -250,6 +250,11 @@ throwaway sandbox of the same servers confirms it. Promoted edges show up in `fi
 recovery hint, with the runs as provenance; contradicted edges get `invalidated_at` and stay as history.
 `memory.py review` lists them and `memory.py accept` writes one into the authored graph, never automatically.
 
+**See it learn, in a minute, keyless:** `.venv/bin/python learn_demo.py` deletes one true edge from a copy of
+demo.rl (`git_checkout` needs `git_create_branch`), makes the calls an agent makes without it on the real git server
+in two sessions (checkout fails, create_branch, checkout works; scripted, no LLM), and prints the promoted `LEARNED`
+edge, `find_tools` returning it with source `learned`, and `memory.py accept` writing it back into the graph copy.
+
 **Successful chains become skills.** A chain of calls that did a task in two or more runs becomes a skill candidate,
 `(:Skill)-[:USES {i}]->(:Tool)` with `DISTILLED_FROM` edges to its runs, and the failures on the way become
 anti-patterns `GROUNDED_IN` the run they came from. `memory.py export-skill` writes it as a SKILL.md ("Don't call
