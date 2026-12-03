@@ -334,3 +334,12 @@ complete@10 0.702, @15 0.736 (o5 0.699 / 0.740); o6e 0.658 / 0.770 (o5e 0.661 / 
 Agent dev runs restarted after a harness fix: agent_eval chose the 2-hop closure for any store whose name lacks
 "-f", so Opus graphs (o*) were run with 2 hops; they now use 4 hops like the few-shot graphs. The partial o5e runs
 made before the fix were deleted.
+Demo catalog with Opus (opus_build.py index catalog.demo.json demo-opus.rl): 79 edges vs 62 in demo.rl (44 shared).
+Kept as a separate store; demo.rl is unchanged for now (the user decides). "commit my changes": git_status ->
+git_diff_unstaged -> git_add -> git_diff_staged -> git_commit (demo.rl: git_status, git_add -> git_log ->
+git_commit); "merge the feature branch": Opus adds get_time_ago and git_create_branch, longer than needed.
+Trial T4 (dev): a second Opus first pass with the tools in another order (seed 7) -> o5b (same recipe as o5); the
+vote-ordered closure over o5 + o5b + f5 + f5q, compared with the "votes" ordering over o5 + f5 + f5q (0.674 / 0.774).
+Generalization with Opus (dev, then the round's single test look): bench.py arm o5 = BUILD_V3 first pass by Opus,
+no labels, same refine / fixes as v5, on ToolSandbox and the three TaskBench domains (NESTFUL's 4202-tool catalog
+does not fit one prompt; left out).

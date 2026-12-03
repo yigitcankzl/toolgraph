@@ -17,11 +17,18 @@ import toolgraph as tg
 from transfer import edges_of
 
 BATCH = 30
-PROMPT = tg.BUILD_FEW.replace("this\ntool.", "each\ntool listed under \"Tools\".").replace(
-    "Tool:\n{tool}", "Tools:\n{tool}").replace(
-    """Reply with JSON only:
+
+
+def batched(prompt):
+    """A one-tool builder prompt (BUILD_V3 family) turned into one for a list of tools."""
+    return prompt.replace("this\ntool.", "each\ntool listed under \"Tools\".").replace(
+        "Tool:\n{tool}", "Tools:\n{tool}").replace(
+        """Reply with JSON only:
 {{"depends_on": [""", """Reply with JSON only, one entry per tool under "Tools" (empty list if none):
 {{"tools": {{"tool name": [""").replace("""  "reason": "short reason"}}]}}""", """  "reason": "short reason"}}]}}}}""")
+
+
+PROMPT = batched(tg.BUILD_FEW)
 
 
 def ask(prompt):
@@ -31,17 +38,17 @@ def ask(prompt):
     return json.loads(out.stdout)["result"]
 
 
-def first_pass(ts, shots):
+def first_pass(ts, shots, prompt=PROMPT, tag="batch"):
     names = {t["name"] for t in ts}
     catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
     batches = [ts[i:i + BATCH] for i in range(0, len(ts), BATCH)]
     (tg.CACHE / "opus").mkdir(exist_ok=True)
 
     def one(i):
-        f = tg.CACHE / "opus" / f"batch-{i}.json"
+        f = tg.CACHE / "opus" / f"{tag}-{i}.json"
         if f.exists():
             return json.load(open(f))
-        text = ask(PROMPT.format(tool="\n".join(json.dumps(t) for t in batches[i]), catalog=catalog, examples=shots))
+        text = ask(prompt.format(tool="\n".join(json.dumps(t) for t in batches[i]), catalog=catalog, examples=shots))
         got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("tools", {})
         json.dump(got, open(f, "w"))
         return got
@@ -124,6 +131,35 @@ def build_o6():
     print(f"o6 {len(edges)} edges")
 
 
+def index(catalog, store, labels=None):
+    """toolgraph.index (any MCP catalog) with Opus writing the first pass; the rest of the pipeline is unchanged."""
+    def opus_infer(ts, prompt, prefix, shots=None):
+        return first_pass(ts, "", batched(prompt), tag=prefix)
+    tg.infer_edges, tg.V = opus_infer, "v5"
+    tg.index(catalog, store, labels)
+
+
+def build_o5b():
+    """Trial T4: a second Opus first pass, tools in another order (seed 7), same recipe as o5."""
+    import random
+    ts = tg.tools()
+    order = random.Random(7).sample(ts, len(ts))
+    edges = first_pass(order, tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}"), tag="o5b")
+    store = tg.ROOT / "toollinkos-o5b.rl"
+    tg.load(ts, edges, store)
+    tg.add_vectors(store, ts, tg.embed(None, "tools"))
+    edges = tg.fixes(ts, tg.refine(ts, edges, store, "depo5br"), "fixv5b")
+    tg.load(ts, edges, store)
+    print(f"o5b {len(edges)} edges")
+
+
+def bench_build(name):
+    """bench.py's v5 recipe with Opus writing the first pass -> bench/<name>-o5.rl (catalogs that fit one prompt)."""
+    import bench
+    bench.infer = lambda ts, prompt, prefix, catalog_of: first_pass(ts, "", batched(prompt), tag=prefix)
+    bench.build(name, "o5")
+
+
 def build():
     ts = tg.tools()
     shots = tg.examples(20, 3)[1].replace("{", "{{").replace("}", "}}")
@@ -182,4 +218,5 @@ if __name__ == "__main__":
     if sys.argv[1] == "eval" and len(sys.argv) > 2:
         evaluate(sys.argv[2:])
     else:
-        {"build": build, "refine": build_o6, "eval": evaluate, "test": test}[sys.argv[1]]()
+        {"build": build, "refine": build_o6, "eval": evaluate, "test": test,
+         "index": lambda: index(*sys.argv[2:5]), "o5b": build_o5b, "bench": lambda: [bench_build(n) for n in sys.argv[2:]]}[sys.argv[1]]()

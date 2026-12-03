@@ -176,7 +176,7 @@ def evaluate(name, part):
     pk = picks(name, ts, qs, rk)
     labelled = set(labels(data(name)[1], ts, gold)[0]) if gold else set()
     arms = [("embedding", None, None)]
-    for arm, v in (("v5", "v5"), ("f5", "f5")):
+    for arm, v in (("v5", "v5"), ("f5", "f5"), ("o5", "v5")):  # o5: v5 recipe, Opus first pass (opus_build.py bench)
         if (tg.ROOT / f"bench/{name}-{arm}.rl").exists():
             arms.append((f"graph {arm}", tg.ROOT / f"bench/{name}-{arm}.rl", v))
     if gold:
