@@ -544,6 +544,22 @@ samples; the paper's rows are on its whole test set. Protocol and every dev numb
 [anthropics/skills](https://github.com/anthropics/skills) (`data/skills/anthropic/`); point the MCP server at it
 (`serve.py servers.demo.json skills/demo-skills.rl`).
 
+## Hybrid search for the main tool (hybrid_eval.py, no key; dev split only, rejected)
+
+Vector and full-text hits fused by reciprocal rank (k 60), the fusion Relate's Cypher 25 `SEARCH ... COMBINE ... USING
+WRRF` does, against the vector ranking alone. Main tool in the top N hits, dev split (783 requests):
+
+| | top 1 | top 5 | top 20 |
+|---|---|---|---|
+| vector | 89.7% | 98.3% | 99.6% |
+| full-text | 62.5% | 86.0% | 94.3% |
+| fusion, weights 1/1 | 82.6% | 95.4% | 99.5% |
+| fusion, weights 0.6/0.4 | 83.3% | 96.3% | 99.5% |
+
+Fusion moves the main tool down: the LLM picks it from the top 20, where vector search already holds it 99.6% of the
+time, and full-text adds tools that share words with the request but not its action. Not adopted; the product keeps
+vector search with a key and full-text without one. No test-split look.
+
 ## Large real catalog: 126 tools from 15 official MCP servers (large_agent.py; PREREG "Large real catalog")
 ## Catalog: 126 real tools from 15 official MCP servers
 
