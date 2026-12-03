@@ -10,6 +10,7 @@
 """
 import ast
 import builtins
+import difflib
 import io
 import json
 import os
@@ -111,17 +112,18 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 
 
 def find_tools(db, task):
-    names = tg.find(db, task, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
+    mains = []  # per-action mode: the main tool of the request and of each action
+    names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
         # plus accepted skills distilled from runs (memory.py accept-skill) whose chain ends with this task's main tool
         found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
-        return skill_entries(db, found, names) + tool_entries(db, names)
-    return tool_entries(db, names)
+        return skill_entries(db, found, names) + tool_entries(db, names, mains)
+    return tool_entries(db, names, mains)
 
 
-def tool_entries(db, names):
+def tool_entries(db, names, mains=()):
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
@@ -131,13 +133,14 @@ def tool_entries(db, names):
     if not names:
         return []
     needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x] for n in names}  # stale: toolgraph.py drift
-    graph = tg.store_mode(db) == "graph"
-    # graph mode: the main tool's own chain gets steps; the rest (next search hits and their prerequisites, which
-    # fill the k slots as in the evaluation) are candidates without a step. Per-action mode: all tools get steps.
-    chain = set(tg.rank_tools(db, names[:1], len(names), {**tg.config(db), "fill": False})) & set(names) if graph else set(names)
+    # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
+    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
+    mains = [m for m in mains if m in rows] or names[:1]
+    cfg = {**tg.config(db), "fill": False}
+    chain = {n for m in mains for n in tg.rank_tools(db, [m], len(names), cfg)} & set(names)
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain})
     order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
-    role = lambda n: "main" if n == names[0] else "prerequisite" if graph and n in chain else "candidate"
+    role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
@@ -216,6 +219,66 @@ def field(result, key):
     if len(leaves) == 1:
         return leaves[0][1]
     raise ValueError(f'field("{key}"): no such field; fields: {", ".join(k for k, _ in leaves)[:300]}')
+
+
+JSON_TYPES = {"array": list, "object": dict, "boolean": bool, "number": (int, float), "integer": int}
+HOST_PREFIXES = ("functions.", "server.", "tools.", "toolgraph.", "default_api.", "mcp__toolgraph__", "mcp__")
+
+
+def catalog(db):
+    """{server.tool: input schema} of the store's tools, for tolerant()."""
+    return {r["n"]: json.loads(r["s"] or "{}") for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.schema AS s", {})}
+
+
+def resolve(tools, name):
+    """The tool a model meant by name: exact; else without host prefixes (functions., server., mcp__...), matched
+    case-insensitively on server.tool, or on the bare tool name if one tool has it. Never picks between two tools."""
+    if name in tools:
+        return name
+    n, servers = str(name or "").strip(), {t.split(".", 1)[0].lower() for t in tools}
+    while p := next((p for p in HOST_PREFIXES if n.lower().startswith(p) and p.strip("._").split("__")[0] not in servers), None):
+        n = n[len(p):]
+    if "." not in n and "__" in n:  # mcp__memory__add_observations -> memory.add_observations
+        n = n.replace("__", ".", 1)
+    low = n.lower()
+    hits = [t for t in tools if t.lower() == low] or [t for t in tools if "." not in n and t.split(".", 1)[1].lower() == low]
+    if len(hits) == 1:
+        return hits[0]
+    if not n:
+        raise ValueError("call_tool needs a tool name, as server.tool (from find_tools).")
+    close = hits or difflib.get_close_matches(low, list(tools), 5, 0.6) or [
+        t for b in difflib.get_close_matches(low.rsplit(".", 1)[-1], {t.split(".", 1)[1].lower() for t in tools}, 3, 0.6)
+        for t in tools if t.split(".", 1)[1].lower() == b]
+    what = "is ambiguous" if hits else "is not a tool"
+    raise ValueError(f"{name!r} {what}; use the full name (server.tool)" + (f". Close matches: {', '.join(close)}." if close else "."))
+
+
+def coerce(schema, arguments):
+    """Argument values sent as JSON text ('["Ada"]', '3', 'true') turned into the type the input schema declares;
+    a value that doesn't parse to that type is left as it is (the server reports it)."""
+    if isinstance(arguments, str):  # some models send the whole arguments object as a JSON string
+        arguments = json.loads(arguments) if arguments.strip() else {}
+    if not isinstance(arguments, dict):
+        return arguments
+    props, out = (schema or {}).get("properties") or {}, {}
+    for k, v in arguments.items():
+        want = (props.get(k) or {}).get("type")
+        if isinstance(v, str) and isinstance(want, str) and want in JSON_TYPES:
+            try:
+                x = json.loads(v)
+            except ValueError:
+                x = None
+            if isinstance(x, JSON_TYPES[want]) and (want == "boolean" or not isinstance(x, bool)):  # True is an int too
+                v = x
+        out[k] = v
+    return out
+
+
+def tolerant(tools, name, arguments):
+    """(name, arguments) of a call_tool request as models send it -> the catalog's name and schema-typed arguments.
+    Raises ValueError (with close matches) for an empty, unknown or ambiguous name."""
+    n = resolve(tools, name)
+    return n, coerce(tools[n], arguments)
 
 
 GATE = os.environ.get("TOOLGRAPH_GATE", "warn")  # "block": call_tool refuses a tool whose required prerequisites haven't run
@@ -492,6 +555,7 @@ def run_code(code, call_tool):
 def main(servers_path, store):
     db = relate.connect(store, read_only=True)
     specs = json.load(open(servers_path))["mcpServers"]
+    tools = catalog(db)  # call_tool resolves names and argument types against the store's tools
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
     done = set()  # tools that ran without error in this session (checked_call)
@@ -553,11 +617,18 @@ def main(servers_path, store):
                 out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
-                args = a.get("arguments")
-                args = json.loads(args) if isinstance(args, str) and args.strip() else args  # some models send a JSON string
-                with mlock:
-                    ran = preflight(db, call, a["name"], done)
-                    result = with_notes(checked_call(db, call, a["name"], args, done, mem), ran, plan[0], a["name"], done)
+                name, args, result = a.get("name"), a.get("arguments"), None
+                try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
+                    name, args = tolerant(tools, name, args)
+                except ValueError as e:
+                    if str(name).split(".", 1)[0] in specs and "." in str(name):  # a tool the store doesn't know (yet): as before
+                        args = coerce({}, args)
+                    else:
+                        result = {**text(f"Toolgraph: not called. {e}"), "isError": True}
+                if result is None:
+                    with mlock:
+                        ran = preflight(db, call, name, done)
+                        result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
             elif m == "ping":
                 result = {}
             else:
@@ -571,6 +642,27 @@ def main(servers_path, store):
 if __name__ == "__main__":
     assert field('{"contact": {"id": 7}}', "contact_id") == 7 and field('{"timezone": "UTC"}', "timezone") == "UTC"
     assert field('{"date": "2026-12-03"}', "start_date") == "2026-12-03" and field("plain text", "x") == "plain text"
+    cat = {"memory.create_entities": {"properties": {"entities": {"type": "array"}, "limit": {"type": "number"}}},
+           "memory.open_nodes": {}, "github.create_branch": {}, "gitlab.create_branch": {}, "filesystem.list_directory": {}}
+    for asked in ("memory.open_nodes", "server.memory.open_nodes", "functions.memory.open_nodes", "Memory.Open_Nodes",
+                  "open_nodes", "mcp__memory__open_nodes", "mcp__toolgraph__memory.open_nodes"):
+        assert resolve(cat, asked) == "memory.open_nodes", asked
+    for asked, why in (("", "needs a tool name"), (None, "needs a tool name"), ("create_branch", "ambiguous"),
+                       ("server.bash", "not a tool"), ("list_directories", "list_directory")):
+        try:
+            resolve(cat, asked)
+            raise AssertionError(asked)
+        except ValueError as e:
+            assert why in str(e), (asked, str(e))
+    try:
+        resolve(cat, "create_branch")
+    except ValueError as e:
+        assert "Close matches: github.create_branch, gitlab.create_branch." in str(e), str(e)
+    got = tolerant(cat, "create_entities", {"entities": '[{"name": "Ada"}]', "limit": "3", "other": "[1]"})
+    assert got == ("memory.create_entities", {"entities": [{"name": "Ada"}], "limit": 3, "other": "[1]"}), got
+    assert coerce(cat["memory.create_entities"], '{"entities": "not json", "limit": "true"}') == {"entities": "not json", "limit": "true"}
+    assert coerce({"properties": {"b": {"type": "boolean"}, "o": {"type": "object"}}}, {"b": "false", "o": '{"x": 1}'}) == {"b": False, "o": {"x": 1}}
+    assert coerce({}, {"names": ["Ada"]}) == {"names": ["Ada"]} and coerce(None, "") == {}
     stub = type("DB", (), {"execute": lambda self, q, p: [{"p": "s.a", "why": "w", "req": True}]})()
     assert "needs first: s.a (w) [not called yet]" in checked_call(stub, lambda n, a: {"isError": True}, "s.b", {}, set())["content"][-1]["text"]
     assert "warning" in checked_call(stub, lambda n, a: {"content": []}, "s.b", {}, set())["content"][-1]["text"]

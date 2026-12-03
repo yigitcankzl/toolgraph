@@ -6,6 +6,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
 
   .venv/bin/python large_agent.py [repeats]     # -> results/large-agent-<model>.jsonl
   .venv/bin/python large_agent.py score
+  .venv/bin/python large_agent.py v2 [repeats]  # second run (PREREG "Large real catalog, second run"): tolerant
+  .venv/bin/python large_agent.py score v2      # call_tool, large.rl's (:Meta) mode -> results/large-agent-v2-<model>.jsonl
 """
 import json
 import os
@@ -22,6 +24,7 @@ from zoneinfo import ZoneInfo
 import relate
 
 import demo_agent as d
+import toolgraph as tg
 
 ROOT = d.ROOT
 BOX = Path("/tmp/tg-large")
@@ -119,8 +122,9 @@ d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
 d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
 
 
-def score():
-    rows = [json.loads(line) for f in sorted((ROOT / "results").glob("large-agent-*.jsonl")) for line in open(f)]
+def score(tag=""):
+    files = [ROOT / f"results/large-agent-{m}.jsonl" for m in d.MODELS] if not tag else sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl"))
+    rows = [json.loads(line) for f in files for line in open(f)]
     groups = {}
     for r in rows:
         for key in [(r["model"], r["arm"]), ("all models", r["arm"])]:
@@ -130,12 +134,19 @@ def score():
         per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == s)}/{sum(r['scenario'] == s for r in rs)}" for s in SCENARIOS)
         print(f"{model:17} {arm:9} {sum(r['done'] for r in rs):3}/{len(rs):<3}  {sum(r['errors'] for r in rs) / len(rs):5.2f}  "
               f"{sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs):13.0f}   {per}")
+    kind = lambda c: ("name" if c["result"].startswith(("unknown server", "Toolgraph: not called")) else
+                      "arguments" if "validation error" in c["result"].lower() else "other")
+    for arm in d.ARMS:  # descriptive: failed tool calls by kind (name not resolved / argument validation / other)
+        bad = [kind(c) for r in rows if r["arm"] == arm for c in r["calls"] if c["error"]]
+        direct = [c for r in rows if r["arm"] == arm for c in r["calls"] if c.get("direct")]  # v2: not via call_tool
+        print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")"
+              + (f"; direct calls {len(direct)}, failed {sum(c['error'] for c in direct)}" if direct else ""))
 
 
 if __name__ == "__main__":
     assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
-    if sys.argv[1:] == ["score"]:
-        score()
+    if sys.argv[1:2] == ["score"]:
+        score(*sys.argv[2:3])
         sys.exit()
     if sys.argv[1:] == ["selftest"]:  # every check is False on the fresh state
         for s in SCENARIOS:
@@ -143,10 +154,15 @@ if __name__ == "__main__":
             assert not done(s), s
         print("selftest ok")
         sys.exit()
+    tag = ""
+    if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
+        tag, d.TOLERANT = "v2-", True
+        sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    print(f"large.rl retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
-        with open(ROOT / f"results/large-agent-{model}.jsonl", "a") as f:
+        with open(ROOT / f"results/large-agent-{tag}{model}.jsonl", "a") as f:
             for rep in range(reps):
                 for sc in SCENARIOS:
                     for arm in d.ARMS:
@@ -155,10 +171,10 @@ if __name__ == "__main__":
                             try:
                                 r = d.run_one(model, arm, sc, db)
                                 break
-                            except urllib.error.HTTPError as e:
+                            except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
                                 if attempt == 3:
                                     raise
-                                print(f"API {e.code}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
+                                print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
                         f.write(json.dumps(r) + "\n")
                         f.flush()

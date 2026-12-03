@@ -29,6 +29,7 @@ CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catal
 MODELS = ("gpt-oss-120b", "qwen3.6-35b-a3b")
 ARMS = ("flat", "all", "toolgraph")
 SYSTEM = "You are an agent that completes the user's request with tools. Do it, don't ask questions. {extra}"
+TOLERANT = False  # True: call_tool resolves names and argument types as serve.py does since the runtime fix (large_agent.py v2)
 TG_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed, "
            "then run each one with call_tool(name, arguments). Call find_tools again for another part of the request.")
 
@@ -98,6 +99,7 @@ def run_one(model, arm, scenario, db):
             return {"isError": True, "content": [{"type": "text", "text": str(e)[:500]}]}
 
     task = SCENARIOS[scenario]
+    known = serve.catalog(db) if TOLERANT else {}
     if arm == "toolgraph":
         tools, extra = META, "To find tools, " + TG_NOTE
     else:
@@ -121,16 +123,24 @@ def run_one(model, arm, scenario, db):
                     a = json.loads(c["function"].get("arguments") or "{}")
                 except Exception:
                     a = {}
+                # TOLERANT: a tool the model calls directly in the toolgraph arm (not offered there) runs like call_tool
+                direct = TOLERANT and arm == "toolgraph" and n not in ("find_tools", "call_tool")
                 if n == "find_tools":
                     res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
-                elif n == "call_tool":
-                    res = call(a.get("name", ""), a.get("arguments"))
-                    n = a.get("name", "")
+                elif n == "call_tool" or direct:
+                    n, args = (n, a) if direct else (a.get("name", ""), a.get("arguments"))
+                    try:
+                        n, args = serve.tolerant(known, n, args) if TOLERANT else (n, args)
+                        res = call(n, args)
+                    except ValueError as e:  # as serve.py: a tool of a running server the store lacks is forwarded,
+                        res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in SPECS else {  # else not called
+                            "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
                 else:
                     res = call(n.replace("__", ".", 1), a)
                     n = n.replace("__", ".", 1)
                 text = "\n".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text")
-                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200]})
+                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200],
+                            **({"direct": True} if direct else {})})
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text[:6000]})
     finally:
         for s in sessions.values():  # servers exit when stdin closes

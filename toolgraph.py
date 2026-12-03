@@ -956,14 +956,21 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
     return out
 
 
-def find(db, task, k=15, mode=None, cfg=None, none_ok=False):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
     """The main tool for a task, then its prerequisites from the graph (nearest first), then the next candidates.
     Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead.
     none_ok (needs a key): [] when the LLM says no search hit can do the task; keyless search has no such signal."""
     mode = mode or store_mode(db)
     if mode != "graph":
+        if none_ok and os.environ.get("OPENAI_API_KEY"):  # the same no-match check on the whole request, then per action
+            hits = search(db, task)
+            try:
+                if not hits or pick_main(task, list(hits)[:10], hits, True) is None:
+                    return []
+            except (Exception, SystemExit) as e:
+                print(f"main-tool pick failed ({str(e)[:120]}); no no-match check", file=sys.stderr)
         import decompose
-        return decompose.find(db, task, k, mode)
+        return decompose.find(db, task, k, mode, mains)
     hits = search(db, task)
     if not hits:
         return []

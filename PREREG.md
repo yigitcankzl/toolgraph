@@ -722,3 +722,80 @@ other), so both stores get (:Meta {closure, hops}): o5v4 tier3 / 5, o5e plain / 
 0.762 / 0.981 at 4, 5 and 6 hops alike; recall@10 / mAP@10 o5v4 0.897 / 0.826 at both hop limits, o5e 0.892 / 0.804
 (was 0.893 / 0.803). The test gain at 15 is half the dev gain (+6.2 on both stores) and the @10 headline falls slightly.
 No further ToolLinkOS dev work on this branch after the look.
+
+## Large real catalog, second run: the product after the runtime fix (2026-12-03, written before `decompose.py choose` on large.rl and before any run of it)
+
+Why: in the first run toolgraph made 0.88 tool errors per run against 0.27 for all, mostly calls with a malformed
+name (`server.memory.add_observations`, a bare `read_query`, an empty name) and qwen sending list arguments as JSON
+text; and two multi-action tasks (git_branch, time_to_db) fall outside the chain of one main tool.
+
+What changes, in the toolgraph arm only (both are product changes, nothing task-specific):
+
+1. **Tolerant call_tool** (serve.py `tolerant`, commit be317b9): a name is resolved exactly, else without host
+   prefixes (`functions.`, `server.`, `mcp__...`), case-insensitively on server.tool, or by its bare tool name when one
+   tool has it; an empty, unknown or ambiguous name is not called and the error lists close matches (it never picks
+   between two tools). Argument values sent as JSON text are parsed when the tool's input schema declares an array,
+   object, number, integer or boolean there. The harness's call_tool goes through the same function
+   (`demo_agent.TOLERANT`, set by `large_agent.py v2`). call_tool's description and every prompt stay as they were.
+2. **Retrieval mode chosen for large.rl by the product's own step**: `decompose.py choose large.rl requests.large.json`.
+   `requests.large.json` has 22 requests over the 15 servers with the tools each needs, written and committed
+   (c527407) before choose ran; none is one of the 8 agent tasks. choose scores complete@10 per mode (ties go to
+   graph, then graph+actions) and stores the winner on large.rl's (:Meta); `find_tools` then uses it. Whatever mode it
+   picks is used and its scores are reported. If it picks graph, change 1 is the only change.
+
+Unchanged: the 8 tasks and their checks, the 3 arms, both models, temperature 0, up to 15 turns, 3 repeats
+(144 runs), the sandbox, the servers, the system prompt.
+
+All three arms are re-run with the same harness on the same day, so any endpoint or model drift since the first run
+hits every arm alike; flat and all have no code change. Raw runs: `results/large-agent-v2-<model>.jsonl`; table:
+`large_agent.py score v2`. The first run's files are not touched.
+
+Metrics as in the first run (done on the real state, tool errors, turns, prompt tokens, per arm, model and task),
+plus a descriptive split of toolgraph's tool errors into name not resolved / argument validation / other.
+
+Expectation, written now: toolgraph's tool errors per run fall from 0.88 to under 0.5; toolgraph done stays at 45/48
+or above; if choose picks a per-action mode, git_branch and time_to_db reach 6/6 and turns fall. all is expected to
+stay at or near 48/48.
+
+What counts as an improvement (decided now): toolgraph tool errors per run below the first run's 0.88 **and** toolgraph
+done not below 45/48. Turns under 7.3 and done of 47/48 or more are reported as secondary. The main table puts the
+second run's three arms side by side, with the first run's numbers next to them. If toolgraph still finishes fewer
+tasks than all, or gets worse on any metric, that is the result and gets reported.
+
+Restarts: a harness fault (the harness crashes or scores wrongly, not an agent mistake) is fixed and the whole 144-run
+set restarts from zero; partial results are thrown away and not used. An API error that outlasts tg.api's retries
+redoes that one run from a fresh reset after 120 s (up to 4 tries, as in the first run). No completed run is rerun or
+dropped, and no task is edited.
+
+**Small-context run: not run, because no model on the endpoint has a small enough context.** Measured before writing
+this: the endpoint's `/models` metadata gives a context length of 131,072 tokens for gemma-4-26b, gpt-oss-120b and
+qwen3-next-80b-instruct and 262,144 for qwen3.6-35b-a3b and qwen3.8-27b. A probe on gemma-4-26b with growing plain-text
+prompts was accepted at 30k, 100k and 128k prompt tokens and rejected at 140k (`context_length_exceeded`, "131,072
+tokens"). One first-turn request of the all arm (all 126 definitions, the sqlite_insert task) takes 10,858 prompt
+tokens on gpt-oss-120b, 15,858 on gemma-4-26b and 20,419-20,635 on the qwen models; the first run's 69k per run is the
+sum over a run's turns, not one prompt. So the all arm cannot overflow any of these contexts on this catalog, and no
+truncation is simulated. By the same per-definition cost (86-164 tokens a tool), one prompt with every tool reaches
+131k tokens at roughly 800 (qwen) to 1,500 (gpt-oss) tools; that is arithmetic, not a measurement.
+
+### Amendment: the second run restarted (2026-12-03, written before the restart)
+
+- The first attempt crashed after 93 of 144 runs. An API read timeout outlasted tg.api's retries, and the harness
+  only redid runs after HTTP errors. That is a harness fault, so the rule above applies: the attempt is thrown away and
+  the 144 runs start again. Its partial results are kept outside the repo and not scored. The harness now redoes a run
+  after any API error (OSError), up to 4 tries as before.
+- The partial results did show two things, and both are fixed before the restart. Fixing them was decided after
+  seeing these 8 tasks, so this part is not blind. It is reported as such.
+  1. **A product bug in per-action mode** (serve.py `tool_entries`, fixed in 9f413ea). In per-action mode every one
+     of the 15 returned tools got a step, including the search hits that only fill the slots (gitlab and github file
+     tools in step 1 of "save a file"). With that plan, gpt-oss called find_tools again and again and gave up
+     ("no tool can write a local file"): toolgraph finished 8 of its first 24 runs. Now only the main tool of the
+     request and of each action, with their prerequisites, get steps (role main / prerequisite). The fill stays a
+     candidate without a step, as in graph mode. Graph mode is unchanged (test_site 24/24).
+  2. **Direct calls in the toolgraph arm.** The models often call a tool directly by name (`memory.open_nodes`,
+     `search_nodes`) even though this arm offers only find_tools and call_tool, and the harness forwards such calls
+     to the server. In a short smoke test (qwen on memory_relation, 3 runs, not scored), every argument-type error
+     came from direct calls, which never pass through call_tool. In the toolgraph arm, the harness now runs a direct
+     call like `call_tool(name, arguments)`, through the same tolerant function, and marks it `direct` in the log.
+     flat and all are unchanged.
+- The rest is unchanged: tasks, checks, arms, models, repeats, the retrieval mode choose picked (graph+actions),
+  scoring, the expectation and what counts as an improvement. The restarted run re-runs all three arms.

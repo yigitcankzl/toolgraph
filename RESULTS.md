@@ -699,3 +699,83 @@ gave dev 0.702 / 0.835 and 0.674 / 0.835. One test look, 786 test requests:
 Both meet the pre-registered rule (+1.5 at one K, no more than -1.0 at the other): +3.2 / +2.4 at 15 tools, -0.4 /
 -0.8 at 10. Both stores now carry the setting in their (:Meta) node, so `reproduce.py` and `find_tools` use it. The
 test gain at 15 is about half the dev gain.
+
+## Large real catalog, second run: tolerant call_tool and per-action mode (large_agent.py v2; PREREG "Large real catalog, second run")
+
+The same 8 tasks, 3 arms, 2 models and 3 repeats as the first run (144 runs), on the same day for all three arms.
+Two product changes, both in the toolgraph arm only:
+
+- **Tolerant call_tool** (serve.py `tolerant`). Names with host prefixes, another case or a unique bare tool name
+  are resolved; an empty, unknown or ambiguous name gets an error that lists close matches; it never picks between two
+  tools. Argument values sent as JSON text get the type the input schema declares.
+- **Retrieval mode chosen by the product's own step.** `decompose.py choose large.rl requests.large.json` ran on 22
+  labelled requests over these 15 servers (none of them an agent task), committed before choose ran. complete@10:
+  graph 18, **graph+actions 21**, actions 19 of 22. graph+actions is now stored on large.rl's (:Meta).
+
+The first attempt was thrown away after 93 runs: an API timeout crashed the harness. Two fixes went in before the
+restart, both found in that attempt, so **they were decided after seeing these tasks** (PREREG amendment, written
+before the restart):
+
+- **A per-action mode bug in find_tools.** Every returned tool got a step, including the search hits that only fill
+  the slots. Now only each action's main tool and its prerequisites get steps.
+- **Direct calls.** In the toolgraph arm, a tool the model calls directly is now run like call_tool, through the same
+  tolerant path.
+
+In the restarted run, two runs were redone after an API timeout (rule: a fresh reset, then the run again). No
+completed run was rerun or dropped.
+
+| arm | done | gpt-oss-120b | qwen3.6-35b-a3b | tool errors / run | turns | prompt tokens / run |
+|---|---:|---:|---:|---:|---:|---:|
+| flat (10 nearest) | **25/48** | 11/24 | 14/24 | 0.38 | 4.1 | 6,792 |
+| all 126 tools | **48/48** | 24/24 | 24/24 | 0.33 | 4.5 | 71,249 |
+| toolgraph | **48/48** | 24/24 | 24/24 | 0.19 | 6.0 | 13,563 |
+
+Against the first run:
+
+| toolgraph | done | tool errors / run | failed calls (name / arguments / other) | turns | prompt tokens / run |
+|---|---:|---:|---|---:|---:|
+| first run | 45/48 | 0.88 | 42 (11 / 20 / 11) | 7.3 | 12,819 |
+| second run | **48/48** | **0.19** | 9 (0 / 2 / 7) | **6.0** | 13,563 |
+
+Per model, toolgraph against all: gpt-oss 16,212 vs 52,310 prompt tokens per run (3.2x fewer), 6.7 vs 4.8 turns;
+qwen 10,915 vs 90,188 (8.3x fewer), 5.4 vs 4.3 turns.
+
+Per task (both models, 6 runs each):
+
+| arm | sqlite_insert | memory_obs | memory_relation | git_branch | fs_nested | fs_move | time_to_db | git_to_file |
+|---|---|---|---|---|---|---|---|---|
+| flat | 0/6 | 0/6 | 6/6 | 3/6 | 6/6 | 6/6 | 4/6 | 0/6 |
+| all | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
+| toolgraph | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
+
+Measured against the pre-registered rule:
+
+- **Improvement: yes.** Toolgraph's tool errors per run fell from 0.88 to 0.19, under the expected 0.5, and done
+  rose from 45/48 to 48/48. Both secondary points also hold: turns are under 7.3, and done is 47/48 or more.
+- **Against all:** done is tied at 48/48. Toolgraph makes fewer tool errors (0.19 vs 0.33) at 5.3x fewer prompt
+  tokens (13.6k vs 71.2k). It still takes more turns (6.0 vs 4.5): find_tools is one turn, and the plan has more
+  steps than the model takes when it sees every tool.
+- **The two multi-action tasks** (git_branch, time_to_db) both reach 6/6. The per-action chain for git_branch has
+  `git_create_branch` and `git_checkout` as main tools next to `git_commit`.
+- **flat** is where it was: 25/48 (24/48 in the first run), with the same silent wrong end states.
+
+What is left, and what this run does not show:
+
+- The 9 failed toolgraph calls are real failures:
+  - 6 are `list_directory` / `get_file_info` on the `archive/` folder before it exists.
+  - 2 are `git_checkout` called with `branch` instead of `branch_name`.
+  - 1 is `write_text_file`, which does not exist.
+  - No call failed on a name, and no list was sent as text.
+- 31 tool calls in the toolgraph arm were direct calls, not through call_tool. A real MCP host would reject them,
+  because the toolgraph arm only offers find_tools and call_tool. The harness forwards them, as it did in the first
+  run, and now through the tolerant path. With a strict host, those calls would be errors the model has to retry.
+- This run does not separate the two changes: no arm has tolerance without the mode change.
+- The per-action fix and the direct-call routing were chosen after seeing these 8 tasks. The mode choice was not:
+  22 separate requests chose it.
+- **Small context: not tested, because no model qualifies.** On the endpoint, the smallest chat context is 131,072
+  tokens: `/models` metadata, plus a gemma-4-26b probe that took 128k and rejected 140k with
+  `context_length_exceeded`. One request with all 126 definitions is 10.9k-20.6k prompt tokens; the 69-71k is the
+  sum over a run's turns. So "all tools" cannot overflow on this catalog, and nothing was simulated.
+
+Raw runs: `results/large-agent-v2-<model>.jsonl`. Table: `.venv/bin/python large_agent.py score v2`. The first run's
+files are unchanged.
