@@ -531,3 +531,37 @@ counts it as an error, as in the first trial, where it happened 4 times in all);
 the memory on and 0 with it off. Without those calls qwen's errors at occurrences 3-4 are 0.50 on vs 0.78 off
 (descriptive). Held-out families: gpt-oss h-fs errors 1.00 -> 0.00, others unchanged; done 3/3 everywhere with the
 fixed check.
+
+## Runtime pre-flight (2026-12-03; dev only, no test look; written before running it)
+Change: when the agent calls a tool, the runtime first runs that tool's required graph prerequisites that are
+read-only (t.mutates false, or with no risk label a name that starts with a read verb and holds no write verb) and take
+no required input, if they have not run in the session, and returns their results labelled "Toolgraph ran first"
+(serve.preflight; one hop; never a mutating tool, never a tool that needs arguments; TOOLGRAPH_PREFLIGHT=off turns it
+off). In the SIM harness (agent_eval.py -preflight) the same function runs against the simulator; like a real server,
+it may run a prerequisite outside the 15 loaded tools. Arms: plan-k15-preflight-toollinkos-o5e (tool calling) and
+plan-code-keep-k15-preflight-toollinkos-o5e (code mode), qwen3.6-35b-a3b and gpt-oss-120b, the 100 dev requests,
+temperature 0, simulator results cached as before. Baselines (same graph, same 15 tools, no pre-flight), chain done /
+main called: tool calling qwen 0.74 / 0.88, gpt-oss 0.54 / 0.65; code mode qwen 0.75 / 0.91, gpt-oss 0.73 / 0.88.
+Metric: "chain done, agent + runtime" (the gold required chain is a subset of everything that ran, by the agent or the
+runtime). It is a separate metric family and does not replace the agent-only numbers above. Rule, per mode: the
+pre-flight is claimed for a mode if chain done (agent + runtime) is higher than that mode's baseline on BOTH models AND
+main called is not lower on either model. Default: TOOLGRAPH_PREFLIGHT stays on if it is claimed in at least one mode
+and chain done falls on no model in either mode; otherwise the default flips to off. Also reported, descriptive:
+requests where the runtime ran something, tools it ran per request, agent-only chain done inside the pre-flight arm
+(runtime-run calls removed), and the demo-server check (servers.demo.json, private /tmp sandbox).
+Pre-flight result (400 lines, 100 per arm; results/agent-*-preflight-toollinkos-o5e-*-sim-dev.jsonl). Chain done
+(agent + runtime) baseline -> pre-flight, main called baseline -> pre-flight: tool calling qwen 0.74 -> 0.72, 0.88 ->
+0.87; gpt-oss 0.54 -> 0.53, 0.65 -> 0.64. Code mode qwen 0.75 -> 0.78, 0.91 -> 0.93; gpt-oss 0.73 -> 0.73, 0.88 ->
+0.86. By the rule the pre-flight is claimed in NEITHER mode (tool calling: chain done lower on both models; code mode:
+not higher on gpt-oss and gpt-oss's main called lower), and chain done falls in tool calling, so the default flips to
+off (TOOLGRAPH_PREFLIGHT=on turns it on). Descriptive: the runtime ran something in 28 / 29 requests (tool calling,
+qwen / gpt-oss, 0.46 / 0.41 tools per request) and 19 / 16 (code mode, 0.19 / 0.22); agent-only chain done inside the
+arms 0.72 / 0.52 and 0.75 / 0.73, so the differences are agent variance at temperature 0 with changed tool replies,
+not runtime work. Why it cannot help here, found after scoring: in the failed requests of the four arms, 136 missing
+chain tools take no arguments, and for 134 of them no tool the agent called has any graph edge to them (2 optional
+only); the gap is graph recall of these edges, not the agent skipping an edge it was told about. Demo servers
+(filesystem / memory / time, private /tmp sandbox, store demo-gptoss.rl copied there): read_file got
+list_allowed_directories run first, a second read_file ran nothing, create_entities (mutating) ran nothing,
+open_nodes got read_graph run first plus "plan steps that never ran: memory.search_nodes" after find_tools, run_code
+reported toolgraph_ran_first and dropped the moot plan warning, TOOLGRAPH_PREFLIGHT=off gave the old warning only. On
+demo.rl (the README store) nothing runs: its no-argument read-only prerequisite edges are all optional.

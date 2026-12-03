@@ -215,6 +215,74 @@ def checked_call(db, call, name, arguments, done, mem=None):
     return out
 
 
+PREFLIGHT = os.environ.get("TOOLGRAPH_PREFLIGHT", "off") == "on"  # off by default (PREREG: not claimed on dev); on: run them
+
+
+def preflight_targets(db, name, done):
+    """name's required prerequisites the server may run for the agent: read-only, no required input, not run yet.
+    Read-only = t.mutates false (contracts.py risk) or, unset, a read verb first and no write verb in the name."""
+    # ponytail: one hop; a prerequisite's own prerequisites are not chased (they get their own warning instead)
+    out = []
+    for r in db.execute("MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) WHERE coalesce(d.kind, '') <> 'fix' "
+                        "RETURN p.name AS p, d.required AS req, p.mutates AS m, coalesce(p.schema, p.parameters) AS s "
+                        "ORDER BY p", {"n": name}):
+        s = json.loads(r["s"] or "{}")
+        takes_input = bool(s.get("required")) if isinstance(s, dict) else bool(s)  # MCP schema, or a ToolLinkOS list
+        w = contracts.words(r["p"].split(".")[-1])
+        reads = r["m"] is False or (r["m"] is None and bool(w) and w[0] in contracts.READ_VERBS and not set(w) & contracts.WRITE_VERBS)
+        if r["req"] is not False and reads and not takes_input and r["p"] not in done and r["p"] != name:
+            out.append(r["p"])
+    return out
+
+
+def preflight(db, call, name, done):
+    """Runs preflight_targets with no arguments: [(tool, result text, failed)]. call adds a success to done."""
+    ran = []
+    for p in preflight_targets(db, name, done) if PREFLIGHT else []:
+        try:
+            out = call(p, {})
+        except Exception as e:
+            out = {"content": [{"type": "text", "text": str(e)[:300]}], "isError": True}
+        ran.append((p, "\n".join(c.get("text", "") for c in out.get("content", []) if c.get("type") == "text")[:1500], bool(out.get("isError"))))
+    return ran
+
+
+def ran_first_note(ran):
+    return "Toolgraph ran first (read-only prerequisites, no arguments): " + "; ".join(
+        f"{p} -> {'FAILED: ' if bad else ''}{t}" for p, t, bad in ran) if ran else ""
+
+
+def steps_not_run(plan, name, done):
+    """After the plan's main tool ran: its prerequisite steps that never ran (conditional checks left out)."""
+    if not any(t["role"] == "main" and t["name"] == name for t in plan):
+        return []
+    return [t["name"] for t in plan if t["role"] == "prerequisite" and "only_if" not in t and t["name"] not in done]
+
+
+def preflight_covered(db, warn, code):
+    """check_plan warnings the pre-flight makes moot: prerequisites the server runs itself before the tool."""
+    if not (PREFLIGHT and warn):
+        return warn
+    cover = {(t, p) for _, t in calls_in(code) for p in preflight_targets(db, t, set())}
+    return [w for w in warn if not any(f" {t} needs {p} first," in w or f" {t} is called before its prerequisite {p} " in w for t, p in cover)]
+
+
+def with_notes(out, ran, plan, name, done):
+    """call_tool reply: what the server ran first goes before the tool's result; plan steps never run go after."""
+    pre = [{"type": "text", "text": ran_first_note(ran)}] if ran else []
+    left = steps_not_run(plan, name, done) if not out.get("isError") else []
+    post = [{"type": "text", "text": f"Toolgraph: plan steps that never ran: {', '.join(left)}."}] if left else []
+    return {**out, "content": pre + out.get("content", []) + post} if pre or post else out
+
+
+def after_run(ran, plan, called, done):
+    """run_code reply fields: what the server ran first, and plan steps never run once the plan's main tool ran."""
+    main = next((t["name"] for t in plan if t["role"] == "main"), None)
+    left = steps_not_run(plan, main, done) if main in done and main in called else []
+    return {**({"toolgraph_ran_first": [{"tool": p, "result": t[:300], **({"failed": True} if bad else {})} for p, t, bad in ran]} if ran else {}),
+            **({"plan_steps_not_run": left} if left else {})}
+
+
 CREATES = {"create", "add", "make", "write", "new", "init", "insert"}
 
 
@@ -394,6 +462,8 @@ def main(servers_path, store):
     mem = memory.Owned(lambda: memory.open_store(store)) if os.environ.get("TOOLGRAPH_MEMORY", "on") != "off" else None
     hdb = memory.Owned(lambda: relate.connect(store, read_only=True)) if mem is not None else None  # error hints from any thread
     trail, task, mlock, queued = [], [""], threading.RLock(), set()  # run_code calls tools from threads; replays run on one
+    pdb = memory.Owned(lambda: relate.connect(store, read_only=True))  # preflight from run_code's thread
+    plan = [[]]  # the last find_tools answer: its steps that never ran are named once its main tool has run
 
     def call(name, arguments):
         server, tool = name.split(".", 1) if "." in name else (name, "")
@@ -435,18 +505,21 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "find_tools":
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
-                    result = text(json.dumps(with_learned(db, mem, find_tools(db, a["task"])), indent=1))
+                    plan[0] = with_learned(db, mem, find_tools(db, a["task"]))
+                    result = text(json.dumps(plan[0], indent=1))
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"]))
             elif m == "tools/call" and p["name"] == "run_code":
-                warn = check_plan(db, a["code"])
-                out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], call)}
+                warn, ran = preflight_covered(db, check_plan(db, a["code"]), a["code"]), []
+                out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], lambda n, x: ran.extend(preflight(pdb, call, n, done)) or call(n, x))}
+                out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
                 args = a.get("arguments")
                 args = json.loads(args) if isinstance(args, str) and args.strip() else args  # some models send a JSON string
                 with mlock:
-                    result = checked_call(db, call, a["name"], args, done, mem)
+                    ran = preflight(db, call, a["name"], done)
+                    result = with_notes(checked_call(db, call, a["name"], args, done, mem), ran, plan[0], a["name"], done)
             elif m == "ping":
                 result = {}
             else:
@@ -463,6 +536,22 @@ if __name__ == "__main__":
     stub = type("DB", (), {"execute": lambda self, q, p: [{"p": "s.a", "why": "w", "req": True}]})()
     assert "needs first: s.a (w) [not called yet]" in checked_call(stub, lambda n, a: {"isError": True}, "s.b", {}, set())["content"][-1]["text"]
     assert "warning" in checked_call(stub, lambda n, a: {"content": []}, "s.b", {}, set())["content"][-1]["text"]
+    saved, PREFLIGHT = PREFLIGHT, True  # the self-check runs the same with TOOLGRAPH_PREFLIGHT=off
+    pdb = type("DB", (), {"execute": lambda self, q, p: [
+        {"p": "s.list_dirs", "req": True, "m": None, "s": "{}"}, {"p": "s.get_x", "req": True, "m": None, "s": '{"required": ["id"]}'},
+        {"p": "s.get_y", "req": False, "m": None, "s": "[]"}, {"p": "s.connect_wifi", "req": True, "m": None, "s": "[]"},
+        {"p": "s.read_graph", "req": None, "m": False, "s": None}, {"p": "s.delete_all", "req": True, "m": None, "s": "[]"}]})()
+    assert preflight_targets(pdb, "s.b", set()) == ["s.list_dirs", "s.read_graph"], preflight_targets(pdb, "s.b", set())
+    assert preflight_targets(pdb, "s.b", {"s.list_dirs"}) == ["s.read_graph"]
+    ran = preflight(pdb, lambda n, a: {"content": [{"type": "text", "text": f"{n} ok"}]}, "s.b", set())
+    assert ran == [("s.list_dirs", "s.list_dirs ok", False), ("s.read_graph", "s.read_graph ok", False)]
+    plan = [{"name": "s.p", "role": "prerequisite"}, {"name": "s.c", "role": "prerequisite", "only_if": ["x"]}, {"name": "s.b", "role": "main"}]
+    got = with_notes({"content": [{"type": "text", "text": "r"}]}, ran, plan, "s.b", {"s.b"})["content"]
+    assert got[0]["text"].startswith("Toolgraph ran first") and got[1]["text"] == "r" and got[2]["text"].endswith("never ran: s.p."), got
+    assert after_run([], plan, ["s.b"], {"s.b"}) == {"plan_steps_not_run": ["s.p"]} and after_run([], plan, ["s.p"], {"s.p"}) == {}
+    w = ["line 1: s.b needs s.list_dirs first, and the program never calls it", "line 1: s.b needs s.get_x first, and the program never calls it"]
+    assert preflight_covered(pdb, w, 'call("s.b", {})') == w[1:]
+    PREFLIGHT = saved
     bad = 'r = call("s.b", {})\nr2 = call("s.a", {})\n'
     assert calls_in(bad) == [(1, "s.b"), (2, "s.a")]
     assert check_plan(stub, bad) == ["line 1: s.b is called before its prerequisite s.a (line 2)"], check_plan(stub, bad)

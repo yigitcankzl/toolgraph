@@ -11,6 +11,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import memory
 import relate
 
 import split
@@ -204,6 +205,27 @@ def gate_warning(db, name, called, tools):
     return f"\nToolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session." if missing else ""
 
 
+PRE = None  # -preflight: the store whose graph lets the runtime run read-only, no-argument required prerequisites first
+
+
+def sim_preflight(db, name, called, trace):
+    """serve.preflight against the simulator: what the runtime runs before name (any tool of the set, like a real server)."""
+    import serve
+    serve.PREFLIGHT = True  # the arm asked for it; the server default is off
+
+    def call(p, a):
+        res = tool_result(p, "{}")
+        called.append(p)
+        trace.append({"tool": p, "args": {}, "result": res[:1500], "by": "toolgraph"})
+        return {"content": [{"type": "text", "text": res}]}
+    return serve.preflight(db, call, name, set(called)) if name in RAW else []
+
+
+def serve_note(ran):
+    import serve
+    return serve.ran_first_note(ran) + "\n" if ran else ""
+
+
 def plan_warnings(db, src, tools):
     """serve.check_plan, limited to prerequisites among the loaded tools."""
     import serve
@@ -230,6 +252,7 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": q["user_query"]}]
     called, trace = [], []
     gdb = relate.connect(str(tg.ROOT / GATE), read_only=True) if GATE else None
+    pdb = memory.Owned(lambda: relate.connect(str(tg.ROOT / PRE), read_only=True)) if PRE else None  # run_code calls from its thread
     for _ in range(15):
         body = {"model": model, "temperature": 0, "messages": msgs, "tools": [RUN] if code else [schema(t) for t in tools]}
         if require and require not in called:
@@ -255,36 +278,44 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
                 except Exception:
                     src = ""
 
+                ran = []
+
                 def call_tool(name, arguments):
                     if name not in tools:
                         return {"isError": True, "content": [{"type": "text", "text": f"unknown tool {name}"}]}
+                    ran.extend(sim_preflight(pdb, name, called, trace) if pdb else [])
                     res = tool_result(name, arguments or {})
                     called.append(name)
                     trace.append({"tool": name, "args": arguments or {}, "result": res[:1500]})
                     return {"content": [{"type": "text", "text": res}]}
                 warn = plan_warnings(gdb, src, tools) if gdb else []
-                content = json.dumps({**({"plan_warnings": warn} if warn else {}), **serve.run_code(src, call_tool)})[:6000]
+                out = serve.run_code(src, call_tool)
+                content = json.dumps({**({"plan_warnings": warn} if warn else {}), **out, **serve.after_run(ran, [], [], set())})[:6000]
             else:
+                ran = sim_preflight(pdb, n, called, trace) if pdb else []
                 note = gate_warning(gdb, n, called, tools) if gdb else ""
                 called.append(n)
-                content = (tool_result(n, a) if n in RAW else tool_result(n, "{}")) + note
+                content = (serve_note(ran) + (tool_result(n, a) if n in RAW else tool_result(n, "{}")) + note)
                 try:
                     trace.append({"tool": n, "args": json.loads(a), "result": content[:1500]})
                 except Exception:
                     trace.append({"tool": n, "args": a, "result": content[:1500]})
             msgs.append({"role": "tool", "tool_call_id": c["id"], "content": content})
+    if pdb:
+        pdb.close()
     chain = required_chain(q["main_golden_function_name"])
     return {"query": q["user_query"], "main": q["main_golden_function_name"], "loaded": tools, "called": called,
             "chain": sorted(chain), "chain_done": chain <= set(called), "main_called": q["main_golden_function_name"] in called,
-            "trace": trace}
+            **({"preflight": [t["tool"] for t in trace if t.get("by") == "toolgraph"]} if PRE else {}), "trace": trace}
 
 
 def run(arm, model, part="test"):
     qs = queries(part)
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
-        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field|gate))*)-(.+)", arm).groups()
-        global GATE
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field|gate|preflight))*)-(.+)", arm).groups()
+        global GATE, PRE
         GATE = stem + ".rl" if "gate" in flags else None
+        PRE = stem + ".rl" if "preflight" in flags else None
         sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
                 for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags, field="field" in flags).items()}
     else:
