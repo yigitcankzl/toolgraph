@@ -439,3 +439,6 @@ Trials W3b / W3c (written after W3's result, before running them): the fifth vot
 more of them pass "3 votes" and the tier order changes. W3b: the same five-builder graph with the threshold scaled to
 the same share of builders (3 of 4 -> 4 of 5: tier4). W3c: o5v4 plus only the 58 rule edges it lacks (1 vote each),
 no added votes, tier3. Same acceptance rule as W3.
+W3b / W3c result (dev, complete counts of 705 at 10 / 15): o5v4 tier3 484 / 545; W3b (five builders, tier4) 493 / 544
+(0.699 / 0.772); W3c (o5v4 + the 58 missing rule edges, tier3) 493 / 544. +9 requests at 10, -1 at 15. By the rule
+(neither K falls) both are rejected; recorded as the closest miss of the round. The candidate stays o5v4 tier3.

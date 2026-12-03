@@ -130,5 +130,26 @@ def evaluate():
         print(f"{store} {mode or 'plain'}: dev complete@10 {row[0]:.3f}  @15 {row[1]:.3f}")
 
 
+def build_c():
+    """W3c: o5v4 plus only the rule edges it lacks (1 vote each)."""
+    add = {(a, b): d for a, b, d in json.load(open(tg.CACHE / "wg4-rule-edges.json"))}
+    old = set(edges_of(tg.ROOT / "toollinkos-o5v4.rl"))
+    shutil.copy(tg.ROOT / "toollinkos-o5v4.rl", tg.ROOT / "toollinkos-o5v4c.rl")
+    db = relate.connect(str(tg.ROOT / "toollinkos-o5v4c.rl"))
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[:DEPENDS_ON {kind: e.k, required: e.r, reason: e.why, votes: 1, w: 1}]->(b)",
+               {"e": [{"a": a, "b": b, "k": d["kind"], "r": d["required"], "why": d["reason"]} for (a, b), d in add.items() if (a, b) not in old]})
+    db.close()
+
+
+def evaluate_bc():
+    import wg4_dev
+    order = lambda q: wg4_dev.main_first(wg4_dev.PK[q["user_query"]], wg4_dev.RK[q["user_query"]])
+    for store, mode in (("toollinkos-o5v4r.rl", "tier4"), ("toollinkos-o5v4c.rl", "tier3")):
+        db = relate.connect(str(tg.ROOT / store), read_only=True)
+        row = [sum(set(q["golden_function_names"]) <= set(vote_rank.rank(db, order(q), mode, k)) for q in wg4_dev.DEV) / len(wg4_dev.DEV) for k in (10, 15)]
+        db.close()
+        print(f"{store} {mode}: dev complete@10 {row[0]:.3f}  @15 {row[1]:.3f}")
+
+
 if __name__ == "__main__":
-    {"build": build, "eval": evaluate}[sys.argv[1]]()
+    {"build": build, "eval": evaluate, "build_c": build_c, "eval_bc": evaluate_bc}[sys.argv[1]]()
