@@ -397,3 +397,5 @@ Trial W2, hybrid ranking (wg4_dev.py rrf): the ranking after the saved main pick
 of the embedding ranking alone. The main pick itself is unchanged (its top-10 pool already holds the gold main tool
 99.3% of the time). No API calls. Compared on dev with o5e plain closure (0.661 / 0.773) and o5v4 tier3
 (0.687 / 0.773). Accepted if complete@10 and @15 both rise on o5e and neither falls on o5v4 tier3.
+W2 result (dev): o5e 0.660 / 0.772 (baseline 0.661 / 0.773), o5v4 tier3 0.685 / 0.770 (0.687 / 0.773). Rejected:
+full-text ranks add nothing once the main tool and its chain are in.
