@@ -33,6 +33,8 @@
   #code { position:fixed; top:16px; left:416px; right:16px; bottom:40px; margin:0; padding:16px 18px; overflow:auto; z-index:5; white-space:pre-wrap;
           background:rgba(14,17,22,.97); border:1px solid var(--line); border-radius:8px; font:12.5px/1.5 ui-monospace, monospace; }
   #code .c { color:var(--dim); } #code .arg { color:var(--main); }
+  #board { margin:0 0 14px; font-size:12px; color:var(--dim); } #board summary { cursor:pointer; }
+  #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
 </style>
 </head>
 <body>
@@ -41,6 +43,7 @@
   <p class="sub">Tool dependencies stored in Relate. Type a task to get the tool for it and every tool that has to run first.</p>
   <form id="f"><input id="task" placeholder="What should the agent do?" autocomplete="off"><button>Find</button></form>
   <div class="examples" id="examples"></div>
+  <details id="board" hidden><summary>Agent runs on the real servers</summary><div id="boardbody"></div></details>
   <div id="result"></div>
   <div id="detail"></div>
 </aside>
@@ -138,6 +141,16 @@ async function showCode(task) {
   $("code").innerHTML = esc(code).split("\n").map(l => /^\s*#/.test(l) ? `<span class="c">${l}</span>` : l.replace(/ARG\(&quot;[^)]*\)|problem\(/g, m => `<span class="arg">${m}</span>`)).join("\n");
 }
 $("f").onsubmit = e => { e.preventDefault(); find(); };
+// scoreboard: demo_agent.py runs the same model on the real MCP servers with three ways of getting tools
+fetch("/scoreboard.json").then(r => r.ok ? r.json() : null).then(b => {
+  if (!b) return;
+  const label = {flat: "10 nearest tools", all: "all tools", toolgraph: "Toolgraph"};
+  $("boardbody").innerHTML = `<table><tr><th></th><th>done</th><th>turns</th><th>tool errors</th><th>prompt tokens</th></tr>` +
+    Object.entries(b.arms).map(([a, s]) => `<tr><td>${esc(label[a] || a)}</td><td>${s.done}/${s.runs}</td><td>${s.turns}</td><td>${s.errors}</td><td>${s.prompt_tokens}</td></tr>`).join("") +
+    `</table><p class="why">Per run (means), ${esc(b.models.join(" and "))}, tasks: ${Object.values(b.tasks).map(esc).join(" · ")}</p>`;
+  $("board").hidden = false;
+});
+
 // a new search starts from the full graph layout
 const relayout = () => cy.layout({name: "cose", animate: false, nodeRepulsion: () => 400000, idealEdgeLength: () => 110, nodeOverlap: 40}).run();
 </script>

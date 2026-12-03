@@ -120,6 +120,25 @@ next call less often (20-28% of parameter hand-offs vs 54-71% when the agent cal
 When the whole chain is among the 10 tools (59% of requests), the agents finish 80% (qwen) and 65% (gpt-oss) of
 them; the rest of the loss is retrieval. Earlier runs are in [RESULTS.md](RESULTS.md).
 
+**On the real demo servers** (`demo_agent.py`, the five MCP servers running, fresh sandbox per run, success checked
+on the real state afterwards: the memory file, `git log`, the file on disk). Three tasks, gpt-oss-120b and
+qwen3.6-35b-a3b, 3 runs each, same model and prompt in every arm; means per run:
+
+| Tools given to the agent | done | turns | tool errors | errors on the memory task | prompt tokens |
+|---|---|---|---|---|---|
+| The 10 nearest tools (vector search) | 18/18 | 3.3 | 0.33 | 1.0 | 6,241 |
+| All 43 tools | 18/18 | 3.4 | 0.28 | 0.83 | 24,971 |
+| Toolgraph (`find_tools` + `call_tool`) | 18/18 | 5.7 | 0.33 | **0** | 8,941 |
+
+With 43 tools, every arm finishes every task: a strong model recovers from a failed call. The difference is in how.
+Asked to "add the observation 'likes graphs' to Ada" on an empty memory, the other arms call `add_observations` first
+and get `Entity with name Ada not found` (6 of 6 runs with 10 tools, 5 of 6 with all 43); with Toolgraph the agent runs `search_nodes`, sees
+no Ada and creates it: no failed call. Toolgraph costs turns (`find_tools` itself, and a second `find_tools` for
+"save it to a file"), and its 6 errors are qwen sending `call_tool` arguments as a JSON string on the fetch task
+(serve.py now accepts that). Against all 43 tools it uses 64% fewer prompt tokens; against 10 tools, more. The page
+shows this table (`demo_agent.py score` writes `site/scoreboard.json`). The large gains are on catalogs too big to
+load, as in the ToolLinkOS agent test above.
+
 ## Generalization
 
 Where prerequisites are hidden, the graph finds them; where the request spells out its steps, Toolgraph splits it
@@ -481,6 +500,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`), `CALLED_AFTER` mining, the `check` / `next` / `why` / `learned` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
+| `demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
 | `tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |

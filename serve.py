@@ -244,7 +244,8 @@ def main(servers_path, store):
                 out = run_code(a["code"], call)
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
-                result = call(a["name"], a.get("arguments"))
+                args = a.get("arguments")
+                result = call(a["name"], json.loads(args) if isinstance(args, str) and args.strip() else args)  # some models send a JSON string
             elif m == "ping":
                 result = {}
             else:

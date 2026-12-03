@@ -372,3 +372,6 @@ demo-gptoss.rl). serve.find_tools and the in-browser page now follow only requir
 With it, the Opus graph gives commit = status -> add -> diff_staged -> commit, remember = search_nodes -> open_nodes ->
 create_entities -> add_observations, merge = 5 tools (was 7 with get_time_ago and create_branch). test_site.py: the
 page matches serve.find_tools without a key on 24 demo tasks.
+Demo side by side (descriptive, no test split involved; demo_agent.py, results/demo-agent-*.jsonl): 3 tasks on the
+real demo servers x 3 arms x 2 models x 3 runs. Done 18/18 in every arm; turns 3.3 / 3.4 / 5.7 (10 nearest / all 43 /
+Toolgraph); "Entity not found" on the memory task in 6/6, 5/6, 0/6 runs; prompt tokens 6,241 / 24,971 / 8,941.
