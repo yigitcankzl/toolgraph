@@ -13,13 +13,15 @@ records (results/agent-*.jsonl, a "trace" list per request) work too.
 """
 import collections
 import json
+import re
 import sys
 
 import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
-  (:Type => {name :: STRING NOT NULL}),
+  (:Type => {name :: STRING NOT NULL, json :: STRING}),
+  (:Type)-[:FITS =>]->(:Type),
   (:Tool)-[:DEPENDS_ON => {reason :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
@@ -29,8 +31,8 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
 CYCLES = """MATCH p = (t:Tool)-[:DEPENDS_ON*1..6]->(t) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
 RETURN [n IN nodes(p) | n.name] AS cycle LIMIT 20"""
 NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reason), '') = '' RETURN a.name AS a, b.name AS b"
-NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(v:Type)<-[c:CONSUMES]-(t:Tool)
-RETURN t.name AS tool, collect(v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
+NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS*0..1]-(v:Type)<-[c:CONSUMES]-(t:Tool)
+RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
 WHY = """MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
 RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons"""
 UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT (a)-[:DEPENDS_ON*1..2]-(b)
@@ -47,6 +49,38 @@ Why: {why}
 
 Which of A's inputs does B's output supply a value for? Only inputs whose value B returns (a check or a
 validation supplies nothing). Reply with JSON only: {{"inputs": ["name", ...]}} (empty list if none)."""
+
+
+def words(name):
+    """entityNames -> [entity, name]; repo_path -> [repo, path]; paths -> [path]."""
+    parts = re.findall(r"[a-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower())
+    return [p[:-1] if p.endswith("s") and len(p) > 3 else p for p in parts]
+
+
+def tokens(name):
+    return frozenset(words(name))
+
+
+def jtype(spec):
+    t = spec.get("type") if isinstance(spec, dict) else None
+    return f"array:{(spec.get('items') or {}).get('type')}" if t == "array" else str(t)
+
+
+def fits(a, b):
+    """a, b: (input name, JSON type). A value of one can fill the other: one name's words contain the other's
+    (path / repo_path, paths / path) and the JSON types agree (same, or an array of the other)."""
+    (na, ja), (nb, jb) = sorted([a, b], key=lambda x: len(tokens(x[0])))
+    ta, tb = tokens(na), tokens(nb)  # a: the shorter name; it must hold b's head word (path / repo_path, not source / source_branch)
+    return (na.lower() != nb.lower() and ta <= tb and words(nb)[-1] in ta and "None" not in (ja, jb)
+            and (ja == jb or ja == f"array:{jb}" or jb == f"array:{ja}"))
+
+
+def inputs(text):
+    """({input: JSON schema}, required names) from an MCP JSON Schema or a ToolLinkOS parameter list."""
+    s = json.loads(text or "{}")
+    if isinstance(s, list):  # ToolLinkOS: [{"name", "type", "description"}], no required flag
+        return {p["name"]: p for p in s}, {p["name"] for p in s}
+    return s.get("properties", {}), set(s.get("required", []))
 
 
 def supplies(a, b, why):
@@ -66,31 +100,36 @@ def supplies(a, b, why):
 def enrich(store):
     """CONSUMES: each tool's inputs, from its JSON Schema. PRODUCES: for each parameter edge A -> B, the LLM names the
     inputs of A whose value B returns. Needs a key the first time (cached in cache/produces/)."""
-    # ponytail: a type is an input name (the idea's "pragmatic v1": named-type matching); no structural subtyping
+    # ponytail: a type is an input name; FITS links names whose words nest and whose JSON types agree (no full subtyping)
     db = relate.connect(str(store))
     db.execute(GRAPH_TYPE)
     db.execute("MATCH (:Tool)-[r:CONSUMES|PRODUCES]->(:Type) DELETE r")
+    db.execute("MATCH (:Type)-[r:FITS]->(:Type) DELETE r")
     db.execute("MATCH (v:Type) DELETE v")
-    tools, consumes = {}, []
+    tools, consumes, types = {}, [], {}
     for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d, coalesce(t.schema, t.parameters) AS s"):
-        s = json.loads(r["s"] or "{}")
-        props, req = s.get("properties", {}), set(s.get("required", []))
+        props, req = inputs(r["s"])
         tools[r["n"]] = {"name": r["n"], "description": r["d"], "inputs": sorted(props)}
         consumes += [{"t": r["n"], "v": p.lower(), "req": p in req} for p in props]
-    db.execute("UNWIND $c AS c MERGE (v:Type {name: c.v}) WITH c, v MATCH (t:Tool {name: c.t}) "
+        for p in props:
+            types.setdefault(p.lower(), (p, jtype(props[p])))
+    db.execute("UNWIND $v AS v CREATE (:Type {name: v.name, json: v.json})", {"v": [{"name": k, "json": j} for k, (_, j) in types.items()]})
+    db.execute("UNWIND $c AS c MATCH (v:Type {name: c.v}), (t:Tool {name: c.t}) "
                "CREATE (t)-[:CONSUMES {required: c.req}]->(v)", {"c": consumes})
+    fit = [(a, b) for a in types for b in types if a < b and fits(types[a], types[b])]
+    db.execute("UNWIND $f AS f MATCH (a:Type {name: f[0]}), (b:Type {name: f[1]}) CREATE (a)-[:FITS]->(b)", {"f": [list(x) for x in fit]})
     edges = list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.kind = 'parameter' RETURN a.name AS a, b.name AS b, d.reason AS why"))
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(8) as pool:
         got = pool.map(lambda e: supplies(tools[e["a"]], tools[e["b"]], e["why"]), edges)
     produces = {}
-    for e, inputs in zip(edges, got):
-        for v in inputs:
+    for e, ins in zip(edges, got):
+        for v in ins:
             if v in tools[e["a"]]["inputs"]:
                 produces.setdefault((e["b"], v.lower()), e["a"])
     db.execute("UNWIND $p AS p MATCH (b:Tool {name: p.b}), (v:Type {name: p.v}) CREATE (b)-[:PRODUCES {via: p.a}]->(v)",
                {"p": [{"b": b, "v": v, "a": a} for (b, v), a in produces.items()]})
-    print(f"{store}: {len({c['v'] for c in consumes})} types, {len(consumes)} CONSUMES, "
+    print(f"{store}: {len(types)} types ({len(fit)} FITS pairs), {len(consumes)} CONSUMES, "
           f"{len(produces)} PRODUCES from {len(edges)} parameter edges")
     db.close()
 
@@ -147,6 +186,10 @@ def query(store, q, **p):
 
 
 if __name__ == "__main__":
+    assert tokens("entityNames") == {"entity", "name"} and tokens("paths") == {"path"}
+    assert fits(("paths", "array:string"), ("path", "string")) and fits(("path", "string"), ("repo_path", "string"))
+    assert not fits(("branch_name", "string"), ("entityName", "string")) and not fits(("path", "string"), ("paths", "array:integer"))
+    assert not fits(("source", "string"), ("source_branch", "string")) and fits(("timezone", "string"), ("target_timezone", "string"))
     cmd, store, *rest = sys.argv[1:]
     if cmd == "enrich":
         enrich(store)
