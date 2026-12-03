@@ -104,7 +104,7 @@ The chosen mode is never below the graph-only retrieval and above it on 5 of 6 t
 hidden, the label-free graph does the work (ToolSandbox 40.0% -> 60.0%; a small set, 55 requests in total). Where
 every step is written in the request, there are few prerequisites to find: the builder adds almost no edges, the
 benchmarks' own "output can feed input" graphs lower scores (TaskBench 39.8-59.5%), and per-action picks are what
-helps. The mode choice is measured, not yet wired into `find_tools` (which uses the graph mode). Rejected variants
+helps. `decompose.py choose` makes the same choice for your own catalog (setup step 5). Rejected variants
 (5 dev trials) are in [PREREG.md](PREREG.md); full tables and graph precision/recall against the published graphs in
 [RESULTS.md](RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos).
 
@@ -385,6 +385,18 @@ prerequisites you wrote. On ToolLinkOS, 20 labelled tools took the held-out scor
 `labels.demo.json` labels 5 demo tools, e.g. `"filesystem.write_file": [{"tool": "filesystem.list_allowed_directories",
 "reason": "The path must be inside an allowed directory"}]`. From those, the builder also linked `read_text_file` and
 `read_media_file` to `list_allowed_directories`, and `create_entities` to `search_nodes`.
+
+**Let 20 requests choose the retrieval mode** (optional). If your users' requests spell out several steps ("transcribe
+this, translate it, then summarize"), per-action retrieval can beat the graph (see [Generalization](#generalization)).
+Write about 20 real requests with the tools each one needs, `[{"user_query": "...", "golden_function_names": [...]}]`,
+and run:
+
+```bash
+.venv/bin/python decompose.py choose my.rl my-labelled-requests.json
+```
+
+It scores the three modes (`graph`, `graph+actions`, `actions`) on those requests and stores the winner in the graph
+(a `:Meta` node); `find_tools` then uses it. Stores without it use the graph mode.
 
 **Provider and key.** Any OpenAI-compatible endpoint works (OpenAI, OpenRouter, Ollama...). Set
 `OPENAI_API_BASE`, `OPENAI_API_KEY`, `LLM_MODEL` and `EMBED_MODEL` in `.env` (see [.env.example](.env.example)). We

@@ -745,8 +745,20 @@ def search(db, task, n=20):
     return {r["n"]: r["d"] or "" for r in rows}
 
 
-def find(db, task, k=15):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
-    """The main tool for a task, then its prerequisites from the graph (nearest first)."""
+MODES = ("graph", "graph+actions", "actions")  # decompose.choose stores one per catalog; no :Meta node = graph
+
+
+def store_mode(db):
+    return next(iter(db.execute("MATCH (m:Meta) RETURN m.mode AS m LIMIT 1", {})), {}).get("m") or "graph"
+
+
+def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+    """The main tool for a task, then its prerequisites from the graph (nearest first). Stores whose 20 labelled
+    requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
+    mode = mode or store_mode(db)
+    if mode != "graph":
+        import decompose
+        return decompose.find(db, task, k, mode)
     hits = search(db, task)
     if not hits:
         return []

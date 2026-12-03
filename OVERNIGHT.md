@@ -45,7 +45,11 @@ because it composes one-off code tools per request; those edges are not tool pro
 - Trial 6, 20 labelled dev requests per catalog choose the mode (current / trial 2 / per-action without graph):
   adopted on dev (better on 5 datasets, equal on ToolLinkOS). Test, chosen mode vs current complete@10: ToolLinkOS
   0.625 = 0.625, ToolSandbox 0.633 vs 0.600, huggingface 0.845 vs 0.730, multimedia 0.851 vs 0.565, dailylife
-  0.929 vs 0.761, NESTFUL 0.604 vs 0.344. Never below current. Not yet wired into find_tools.
+  0.929 vs 0.761, NESTFUL 0.604 vs 0.344. Never below current.
+- Product: `decompose.py choose <store> <labelled.json>` stores the chosen mode on a :Meta node;
+  toolgraph.find / find_tools use it (other actions' tools get role "candidate"). Stores without it behave as
+  before (checked on demo.rl; test_steps.py ok). Checked on copies of the multimedia and ToolSandbox graphs: same
+  choices as mode_eval.py (actions; graph+actions).
 - NESTFUL test (same arms, no change for it): per-action picks without a graph 0.604 vs current 0.344, embedding
   0.438.
 
@@ -62,6 +66,6 @@ per-action picks do the work and the graph adds little or hurts.
 - Old scripts give the same numbers (fair_eval.py re-run: 0.618 / 0.873 / 0.794 on test, as in README).
 
 ## Open
-- Wire the per-catalog mode choice into find_tools / serve.py (a `choose` step at index time with 20 labelled requests).
+- The in-browser page (site/find.js) only has the graph mode.
 - A per-request gate without labels (dev trials 3-5 did not find one).
 - ToolSandbox is small (55 requests); the 0.400 -> 0.600 test gain is 6 requests.

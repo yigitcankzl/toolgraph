@@ -78,7 +78,8 @@ def find_tools(db, task):
     needs = {n: [x for x in rows[n]["needs"] if x] for n in names}
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n]] for n in names})
     order = sorted(names, key=lambda n: (n == names[0], step[n], n in checks))  # stable: nearest prerequisites first
-    return [{"name": n, "role": "main" if n == names[0] else "prerequisite", "step": step[n],
+    other = "prerequisite" if tg.store_mode(db) == "graph" else "candidate"  # per-action mode: other actions' tools too
+    return [{"name": n, "role": "main" if n == names[0] else other, "step": step[n],
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
              "needs": needs[n]} for n in order]

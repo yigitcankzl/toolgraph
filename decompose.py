@@ -115,7 +115,47 @@ def prepare(tasks, names, tool_vecs, describe, mains, threads=16):
     return dict(zip(tasks, got))
 
 
+def find(db, task, k=15, mode="graph+actions"):
+    """Product retrieval with per-action picks (toolgraph.find calls this when the store's mode is not "graph").
+    graph+actions: the main tool and its prerequisites first, then each action's main tool with its prerequisites.
+    actions: the main tools of the request and of each action first, no graph."""
+    hits = tg.search(db, task)
+    if not hits:
+        return []
+    found = [tg.pick_main(task, list(hits)[:10], hits)]
+    for s in steps(task):
+        h = tg.search(db, s)
+        p = h and pick(s, list(h)[:20], h)
+        if p and p not in found:
+            found.append(p)
+    if mode == "actions":
+        return rank(found, lambda n: [], list(hits), k)
+    return rank_main_first(found, lambda n: [tg.closure(db, n)], list(hits), k)
+
+
+def choose(store, labelled_path, k=10):
+    """Index-time step: about 20 labelled requests of this catalog ([{"user_query", "golden_function_names"}]) pick
+    the retrieval mode; it is stored on a :Meta node that toolgraph.find reads. Ties go to graph, then graph+actions."""
+    import relate
+    qs = json.load(open(labelled_path))
+    db = relate.connect(str(store), read_only=True)
+    score = {m: sum(set(q["golden_function_names"]) <= set(tg.find(db, q["user_query"], k, mode=m)) for q in qs)
+             for m in tg.MODES}
+    db.close()
+    best = max(tg.MODES, key=lambda m: (score[m], -tg.MODES.index(m)))
+    db = relate.connect(str(store))
+    db.execute("MERGE (m:Meta) SET m.mode = $m", {"m": best})
+    db.close()
+    print(f"{store}: complete@{k} on {len(qs)} labelled requests " + ", ".join(f"{m} {v}" for m, v in score.items()) + f" -> {best}")
+    return best
+
+
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:2] == ["choose"]:  # decompose.py choose <store.rl> <labelled.json>
+        tg.V = "v5"
+        choose(*sys.argv[2:4])
+        sys.exit()
     out = rank(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]]}[s], ["x", "a", "y"], 6)
     assert out == ["a", "b", "a1", "b1", "a2", "x"], out
     out = rank_main_first(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]], "x": []}.get(s, []), ["x"], 5)
