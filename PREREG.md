@@ -356,3 +356,6 @@ retrieval candidate.
 Opus on other benchmarks (dev, bench.py arm o5, no labels): ToolSandbox 0.640 / 0.640 / recall 0.901 (embedding
 0.400, v5 0.400; 25 requests); dailylife 0.789 / 0.853, huggingface 0.715 / 0.888, multimedia 0.572 / 0.615 (v5
 0.794 / 0.715 / 0.553; Opus adds 8, 0 and 86 edges there: few prerequisites to find).
+Fifth agent run, dev (code mode + keep, chain done qwen / gpt-oss, data flow): o5e 10 tools 0.72 / 0.66 (flow 0.15 /
+0.24), o5e 15 tools 0.75 / 0.73 (0.14 / 0.23); f5e reference 10 tools 0.65 / 0.63, 15 tools 0.66 / 0.64. By the
+rule above, 15 tools goes to test (mean 0.74 vs 0.69). The test run waits until the dev round ends (user request).
