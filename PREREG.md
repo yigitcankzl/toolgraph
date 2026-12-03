@@ -348,3 +348,11 @@ has a parameter edge n -> b whose producer name or reason names the parameter, t
 field(r["b"], "param") instead of ARG("param"); field() reads the value from b's JSON result. Dev, code mode +
 keep on o5e, 10 tools, both models; compared with the same arm without -field on chain done and data flow. Kept if
 data flow rises clearly and chain done does not fall on either model.
+T4 result (dev): o5b (second Opus run, other tool order) 1562 edges, precision 0.79 / recall 0.82, complete@10 0.671,
+@15 0.750. Vote-ordered closure over o5 + o5b + f5 + f5q (1834 edges; 1154 with all 4 votes): plain 0.637 / 0.772,
+votes 0.670 / 0.756, tier2 0.691 / 0.752, tier3 0.687 / 0.773, tier4 0.674 / 0.773. Best balance: tier3 over the 4
+graphs (o5v4), +2.6 at 10 and equal at 15 against the accepted o5e (0.661 / 0.773): adopted as the round's
+retrieval candidate.
+Opus on other benchmarks (dev, bench.py arm o5, no labels): ToolSandbox 0.640 / 0.640 / recall 0.901 (embedding
+0.400, v5 0.400; 25 requests); dailylife 0.789 / 0.853, huggingface 0.715 / 0.888, multimedia 0.572 / 0.615 (v5
+0.794 / 0.715 / 0.553; Opus adds 8, 0 and 86 edges there: few prerequisites to find).

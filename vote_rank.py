@@ -15,6 +15,8 @@ from transfer import edges_of
 
 STORE = tg.ROOT / "toollinkos-o5v.rl"
 PARTS = ("toollinkos-o5.rl", "toollinkos-f5.rl", "toollinkos-f5q.rl")
+if len(sys.argv) > 1 and sys.argv[1].endswith("4"):  # T4: "build4" / "eval4" add the second Opus run o5b
+    STORE, PARTS = tg.ROOT / "toollinkos-o5v4.rl", PARTS + ("toollinkos-o5b.rl",)
 
 
 def build():
@@ -29,7 +31,7 @@ def build():
     db.execute("UNWIND $e AS e MATCH (:Tool {name: e.a})-[r:DEPENDS_ON]->(:Tool {name: e.b}) SET r.votes = e.v, r.w = e.w",
                {"e": [{"a": a, "b": b, "v": v, "w": v + ((a, b) in opus)} for (a, b), v in votes.items()]})
     db.close()
-    print(f"{len(votes)} edges; votes " + ", ".join(f"{k}: {sum(v == k for v in votes.values())}" for k in (1, 2, 3)))
+    print(f"{len(votes)} edges; votes " + ", ".join(f"{k}: {sum(v == k for v in votes.values())}" for k in range(1, len(PARTS) + 1)))
 
 
 def closure(db, name, mode, hops=4):
@@ -84,4 +86,4 @@ def evaluate(part="dev", modes=("plain", "votes", "tier2", "tier3", "wvotes", "w
 
 
 if __name__ == "__main__":
-    build() if sys.argv[1] == "build" else evaluate(*sys.argv[2:3])
+    build() if sys.argv[1].startswith("build") else evaluate(*sys.argv[2:3])
