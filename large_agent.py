@@ -134,6 +134,11 @@ def score(tag=""):
         per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == s)}/{sum(r['scenario'] == s for r in rs)}" for s in SCENARIOS)
         print(f"{model:17} {arm:9} {sum(r['done'] for r in rs):3}/{len(rs):<3}  {sum(r['errors'] for r in rs) / len(rs):5.2f}  "
               f"{sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs):13.0f}   {per}")
+    kind = lambda c: ("name" if c["result"].startswith(("unknown server", "Toolgraph: not called")) else
+                      "arguments" if "validation error" in c["result"].lower() else "other")
+    for arm in d.ARMS:  # descriptive: failed tool calls by kind (name not resolved / argument validation / other)
+        bad = [kind(c) for r in rows if r["arm"] == arm for c in r["calls"] if c["error"]]
+        print(f"{arm} failed calls: {len(bad)} (" + ", ".join(f"{k} {bad.count(k)}" for k in ("name", "arguments", "other")) + ")")
 
 
 if __name__ == "__main__":
