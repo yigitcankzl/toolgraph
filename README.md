@@ -17,7 +17,7 @@ the graph's plan complete the chain 63-67% of the time instead of 5%. Connected 
 "What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
 working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
 fails or guesses. Loading the whole catalog doesn't fix it: shown all 573 tools and asked which ones a request needs,
-models name the main tool and skip its prerequisites (their picks hold every needed tool 2-5% of the time). And it costs context: the 573 definitions take 60,554 tokens, the 15
+models name the main tool and skip its prerequisites (their picks hold every needed tool 2-5% of the time, on a 300-request sample). And it costs context: the 573 definitions take 60,554 tokens, the 15
 tools Toolgraph returns take 942.
 
 Who has this problem:
@@ -95,7 +95,8 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 - **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
   of embedding search's misses. The graph alone helps where preconditions are hidden (ToolSandbox: 40% to 60%); on
   the four catalogs whose requests spell out their steps it is flat or worse, and the gain comes from splitting the
-  request into actions and finding a tool for each. 20 labelled requests choose the mode per catalog.
+  request into actions and finding a tool for each. 20 labelled requests choose the mode per catalog
+  (on multimedia and NESTFUL they chose per-action search with no graph).
 - **Skills in the same graph.** Agent skills (SKILL.md files) sit next to the tools, linked by `USES` and
   `REQUIRES`, so one walk returns the skill and the tools its job needs. On SkillRet (6,006 skills), splitting the
   request into actions lifts Completeness@10 from 54.5 to 67.5 on a 600-request sample, above the best off-the-shelf retriever the paper
@@ -105,11 +106,13 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 - **On 126 real tools** (definitions from 15 official MCP servers, 8 of them running in the test; 8 tasks, 2 models,
   3 repeats, success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent
   finishes 25 of 48 runs, often reporting success on a wrong end state (it creates a new table instead of reading the
-  schema of the existing one). With Toolgraph it finishes 48 of 48; with all 126 tools in the prompt, also 48 of 48.
+  schema of the existing one). With Toolgraph (and a key) it finishes 48 of 48; with all 126 tools in the prompt, also 48 of 48.
   Toolgraph uses 5.3x fewer prompt tokens (13.6k vs 71k per run) and has fewer failed tool calls (0.19 vs 0.33 per
   run), but takes more turns (6.0 vs 4.5). This is the second run, after two product fixes (call_tool accepts the
   names and argument types models actually send; 22 labelled requests switched this catalog to per-action
-  retrieval); the first run got 45/48 at 0.88 errors per run, and part of the fix was chosen after seeing these tasks
+  retrieval, 21 vs 18 of 22 for the graph alone; those requests were written after the first run). The first run got
+  45/48 at 0.88 errors per run, and part of the fix was chosen after seeing these tasks. In 10 of the 48 Toolgraph
+  runs the model also called tools directly, past call_tool; the harness forwards them, a strict MCP host would not
   ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)). `large.rl` is the graph.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
@@ -196,6 +199,8 @@ Add to your MCP host (Claude Desktop, Claude Code, Cursor...) with absolute path
 
 The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
 tool through `call_tool`, which forwards it to the real server.
+Each server records its runs in `<store>.memory.rl`, which one process holds at a time: give a second host on the
+same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
 
 **Your own servers** (needs an OpenAI-compatible endpoint, see [.env.example](.env.example)):
 
@@ -256,8 +261,10 @@ streams of the second), but neither met its rule for fewer errors on both models
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
 - With a key, `find_tools` answers "no tool in this catalog can do this task" when the LLM's main-tool pick finds
-  none among the search hits (14 of 16 off-catalog requests we tried; 1 of 24 in-catalog ones wrongly). Without a key
-  search matches words, so an off-catalog request still gets the closest-sounding chain.
+  none among the search hits: 7 of 8 off-catalog requests on each of demo.rl and large.rl, and wrongly on 1 of 24 and
+  2 of 32 in-catalog ones (`nomatch.py`, results/no-match.json). Without a key search matches words, so an off-catalog
+  request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
+  126-tool results need a key.
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before

@@ -1,0 +1,294 @@
+{
+ "demo.rl": {
+  "in": {
+   "commit my changes to git": [
+    "git.git_status",
+    "git.git_add",
+    "git.git_diff_staged"
+   ],
+   "rename notes.txt to old-notes.txt": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.search_files"
+   ],
+   "add an observation about Alice to the knowledge graph": [
+    "memory.search_nodes",
+    "memory.open_nodes",
+    "memory.create_entities"
+   ],
+   "write a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.get_file_info"
+   ],
+   "merge a branch": [
+    "git.git_log",
+    "git.git_status",
+    "git.git_branch"
+   ],
+   "remember that Ada likes graphs": [
+    "memory.search_nodes",
+    "memory.open_nodes",
+    "memory.create_entities"
+   ],
+   "fetch a web page": [
+    "fetch.fetch"
+   ],
+   "what time is it in Tokyo": [
+    "time.get_current_time"
+   ],
+   "convert 3pm New York time to Tokyo": [
+    "time.convert_time"
+   ],
+   "read a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.search_files"
+   ],
+   "list the files in a folder": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory"
+   ],
+   "search for files named notes": [
+    "filesystem.list_allowed_directories",
+    "filesystem.search_files"
+   ],
+   "show the git log": [
+    "time.get_time_ago",
+    "git.git_log"
+   ],
+   "create a new branch": [
+    "git.git_log",
+    "git.git_branch",
+    "git.git_create_branch"
+   ],
+   "switch to another branch": [
+    "git.git_branch",
+    "git.git_status",
+    "git.git_create_branch"
+   ],
+   "show staged changes": [
+    "git.git_status",
+    "git.git_add",
+    "git.git_diff_staged"
+   ],
+   "delete an entity": [
+    "memory.search_nodes",
+    "memory.open_nodes",
+    "memory.delete_entities"
+   ],
+   "create relations between entities": [
+    "memory.search_nodes",
+    "memory.open_nodes",
+    "memory.create_entities"
+   ],
+   "open nodes by name": [
+    "memory.read_graph",
+    "memory.search_nodes",
+    "memory.open_nodes"
+   ],
+   "copy a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.search_files"
+   ],
+   "edit a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.search_files",
+    "filesystem.read_text_file"
+   ],
+   "make a directory": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.create_directory"
+   ],
+   "show the directory tree": [
+    "filesystem.list_allowed_directories",
+    "filesystem.directory_tree"
+   ],
+   "how long ago was this date": []
+  },
+  "off": {
+   "book a flight to Paris": [],
+   "order a pizza for tonight": [],
+   "what is the weather in Berlin": [
+    "fetch.fetch"
+   ],
+   "translate this paragraph into French": [],
+   "play some jazz music": [],
+   "send a text message to my mom": [],
+   "buy bitcoin": [],
+   "schedule a dentist appointment": []
+  }
+ },
+ "large.rl": {
+  "in": {
+   "commit my changes to git": [
+    "git.git_status",
+    "filesystem.list_allowed_directories",
+    "git.git_add"
+   ],
+   "rename notes.txt to old-notes.txt": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.get_file_info"
+   ],
+   "add an observation about Alice to the knowledge graph": [
+    "memory.create_entities",
+    "memory.open_nodes",
+    "memory.search_nodes"
+   ],
+   "write a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.list_directory"
+   ],
+   "merge a branch": [
+    "git.git_status",
+    "git.git_branch",
+    "filesystem.list_allowed_directories"
+   ],
+   "remember that Ada likes graphs": [
+    "memory.create_entities",
+    "memory.open_nodes",
+    "memory.search_nodes"
+   ],
+   "fetch a web page": [
+    "fetch.fetch",
+    "puppeteer.puppeteer_navigate",
+    "puppeteer.puppeteer_screenshot"
+   ],
+   "what time is it in Tokyo": [
+    "time.get_current_time",
+    "time.convert_time",
+    "time.get_time_ago"
+   ],
+   "convert 3pm New York time to Tokyo": [
+    "time.get_current_time",
+    "time.get_time_ago",
+    "time.convert_time"
+   ],
+   "read a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.read_text_file",
+    "filesystem.read_file"
+   ],
+   "list the files in a folder": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.read_multiple_files"
+   ],
+   "search for files named notes": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.create_directory"
+   ],
+   "show the git log": [
+    "filesystem.list_allowed_directories",
+    "git.git_log",
+    "git.git_show"
+   ],
+   "create a new branch": [
+    "git.git_status",
+    "git.git_create_branch",
+    "gitlab.create_branch"
+   ],
+   "switch to another branch": [
+    "git.git_status",
+    "git.git_branch",
+    "git.git_diff_staged"
+   ],
+   "show staged changes": [
+    "git.git_diff_staged",
+    "git.git_diff_unstaged",
+    "git.git_status"
+   ],
+   "delete an entity": [
+    "memory.open_nodes",
+    "memory.read_graph",
+    "memory.search_nodes"
+   ],
+   "create relations between entities": [
+    "memory.create_entities",
+    "memory.open_nodes",
+    "memory.read_graph"
+   ],
+   "open nodes by name": [
+    "memory.open_nodes",
+    "memory.search_nodes",
+    "memory.read_graph"
+   ],
+   "copy a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.list_directory"
+   ],
+   "edit a file": [
+    "filesystem.list_allowed_directories",
+    "filesystem.read_text_file",
+    "filesystem.edit_file"
+   ],
+   "make a directory": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.create_directory"
+   ],
+   "show the directory tree": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.directory_tree"
+   ],
+   "how long ago was this date": [],
+   "Add a product called 'Graph Mug' that costs 12.5 to the shop database.": [
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "sqlite.create_table"
+   ],
+   "Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.": [
+    "memory.create_entities",
+    "memory.open_nodes",
+    "memory.search_nodes"
+   ],
+   "Record in the memory knowledge graph that Ada mentors Grace.": [
+    "memory.create_entities",
+    "memory.open_nodes",
+    "memory.read_graph"
+   ],
+   "In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.": [
+    "git.git_status",
+    "filesystem.list_allowed_directories",
+    "git.git_branch"
+   ],
+   "Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.list_directory"
+   ],
+   "Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.get_file_info"
+   ],
+   "Write the current date in Tokyo as a new note in the shop database.": [
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "time.get_current_time"
+   ],
+   "Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.": []
+  },
+  "off": {
+   "book a flight to Paris": [],
+   "order a pizza for tonight": [],
+   "what is the weather in Berlin": [],
+   "translate this paragraph into French": [],
+   "play some jazz music": [],
+   "send a text message to my mom": [],
+   "buy bitcoin": [],
+   "schedule a dentist appointment": [
+    "puppeteer.puppeteer_navigate",
+    "puppeteer.puppeteer_fill",
+    "sequentialthinking.sequentialthinking"
+   ]
+  }
+ }
+}

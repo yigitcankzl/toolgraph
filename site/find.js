@@ -35,7 +35,7 @@ export function find(ex, task) {
     ran.push({name, cypher: QUERIES[name], params, rows, ms: performance.now() - t});
     return rows;
   };
-  const words = (task.match(/[\p{L}\p{N}_]+/gu) || ["tool"]).join(" ");
+  const words = (task.toLowerCase().match(/[\p{L}\p{N}_]+/gu) || ["tool"]).join(" ");  // AND/OR/NOT are not operators
   const hits = run("search", {q: words});
   if (!hits.length) return {tools: [], ran};
   const main = hits[0].tool;

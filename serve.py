@@ -30,7 +30,7 @@ from mcp_tools import Session
 tg.V = "v5"  # final retrieval settings (two-hop closure)
 tg.TRIES, tg.TIMEOUT = 2, 30  # a live request falls back to full-text instead of waiting minutes
 RUN_TIMEOUT = 60  # seconds for run_code
-NO_MATCH = "No tool in this catalog can do this task (the main-tool pick found none among the search hits)."
+NO_MATCH = "No tool in this catalog can do this task."
 
 TASK = {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}}, "required": ["task"]}
 FIND = {"name": "find_tools", "description": (
@@ -640,6 +640,7 @@ def main(servers_path, store):
 
 
 if __name__ == "__main__":
+    saved_gate, GATE = GATE, "warn"  # the self-checks below expect warn; TOOLGRAPH_GATE=block applies to the server
     assert field('{"contact": {"id": 7}}', "contact_id") == 7 and field('{"timezone": "UTC"}', "timezone") == "UTC"
     assert field('{"date": "2026-12-03"}', "start_date") == "2026-12-03" and field("plain text", "x") == "plain text"
     cat = {"memory.create_entities": {"properties": {"entities": {"type": "array"}, "limit": {"type": "number"}}},
@@ -703,6 +704,7 @@ if __name__ == "__main__":
     assert error_producers(edb, "memory.add_observations", "Entity with name Ada not found") == [
         ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
     assert error_producers(edb, "memory.add_observations", "") == []
+    GATE = saved_gate
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2])

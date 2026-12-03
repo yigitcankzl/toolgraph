@@ -57,6 +57,8 @@ def catalog_entry(server, t):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
     out = []
     for name, spec in json.load(open(sys.argv[1]))["mcpServers"].items():
         try:

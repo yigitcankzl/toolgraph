@@ -868,7 +868,7 @@ def search(db, task, n=20):
         rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d", {"q": q, "k": n})
     else:  # no key, or vectors from another embedder: full-text index
-        words = " ".join(re.findall(r"\w+", task)) or "tool"
+        words = " ".join(re.findall(r"\w+", task.lower())) or "tool"  # lower case: AND/OR/NOT are not operators
         rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d LIMIT $k", {"q": words, "k": n})
     return {r["n"]: r["d"] or "" for r in rows}
@@ -985,6 +985,8 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
     cmd = sys.argv[1]
     if cmd in ("index", "find"):
         V = "v5"  # the final builder and closure

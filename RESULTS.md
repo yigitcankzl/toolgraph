@@ -771,8 +771,14 @@ What is left, and what this run does not show:
   because the toolgraph arm only offers find_tools and call_tool. The harness forwards them, as it did in the first
   run, and now through the tolerant path. With a strict host, those calls would be errors the model has to retry.
 - This run does not separate the two changes: no arm has tolerance without the mode change.
-- The per-action fix and the direct-call routing were chosen after seeing these 8 tasks. The mode choice was not:
-  22 separate requests chose it.
+- The per-action fix and the direct-call routing were chosen after seeing these 8 tasks. The mode was chosen by 22
+  separate requests (none of them an agent task), but those requests were written after the first run's results,
+  by someone who had seen its multi-action failures; the margin was 21 vs 18 of 22 (graph+actions vs graph).
+- After this run (Dec 4), `contracts.py check` found one 2-cycle in large.rl (google-maps directions <->
+  reverse_geocode, both optional, both from gpt-oss); the weaker edge (reverse_geocode -> directions, "can output route
+  points") was deleted. Keyless find_tools on the 32 test tasks changes only in the unstepped candidate tail of 2.
+- The 31 direct calls fall in 10 of the 48 toolgraph runs (all 10 done): qwen memory_obs 3, memory_relation 3,
+  fs_move 2, fs_nested 1; gpt-oss time_to_db 1.
 - **Small context: not tested, because no model qualifies.** On the endpoint, the smallest chat context is 131,072
   tokens: `/models` metadata, plus a gemma-4-26b probe that took 128k and rejected 140k with
   `context_length_exceeded`. One request with all 126 definitions is 10.9k-20.6k prompt tokens; the 69-71k is the
