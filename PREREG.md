@@ -264,3 +264,8 @@ choose among three modes: current (main tool + closure), trial 2 (main closure f
 closures), per-action picks without graph. Highest complete@10 on the 20 wins; ties go to current, then trial 2.
 Dev is scored on the dev sample minus the 20; the test look scores the chosen mode on all test requests, with the
 same 20 dev requests choosing. Reported whatever it shows. Script: mode_eval.py (no API calls; uses decompose caches).
+Trial 6 dev (complete@10 of the chosen mode vs current, on the dev sample minus the 20): ToolLinkOS chooses current
+(0.657 = 0.657); ToolSandbox trial 2 (0.667 vs 0.333, only 3 requests left after the 20); huggingface trial 2
+(0.814 vs 0.706); multimedia per-action without graph (0.867 vs 0.543); dailylife trial 2 (0.949 vs 0.798); NESTFUL
+per-action without graph (0.325 vs 0.218). Better on 5 datasets, equal on ToolLinkOS: adopted. Test look next, as
+written above.
