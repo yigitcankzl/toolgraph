@@ -102,9 +102,9 @@ def run_one(model, arm, scenario, db):
         tools, extra = META, "To find tools, " + TG_NOTE
     else:
         names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
-        tools, extra = [fn(n) for n in names], "The sandbox directory is /tmp/tg-sandbox."
+        tools, extra = [fn(n) for n in names], f"The sandbox directory is {BOX}."
     if arm == "toolgraph":
-        extra += " The sandbox directory is /tmp/tg-sandbox."
+        extra += f" The sandbox directory is {BOX}."
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": task}]
     log, turns, prompt_tokens = [], 0, 0
     try:

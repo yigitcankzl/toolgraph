@@ -1,0 +1,150 @@
+"""demo_agent.py's side by side, on the large real catalog (126 tools from 15 official MCP reference servers).
+
+Same arms, models, loop and scoring as demo_agent.py; only the catalog, the graph (large.rl), the sandbox
+(/tmp/tg-large) and the tasks change. Tasks and metrics are pre-registered in PREREG.md. The 8 servers that run
+without credentials are started (servers.large.json); a call to a listing-only server (github, slack, ...) is an error.
+
+  .venv/bin/python large_agent.py [repeats]     # -> results/large-agent-<model>.jsonl
+  .venv/bin/python large_agent.py score
+"""
+import json
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import relate
+
+import demo_agent as d
+
+ROOT = d.ROOT
+BOX = Path("/tmp/tg-large")
+REPO = BOX / "repo"
+DB = BOX / "shop.db"
+
+SCENARIOS = {  # hidden prerequisite in the comment
+    "sqlite_insert": "Add a product called 'Graph Mug' that costs 12.5 to the shop database.",  # schema: sku is required
+    "memory_obs": "Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.",  # Grace must exist
+    "memory_relation": "Record in the memory knowledge graph that Ada mentors Grace.",  # both entities must exist
+    "git_branch": f"In the git repo {REPO}, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. "
+                  "Leave main as it is.",  # create + checkout branch, add, commit
+    "fs_nested": f"Save the text 'hello graph' to {BOX}/reports/2026/q4/summary.md.",  # parent dirs don't exist
+    "fs_move": f"Move {BOX}/draft.txt into the folder {BOX}/archive/.",  # archive/ doesn't exist
+    "time_to_db": "Write the current date in Tokyo as a new note in the shop database.",  # time tool + notes schema
+    "git_to_file": f"Write the subject of the latest commit in {REPO} to {BOX}/last-commit.txt.",  # git log, then write
+}
+
+
+def git(*a):
+    return subprocess.run(["git", *a], cwd=REPO, capture_output=True, text=True).stdout
+
+
+def reset(_scenario):  # the same fresh state for every task
+    subprocess.run(["rm", "-rf", str(BOX)], check=True)
+    REPO.mkdir(parents=True)
+    for a in (["init", "-q", "-b", "main"], ["config", "user.name", "Demo"], ["config", "user.email", "demo@example.com"]):
+        git(*a)
+    (REPO / "README.md").write_text("# shop\n")
+    git("add", "README.md"), git("commit", "-qm", "Initial commit")
+    (REPO / "data.csv").write_text("sku,label\nA-100,Graph Pen\n")
+    git("add", "data.csv"), git("commit", "-qm", "Seed data v2")
+    (REPO / "notes.txt").write_text("graphs make tool chains explicit\n")
+    (BOX / "draft.txt").write_text("draft v1\n")
+    c = sqlite3.connect(DB)
+    c.executescript("""CREATE TABLE items (sku TEXT PRIMARY KEY, label TEXT NOT NULL, cost REAL NOT NULL);
+        INSERT INTO items VALUES ('A-100', 'Graph Pen', 2.5), ('A-101', 'Node Notebook', 7.0);
+        CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL, written_at TEXT NOT NULL);""")
+    c.commit(), c.close()
+
+
+def memory():
+    f = BOX / "memory.jsonl"
+    return [json.loads(line) for line in open(f) if line.strip()] if f.exists() else []
+
+
+def entity(rows, name):
+    return next((r for r in rows if r.get("type") == "entity" and r.get("name", "").lower() == name), None)
+
+
+def done(sc):
+    if sc == "sqlite_insert":
+        return bool(sqlite3.connect(DB).execute("SELECT 1 FROM items WHERE lower(label)='graph mug' AND cost=12.5").fetchone())
+    if sc == "memory_obs":
+        g = entity(memory(), "grace")
+        return bool(g) and any("pull request" in o.lower() for o in g.get("observations", []))
+    if sc == "memory_relation":
+        rows = memory()
+        return bool(entity(rows, "ada") and entity(rows, "grace")) and any(
+            r.get("type") == "relation" and r.get("from", "").lower() == "ada" and r.get("to", "").lower() == "grace"
+            and "mentor" in r.get("relationType", "").lower() for r in rows)
+    if sc == "git_branch":
+        out = git("show", "--name-only", "--format=%s", "feature")
+        return out.startswith("Add notes") and "notes.txt" in out and git("log", "-1", "--format=%s", "main").strip() == "Seed data v2"
+    if sc == "fs_nested":
+        f = BOX / "reports/2026/q4/summary.md"
+        return f.exists() and "hello graph" in f.read_text().lower()
+    if sc == "fs_move":
+        return (BOX / "archive/draft.txt").exists() and not (BOX / "draft.txt").exists()
+    if sc == "time_to_db":
+        day = datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+        return any(day in f"{b} {w}" for b, w in sqlite3.connect(DB).execute("SELECT body, written_at FROM notes"))
+    f = BOX / "last-commit.txt"
+    return f.exists() and "Seed data v2" in f.read_text()
+
+
+class Session(d.Session):
+    """The archived sqlite server ignores stdin EOF, and killing uvx leaves its child running: kill both by PID."""
+    def __init__(self, name, spec):
+        super().__init__(name, spec)
+        pid = self.p.pid
+        kids = [int(c) for t in Path(f"/proc/{pid}/task").glob("*/children") for c in t.read_text().split()]  # uv spawns from a worker thread
+        self.p.kill = lambda: [os.kill(c, signal.SIGKILL) for c in kids + [pid] if Path(f"/proc/{c}").exists()]
+
+
+d.BOX, d.SCENARIOS, d.reset, d.done, d.Session = BOX, SCENARIOS, reset, done, Session
+d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
+d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
+
+
+def score():
+    rows = [json.loads(line) for f in sorted((ROOT / "results").glob("large-agent-*.jsonl")) for line in open(f)]
+    groups = {}
+    for r in rows:
+        for key in [(r["model"], r["arm"]), ("all models", r["arm"])]:
+            groups.setdefault(key, []).append(r)
+    print("model             arm        done    errors  turns  prompt tokens   per task")
+    for (model, arm), rs in sorted(groups.items()):
+        per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == s)}/{sum(r['scenario'] == s for r in rs)}" for s in SCENARIOS)
+        print(f"{model:17} {arm:9} {sum(r['done'] for r in rs):3}/{len(rs):<3}  {sum(r['errors'] for r in rs) / len(rs):5.2f}  "
+              f"{sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs):13.0f}   {per}")
+
+
+if __name__ == "__main__":
+    assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
+    if sys.argv[1:] == ["score"]:
+        score()
+        sys.exit()
+    if sys.argv[1:] == ["selftest"]:  # every check is False on the fresh state
+        for s in SCENARIOS:
+            reset(s)
+            assert not done(s), s
+        print("selftest ok")
+        sys.exit()
+    reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
+    db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    for model in d.MODELS:
+        with open(ROOT / f"results/large-agent-{model}.jsonl", "a") as f:
+            for rep in range(reps):
+                for sc in SCENARIOS:
+                    for arm in d.ARMS:
+                        t = time.time()
+                        r = d.run_one(model, arm, sc, db)
+                        f.write(json.dumps(r) + "\n")
+                        f.flush()
+                        print(f"{model} {sc} {arm} rep{rep}: done {r['done']} turns {r['turns']} errors {r['errors']} "
+                              f"({time.time() - t:.0f}s)", flush=True)
