@@ -285,12 +285,12 @@ def risk(store, servers=None):
     db.execute(GRAPH_TYPE)
     names = [r["n"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n")]
     rows = [{"n": n, "m": not ann[n].get("readOnlyHint", False), "d": bool(ann[n].get("destructiveHint"))} if n in ann
-            else {"n": n, "m": mutates_by_name(n), "d": False} for n in names]
-    db.execute("UNWIND $r AS r MATCH (t:Tool {name: r.n}) SET t.mutates = r.m, t.destructive = r.d", {"r": rows})
+            else {"n": n, "m": mutates_by_name(n), "d": None} for n in names]  # no annotation: keep a destructive mark already set
+    db.execute("UNWIND $r AS r MATCH (t:Tool {name: r.n}) SET t.mutates = r.m, t.destructive = coalesce(r.d, t.destructive, false)", {"r": rows})
     db.close()
     agree = [r["m"] == mutates_by_name(r["n"]) for r in rows if r["n"] in ann]
     print(f"{store}: {sum(r['m'] for r in rows)} of {len(rows)} tools change state ({len(ann)} from annotations, "
-          f"name rule agrees on {sum(agree)} of {len(agree)}), {sum(r['d'] for r in rows)} destructive")
+          f"name rule agrees on {sum(agree)} of {len(agree)}), {next(iter(relate.connect(str(store), read_only=True).execute("MATCH (t:Tool) WHERE t.destructive RETURN count(t) AS c")))['c']} destructive")
 
 
 def author(store, logs=()):

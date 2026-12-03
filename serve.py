@@ -88,7 +88,7 @@ def steps(main, needs):
 
 
 def find_tools(db, task):
-    names = tg.find(db, task, tail_required=True)
+    names = tg.find(db, task)
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
@@ -97,10 +97,14 @@ def find_tools(db, task):
     if not names:
         return []
     needs = {n: [x for x in rows[n]["needs"] if x] for n in names}
-    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n]] for n in names})
-    order = sorted(names, key=lambda n: (n == names[0], step[n], n in checks))  # stable: nearest prerequisites first
-    other = "prerequisite" if tg.store_mode(db) == "graph" else "candidate"  # per-action mode: other actions' tools too
-    return [{"name": n, "role": "main" if n == names[0] else other, "step": step[n],
+    graph = tg.store_mode(db) == "graph"
+    # graph mode: the main tool's own chain gets steps; the rest (next search hits and their prerequisites, which
+    # fill the k slots as in the evaluation) are candidates without a step. Per-action mode: all tools get steps.
+    chain = set(tg.rank_tools(db, names[:1], len(names), {**tg.config(db), "fill": False})) & set(names) if graph else set(names)
+    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain})
+    order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
+    role = lambda n: "main" if n == names[0] else "prerequisite" if graph and n in chain else "candidate"
+    return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
@@ -109,7 +113,7 @@ def find_tools(db, task):
 
 def plan_code(db, task):
     """find_tools as a program: one block per step, a step's tools in parallel, fixes as if-branches after their check."""
-    tools = find_tools(db, task)
+    tools = [t for t in find_tools(db, task) if t["step"] is not None]  # graph mode: the main tool's chain only
     task = " ".join(task.split())
     if not tools:
         return f"# No tools found for: {task}\n"

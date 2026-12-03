@@ -109,12 +109,13 @@ async function find() {
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
     t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
-  const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);
+  const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
+  const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
   $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
-  }).join("") + `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>`;
+  }).join("") + (extra.length ? `<p class="why">Other candidates</p>${extra.map(item).join("")}` : "") + `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>`;
   $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
   showCode(task);
   const names = new Set(tools.map(t => t.name)), main = tools.find(t => t.role === "main");
@@ -122,7 +123,7 @@ async function find() {
   if (!names.size) return;
   cy.elements().addClass("faded");
   tools.forEach(t => cy.getElementById(t.name).removeClass("faded").addClass(t.role === "main" ? "main" : "pre"));
-  const chain = cy.nodes().filter(n => names.has(n.id()));
+  const chain = cy.nodes().filter(n => names.has(n.id()) && tools.find(t => t.name === n.id()).step != null);
   const links = cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id()));
   links.removeClass("faded").addClass("on");
   // the chain in run order: one column per step, left to right, the main tool last; arrows point to what runs first

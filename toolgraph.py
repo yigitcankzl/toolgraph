@@ -30,6 +30,9 @@ HOPS = 2
 
 
 def api(path, body):
+    if not os.environ.get("OPENAI_API_KEY") or not os.environ.get("OPENAI_API_BASE"):
+        sys.exit(f"this step calls the model API ({path}) and has no saved result to use: set OPENAI_API_BASE and "
+                 "OPENAI_API_KEY in .env (see .env.example). The keyless steps are in the README Quickstart.")
     req = urllib.request.Request(os.environ["OPENAI_API_BASE"].rstrip("/") + path, json.dumps(body).encode(),
                                  {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
     for attempt in range(5):
@@ -600,9 +603,9 @@ def load(ts, edges, store):
     db.close()
 
 
-def closure(db, name, tail_required=False):
-    """Prerequisites in breadth-first order (nearest first). tail_required (the MCP server's find_tools, not the evals):
-    beyond the first hop, follow required edges only, so an optional prerequisite doesn't bring its own optional ones."""
+def closure(db, name):
+    """Prerequisites in breadth-first order (nearest first), as the eval scripts run them. The MCP server uses prereqs()
+    with the store's own (:Meta) settings instead."""
     if V == "v1":  # the pre-registered first run, kept as it was
         rows = db.execute("MATCH p = (t:Tool {name: $n})-[:DEPENDS_ON*1..4]->(d:Tool) "
                           "RETURN d.name AS d, min(length(p)) AS hops ORDER BY hops, d", {"n": name})
@@ -613,8 +616,7 @@ def closure(db, name, tail_required=False):
                           "ORDER BY hops, paths DESC, d", {"n": name})
     else:  # chosen on the dev split: two hops, prerequisites reached by more paths first
         hops = 4 if V.startswith("f") else HOPS  # few-shot graphs are precise enough to follow 4 hops (dev)
-        tail = " AND all(r IN tail(relationships(p)) WHERE r.required)" if tail_required else ""
-        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t{tail} "
+        rows = db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t "
                           "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths "
                           "ORDER BY hops, paths DESC, d", {"n": name})
     return [r["d"] for r in rows]
@@ -736,7 +738,11 @@ def pick_main(task, hits, describe):
 def search(db, task, n=20):
     """Vector hits from Relate (full-text hits when there is no API key)."""
     dims = list(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS n LIMIT 1", {}))
-    q = os.environ.get("OPENAI_API_KEY") and dims and api("/embeddings", {"model": EMBEDDER, "input": [task]})["data"][0]["embedding"]
+    try:
+        q = os.environ.get("OPENAI_API_KEY") and dims and api("/embeddings", {"model": EMBEDDER, "input": [task]})["data"][0]["embedding"]
+    except Exception as e:  # wrong provider/model/key: say so once, then search like without a key
+        print(f"embedding call failed ({str(e)[:120]}); using the full-text index", file=sys.stderr)
+        q = None
     if q and len(q) == dims[0]["n"]:
         rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d", {"q": q, "k": n})
@@ -756,9 +762,43 @@ def store_mode(db):
     return m if m and os.environ.get("OPENAI_API_KEY") else "graph"
 
 
-def find(db, task, k=15, mode=None, tail_required=False):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
-    """The main tool for a task, then its prerequisites from the graph (nearest first). Stores whose 20 labelled
-    requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
+def config(db):
+    """How find() walks the graph. Stored in the graph's :Meta node (closure, hops, fill); without one, the settings
+    measured on ToolLinkOS: plain closure over 4 hops (tier3 vote order when the edges carry votes), and the slots
+    left after the main tool's chain filled with the next hits and their prerequisites."""
+    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f LIMIT 1", {})), {})
+    votes = m.get("c") is None and bool(list(db.execute("MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL RETURN 1 LIMIT 1", {})))
+    return {"closure": m.get("c") or ("tier3" if votes else "plain"), "hops": m.get("h") or 4,
+            "fill": True if m.get("f") is None else m.get("f")}
+
+
+def prereqs(db, name, closure="plain", hops=4):
+    """A tool's prerequisites, nearest first, then reached by more paths. required_tail: beyond the first hop, required
+    edges only (the demo store). tier3: edges at least 3 builder graphs agree on first, then the rest (vote_rank.py)."""
+    where = {"plain": "", "required_tail": " AND all(r IN tail(relationships(p)) WHERE r.required)",
+             "tier3": " AND all(r IN relationships(p) WHERE r.votes >= 3)"}[closure]
+    rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t{where} "
+                                       "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d", {"n": name})]
+    return rows + [n for n in prereqs(db, name, "plain", hops) if n not in rows] if closure == "tier3" else rows
+
+
+def rank_tools(db, ranking, k=15, cfg=None):
+    """The tools find() returns for a ranking of candidate main tools (best first): each one followed by its
+    prerequisites until k tools, or only the first one's chain when the store says fill=false."""
+    cfg = cfg or config(db)
+    out = []
+    for hit in ranking if cfg["fill"] else ranking[:1]:
+        for n in [hit] + prereqs(db, hit, cfg["closure"], cfg["hops"]):
+            if n not in out:
+                out.append(n)
+            if len(out) == k:
+                return out
+    return out
+
+
+def find(db, task, k=15, mode=None):  # product default: 15 tools (K sweep: test complete@15 0.705 vs @10 0.618); evals use K
+    """The main tool for a task, then its prerequisites from the graph (nearest first), then the next candidates.
+    Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead."""
     mode = mode or store_mode(db)
     if mode != "graph":
         import decompose
@@ -766,8 +806,13 @@ def find(db, task, k=15, mode=None, tail_required=False):  # product default: 15
     hits = search(db, task)
     if not hits:
         return []
-    main = pick_main(task, list(hits)[:10], hits) if os.environ.get("OPENAI_API_KEY") else next(iter(hits))
-    return ([main] + closure(db, main, tail_required))[:k]
+    main = next(iter(hits))
+    if os.environ.get("OPENAI_API_KEY"):
+        try:
+            main = pick_main(task, list(hits)[:10], hits)
+        except Exception as e:
+            print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
+    return rank_tools(db, [main] + [h for h in hits if h != main], k)
 
 
 if __name__ == "__main__":
