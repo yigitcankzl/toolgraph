@@ -269,3 +269,9 @@ Trial 6 dev (complete@10 of the chosen mode vs current, on the dev sample minus 
 (0.814 vs 0.706); multimedia per-action without graph (0.867 vs 0.543); dailylife trial 2 (0.949 vs 0.798); NESTFUL
 per-action without graph (0.325 vs 0.218). Better on 5 datasets, equal on ToolLinkOS: adopted. Test look next, as
 written above.
+Result (test; complete@10 / @15 of the chosen mode, current in brackets): ToolLinkOS current 0.625 / 0.710 (same);
+ToolSandbox trial 2 0.633 / 0.733 (0.600 / 0.700); huggingface trial 2 0.845 / 0.929 (0.730 / 0.873); multimedia
+per-action without graph 0.851 / 0.883 (0.565 / 0.661); dailylife trial 2 0.929 / 0.951 (0.761 / 0.845); NESTFUL
+per-action without graph 0.604 / 0.633 (0.344 / 0.419). Never below current; above it on 5 of 6 test sets. The 20
+choosing requests come from dev; on ToolSandbox they are 20 of its 25 dev requests. One stale step-embedding cache
+file (written by two threads at once) was deleted and recomputed before this run; decompose.py now writes atomically.

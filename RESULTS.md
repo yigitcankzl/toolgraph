@@ -252,3 +252,20 @@ Where retrieval fails (failure_split.py, dev, graph v5, no API calls), share of 
 
 On ToolLinkOS the loss is missing edges; on TaskBench and NESTFUL it is mostly "wrong main": requests there list
 several actions and the single main pick takes another action's tool, which is what per-action picks fix.
+
+### Retrieval mode chosen per catalog from 20 labelled requests (mode_eval.py; trial 6, adopted on dev)
+
+20 labelled dev requests per catalog choose among current (main tool + closure), trial 2 and per-action picks
+without a graph (highest complete@10 on the 20; ties to current). Test split:
+
+| Dataset (test requests) | Chosen mode | complete@10 | complete@15 | Current complete@10 / @15 |
+|---|---|---|---|---|
+| ToolLinkOS (768) | current | 0.625 | 0.710 | 0.625 / 0.710 |
+| ToolSandbox (30) | trial 2 | **0.633** | **0.733** | 0.600 / 0.700 |
+| TaskBench huggingface (252) | trial 2 | **0.845** | **0.929** | 0.730 / 0.873 |
+| TaskBench multimedia (248) | per-action, no graph | **0.851** | **0.883** | 0.565 / 0.661 |
+| TaskBench dailylifeapis (226) | trial 2 | **0.929** | **0.951** | 0.761 / 0.845 |
+| NESTFUL (308) | per-action, no graph | **0.604** | **0.633** | 0.344 / 0.419 |
+
+The choice matched the best mode on test in 4 of 6 cases (dailylife: per-action without graph 0.942; huggingface:
+tie). Hidden-prerequisite catalogs keep the graph; spelled-out-step catalogs drop it or put per-action picks first.
