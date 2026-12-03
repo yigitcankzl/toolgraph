@@ -391,3 +391,20 @@ state) by the family's occurrence in the stream (1st..4th) for on vs off; held-o
 promoted edges against the 3 true ones. Expectation: no difference at occurrences 1-2 (nothing promoted yet), fewer
 errors at 3-4 and on the held-out add_observations / write_file families, no change on the control. Claimed only if
 errors at occurrences 3-4 fall on both models and done does not fall; reported whatever it is.
+Experience memory result (120 runs; results/memory-eval-*.jsonl, memory_eval.py score). Errors / turns / prompt tokens
+per task, memory on vs off, by the family's occurrence in the stream:
+qwen3.6: occurrences 1-2 1.11 / 7.4 / 11109 both arms (nothing promoted yet); occurrences 3-4 on 0.72 / 6.3 / 8844 vs
+off 1.06 / 7.1 / 10296; done 18/18 in both arms. gpt-oss: identical in both arms (0.67 errors at 1-2 and 3-4): it
+learned nothing, because it almost never fails and then retries the same tool (it puts the observation into
+create_entities, so add_observations never fails). Promoted edges at the end of the 6 streams: 3, all
+git_checkout -> git_create_branch (qwen, all 3 orders): precision 1.00, 0.5 of the 3 true edges per stream. The other
+two true edges were not learned: when add_observations failed, qwen did the task with create_entities and never
+retried add_observations (a substitute, not evidence of a prerequisite under the rule); write_file failed and was then
+fixed once per stream, below the 2-run bar. By the pre-registered rule (errors at occurrences 3-4 must fall on both
+models) the memory's effect is NOT claimed; on qwen it removed the git error after promotion (12 of 12 git runs had
+one error without memory; 6 of 12 with it, all 6 before promotion). Held-out families: no change (no learned edge
+touches their tools; with cached chat calls their runs replay exactly). Deviation: the held-out add_observations
+family's done check looked for an observation only; both models stored "Erin works at Acme" as a relation, so done is
+0 in every run and not informative (the sandbox is reset per task, so it can't be re-scored). Descriptive, not a
+rule change: with a 1-run bar, write_file -> create_directory and git_checkout -> git_create_branch would have been
+promoted in all 6 streams, plus git_checkout -> git_branch in 3 (already an authored edge).
