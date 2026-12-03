@@ -634,7 +634,8 @@ def _skillcheck():
 
 if __name__ == "__main__":
     _selfcheck()
-    print("memory: ok")
+    if len(sys.argv) == 1:
+        print("memory: ok")
     cmd = sys.argv[1:2]
     if cmd == ["show"]:
         print(json.dumps(show(relate.connect(str(path_of(sys.argv[2])), read_only=True)), indent=1))
