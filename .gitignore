@@ -7,3 +7,4 @@ bench/logs/
 *.calls.jsonl
 *.memory.rl
 data/skills/raw/
+data/sources-1k/
