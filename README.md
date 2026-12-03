@@ -111,17 +111,14 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
   reports on its full test set.
   The skill-to-skill edges the LLM wrote hurt on both skill benchmarks (SkillRet: 54.5 to 38.8); we report that as
   measured.
-- **On 126 real tools** (definitions from 15 official MCP servers, 8 of them running in the test; 8 tasks, 2 models,
-  3 repeats, success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent
-  finishes 25 of 48 runs, often reporting success on a wrong end state (it creates a new table instead of reading the
-  schema of the existing one). With Toolgraph (and a key) it finishes 48 of 48; with all 126 tools in the prompt, also 48 of 48.
-  Toolgraph uses 5.3x fewer prompt tokens (13.6k vs 71k per run) and has fewer failed tool calls (0.19 vs 0.33 per
-  run), but takes more turns (6.0 vs 4.5). This is the second run, after two product fixes (call_tool accepts the
-  names and argument types models actually send; 22 labelled requests switched this catalog to per-action
-  retrieval, 21 vs 18 of 22 for the graph alone; those requests were written after the first run). The first run got
-  45/48 at 0.88 errors per run, and part of the fix was chosen after seeing these tasks. In 10 of the 48 Toolgraph
-  runs the model also called tools directly, past call_tool; the harness forwards them, a strict MCP host would not
-  ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)). `large.rl` is the graph.
+- **On 126 real tools** (`large.rl`: definitions from 15 official MCP servers, 8 of them running; 8 tasks, 2 models, 3 repeats,
+  success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent finishes 25 of 48
+  runs, often claiming success on a wrong end state (it creates a new table instead of using the existing one). With
+  Toolgraph (and a key) it finishes 48 of 48, and so does loading all 126 tools, at 5.3x Toolgraph's prompt tokens
+  (71k vs 13.6k per run); Toolgraph takes more turns (6.0 vs 4.5). This is a second run, after two fixes partly chosen
+  on these tasks (the first got 45/48), and in 10 of the 48 Toolgraph runs the model also called tools directly, which
+  a strict MCP host would refuse
+  ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)).
 - **On 1,003 real tools, more than any model's context** (the 126 plus 85 third-party servers, 290k tokens of
   definitions; pre-registered before the graph was built): with every tool in the prompt the API refuses all 48 runs;
   with the 10 nearest tools the agent finishes 25 of 48; with Toolgraph, 38 of 48 (qwen 23/24, gpt-oss 15/24). That
