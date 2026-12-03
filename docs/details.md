@@ -23,8 +23,8 @@ graph on exit, and a directory store adds nothing for a file this size.
 set_wifi_status`). `reason` is the builder's one-line explanation, shown to the agent.
 
 `contracts.py` adds three more relations to a store (done for `demo.rl` and `demo-gptoss.rl`), and a graph type that
-Relate enforces on every write (a `DEPENDS_ON` edge to a non-`Tool`, a reason that isn't a string, a second tool with
-the same name: all rejected):
+Relate enforces on every write (a `DEPENDS_ON` edge to a non-`Tool`, an edge without a kind or a reason, a `required` that
+isn't a boolean, a second tool with the same name: all rejected):
 
 ```
 (:Tool)-[:CONSUMES {required}]->(:Type {name})     each input in the tool's JSON Schema

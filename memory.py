@@ -611,7 +611,7 @@ def _skillcheck():
         g = relate.connect(str(Path(d) / "g.rl"))
         g.execute("CREATE (:Tool {name: 'a', mutates: true}), (:Tool {name: 'c', mutates: true}), (:Tool {name: 's', mutates: false}), "
                   "(:Tool {name: 'q'})")
-        g.execute("MATCH (a:Tool {name: 'a'}), (c:Tool {name: 'c'}) CREATE (a)-[:DEPENDS_ON {reason: 'the entity must exist', required: true}]->(c)")
+        g.execute("MATCH (a:Tool {name: 'a'}), (c:Tool {name: 'c'}) CREATE (a)-[:DEPENDS_ON {kind: 'precondition', reason: 'the entity must exist', required: true}]->(c)")
         assert distil(mem, g) == ["s-then-c-then-a"] and distil(mem, g) == ["s-then-c-then-a"]  # rerun: same graph
         assert [(k["name"], k["status"], k["runs"], k["anti_patterns"]) for k in skills_of(mem)] == [("s-then-c-then-a", "candidate", ["r1", "r2"], 1)]
         assert len(list(mem.execute("MATCH (:AntiPattern)-[g:GROUNDED_IN]->(:Run) RETURN g.i AS i"))) == 2

@@ -155,8 +155,9 @@ number can be inspected.
 (:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory
 ```
 
-A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, a reason that
-isn't a string, two tools with one name (the name is a key, which also indexes it). The product stores carry it
+A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge
+without a kind or a reason, a `required` that isn't a boolean (the walk filters on it), two tools with one name (the
+name is a key, which also indexes it). The product stores carry it
 (`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
 
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
