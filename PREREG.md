@@ -547,3 +547,19 @@ main called is not lower on either model. Default: TOOLGRAPH_PREFLIGHT stays on 
 and chain done falls on no model in either mode; otherwise the default flips to off. Also reported, descriptive:
 requests where the runtime ran something, tools it ran per request, agent-only chain done inside the pre-flight arm
 (runtime-run calls removed), and the demo-server check (servers.demo.json, private /tmp sandbox).
+Pre-flight result (400 lines, 100 per arm; results/agent-*-preflight-toollinkos-o5e-*-sim-dev.jsonl). Chain done
+(agent + runtime) baseline -> pre-flight, main called baseline -> pre-flight: tool calling qwen 0.74 -> 0.72, 0.88 ->
+0.87; gpt-oss 0.54 -> 0.53, 0.65 -> 0.64. Code mode qwen 0.75 -> 0.78, 0.91 -> 0.93; gpt-oss 0.73 -> 0.73, 0.88 ->
+0.86. By the rule the pre-flight is claimed in NEITHER mode (tool calling: chain done lower on both models; code mode:
+not higher on gpt-oss and gpt-oss's main called lower), and chain done falls in tool calling, so the default flips to
+off (TOOLGRAPH_PREFLIGHT=on turns it on). Descriptive: the runtime ran something in 28 / 29 requests (tool calling,
+qwen / gpt-oss, 0.46 / 0.41 tools per request) and 19 / 16 (code mode, 0.19 / 0.22); agent-only chain done inside the
+arms 0.72 / 0.52 and 0.75 / 0.73, so the differences are agent variance at temperature 0 with changed tool replies,
+not runtime work. Why it cannot help here, found after scoring: in the failed requests of the four arms, 136 missing
+chain tools take no arguments, and for 134 of them no tool the agent called has any graph edge to them (2 optional
+only); the gap is graph recall of these edges, not the agent skipping an edge it was told about. Demo servers
+(filesystem / memory / time, private /tmp sandbox, store demo-gptoss.rl copied there): read_file got
+list_allowed_directories run first, a second read_file ran nothing, create_entities (mutating) ran nothing,
+open_nodes got read_graph run first plus "plan steps that never ran: memory.search_nodes" after find_tools, run_code
+reported toolgraph_ran_first and dropped the moot plan warning, TOOLGRAPH_PREFLIGHT=off gave the old warning only. On
+demo.rl (the README store) nothing runs: its no-argument read-only prerequisite edges are all optional.

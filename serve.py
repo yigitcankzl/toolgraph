@@ -211,7 +211,7 @@ def checked_call(db, call, name, arguments, done, mem=None):
     return out
 
 
-PREFLIGHT = os.environ.get("TOOLGRAPH_PREFLIGHT", "on") != "off"  # off: the server never runs a prerequisite itself
+PREFLIGHT = os.environ.get("TOOLGRAPH_PREFLIGHT", "off") == "on"  # off by default (PREREG: not claimed on dev); on: run them
 
 
 def preflight_targets(db, name, done):

@@ -211,6 +211,7 @@ PRE = None  # -preflight: the store whose graph lets the runtime run read-only, 
 def sim_preflight(db, name, called, trace):
     """serve.preflight against the simulator: what the runtime runs before name (any tool of the set, like a real server)."""
     import serve
+    serve.PREFLIGHT = True  # the arm asked for it; the server default is off
 
     def call(p, a):
         res = tool_result(p, "{}")
