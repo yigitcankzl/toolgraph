@@ -29,6 +29,8 @@ def main(store, port=8000):
                 body, kind = PAGE.read_bytes(), "text/html"
             elif url.path == "/cytoscape.min.js":
                 body, kind = (PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript"
+            elif url.path == "/scoreboard.json" and (PAGE.parent.parent / "site/scoreboard.json").exists():
+                body, kind = (PAGE.parent.parent / "site/scoreboard.json").read_bytes(), "application/json"
             elif url.path == "/api/graph":
                 body, kind = json.dumps(graph).encode(), "application/json"
             elif url.path == "/api/find":

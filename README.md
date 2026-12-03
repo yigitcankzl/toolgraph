@@ -52,6 +52,10 @@ An agent with many tools can't load them all, so it searches for tools by meanin
 request, so they are never loaded and the agent fails or guesses. Seeing the whole catalog doesn't fix it either:
 models name the main tool and skip its prerequisites (results below).
 
+Context cost (`tokens.py`, tiktoken o200k_base): the 43 demo tool definitions take 8,179 tokens, while `find_tools`
+returns 738 on average over 24 demo tasks, reasons and steps included. On ToolLinkOS, all 573 definitions take 60,554
+tokens and the 15 tools Toolgraph returns 942.
+
 Who benefits: anyone running an agent over more tools than fit in its context, such as MCP hosts, agent frameworks
 and internal tool platforms. Point Toolgraph at your MCP servers and it builds the graph for you.
 
@@ -116,6 +120,25 @@ next call less often (20-28% of parameter hand-offs vs 54-71% when the agent cal
 When the whole chain is among the 10 tools (59% of requests), the agents finish 80% (qwen) and 65% (gpt-oss) of
 them; the rest of the loss is retrieval. Earlier runs are in [RESULTS.md](RESULTS.md).
 
+**On the real demo servers** (`demo_agent.py`, the five MCP servers running, fresh sandbox per run, success checked
+on the real state afterwards: the memory file, `git log`, the file on disk). Three tasks, gpt-oss-120b and
+qwen3.6-35b-a3b, 3 runs each, same model and prompt in every arm; means per run:
+
+| Tools given to the agent | done | turns | tool errors | errors on the memory task | prompt tokens |
+|---|---|---|---|---|---|
+| The 10 nearest tools (vector search) | 18/18 | 3.3 | 0.33 | 1.0 | 6,241 |
+| All 43 tools | 18/18 | 3.4 | 0.28 | 0.83 | 24,971 |
+| Toolgraph (`find_tools` + `call_tool`) | 18/18 | 5.7 | 0.33 | **0** | 8,941 |
+
+With 43 tools, every arm finishes every task: a strong model recovers from a failed call. The difference is in how.
+Asked to "add the observation 'likes graphs' to Ada" on an empty memory, the other arms call `add_observations` first
+and get `Entity with name Ada not found` (6 of 6 runs with 10 tools, 5 of 6 with all 43); with Toolgraph the agent runs `search_nodes`, sees
+no Ada and creates it: no failed call. Toolgraph costs turns (`find_tools` itself, and a second `find_tools` for
+"save it to a file"), and its 6 errors are qwen sending `call_tool` arguments as a JSON string on the fetch task
+(serve.py now accepts that). Against all 43 tools it uses 64% fewer prompt tokens; against 10 tools, more. The page
+shows this table (`demo_agent.py score` writes `site/scoreboard.json`). The large gains are on catalogs too big to
+load, as in the ToolLinkOS agent test above.
+
 ## Generalization
 
 Where prerequisites are hidden, the graph finds them; where the request spells out its steps, Toolgraph splits it
@@ -157,7 +180,7 @@ graph on exit, and a directory store adds nothing for a file this size.
 (the current value of what the tool changes) or `fix` (what to run when a check fails, e.g. `get_wifi_status ->
 set_wifi_status`). `reason` is the builder's one-line explanation, shown to the agent.
 
-`contracts.py` adds three more relations to a store (done for `demo.rl` and `demo-opus.rl`), and a graph type that
+`contracts.py` adds three more relations to a store (done for `demo.rl` and `demo-gptoss.rl`), and a graph type that
 Relate enforces on every write (a `DEPENDS_ON` edge to a non-`Tool`, a reason that isn't a string, a second tool with
 the same name: all rejected):
 
@@ -180,6 +203,42 @@ The call log is for real deployments, where agents also call tools no plan sugge
 problems in other committed graphs: two-tool loops such as `get_user_settings <-> get_user_profile` (o5v4) and many
 cycles in the TaskBench and NESTFUL graphs, where tools convert into each other. Retrieval works on them anyway, but
 `find_tools` then gives one tool per step, so nothing runs in parallel.
+
+Input types that fit each other are linked too: `(:Type)-[:FITS]-(:Type)` when one input name's words contain the
+other's head word and the JSON types agree (`path` ~ `repo_path`, `paths` ~ `path`; not `source` ~ `source_branch`,
+and a vague name such as `names` fits nothing longer). `next` follows one `FITS` hop. 7 pairs on the demo graph, 37
+among ToolLinkOS's 279 input names.
+
+**More queries** (`contracts.py <cmd> <store>`, no API key):
+
+| Command | What it answers | On `demo.rl` / ToolLinkOS (o5e) |
+|---|---|---|
+| `audit` | edges another two-hop path already implies; calls saved because branches of a plan share prerequisites (diamonds); tools that change the same state put in one parallel step | demo: 33 implied edges; 12 demo plans would make 75 calls if each branch ran its own prerequisites, sharing saves 32. ToolLinkOS: 9 of 200 dev plans ran `set_airplane_mode_status` and `set_wifi_status` in the same step, now fixed (below) |
+| `risk [servers.json]` | which tools change state: MCP annotations (`readOnlyHint`, `destructiveHint`) from the live servers, else a name rule | demo: 18 of 43 change state, 6 destructive; the name rule agrees with the annotations on 29 of 29. ToolLinkOS: 152 of 573 |
+| `blast <tool>` | what depends on a tool, i.e. what breaks if it fails or is removed | `list_allowed_directories`: 15 tools; ToolLinkOS `get_wifi_status`: 516 |
+| `hot [min]` | chains that recur in the call log (stored as `(:Chain)` by `mine`): candidates to fuse into one tool | from your call log |
+| `author [log]` | hubs, tools nothing needs (with a log, also never called), tools with only optional prerequisites, cross-server edges | demo hubs: `list_allowed_directories` (15), `list_directory` (10), `search_files` (10) |
+
+**The graph in the call loop** (serve.py):
+
+- **Recovery hint.** When a tool fails, `call_tool` adds what the graph says it needs first, and which of those have
+  not run in this session. On the real memory server, with an empty memory:
+  ```
+  Entity with name Ada not found
+  Toolgraph: memory.add_observations failed. It needs first: memory.create_entities (Entities must exist before
+  observations can be added; ...) [not called yet]; memory.read_graph (...) [optional] [not called yet]
+  ```
+- **Precondition gate.** A call whose required prerequisites have not run gets a warning; with `TOOLGRAPH_GATE=block`
+  it is refused (`Toolgraph: not called. memory.add_observations needs first: memory.create_entities.`).
+- **Plan check before `run_code`.** The program's `call(...)` order is read with `ast` and checked against the graph
+  before it runs; the reply carries `plan_warnings`, e.g. `line 2: memory.add_observations is called before its
+  prerequisite memory.create_entities (line 3)`. Toolgraph's own `plan_code` programs give none on the demo tasks.
+- **Changes state.** After `contracts.py risk`, `find_tools` marks such tools `changes_state` and `plan_code` adds a
+  comment above them.
+- **Safe parallel steps.** Two tools that read the same state before changing it no longer share a step (the later
+  one waits). This changed 9 of 200 ToolLinkOS dev plans and no demo plan; retrieval scores don't use steps.
+
+`find_tools` takes about 3 ms per task on the demo graph without a key, so plans are not precomputed.
 
 **Raw Cypher for the agent, through Relate's own MCP server.** `relate serve -d demo.rl --mcp stdio --read-only`
 gives an MCP host `read_cypher` and `get_schema` on the same store, next to Toolgraph's `find_tools`, so an agent can
@@ -216,9 +275,8 @@ For "write a file" on `demo.rl`:
 
 ```
 step 1  filesystem.list_allowed_directories
-step 2  filesystem.create_directory, filesystem.get_file_info      (in parallel)
-step 3  filesystem.list_directory
-step 4  filesystem.write_file                                       (main)
+step 2  filesystem.create_directory, filesystem.get_file_info, filesystem.read_text_file   (in parallel)
+step 3  filesystem.write_file                                                              (main)
 ```
 
 **Code mode.** Agents that write code to orchestrate tools, instead of one round trip per call, can ask
@@ -231,39 +289,40 @@ for the agent to fill. The output for "write a file", shortened:
 r = {}  # tool name -> result text
 
 # Step 1
-# write_file needs list_allowed_directories: Provides the set of allowed directories so the `path` argument can be validated ...
+# write_file needs list_allowed_directories: path must resolve inside an allowed directory
 r["filesystem.list_allowed_directories"] = call("filesystem.list_allowed_directories", {})
 
 # Step 2, in parallel
 with ThreadPoolExecutor() as ex:
     jobs = {
-        # write_file needs create_directory: The parent directory of the target file must exist ...
+        # write_file needs create_directory: parent directory must exist
         "filesystem.create_directory": ex.submit(call, "filesystem.create_directory", {"path": ARG("path")}),
+        # write_file needs get_file_info: checks whether a file would be overwritten
         "filesystem.get_file_info": ex.submit(call, "filesystem.get_file_info", {"path": ARG("path")}),
+        # write_file needs read_text_file: reads current content before overwriting
+        "filesystem.read_text_file": ex.submit(call, "filesystem.read_text_file", {"path": ARG("path")}),
     }
 r.update({name: job.result() for name, job in jobs.items()})
 
-# Step 3 ... list_directory
-
-# Step 4 (main tool)
+# Step 3 (main tool)
 r["filesystem.write_file"] = call("filesystem.write_file", {"path": ARG("path"), "content": ARG("content")})
 ```
 
 `run_code(code)` runs such a program in the server: `call()` goes to the real MCP servers through the same sessions
 as `call_tool`, and the reply holds what the program printed plus a log of every call. With the paths filled in, a
-`time.get_current_time` call added for the content and a `read_text_file` at the end, the run printed
+`time.get_current_time` call added for the content, the step-2 `read_text_file` left out (the file is new) and one
+at the end to read it back, the run printed
 (call log shortened, times in seconds from the start):
 
 ```
 printed:  Successfully wrote to /tmp/tg-sandbox/hello.txt
-          written by run_code at 2026-12-02T20:21:10+03:00
-calls:    0.00-1.58  time.get_current_time
-          1.58-2.46  filesystem.list_allowed_directories
-          2.46-2.46  filesystem.create_directory   {"path": "/tmp/tg-sandbox"}
-          2.46-2.47  filesystem.get_file_info      {"path": "/tmp/tg-sandbox"}
-          2.47-2.47  filesystem.list_directory
-          2.47-2.47  filesystem.write_file         {"path": "/tmp/tg-sandbox/hello.txt", ...}
-          2.47-2.47  filesystem.read_text_file
+          written by run_code at 2026-12-03T13:06:56+03:00
+calls:    0.00-1.62  time.get_current_time
+          1.62-3.20  filesystem.list_allowed_directories
+          3.20-3.20  filesystem.create_directory   {"path": "/tmp/tg-sandbox"}
+          3.20-3.21  filesystem.get_file_info      {"path": "/tmp/tg-sandbox"}
+          3.21-3.21  filesystem.write_file         {"path": "/tmp/tg-sandbox/hello.txt", ...}
+          3.21-3.22  filesystem.read_text_file
 ```
 
 A placeholder left in fails with its line: `line 20: ValueError: ARG("path") is a placeholder: put the value in the code`. The code runs in the
@@ -282,7 +341,7 @@ cd site && python3 -m http.server 8000     # open http://127.0.0.1:8000
 
 ![The in-browser page: Relate WASM found git_commit and its prerequisites, and shows the Cypher it ran](docs/wasm-page.png)
 
-- The page loads `site/graph.json` (the 43 tools and 62 dependencies of `demo.rl`, without the vectors) into an
+- The page loads `site/graph.json` (the 43 tools and 79 dependencies of `demo.rl`, without the vectors) into an
   in-memory Relate database and creates the same full-text index, `tool_text`. Relate comes from the vendored
   `@relate/relate-wasm` 1.4.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.2 MB, 2.6 MB gzipped).
   Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `export_site.py` reads `demo.rl`
@@ -303,7 +362,8 @@ cd site && python3 -m http.server 8000     # open http://127.0.0.1:8000
   ```
 - Search is full-text only (no embeddings or LLM in the browser), like the Python page without a key. On 24 demo
   tasks the page returns the same tools and steps as `serve.find_tools` without a key; the step query also matches
-  the Python steps on 197 ToolLinkOS requests, 21 of them with `fix` steps.
+  the Python steps on 197 ToolLinkOS requests, 21 of them with `fix` steps (checked before the same-state rule
+  below, which the page doesn't have; it changes no demo plan).
 - A Cypher box runs your own queries on the same in-tab database.
 
 After changing a store, rebuild the data with `.venv/bin/python export_site.py demo.rl site/graph.json`. The page
@@ -354,8 +414,9 @@ WITH node ORDER BY score DESC LIMIT 1
 MATCH p = (node)-[:DEPENDS_ON*1..2]->(:Tool) RETURN p
 ```
 
-On `demo.rl`: (2) the longest chains have 4 hops and all end at `list_allowed_directories`; (3) puts
-`list_allowed_directories` first (13 tools need it); (4) draws `move_file` and its 3 prerequisites:
+On `demo.rl`: (2) the longest chain has 5 hops, `git_merge -> git_checkout -> git_create_branch -> git_branch ->
+git_log -> time.get_time_ago`; (3) puts `list_allowed_directories` first (15 tools need it); (4) draws `move_file`
+and its 5 prerequisites. The screenshot below is query 4 on the earlier graph, `demo-gptoss.rl` (3 prerequisites):
 
 ![Neo4j Browser connected to relate serve over Bolt, showing query 4](docs/neo4j-browser.png)
 
@@ -369,13 +430,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 **1. See the graph** (*no key*). The committed `demo.rl` holds 43 tools from 5 official MCP reference servers
-(filesystem, git, memory, time, fetch) and the dependencies the builder found between them.
+(filesystem, git, memory, time, fetch) and the 79 dependencies the builder found between them (first pass by Claude
+Opus 5.5 through the Claude Code CLI, `opus_build.py index`; the rest of the pipeline as below). `demo-gptoss.rl` is the
+same catalog built by gpt-oss-120b alone (62 dependencies).
 
 ```bash
 .venv/bin/python app.py demo.rl          # open http://127.0.0.1:8000
 ```
 
-Type a task, or click an example. Without a key, search uses Relate's full-text index; with a key, it uses the
+Type a task, or click an example (or open `http://127.0.0.1:8000/?task=commit%20my%20changes`). The chain is
+drawn in run order, one column per step, the main tool on the right. Without a key, search uses Relate's full-text index; with a key, it uses the
 vector index plus an LLM pick of the main tool.
 
 **2. Reproduce the retrieval numbers** (*no key*). The embedding ranking ships in `data/rankings.json`; the graphs
@@ -452,7 +516,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 | Path | What |
 |---|---|
-| `demo.rl` | Relate store: 43 real MCP tools, 62 dependencies, vector + full-text index |
+| `demo.rl` | Relate store: 43 real MCP tools, 79 dependencies (Opus 5.5 first pass), vector + full-text index, typed contracts |
+| `demo-gptoss.rl` | The same catalog built by gpt-oss-120b alone (62 dependencies); the demo graph until Dec 3 |
 | `toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
 | `toollinkos-f5e.rl` | Relate store: ToolLinkOS graph with 20 labelled examples, built by two models (1575 dependencies) |
 | `toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
@@ -470,8 +535,11 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
-| `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`), `CALLED_AFTER` mining, the `check` / `next` / `why` / `learned` queries |
+| `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
+| `demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
+| `tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
+| `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.4.0 and cytoscape.js |
@@ -484,7 +552,10 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 - The builder can over-link. On real MCP catalogs a server rule limits this: servers are separate programs, so an
   edge to another server's tool is kept only if that tool produces one of the inputs (the LLM checks each one).
-  On the demo servers, this dropped all 31 cross-server edges ("validate repo_path with filesystem tools").
+  With gpt-oss as the builder it dropped all 31 cross-server edges on the demo servers ("validate repo_path with
+  filesystem tools"); Opus proposed one, `git_log -> time.get_time_ago` (a timestamp for an optional filter), which
+  passed. `find_tools` also follows only required edges beyond the first hop, so an optional prerequisite does not
+  bring its own optional ones (the evaluations above use the plain closure).
   Every edge carries its reason and is one Cypher `DELETE` away.
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs. The
   agent test uses mock tool results, because ToolLinkOS tools are fictional.

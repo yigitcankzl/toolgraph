@@ -86,7 +86,7 @@ def steps(main, needs):
 
 
 def find_tools(db, task):
-    names = tg.find(db, task)
+    names = tg.find(db, task, tail_required=True)
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
@@ -331,7 +331,9 @@ def main(servers_path, store):
                 out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], call)}
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
-                result = checked_call(db, call, a["name"], a.get("arguments"), done)
+                args = a.get("arguments")
+                args = json.loads(args) if isinstance(args, str) and args.strip() else args  # some models send a JSON string
+                result = checked_call(db, call, a["name"], args, done)
             elif m == "ping":
                 result = {}
             else:

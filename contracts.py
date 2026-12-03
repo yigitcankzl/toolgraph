@@ -101,12 +101,16 @@ def jtype(spec):
     return f"array:{(spec.get('items') or {}).get('type')}" if t == "array" else str(t)
 
 
+GENERIC = {"name", "id", "value", "type", "key", "text", "data", "query", "target"}  # too vague to fit a specific input
+
+
 def fits(a, b):
     """a, b: (input name, JSON type). A value of one can fill the other: one name's words contain the other's
     (path / repo_path, paths / path) and the JSON types agree (same, or an array of the other)."""
     (na, ja), (nb, jb) = sorted([a, b], key=lambda x: len(tokens(x[0])))
     ta, tb = tokens(na), tokens(nb)  # a: the shorter name; it must hold b's head word (path / repo_path, not source / source_branch)
     return (na.lower() != nb.lower() and ta <= tb and words(nb)[-1] in ta and "None" not in (ja, jb)
+            and not (ta <= GENERIC and len(tb) > len(ta))
             and (ja == jb or ja == f"array:{jb}" or jb == f"array:{ja}"))
 
 
@@ -318,6 +322,7 @@ if __name__ == "__main__":
     assert fits(("paths", "array:string"), ("path", "string")) and fits(("path", "string"), ("repo_path", "string"))
     assert not fits(("branch_name", "string"), ("entityName", "string")) and not fits(("path", "string"), ("paths", "array:integer"))
     assert not fits(("source", "string"), ("source_branch", "string")) and fits(("timezone", "string"), ("target_timezone", "string"))
+    assert not fits(("names", "array:string"), ("branch_name", "string"))
     assert mutates_by_name("git.git_commit") and mutates_by_name("lufthansa_book_flight") and not mutates_by_name("get_user_settings")
     assert not mutates_by_name("filesystem.read_text_file") and not mutates_by_name("get_reset_time")
     cmd, store, *rest = sys.argv[1:]

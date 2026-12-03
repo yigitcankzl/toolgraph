@@ -12,8 +12,9 @@ export const QUERIES = {
   // 1. the main tool: best full-text hit (toolgraph.search without an API key)
   search: "CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node, score\n" +
           "RETURN node.name AS tool, score LIMIT 5",
-  // 2. its prerequisites, two hops deep, nearest and most-needed first (toolgraph.closure)
-  prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..2]->(d:Tool) WHERE d <> t\n" +
+  // 2. its prerequisites, two hops deep (the second hop over required edges only), nearest and most-needed first
+  prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..2]->(d:Tool)\n" +
+                 "WHERE d <> t AND all(r IN tail(relationships(p)) WHERE r.required)\n" +
                  "RETURN d.name AS tool, min(length(p)) AS hops, count(p) AS paths\n" +
                  "ORDER BY hops, paths DESC, tool LIMIT 14",
   // 3. run order: a tool's step is 1 + its longest chain of prerequisites inside the result; fix edges order nothing

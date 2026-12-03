@@ -41,6 +41,8 @@
   .err { color:#ff7b72; }
   #cy { width:100%; height:100vh; }
   .legend { position:fixed; right:16px; bottom:12px; color:var(--dim); font-size:12px; }
+  #board { margin:0 0 14px; font-size:12px; color:var(--dim); } #board summary { cursor:pointer; }
+  #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
 </style>
 </head>
 <body>
@@ -52,6 +54,7 @@
   <p id="status">Loading Relate WebAssembly…</p>
   <form id="f"><input id="task" placeholder="What should the agent do?" autocomplete="off"><button id="go" disabled>Find</button></form>
   <div class="examples" id="examples"></div>
+  <details id="board" hidden><summary>Agent runs on the real servers</summary><div id="boardbody"></div></details>
   <div id="result"></div>
   <div id="detail"></div>
   <section id="ran" hidden><h2>Cypher that Relate just ran</h2><div id="queries"></div></section>
@@ -119,15 +122,30 @@ cy = cytoscape({
                                "arrow-scale": .7, "curve-style": "bezier"}},
     {selector: "edge[?optional]", style: {"line-style": "dashed"}},
     {selector: ".faded", style: {opacity: .12}},
+    {selector: "node.faded", style: {label: ""}},
     {selector: "node.main", style: {"background-color": "#ffb000", width: 26, height: 26, "font-size": 13, "font-weight": 700}},
     {selector: "node.pre", style: {"background-color": "#4cc2ff", width: 20, height: 20, "font-size": 12}},
-    {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff"}},
+    {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff", "z-index": 1}},
+    {selector: "node.main, node.pre", style: {"text-background-color": "#0d1117", "text-background-opacity": .85,
+                                             "text-background-padding": 2, "z-index": 2}},
   ],
 });
 cy.on("tap", "node", e => detail(e.target.id()));
 $("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
 $("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; search(); } };
 $("f").onsubmit = e => { e.preventDefault(); search(); };
+const q = new URLSearchParams(location.search).get("task");  // ?task=... runs it on load (shareable link)
+if (q) { $("task").value = q; search(); }
+// scoreboard: demo_agent.py runs the same model on the real MCP servers with three ways of getting tools
+fetch("scoreboard.json").then(r => r.ok ? r.json() : null).then(b => {
+  if (!b) return;
+  const label = {flat: "10 nearest tools", all: "all tools", toolgraph: "Toolgraph"};
+  $("boardbody").innerHTML = `<table><tr><th></th><th>done</th><th>turns</th><th>tool errors</th><th>prompt tokens</th></tr>` +
+    Object.entries(b.arms).map(([a, s]) => `<tr><td>${esc(label[a] || a)}</td><td>${s.done}/${s.runs}</td><td>${s.turns}</td><td>${s.errors}</td><td>${s.prompt_tokens}</td></tr>`).join("") +
+    `</table><p class="why">Per run (means), ${esc(b.models.join(" and "))}, tasks: ${Object.values(b.tasks).map(esc).join(" · ")}</p>`;
+  $("board").hidden = false;
+});
+
 $("run").onclick = () => {
   try {
     const rows = ex($("cypher").value), cols = rows.length ? Object.keys(rows[0]) : [];
@@ -174,11 +192,15 @@ function search() {
   const chain = cy.nodes().filter(n => names.has(n.id()));
   const links = cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id()));
   links.removeClass("faded").addClass("on");
-  // the chain as a tree: main tool on top, what it needs below it
-  chain.union(links).layout({name: "breadthfirst", directed: true, roots: [main.name], spacingFactor: 1.1,
-                             animate: true, animationDuration: 500, fit: false,
-                             boundingBox: {x1: 0, y1: 0, w: cy.width() * .9, h: cy.height() * .8}}).run();
-  setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
+  // the chain in run order: one column per step, left to right, the main tool last; arrows point to what runs first
+  const bb = cy.elements().boundingBox(), pos = {};
+  steps.forEach((st, i) => tools.filter(t => t.step === st).forEach((t, j, g) =>
+    pos[t.name] = {x: bb.x1 + bb.w / 2 + (i - (steps.length - 1) / 2) * 200,
+                   y: bb.y1 + bb.h / 2 + (j - (g.length - 1) / 2) * 110 + (g.length > 1 ? 0 : i % 2 ? 60 : -60)}));  // zigzag: edges that skip a step stay visible
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  chain.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false}).run();
+  if (still) cy.fit(chain, 70);
+  else setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
 }
 </script>
 </body>
