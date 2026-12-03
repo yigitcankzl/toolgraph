@@ -252,6 +252,7 @@ required (1365 of 1575). Trial 5: follow only edges marked required (decomp_eval
 the current retrieval and for trial 2. Dev complete@10 (current / current, required only / trial 2 / trial 5):
 ToolLinkOS 0.660 / 0.103 / 0.673 / 0.100; ToolSandbox 0.400 / 0.360 / 0.480 / 0.400; huggingface 0.715 / 0.715 /
 0.818 / 0.818; multimedia 0.553 / 0.692 / 0.591 / 0.870; dailylife 0.794 / 0.789 / 0.940 / 0.940; NESTFUL 0.220 /
-0.257 / 0.270 / 0.320. It helps where steps are spelled out and breaks ToolLinkOS (the optional edges there, like
-the connectivity checks, are part of almost every chain): rejected, no test look. Third rejected trial in a row
+0.257 / 0.270 / 0.320. It helps where steps are spelled out and breaks ToolLinkOS (its optional edges, mostly
+get_current_date, get_system_language and the "turn on" fixes such as set_location_service_status, are in many
+labelled chains): rejected, no test look. Third rejected trial in a row
 after the test look; no further retrieval trials tonight.
