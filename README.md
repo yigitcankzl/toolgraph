@@ -97,8 +97,8 @@ split by main tool, protocol in [PREREG.md](PREREG.md)). Held-out test, all need
 | TaskBench multimedia (248) | 69.8% | 56.5% | 61.3% (85.1% without the graph) |
 | NESTFUL, IBM (308): steps spelled out, tools composed per request | 43.8% | 34.4% | 48.7% (60.4% without the graph) |
 
-Where prerequisites are hidden (ToolSandbox, like ToolLinkOS), the label-free graph helps on test as well (dev, 25
-requests, was flat). Where every step is written in the request (TaskBench, NESTFUL), there are few prerequisites to find:
+First result where prerequisites are hidden (ToolSandbox, like ToolLinkOS; one dataset so far): the label-free graph
+helps on test as well (dev, 25 requests, was flat). Where every step is written in the request (TaskBench, NESTFUL), there are few prerequisites to find:
 the builder adds almost no edges, and the benchmark's own "output can feed input" graph lowers scores (39.8-59.5%).
 There, splitting the request into its actions and picking a main tool per action is what helps. That variant was
 not added to `find_tools`: on the ToolLinkOS test split it scores 60.2% vs 62.5%. Small samples (ToolSandbox has

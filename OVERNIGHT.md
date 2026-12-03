@@ -45,7 +45,8 @@ because it composes one-off code tools per request; those edges are not tool pro
 - NESTFUL test (same arms, no change for it): per-action picks without a graph 0.604 vs current 0.344, embedding
   0.438.
 
-Bottom line: the graph generalizes where prerequisites are hidden (ToolSandbox test 0.400 -> 0.600; small sample).
+Bottom line: first result that the graph carries over where prerequisites are hidden (ToolSandbox test 0.400 ->
+0.600; one dataset, small sample).
 Where requests spell out their steps (TaskBench, NESTFUL), the graph does not help or hurts, and per-action
 retrieval is what helps (+11 to +29 points complete@10 over the current retrieval, no graph needed). No single ordering won on both kinds
 without hurting ToolLinkOS, so the product's find() is unchanged.
