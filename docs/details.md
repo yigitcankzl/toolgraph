@@ -316,7 +316,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
   chain of prerequisites inside the result; `fix` edges order nothing):
   ```cypher
   MATCH (t:Tool) WHERE t.name IN $chain
-  OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)
+  OPTIONAL MATCH p = (t)-[:DEPENDS_ON*1..9]->(:Tool)           // as site/find.js runs it in relate-wasm 1.4.0
     WHERE all(n IN nodes(p) WHERE n.name IN $chain) AND none(r IN relationships(p) WHERE r.kind = 'fix')
   WITH t, max(length(p)) AS longest
   OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain
@@ -363,18 +363,18 @@ MATCH (t:Tool {name: 'filesystem.write_file'})-[d:DEPENDS_ON]->(p:Tool)
 RETURN p.name AS needs_first, d.kind AS kind, d.required AS required, d.reason AS reason
 
 // 2. The longest prerequisite chains, from a tool nothing depends on to one that needs nothing
-MATCH p = (a:Tool)-[:DEPENDS_ON*1..6]->(z:Tool)
+MATCH p = (a:Tool)(()-[:DEPENDS_ON]->()){1,6}(z:Tool)
 WHERE NOT ()-[:DEPENDS_ON]->(a) AND NOT (z)-[:DEPENDS_ON]->()
 RETURN [n IN nodes(p) | n.name] AS chain, length(p) AS hops ORDER BY hops DESC LIMIT 5
 
 // 3. The tools most others depend on, directly or through up to 3 hops
-MATCH (t:Tool)<-[:DEPENDS_ON*1..3]-(u:Tool)
+MATCH (t:Tool)(()<-[:DEPENDS_ON]-()){1,3}(u:Tool)
 RETURN t.name AS tool, count(DISTINCT u) AS needed_by ORDER BY needed_by DESC LIMIT 5
 
 // 4. The chain for one task, as a graph: full-text search, then two hops of prerequisites
 CALL db.index.fulltext.queryNodes('tool_text', 'rename a file') YIELD node, score
 WITH node ORDER BY score DESC LIMIT 1
-MATCH p = (node)-[:DEPENDS_ON*1..2]->(:Tool) RETURN p
+MATCH p = (node)(()-[:DEPENDS_ON]->()){1,2}(:Tool) RETURN p
 ```
 
 On `demo.rl`: (2) the longest chain has 5 hops, `git_merge -> git_checkout -> git_create_branch -> git_branch ->
