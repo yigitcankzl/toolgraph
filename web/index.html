@@ -72,7 +72,7 @@
   <!-- hard-coded from README.md "Results" (RESULTS.md has the tables): keep the two identical -->
   <div id="numbers">
     <div><div class="n"><s>5.0%</s><i>→</i><b>80.0%</b></div>
-      <div class="c">requests whose 15 tools hold every tool they need (573 tools, 786 held-out requests): embedding search → Toolgraph with 20 labelled tools</div></div>
+      <div class="c">requests whose 15 tools hold every tool they need (573 tools, 786 held-out requests): embedding search → Toolgraph (20 labelled tools, Claude Opus as a third builder; no labels: 59%)</div></div>
     <div><div class="n"><s>5%</s><i>→</i><b>67% / 63%</b></div>
       <div class="c">chains an agent completes (200 held-out requests, two models): 10 nearest tools → Toolgraph</div></div>
     <div><div class="n"><s>25/48</s><i>→</i><b>48/48</b></div>
@@ -85,7 +85,7 @@
 <div class="legend" id="legend">Arrow = "needs this first" · dashed = optional · dotted = fixes what a check reports · white ring = hand-labelled · click a tool for details, an arrow for why</div>
 <script>
 const EXAMPLES = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph", "convert 3pm New York time to Tokyo"];
-const COLORS = ["#7ee787", "#d2a8ff", "#ff7b72", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
+const COLORS = ["#7ee787", "#d2a8ff", "#a0aec0", "#79c0ff", "#ffa657", "#f2cc60", "#56d4dd"];
 const SKILL_EDGES = ["USES", "REQUIRES", "GUIDED_BY"];  // skills.py: (Skill)-[:USES]->(Tool), (Skill)-[:REQUIRES]->(Skill), (Tool)-[:GUIDED_BY]->(Skill)
 const SOURCES = {opus: "written by Claude Opus from the tool definitions", refine: "added by the refine pass (what similar tools need)",
                  fix: "added by the check -> fix pass", label: "hand label", learned: "learned from fail -> fix runs (memory.py)", vote: "kept by the vote across builder graphs"};
@@ -212,13 +212,14 @@ async function find() {
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  $("result").innerHTML = !found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
+  const note = graph.keyless ? "<p class='why desc'>No API key: search matches words, so a request this catalog can't do still gets the closest-sounding chain.</p>" : "";
+  $("result").innerHTML = note + (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
     (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
   }).join("") + (extra.length ? `<details class="cands"><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
-    (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "");
+    (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : ""));
   if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
   showCode(task);
   cy.elements().removeClass("faded main pre skillon on");

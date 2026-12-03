@@ -3,6 +3,7 @@
   .venv/bin/python app.py demo.rl      # http://127.0.0.1:8000
 """
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -38,7 +39,7 @@ def main(store, port=8000):
             elif url.path == "/scoreboard.json" and (PAGE.parent.parent / "site/scoreboard.json").exists():
                 body, kind = (PAGE.parent.parent / "site/scoreboard.json").read_bytes(), "application/json"
             elif url.path == "/api/graph":
-                body, kind = json.dumps(graph).encode(), "application/json"
+                body, kind = json.dumps({**graph, "keyless": not os.environ.get("OPENAI_API_KEY")}).encode(), "application/json"
             elif url.path == "/api/find":
                 task = parse_qs(url.query).get("task", [""])[0][:500]
                 body, kind = json.dumps(serve.find_tools(db, task) if task.strip() else []).encode(), "application/json"
