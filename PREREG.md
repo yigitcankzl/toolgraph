@@ -305,3 +305,8 @@ belongs to the example's own service (same name prefix before the first "_", or 
 the tool belongs to that service too. Same acceptance rule.
 T1b result (dev): 137 of 203 edges kept, complete@10 0.626, @15 0.742 (f5e 0.670 / 0.733): rejected. Longer
 closures push needed tools past 10. Label transfer stops here (two tries).
+T2 result (dev, 705 requests; edges, precision / recall against the dataset, complete@10 / @15): f5e 1575, 0.75 /
+0.79, 0.670 / 0.733; o5 (Opus first pass, 1451 edges, + gpt-oss refine and fixes) 1605, 0.78 / 0.84, 0.699 / 0.740;
+o5e (o5 union f5e) 1779, 0.72 / 0.86, 0.661 / 0.773. o5e meets the rule (+4.0 at 15, -0.9 at 10): accepted. o5
+alone misses it (+0.7 at 15) although it is +2.9 at 10. Test look for this round: f5e, o5 and o5e on all test
+requests without the 20 labelled tools (complete@10, @15; fair_eval-style recall/mAP), reported whatever it shows.
