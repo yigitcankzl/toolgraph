@@ -375,3 +375,17 @@ page matches serve.find_tools without a key on 24 demo tasks.
 Demo side by side (descriptive, no test split involved; demo_agent.py, results/demo-agent-*.jsonl): 3 tasks on the
 real demo servers x 3 arms x 2 models x 3 runs. Done 18/18 in every arm; turns 3.3 / 3.4 / 5.7 (10 nearest / all 43 /
 Toolgraph); "Entity not found" on the memory task in 6/6, 5/6, 0/6 runs; prompt tokens 6,241 / 24,971 / 8,941.
+
+## Work group 4: raising the numbers on dev (2026-12-03; dev only, no test look; each trial written before it runs)
+
+Baselines on dev. Retrieval (705 dev requests without the 20 labelled tools, saved main picks): o5e complete@10 / @15
+0.661 / 0.773; o5v4 tier3 0.687 / 0.773. Agent (agent_dev.sh, SIM=1, the 100 dev requests, seed 17): code mode + keep,
+o5e, 15 tools, chain done qwen 0.75 / gpt-oss 0.73.
+
+Trial W1, the graph in the agent's call loop (agent_eval flag -gate). Non-code arm: when the agent calls a tool whose
+required prerequisites in the graph (serve.needs_first; only those among the loaded tools) have not been called yet in
+this request, the tool result gets the same warning serve.checked_call adds ("Toolgraph warning: X needs Y first, not
+called yet in this session."). Code mode: before run_code runs, serve.check_plan's warnings (same filter) are added to
+the reply as plan_warnings, as serve.py does. SIM results always succeed, so the recovery hint (after a failure) never
+fires here. Arms: plan-k15-gate vs plan-k15 (tool calling), plan-code-keep-k15-gate vs plan-code-keep-k15 (code
+mode), all on o5e, both models. Accepted per mode if chain done rises on both models and main_called falls on neither.
