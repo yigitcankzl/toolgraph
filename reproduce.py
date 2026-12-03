@@ -1,6 +1,7 @@
 """The Results table, from the committed stores, through the same code the MCP server uses (toolgraph.rank_tools with
-each store's settings). No API key: the embedding ranking and the LLM's main-tool picks were saved
-(data/rankings.json, results/main-pick-*.json). Held-out test split, 786 requests; about 30 seconds.
+each store's settings, printed after each row; o5e and o5v4 store their hop limit in a (:Meta) node since the
+fourteenth test look, PREREG "Ranking settings"). No API key: the embedding ranking and the LLM's main-tool picks were
+saved (data/rankings.json, results/main-pick-*.json). Held-out test split, 786 requests; about 30 seconds.
 
   .venv/bin/python reproduce.py
 """
@@ -35,4 +36,4 @@ for label, store in ROWS:
         got = [tg.rank_tools(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]], k, cfg)
                if db else rk[q["user_query"]][:k] for q in qs]
         row.append(sum(set(q["golden_function_names"]) <= set(g) for q, g in zip(qs, got)) / len(qs))
-    print(f"{label:78} {row[0]:7.1%}  {row[1]:7.1%}" + (f"   ({cfg['closure']}, {cfg['hops']} hops)" if cfg else ""))
+    print(f"{label:78} {row[0]:7.1%}  {row[1]:7.1%}" + (f"   ({cfg['closure']}, {cfg['hops']} hops)" if cfg else ""))  # the store's (:Meta) settings

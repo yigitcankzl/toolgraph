@@ -103,3 +103,36 @@ Why A1 and A3 fail:
 - **D1** (hop limit 5 for o5v4, 6 for o5e) is the only gain, and it comes from the failure analysis: the fix tool at
   the end of a long convention chain (get_cellular_service_status -> set_cellular_service_status) sits one hop past
   the limit.
+
+## 3. Test look and adoption
+
+Fourteenth test look (`tldev.py test`, 786 requests): o5v4 tier3 5 hops 0.664 / 0.800 (was 0.668 / 0.768 at 4),
+o5e plain 6 hops 0.630 / 0.800 (was 0.637 / 0.776). Both meet the rule; both stores got `(:Meta {closure, hops})`.
+`reproduce.py` now prints 63.0 / 80.0 (plain, 6 hops) and 66.4 / 80.0 (tier3, 5 hops); every other row unchanged.
+
+## Proposed README text (adopted settings)
+
+Results table, replace the two rows:
+
+    | **Toolgraph**, same 20 labels, Claude Opus 5.5 added as a third builder | **63.0%** | **80.0%** |
+    | **Toolgraph**, four builder graphs, edges most builders agree on first | **66.4%** | **80.0%** |
+
+and after the table: "The hop limit (5 for the vote-ordered graph, 6 for o5e) was chosen on the dev split from a
+failure analysis (a fix tool one hop past the old 4-hop limit) and is stored in each graph's (:Meta) node; at 4 hops
+the two rows were 66.8 / 76.8 and 63.7 / 77.6." The intro sentence "Toolgraph does it 66.8% of the time" becomes 66.4%
+(or "80% of the time with 15 tools", the number find_tools returns).
+
+## Merge notes
+
+- `toolgraph.py`: `prereqs` gains `task`, `hits` (default unused) and closure suffixes `+ask`, `+askdrop`, `+hits`,
+  `+hitsdrop`, `+conv`, and base `min2` / `tier3min2`; the walk moved into a new `walk()`; `STOP`, `words()` added.
+  `rank_tools` gains `task=None` and passes `ranking[:20]` as hits; `find` passes the task. Existing closure values
+  (plain, required_tail, tier3) give the same lists as before (reproduce.py rows for stores without changed Meta are
+  identical). serve.py is not touched (runtime-fix works there); it calls `rank_tools` positionally, still valid.
+- Stores: `stores/toollinkos-o5v4.rl` and `stores/toollinkos-o5e.rl` now hold one (:Meta) node each (binary change).
+  Nothing else in them changed. demo.rl untouched.
+- `reproduce.py`: docstring only; its output for o5e / o5v4 changes because of the Meta nodes.
+- `RESULTS.md`: Current numbers rows for o5e / o5v4 and a new section at the end; `PREREG.md`: a new section at the
+  end. README is not edited (proposal above); its table and the "66.8%" in the intro go stale until it is.
+- `tokens.py` and `fair_eval.py` use the older `graph_rank` (4 hops) path, not `config`; their printed numbers are
+  unchanged.

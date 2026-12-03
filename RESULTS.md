@@ -11,10 +11,12 @@ table from the committed stores without an API key, through the same ranking cod
 | Embedding search (qwen3-embedding-8b) | 4.6% | 5.0% |
 | Toolgraph, no labels (`toollinkos-v5.rl`) | 46.3% | 59.2% |
 | Toolgraph, 20 labelled tools, two open builder models (`toollinkos-f5e.rl`) | 61.8% | 70.5% |
-| Toolgraph, + Claude Opus 5.5 as a third builder (`toollinkos-o5e.rl`) | 63.7% | 77.6% |
-| **Toolgraph, four builder graphs, vote-ordered (`toollinkos-o5v4.rl`)** | **66.8%** | **76.8%** |
+| Toolgraph, + Claude Opus 5.5 as a third builder (`toollinkos-o5e.rl`, 6 hops) | 63.0% | 80.0% |
+| **Toolgraph, four builder graphs, vote-ordered (`toollinkos-o5v4.rl`, 5 hops)** | **66.4%** | **80.0%** |
 | Hand-made graph from the benchmark's labels (upper bound) | 76.2% | 98.1% |
 
+The o5e and o5v4 rows use the hop limits stored in their (:Meta) node after the fourteenth test look (before it, at 4
+hops: 63.7 / 77.6 and 66.8 / 76.8). [Details](#ranking-settings-and-hop-limit-tldevpy-prereg-ranking-settings-fourteenth-test-look).
 Every Toolgraph row includes the LLM's main-tool pick (saved in `results/main-pick-*.json`). The labelled rows count
 all 786 requests, including the 18 that touch a labelled tool (without them, f5e scores 62.5% on 768).
 
