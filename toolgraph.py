@@ -35,15 +35,20 @@ HOPS = 2
 
 API_REFUSED = None
 TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
+LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
+SEARCH_NOTE = None  # why the last search() used the full-text index although a key is set (None: vector search or no key)
 
 
 def api(path, body):
     if not os.environ.get("OPENAI_API_KEY") or not os.environ.get("OPENAI_API_BASE"):
         sys.exit(f"this step calls the model API ({path}) and has no saved result to use: set OPENAI_API_BASE and "
                  "OPENAI_API_KEY in .env (see .env.example). The keyless steps are in the README Quickstart.")
-    global API_REFUSED
+    global API_REFUSED, API_DOWN_UNTIL
+    import time
     if API_REFUSED:  # the endpoint refused this key or model earlier in this process: don't wait on it again
         raise RuntimeError(API_REFUSED)
+    if time.time() < API_DOWN_UNTIL:
+        raise RuntimeError(f"{path}: endpoint unreachable less than 60 s ago")
     req = urllib.request.Request(os.environ["OPENAI_API_BASE"].rstrip("/") + path, json.dumps(body).encode(),
                                  {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}", "Content-Type": "application/json"})
     for attempt in range(TRIES):
@@ -58,8 +63,10 @@ def api(path, body):
                 raise
         except Exception:
             if attempt == TRIES - 1:
+                if LIVE:
+                    API_DOWN_UNTIL = time.time() + 60
                 raise
-        import time; time.sleep(5 * (attempt + 1))
+        time.sleep(5 * (attempt + 1))
 
 
 def tools():
@@ -855,15 +862,19 @@ def pick_main(task, hits, describe, none_ok=False):
 
 def search(db, task, n=20):
     """Vector hits from Relate (full-text hits when there is no API key)."""
+    global SEARCH_NOTE
+    SEARCH_NOTE = None
     dims = list(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS n LIMIT 1", {}))
     try:
         q = os.environ.get("OPENAI_API_KEY") and dims and api("/embeddings", {"model": EMBEDDER, "input": [task]})["data"][0]["embedding"]
     except (Exception, SystemExit) as e:  # wrong provider/model/key/base URL: say so, then search like without a key
         print(f"embedding call failed ({str(e)[:120]}); using the full-text index", file=sys.stderr)
+        SEARCH_NOTE = f"full-text: the embedding call failed ({str(e)[:80]})"
         q = None
     if q and len(q) != dims[0]["n"]:
         print(f"the embedder returns {len(q)} dimensions, the store holds {dims[0]['n']}: using the full-text index "
               "(re-index the store with this embedder for vector search)", file=sys.stderr)
+        SEARCH_NOTE = f"full-text: the embedder returns {len(q)} dimensions, the store holds {dims[0]['n']}"
     if q and len(q) == dims[0]["n"]:
         rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d", {"q": q, "k": n})

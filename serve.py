@@ -28,7 +28,7 @@ import toolgraph as tg
 from mcp_tools import Session
 
 tg.V = "v5"  # final retrieval settings (two-hop closure)
-tg.TRIES, tg.TIMEOUT = 2, 30  # a live request falls back to full-text instead of waiting minutes
+tg.TRIES, tg.TIMEOUT, tg.LIVE = 2, 30, True  # a live request falls back to full-text instead of waiting minutes
 RUN_TIMEOUT = 60  # seconds for run_code
 NO_MATCH = "No tool in this catalog can do this task."
 
@@ -119,6 +119,8 @@ def find_tools(db, task):
     main = next((t for t in found if t.get("role") == "main"), None)
     if main and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
         main["weak_match"] = WEAK
+    if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
+        main["search"] = tg.SEARCH_NOTE
     return found
 
 
