@@ -488,3 +488,6 @@ family's done check looked for an observation only; both models stored "Erin wor
 0 in every run and not informative (the sandbox is reset per task, so it can't be re-scored). Descriptive, not a
 rule change: with a 1-run bar, write_file -> create_directory and git_checkout -> git_create_branch would have been
 promoted in all 6 streams, plus git_checkout -> git_branch in 3 (already an authored edge).
+Twelfth test look (2026-12-03), retrieval, as proposed by work group 4 (no dev work on ToolLinkOS after it): o5v4 tier3
+on the 786 test requests: complete@10 0.668, @15 0.768, recall@10 0.897, mAP@10 0.826 (o5e, eleventh look: 0.637 /
+0.776, 0.893 / 0.803). Plain closure over the same four graphs, descriptive: 0.615 / 0.771. +3.1 at 10, -0.8 at 15.
