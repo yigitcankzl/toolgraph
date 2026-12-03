@@ -11,6 +11,7 @@
 import builtins
 import io
 import json
+import os
 import sys
 import threading
 import time
@@ -205,15 +206,22 @@ def main(servers_path, store):
     db = relate.connect(store, read_only=True)
     specs = json.load(open(servers_path))["mcpServers"]
     sessions, locks = {}, {s: threading.Lock() for s in specs}
+    run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
 
     def call(name, arguments):
         server, tool = name.split(".", 1)
         if server not in specs:
             raise ValueError(f"unknown server {server}")
-        with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
-            if server not in sessions:
-                sessions[server] = Session(server, specs[server])
-            return sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+        out = {"isError": True}
+        try:
+            with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
+                if server not in sessions:
+                    sessions[server] = Session(server, specs[server])
+                out = sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+            return out
+        finally:
+            log.write(json.dumps({"run": run, "tool": name, "error": bool(out.get("isError"))}) + "\n")
+            log.flush()
 
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:

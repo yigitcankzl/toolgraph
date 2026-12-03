@@ -359,3 +359,10 @@ Opus on other benchmarks (dev, bench.py arm o5, no labels): ToolSandbox 0.640 / 
 Fifth agent run, dev (code mode + keep, chain done qwen / gpt-oss, data flow): o5e 10 tools 0.72 / 0.66 (flow 0.15 /
 0.24), o5e 15 tools 0.75 / 0.73 (0.14 / 0.23); f5e reference 10 tools 0.65 / 0.63, 15 tools 0.66 / 0.64. By the
 rule above, 15 tools goes to test (mean 0.74 vs 0.69). The test run waits until the dev round ends (user request).
+A1 result (dev, o5e, 10 tools, code mode + keep): -field chain done qwen 0.70 / gpt-oss 0.65 (without: 0.72 / 0.66),
+data flow 0.51 / 0.51 (without: 0.15 / 0.24). Data flow rises clearly but chain done falls on both models, so by the
+rule above -field is rejected; the test template stays ARG(...). field() stays available inside run_code.
+Descriptive, no score claimed: contracts.py mines CALLED_AFTER edges from call logs. Mined from the dev agent records
+of the o5e 15-tool arm (both models) into a copy of o5e, the "called before, not linked, not siblings" query returns
+48 pairs seen at least twice, none of them in the dataset labels: those agents follow the plan, so their order adds
+no new prerequisites.

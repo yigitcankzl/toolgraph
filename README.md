@@ -38,9 +38,12 @@ tools as nodes, selection, sequencing, parallelism, and code-mode composition be
 | The tool registry ships as a file beside the MCP server | each graph is one committed `.rl` file, opened embedded by the MCP server |
 | An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS plus five other benchmarks ([Results](#results)) |
 
-The idea's edges come from typed schemas and from agent traces. Toolgraph's edges come from an LLM that reads the
-tool definitions, because most real "needs X first" relations (log in, check connectivity, read the current value)
-are not visible in the types.
+| Typed input/output contracts, "which tools can consume what I have" | `(:Type)` nodes with `CONSUMES` / `PRODUCES`, `contracts.py next` ([below](#how-it-uses-relate)) |
+| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` from the MCP server's call log, `contracts.py learned` |
+
+The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM that reads the tool
+definitions, because most real "needs X first" relations (log in, check connectivity, read the current value) are not
+visible in the types; the typed contracts and the call log sit next to them.
 
 ## Use case
 
@@ -153,6 +156,34 @@ graph on exit, and a directory store adds nothing for a file this size.
 `kind` is `parameter` (it produces a value the tool needs), `precondition` (a state that must hold), `state_read`
 (the current value of what the tool changes) or `fix` (what to run when a check fails, e.g. `get_wifi_status ->
 set_wifi_status`). `reason` is the builder's one-line explanation, shown to the agent.
+
+`contracts.py` adds three more relations to a store (done for `demo.rl` and `demo-opus.rl`), and a graph type that
+Relate enforces on every write (a `DEPENDS_ON` edge to a non-`Tool`, a reason that isn't a string, a second tool with
+the same name: all rejected):
+
+```
+(:Tool)-[:CONSUMES {required}]->(:Type {name})     each input in the tool's JSON Schema
+(:Tool)-[:PRODUCES {via}]->(:Type)                 the LLM names, per parameter edge, the inputs whose value it returns
+(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)           mined from serve.py's call log (<store>.calls.jsonl)
+```
+
+| Question | Query (`contracts.py <cmd> demo.rl ...`) | On `demo.rl` |
+|---|---|---|
+| What can use what this tool returns? | `next memory.search_nodes`: `(:Tool {name})-[:PRODUCES]->(v:Type)<-[:CONSUMES]-(t)` | `open_nodes` (names), `create_relations`, `delete_relations` (relations), `delete_entities` (entityNames) |
+| Why does A need B? | `why git.git_commit git.git_add`: `SHORTEST 1 (a)-[:DEPENDS_ON]->+(b)` | "Stages file changes so that git_commit has something to record" |
+| Is the graph sound? (CI gate, exit 1 on failure) | `check`: cycles that don't go through a `fix` edge, edges without a reason | 0 and 0 (also on the ToolLinkOS graphs v5, f5e, o5e) |
+| What did real use teach? | `learned`: tools called before a tool but not linked to it (not siblings in one plan), prerequisites never called first | from your own call log |
+
+Mined from the agent-test records instead of real use, `learned` finds no missing edges (0 of 48 candidates seen
+twice are in the benchmark's labels): those agents follow Toolgraph's own plan, so their order adds nothing new.
+The call log is for real deployments, where agents also call tools no plan suggested. `check` does catch real
+problems in other committed graphs: two-tool loops such as `get_user_settings <-> get_user_profile` (o5v4) and many
+cycles in the TaskBench and NESTFUL graphs, where tools convert into each other. Retrieval works on them anyway, but
+`find_tools` then gives one tool per step, so nothing runs in parallel.
+
+**Raw Cypher for the agent, through Relate's own MCP server.** `relate serve -d demo.rl --mcp stdio --read-only`
+gives an MCP host `read_cypher` and `get_schema` on the same store, next to Toolgraph's `find_tools`, so an agent can
+ask any of the questions above itself.
 
 **What Relate does here**
 
@@ -438,7 +469,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | File | Role |
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
-| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool` |
+| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
+| `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`), `CALLED_AFTER` mining, the `check` / `next` / `why` / `learned` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, and the `plan_code` program) |

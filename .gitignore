@@ -4,3 +4,4 @@ cache/
 .env
 *.auth-token
 bench/logs/
+*.calls.jsonl
