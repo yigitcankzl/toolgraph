@@ -488,3 +488,22 @@ family's done check looked for an observation only; both models stored "Erin wor
 0 in every run and not informative (the sandbox is reset per task, so it can't be re-scored). Descriptive, not a
 rule change: with a 1-run bar, write_file -> create_directory and git_checkout -> git_create_branch would have been
 promoted in all 6 streams, plus git_checkout -> git_branch in 3 (already an authored edge).
+Experience memory, second trial (memory_eval2.py; written before any run of it). Changes since the first trial:
+(1) replay verification: after a fail -> X -> success of T (or a failed T followed by a tool its error pointed to),
+the pair is replayed in throwaway sandboxes of the same servers (filesystem / git / memory / time only; fresh dir,
+fresh repo with one commit, empty memory file): T alone must fail and X then T must succeed; a verified edge is
+promoted after 1 run, a refuting replay counts as a contradiction, unverifiable pairs keep the 2-run rule; (2) error
+hints: a failed call's error words are matched to same-server tools that create what it mentions or return it as a
+PRODUCES type (serve.error_producers), added to the tool result, and used as replay candidates even when T is never
+retried; (3) alternatives: T fails, is never retried successfully, and a tool its error pointed to then succeeds
+(stored apart, mentioned in hints after 2 runs). Same setup as the first trial otherwise (graph, 12 tasks in 3
+families, seeds 1-3, servers reset per task, memory kept across the stream, held-out families, both models,
+temperature 0, chat calls cached under cache/memchat2). The error hints come from the graph, not from the memory, so
+they are in BOTH arms; the comparison isolates the memory. In this harness the replays run synchronously between
+tasks (serve.py runs them on a background thread). Done-check fix, decided now: a memory task is done if the entity
+exists with an observation containing the expected word OR a relation from it whose target or type contains the word
+(the first trial's held-out family stored "works at Acme" as a relation). Question: does 1-run verified learning
+recover more of the 3 true edges and cut errors on both models? Claimed only if errors per task at the family's
+occurrences 3-4 are lower with memory on than off for BOTH models AND the precision of the promoted edges over all 6
+streams is at least 0.9; reported whatever it is. Also reported: true edges recovered per stream (first trial: 0.5 of
+3), replay verdicts (verified / refuted / not checkable), alternatives, held-out empty vs final, done.
