@@ -453,16 +453,20 @@ def arms(qs, sk, rk, store, threads=16):
 
     with ThreadPoolExecutor(threads) as pool:
         got = dict(zip([q["id"] for q in qs], pool.map(one, qs)))
-    db = relate.connect(str(store), read_only=True)
+    db = store.exists() and relate.connect(str(store), read_only=True)
+    req = (lambda n: requires(db, n)) if db else (lambda n: [])
     out = {"embedding": {}, "pick": {}, "graph": {}, "actions": {}, "graph+actions": {}}
     for q in qs:
         r, (main, seeds) = rk[q["id"]], got[q["id"]]
         out["embedding"][q["id"]] = r[:10]
         out["pick"][q["id"]] = decompose.rank([main], lambda n: [], r, 10)
-        out["graph"][q["id"]] = decompose.rank_main_first([main], lambda n: [requires(db, n)], r, 10)
+        out["graph"][q["id"]] = decompose.rank_main_first([main], lambda n: [req(n)], r, 10)
         out["actions"][q["id"]] = decompose.rank(seeds, lambda n: [], r, 10)
-        out["graph+actions"][q["id"]] = decompose.rank_main_first(seeds, lambda n: [requires(db, n)], r, 10)
-    db.close()
+        out["graph+actions"][q["id"]] = decompose.rank_main_first(seeds, lambda n: [req(n)], r, 10)
+    if db:
+        db.close()
+    else:
+        del out["graph"], out["graph+actions"]
     return out
 
 
@@ -480,9 +484,6 @@ def evaluate_sb(part="dev"):
     rk = rankings(sk, qs, qname="skillsbench-queries-p")
     qs = split(qs)[0 if part == "dev" else 1]
     print(f"SkillsBench {part}: {len(qs)} tasks, {sum(len(q['gold']) for q in qs)} gold skills, {len(sk)} skills")
-    if not SB_STORE.exists():
-        report("embedding (qwen3-emb-8b)", [metrics(rk[q["id"]], q["gold"]) for q in qs])
-        return
     for arm, got in arms(qs, sk, rk, SB_STORE).items():
         report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
 
@@ -493,10 +494,7 @@ def evaluate(part="dev", n=None):
     qs = split(qs)[0 if part == "dev" else 1]
     if n:
         qs = random.Random(11).sample(qs, int(n))
-    print(f"SkillRet {part}: {len(qs)} queries, {len(sk)} skills")
-    if not STORE.exists():
-        report("embedding (qwen3-emb-8b)", [metrics(rk[q["id"]], q["gold"]) for q in qs])
-        return
+    print(f"SkillRet {part}: {len(qs)} queries, {len(sk)} skills" + ("" if STORE.exists() else " (no skill graph yet)"))
     for arm, got in arms(qs, sk, rk, STORE).items():
         report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
 

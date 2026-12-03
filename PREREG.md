@@ -399,3 +399,8 @@ REQUIRES / USES / GUIDED_BY edges from gpt-oss-120b): 24 requests written and la
 tools only (demo.rl find, then search hits); one graph (main tool or skill, then DEPENDS_ON / USES / REQUIRES);
 one graph + actions. Complete@10, recall@10, all-skills-found; no tuning on this set, reported once. GUIDED_BY edges
 are not followed (decided from reading the edges, before any evaluation: the LLM linked write_file to unrelated skills).
+Amendment before any LLM arm ran (embedding only): with SKILL.md cut at 8,000 characters and our own query
+instruction, the dev embedding baseline was 54.9 / 62.1 / 46.5, well under the paper's Qwen3-Embedding-8B row. The
+paper encodes the whole document (up to the model's 32k tokens) and uses "Given a skill search query, retrieve
+relevant skills that match the query" (its Table 16); with both (documents up to 60,000 characters), dev is
+64.6 / 71.3 / 55.1, the paper's row within a point. All skill arms use this embedding.
