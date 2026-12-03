@@ -124,6 +124,36 @@ def plan_code(db, task):
     return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
 
 
+def field(result, key):
+    """A value from an earlier tool's result text: the JSON field named key, else the field sharing the most words
+    with it (contact_id <- {"contact": {"id": 7}}: "id"), else the only value. Raises with the field names if unsure."""
+    try:
+        data = json.loads(result)
+    except (TypeError, ValueError):
+        return str(result).strip()
+    leaves, todo = [], [("", data)]
+    while todo:
+        k, x = todo.pop(0)
+        if isinstance(x, dict):
+            todo += [(f"{k}_{a}" if k else str(a), v) for a, v in x.items()]
+        elif isinstance(x, list):
+            todo += [(k, v) for v in x]
+        else:
+            leaves.append((k.lower(), x))
+    want = key.lower()
+    words = set(want.split("_"))
+    for k, v in leaves:
+        if k == want or k.endswith("_" + want):
+            return v
+    score = lambda kv: len(words & set(kv[0].split("_")))
+    best = max(leaves, key=score, default=None)
+    if best and score(best):
+        return best[1]
+    if len(leaves) == 1:
+        return leaves[0][1]
+    raise ValueError(f'field("{key}"): no such field; fields: {", ".join(k for k, _ in leaves)[:300]}')
+
+
 def run_code(code, call_tool):
     """Runs a plan_code-style program. call() forwards to call_tool and is logged; print() goes to a buffer."""
     # Trust model: the code runs in this process with the same reach as call_tool (any tool of the configured servers,
@@ -152,7 +182,7 @@ def run_code(code, call_tool):
     def problem(result):
         raise ValueError("problem(...) is a placeholder: replace it with a test on the check's result")
 
-    env = {"call": call, "ARG": ARG, "problem": problem,
+    env = {"call": call, "ARG": ARG, "problem": problem, "field": field,
            "print": lambda *a, **k: builtins.print(*a, **{**k, "file": printed})}
     error = []
 
@@ -218,4 +248,6 @@ def main(servers_path, store):
 
 
 if __name__ == "__main__":
+    assert field('{"contact": {"id": 7}}', "contact_id") == 7 and field('{"timezone": "UTC"}', "timezone") == "UTC"
+    assert field('{"date": "2026-12-03"}', "start_date") == "2026-12-03" and field("plain text", "x") == "plain text"
     main(sys.argv[1], sys.argv[2])

@@ -343,3 +343,8 @@ vote-ordered closure over o5 + o5b + f5 + f5q, compared with the "votes" orderin
 Generalization with Opus (dev, then the round's single test look): bench.py arm o5 = BUILD_V3 first pass by Opus,
 no labels, same refine / fixes as v5, on ToolSandbox and the three TaskBench domains (NESTFUL's 4202-tool catalog
 does not fit one prompt; left out).
+Trial A1, data flow in code mode (agent_eval flag -field; serve.run_code gets field(result, key)): where the graph
+has a parameter edge n -> b whose producer name or reason names the parameter, the template writes
+field(r["b"], "param") instead of ARG("param"); field() reads the value from b's JSON result. Dev, code mode +
+keep on o5e, 10 tools, both models; compared with the same arm without -field on chain done and data flow. Kept if
+data flow rises clearly and chain done does not fall on either model.

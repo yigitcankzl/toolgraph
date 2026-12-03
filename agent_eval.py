@@ -73,7 +73,7 @@ KEEP = ("\nKeep every call of the template, including the ones without arguments
         "tools need first.")
 
 
-def plans(qs, store, var=False, k=10, code=False, keep=False):
+def plans(qs, store, var=False, k=10, code=False, keep=False, field=False):
     """Arm "plan": the final graph's tools, and a run order for the main tool's chain (LLM main pick + closure)."""
     from graphlib import TopologicalSorter, CycleError
     import os
@@ -120,7 +120,14 @@ def plans(qs, store, var=False, k=10, code=False, keep=False):
         if var and guide:
             guide += "\n\n" + EXAMPLE
         if code:
-            args = lambda n: "{" + ", ".join(f'"{p["name"]}": ARG("{p["name"]}")' for p in RAW[n].get("parameters", []) if p.get("required")) + "}"
+            def src(n, p):  # -field: the graph's parameter producer of p, if its name or reason names p
+                words = {w for w in p.split("_") if len(w) >= 3}
+                for e in hard.get(n, []):
+                    if e["kind"] == "parameter" and e["b"] in seen and words & set(re.findall(r"[a-z]+", (e["b"] + " " + (e["reason"] or "")).lower())):
+                        return f'field(r["{e["b"]}"], "{p}")'
+                return f'ARG("{p}")'
+            args = lambda n: "{" + ", ".join(f'"{p["name"]}": ' + (src(n, p["name"]) if field else f'ARG("{p["name"]}")')
+                                             for p in RAW[n].get("parameters", []) if p.get("required")) + "}"
             lines = ["import json", "r = {}"]
             for n in order:
                 lines.append(f'r["{n}"] = call("{n}", {args(n)})' + ("  # main tool" if n == main else ""))
@@ -242,9 +249,9 @@ def run_one(model, q, tools, extra, main=None, require=None, code=False):
 def run(arm, model, part="test"):
     qs = queries(part)
     if arm.startswith("plan"):  # plan[-nudge][-req][-var]-<store stem>, e.g. plan-req-var-toollinkos-f5e
-        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep))*)-(.+)", arm).groups()
+        flags, stem = re.match(r"plan((?:-(?:nudge|req|var|k15|code|keep|field))*)-(.+)", arm).groups()
         sets = {k: {arm: (v[0], v[1], v[2] if "nudge" in flags else None, v[2] if "req" in flags else None, "code" in flags)}
-                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags).items()}
+                for k, v in plans(qs, stem + ".rl", var="var" in flags, k=15 if "k15" in flags else 10, code="code" in flags, keep="keep" in flags, field="field" in flags).items()}
     else:
         sets = toolsets(qs)
     OUT.mkdir(exist_ok=True)
