@@ -8,6 +8,7 @@
 
   .venv/bin/python serve.py servers.json demo.rl
 """
+import ast
 import builtins
 import io
 import json
@@ -204,6 +205,39 @@ def checked_call(db, call, name, arguments, done):
     return out
 
 
+def calls_in(code):
+    """[(line, tool)] for call("server.tool", ...) and ex.submit(call, "server.tool", ...), in source order."""
+    # ponytail: source order stands for run order (plan_code programs are straight-line); loops/branches aren't traced
+    out = []
+    for n in ast.walk(ast.parse(code)):
+        if isinstance(n, ast.Call):
+            a = n.args
+            if isinstance(n.func, ast.Name) and n.func.id == "call" and a and isinstance(a[0], ast.Constant):
+                out.append((n.lineno, a[0].value))
+            elif len(a) > 1 and isinstance(a[0], ast.Name) and a[0].id == "call" and isinstance(a[1], ast.Constant):
+                out.append((n.lineno, a[1].value))
+    return sorted(out)
+
+
+def check_plan(db, code):
+    """Warnings for a program before it runs: a tool called before a required prerequisite, or without it."""
+    try:
+        calls = calls_in(code)
+    except SyntaxError:
+        return []
+    first = {}
+    for line, t in calls:
+        first.setdefault(t, line)
+    warn = []
+    for t, line in first.items():
+        for p, _, req, _ in needs_first(db, t, set()):
+            if req and p not in first:
+                warn.append(f"line {line}: {t} needs {p} first, and the program never calls it")
+            elif req and first[p] > line:
+                warn.append(f"line {line}: {t} is called before its prerequisite {p} (line {first[p]})")
+    return warn
+
+
 def run_code(code, call_tool):
     """Runs a plan_code-style program. call() forwards to call_tool and is logged; print() goes to a buffer."""
     # Trust model: the code runs in this process with the same reach as call_tool (any tool of the configured servers,
@@ -293,7 +327,8 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"]))
             elif m == "tools/call" and p["name"] == "run_code":
-                out = run_code(a["code"], call)
+                warn = check_plan(db, a["code"])
+                out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], call)}
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
                 result = checked_call(db, call, a["name"], a.get("arguments"), done)
@@ -313,4 +348,7 @@ if __name__ == "__main__":
     stub = type("DB", (), {"execute": lambda self, q, p: [{"p": "s.a", "why": "w", "req": True}]})()
     assert "needs first: s.a (w) [not called yet]" in checked_call(stub, lambda n, a: {"isError": True}, "s.b", {}, set())["content"][-1]["text"]
     assert "warning" in checked_call(stub, lambda n, a: {"content": []}, "s.b", {}, set())["content"][-1]["text"]
+    bad = 'r = call("s.b", {})\nr2 = call("s.a", {})\n'
+    assert calls_in(bad) == [(1, "s.b"), (2, "s.a")]
+    assert check_plan(stub, bad) == ["line 1: s.b is called before its prerequisite s.a (line 2)"], check_plan(stub, bad)
     main(sys.argv[1], sys.argv[2])
