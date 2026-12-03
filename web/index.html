@@ -212,7 +212,7 @@ async function find() {
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  $("result").innerHTML = !found.length ? "<p class='why'>No tools found.</p>" :
+  $("result").innerHTML = !found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
     (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";

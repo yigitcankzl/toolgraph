@@ -84,7 +84,8 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 - **Against the paper that made the benchmark.** [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)
   retrieves the same way (vector search, then a walk over a dependency graph in Neo4j) but over the **hand-made**
   graph. On its metrics (all 1569 requests), its graph gets recall@10 0.943 / mAP@10 0.856; Toolgraph's graph, built
-  by an LLM from 20 labelled tools, gets 0.885 / 0.804, without the hand labelling.
+  by an LLM from 20 labelled tools, gets 0.885 / 0.804, without the hand labelling (the paper's own numbers; the
+  hand-made graph run through Toolgraph's pipeline scores 0.958 / 0.892).
 - **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
   with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's 15 tools and its plan as a code
   template, 67.0% (qwen3.6-35b) and 63.0% (gpt-oss-120b). A chain counts as finished when the main tool and every
@@ -248,6 +249,9 @@ streams of the second), but neither met its rule for fewer errors on both models
 
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
+- With a key, `find_tools` answers "no tool in this catalog can do this task" when the LLM's main-tool pick finds
+  none among the search hits (14 of 16 off-catalog requests we tried; 1 of 24 in-catalog ones wrongly). Without a key
+  search matches words, so an off-catalog request still gets the closest-sounding chain.
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before

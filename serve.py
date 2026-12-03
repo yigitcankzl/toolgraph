@@ -28,6 +28,7 @@ from mcp_tools import Session
 
 tg.V = "v5"  # final retrieval settings (two-hop closure)
 RUN_TIMEOUT = 60  # seconds for run_code
+NO_MATCH = "No tool in this catalog can do this task (the main-tool pick found none among the search hits)."
 
 TASK = {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}}, "required": ["task"]}
 FIND = {"name": "find_tools", "description": (
@@ -109,7 +110,7 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 
 
 def find_tools(db, task):
-    names = tg.find(db, task)
+    names = tg.find(db, task, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
@@ -150,7 +151,7 @@ def plan_code(db, task):
     skills = [t for t in found if t.get("kind") == "skill"]
     task = " ".join(task.split())
     if not tools:
-        return f"# No tools found for: {task}\n"
+        return f"# {NO_MATCH}\n# Task: {task}\n"
     short = lambda n: n.split(".")[-1]
     one = lambda s: " ".join(str(s or "").split())
     why = {}
@@ -542,7 +543,7 @@ def main(servers_path, store):
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
                     plan[0] = with_learned(db, mem, find_tools(db, a["task"]))
-                    result = text(json.dumps(plan[0], indent=1))
+                    result = text(json.dumps(plan[0], indent=1) if plan[0] else NO_MATCH)
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"]))
             elif m == "tools/call" and p["name"] == "run_code":
@@ -609,4 +610,6 @@ if __name__ == "__main__":
     assert error_producers(edb, "memory.add_observations", "Entity with name Ada not found") == [
         ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
     assert error_producers(edb, "memory.add_observations", "") == []
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2])
