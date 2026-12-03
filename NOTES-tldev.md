@@ -131,7 +131,9 @@ the two rows were 66.8 / 76.8 and 63.7 / 77.6." The intro sentence "Toolgraph do
   identical). serve.py is not touched (runtime-fix works there); it calls `rank_tools` positionally, still valid.
 - Stores: `stores/toollinkos-o5v4.rl` and `stores/toollinkos-o5e.rl` now hold one (:Meta) node each (binary change).
   Nothing else in them changed. demo.rl untouched.
-- `reproduce.py`: docstring only; its output for o5e / o5v4 changes because of the Meta nodes.
+- `reproduce.py`: a comment on the print line only (docstring kept as on main to avoid a conflict with main's
+  "about 10 seconds"); its output for o5e / o5v4 changes because of the Meta nodes. `git merge-tree main tl-dev`
+  is clean as of main 359b0f7. main's README was rewritten after the branch point: apply the proposal to that text.
 - `RESULTS.md`: Current numbers rows for o5e / o5v4 and a new section at the end; `PREREG.md`: a new section at the
   end. README is not edited (proposal above); its table and the "66.8%" in the intro go stale until it is.
 - `tokens.py` and `fair_eval.py` use the older `graph_rank` (4 hops) path, not `config`; their printed numbers are
