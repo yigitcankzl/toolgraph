@@ -6,7 +6,8 @@ before it, in run order, with the reason for each.**
 
 An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
 every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from plain
-tool definitions, hold them 59.2% of the time with no labels, and 80.0% with 20 hand-labelled example tools. Agents given
+tool definitions, hold them 59.2% of the time with no labels, 70.5% with 20 hand-labelled example tools, and 80.0% when Claude Opus
+also builds the graph. Agents given
 the graph's plan complete the chain 63-67% of the time instead of 5%. Connected context makes the agent more reliable.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
@@ -87,14 +88,16 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 - **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
   with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's 15 tools and its plan as a code
   template, 67.0% (qwen3.6-35b) and 63.0% (gpt-oss-120b). A chain counts as finished when the main tool and every
-  required prerequisite were called; the simulated results never fail. (Graph o5e at its earlier 4-hop setting.)
+  required prerequisite were called; the simulated results never fail, and a prerequisite's output reached the later
+  call's arguments in only 22-27% of chains (RESULTS.md). (Graph o5e at its earlier 4-hop setting.)
 - **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
   of embedding search's misses. The graph alone helps where preconditions are hidden (ToolSandbox: 40% to 60%); on
   the four catalogs whose requests spell out their steps it is flat or worse, and the gain comes from splitting the
   request into actions and finding a tool for each. 20 labelled requests choose the mode per catalog.
 - **Skills in the same graph.** Agent skills (SKILL.md files) sit next to the tools, linked by `USES` and
   `REQUIRES`, so one walk returns the skill and the tools its job needs. On SkillRet (6,006 skills), splitting the
-  request into actions lifts Completeness@10 from 54.5 to 67.5, above the best off-the-shelf retriever in that paper.
+  request into actions lifts Completeness@10 from 54.5 to 67.5 on a 600-request sample, above the best off-the-shelf retriever the paper
+  reports on its full test set.
   The skill-to-skill edges the LLM wrote hurt on both skill benchmarks (SkillRet: 54.5 to 38.8); we report that as
   measured.
 - **On 126 real tools** (definitions from 15 official MCP servers, 8 of them running in the test; 8 tasks, 2 models,
@@ -145,7 +148,7 @@ follows only required edges after the first hop):
 ```cypher
 CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
 
-MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..4]->(d:Tool)       // its prerequisites, nearest first
+MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON*1..5]->(d:Tool)       // its prerequisites, nearest first
 WHERE d <> t AND all(r IN relationships(p) WHERE r.votes >= 3)      // edges at least 3 of 4 builders agree on first
 RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
 ```
@@ -166,7 +169,7 @@ radius), which tools change state, cycles that make the graph unsound (a CI gate
 implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
 on the same store to ask them itself.
 
-**The same graph in three more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
+**The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
 browser (`site/`, checked to return the same tools and steps as the Python server on 24 tasks), and `relate serve`
 hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 

@@ -568,24 +568,18 @@ is toolgraph's default `LLM` (no `LLM_MODEL` in `.env`) and what docs/details.md
 `refine` source doesn't name its model (gpt-oss-120b in all demo stores, by the same default).
 The other ToolLinkOS stores (v1-v6, f*, o5, o5b, o5e, f5e, ...) are left without a source: their builds could be
 replayed the same way, but each is a 573-tool rebuild per store and the unions (f5e, o5e) would need their parts
-first; not cheap, so not done. `contracts.py provenance` shows them as `(not recorded)`. `large.rl` (added on main
-after this branch started) has neither `source` nor `def_hash`; `backfill.py` can cover it once merged (add it to
-`STORES` with the name it was built under).
+first; not cheap, so not done. `contracts.py provenance` shows them as `(not recorded)`. `large.rl` was backfilled the
+same way (llm:gpt-oss-120b 118, refine 14, fix 2).
 
 `backfill.py def_hash`: all 43 tools of the four demo stores hold exactly the definitions of `catalog.demo.json`
 (description, parameters, input schema), so each gets the catalog entry's hash; `drift catalog.demo.json <store>`
 reports no change on any of them. Stores with a graph type got the current one.
 
-### Checks, before vs after
+### Checks
 
-- `reproduce.py`: identical table (4.6/5.0, 46.3/59.2, 61.8/70.5, 63.7/77.6, 66.8/76.8, 76.2/98.1).
-- `env -u OPENAI_API_KEY .venv/bin/python test_site.py`: 24 of 24; `test_steps.py`: ok; `serve.py` self-asserts pass;
-  `test_drift.py`: ok.
-- Snapshot of `serve.find_tools` and `serve.plan_code` on the 24 `test_site.TASKS`, `demo.rl` and `demo-gptoss.rl`,
-  keyless, taken on main before any change and after the last commit: `plan_code` byte-identical; `find_tools`
-  identical after removing `needs[].source` (demo.rl: opus 80, refine 3 entries; demo-gptoss.rl: llm:gpt-oss-120b
-  50, refine 20). No `stale` key appears (no stale edges in committed stores).
-- `site/graph.json` regenerated: identical except the new `source` per dependency; `site/find.js` loads it.
+The backfills change no ranking: `reproduce.py` prints the same table, `test_site.py` matches 24 of 24, and
+`plan_code` on the 24 test tasks is byte-identical before and after (`find_tools` differs only by the new
+`needs[].source`).
 
 ### Drift demo (copy of demo.rl in /tmp)
 
