@@ -131,9 +131,13 @@ def build(sk=None, store=STORE, near=40, prefix="skillret-v5"):
         if f.exists():
             return json.load(open(f))
         s = sk[i]
-        text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": BUILD.format(
-            skill=f"name: {nm[i]}\ndescription: {s['description'][:600]}\nSKILL.md (start):\n{s['skill_md'][:2000]}",
-            catalog="\n".join(line(ids[x]) for x in nb[j]))}]})["choices"][0]["message"]["content"] or ""
+        try:
+            text = tg.api("/chat/completions", {"model": tg.LLM, "temperature": 0, "messages": [{"role": "user", "content": BUILD.format(
+                skill=f"name: {nm[i]}\ndescription: {s['description'][:600]}\nSKILL.md (start):\n{s['skill_md'][:2000]}",
+                catalog="\n".join(line(ids[x]) for x in nb[j]))}]})["choices"][0]["message"]["content"] or ""
+        except Exception:  # the API gave up after its retries: not cached, so a rerun asks again
+            failed.append(i)
+            return []
         try:
             got = json.loads(text[text.index("{"):text.rindex("}") + 1]).get("requires", [])
         except Exception:
@@ -144,8 +148,11 @@ def build(sk=None, store=STORE, near=40, prefix="skillret-v5"):
         json.dump(got, open(f, "w"))
         return got
 
-    with ThreadPoolExecutor(16) as pool:
+    failed = []
+    with ThreadPoolExecutor(12) as pool:
         edges = {(ids[j], d["to"]): d for j, ds in enumerate(pool.map(one, range(len(ids)))) for d in ds}
+    if failed:
+        sys.exit(f"{len(failed)} skills failed (API); rerun to fill them in")
     load(sk, nm, edges, store)
     print(f"{store.name}: {len(sk)} skills, {len(edges)} REQUIRES edges ({sum(d['required'] for d in edges.values())} required)")
 
@@ -499,7 +506,22 @@ def evaluate(part="dev", n=None):
         report(arm, [metrics(got[q["id"]], q["gold"]) for q in qs])
 
 
+def patient(api, tries=8):
+    """tg.api with more retries, for this script's long runs (the shared API drops connections under load)."""
+    def call(path, body):
+        import time
+        for a in range(tries):
+            try:
+                return api(path, body)
+            except Exception:
+                if a == tries - 1:
+                    raise
+                time.sleep(30)
+    return call
+
+
 if __name__ == "__main__":
+    tg.api = patient(tg.api)
     assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
     {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),

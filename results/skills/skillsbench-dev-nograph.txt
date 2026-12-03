@@ -1,0 +1,4 @@
+SkillsBench dev: 43 tasks, 117 gold skills, 6201 skills
+  embedding                    NDCG@10  75.0  Recall@10  83.0  Completeness@10  67.4
+  pick                         NDCG@10  77.9  Recall@10  83.0  Completeness@10  67.4
+  actions                      NDCG@10  72.9  Recall@10  82.7  Completeness@10  67.4

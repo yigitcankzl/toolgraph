@@ -404,3 +404,6 @@ instruction, the dev embedding baseline was 54.9 / 62.1 / 46.5, well under the p
 paper encodes the whole document (up to the model's 32k tokens) and uses "Given a skill search query, retrieve
 relevant skills that match the query" (its Table 16); with both (documents up to 60,000 characters), dev is
 64.6 / 71.3 / 55.1, the paper's row within a point. All skill arms use this embedding.
+Amendment before the test look (API throughput, ~10 LLM calls per second shared with other runs): the SkillRet test
+look uses a random 600-query sample of the test half (seed 11), like the dev sample; the embedding arm is also
+reported on the whole test half.
