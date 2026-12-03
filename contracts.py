@@ -7,6 +7,7 @@ the LLM (once; cached).
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
+  contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
 
 Call logs: serve.py appends one line per call to <store>.calls.jsonl ({"run", "tool", "error"}); agent-test
 records (results/agent-*.jsonl, a "trace" list per request) work too.
@@ -25,7 +26,8 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool)-[:DEPENDS_ON => {reason :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
-  (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type)
+  (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
+  (:Chain => {n :: INTEGER NOT NULL})
 }"""
 
 CYCLES = """MATCH p = (t:Tool)-[:DEPENDS_ON*1..6]->(t) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
@@ -38,6 +40,8 @@ RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS 
 UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT (a)-[:DEPENDS_ON*1..2]-(b)
   AND NOT EXISTS { MATCH (x:Tool)-[:DEPENDS_ON*1..2]->(a) WHERE (x)-[:DEPENDS_ON*1..2]->(b) }  // not siblings in one plan
 RETURN a.name AS tool, b.name AS called_before, c.n AS times ORDER BY times DESC LIMIT 20"""
+HOT = """MATCH (c:Chain) WHERE c.n >= $min
+RETURN c.tools AS chain, c.n AS runs ORDER BY runs DESC, size(c.tools) DESC LIMIT 20"""
 UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_AFTER]->() } AND NOT (a)-[:CALLED_AFTER]->(b)
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
 
@@ -148,9 +152,10 @@ def runs(path):
 
 def mine(store, logs):
     """(b)-[:CALLED_AFTER {n, ok}]->(a): in n runs b was called after a, and in ok of them a call of b after a succeeded."""
-    n, ok = collections.Counter(), collections.Counter()
+    n, ok, chains = collections.Counter(), collections.Counter(), collections.Counter()
     for path in logs:
         for seq in runs(path):
+            chains[tuple(dict.fromkeys(t for t, _ in seq))] += 1  # distinct tools in first-call order
             pairs = {}
             for j, (b, failed) in enumerate(seq):
                 for a in {x for x, _ in seq[:j]} - {b}:
@@ -161,8 +166,11 @@ def mine(store, logs):
     db.execute("MATCH (:Tool)-[c:CALLED_AFTER]->(:Tool) DELETE c")
     db.execute("UNWIND $p AS p MATCH (a:Tool {name: p.a}), (b:Tool {name: p.b}) CREATE (a)-[:CALLED_AFTER {n: p.n, ok: p.ok}]->(b)",
                {"p": [{"a": a, "b": b, "n": c, "ok": ok[(a, b)]} for (a, b), c in n.items()]})
+    db.execute("MATCH (c:Chain) DETACH DELETE c")
+    db.execute("UNWIND $c AS c CREATE (:Chain {tools: c.t, n: c.n})", {"c": [{"t": list(t), "n": k} for t, k in chains.items() if len(t) > 1]})
     db.close()
-    print(f"{store}: {len(n)} CALLED_AFTER edges from {sum(len(r) for p in logs for r in runs(p))} calls")
+    print(f"{store}: {len(n)} CALLED_AFTER edges, {sum(len(t) > 1 for t in chains)} chains "
+          f"from {sum(len(r) for p in logs for r in runs(p))} calls")
 
 
 def check(stores):
@@ -201,6 +209,8 @@ if __name__ == "__main__":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":
         print(json.dumps(query(store, WHY, a=rest[0], b=rest[1]), indent=1))
+    elif cmd == "hot":
+        print(json.dumps(query(store, HOT, min=int(rest[0]) if rest else 2), indent=1))
     elif cmd == "learned":
         print("called before a tool in use, not linked in the graph:", json.dumps(query(store, UNSEEN, min=2), indent=1))
         print("prerequisites never called before their tool:", json.dumps(query(store, UNUSED), indent=1))
