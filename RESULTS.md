@@ -11,10 +11,12 @@ table from the committed stores without an API key, through the same ranking cod
 | Embedding search (qwen3-embedding-8b) | 4.6% | 5.0% |
 | Toolgraph, no labels (`toollinkos-v5.rl`) | 46.3% | 59.2% |
 | Toolgraph, 20 labelled tools, two open builder models (`toollinkos-f5e.rl`) | 61.8% | 70.5% |
-| Toolgraph, + Claude Opus 5.5 as a third builder (`toollinkos-o5e.rl`) | 63.7% | 77.6% |
-| **Toolgraph, four builder graphs, vote-ordered (`toollinkos-o5v4.rl`)** | **66.8%** | **76.8%** |
+| Toolgraph, + Claude Opus 5.5 as a third builder (`toollinkos-o5e.rl`, 6 hops) | 63.0% | 80.0% |
+| **Toolgraph, four builder graphs, vote-ordered (`toollinkos-o5v4.rl`, 5 hops)** | **66.4%** | **80.0%** |
 | Hand-made graph from the benchmark's labels (upper bound) | 76.2% | 98.1% |
 
+The o5e and o5v4 rows use the hop limits stored in their (:Meta) node after the fourteenth test look (before it, at 4
+hops: 63.7 / 77.6 and 66.8 / 76.8). [Details](#ranking-settings-and-hop-limit-tldevpy-prereg-ranking-settings-fourteenth-test-look).
 Every Toolgraph row includes the LLM's main-tool pick (saved in `results/main-pick-*.json`). The labelled rows count
 all 786 requests, including the 18 that touch a labelled tool (without them, f5e scores 62.5% on 768).
 
@@ -671,3 +673,26 @@ Where the chain falls short, as seen before the results:
 - **time_to_db:** the chain holds only the sqlite steps. The time tool is "another part of the request", which the
   agent has to ask find_tools for again.
 - **sqlite:** the chain has `list_tables` and `read_query` but not `describe_table`.
+
+## Ranking settings and hop limit (tldev.py; PREREG "Ranking settings"; fourteenth test look)
+
+Dev first (705 requests, 34 arms, all through `rank_tools`; NOTES-tldev.md has the full table and the failure
+analysis). Tried and rejected on dev: A1, convention prerequisites learned from the 20 labelled tools appended after
+the chain (o5v4 0.687 / 0.767-0.769 vs 0.687 / 0.773); A3, optional edges followed first or only when the request
+matches them, by words or by search hits (-9 to -57 points at 10: ToolLinkOS counts optional prerequisites as needed
+whatever the wording; its needed set depends on the main tool only); D2, tier3 without single-builder edges (0.689 /
+0.742). Kept: the hop limit. The failure analysis found the biggest hole one hop past the limit (a fix tool at the end
+of a convention chain, get_cellular_service_status -> set_cellular_service_status), and 5 hops (o5v4) / 6 hops (o5e)
+gave dev 0.702 / 0.835 and 0.674 / 0.835. One test look, 786 test requests:
+
+| Graph | hops | complete@10 | complete@15 | recall@10 | mAP@10 |
+|---|---|---|---|---|---|
+| o5v4 tier3 (previous row) | 4 | 0.668 | 0.768 | 0.897 | 0.826 |
+| **o5v4 tier3** | **5** | **0.664** | **0.800** | 0.897 | 0.826 |
+| o5e plain (previous row) | 4 | 0.637 | 0.776 | 0.893 | 0.803 |
+| **o5e plain** | **6** | **0.630** | **0.800** | 0.892 | 0.804 |
+| Hand-made graph | 4-6 | 0.762 | 0.981 | | |
+
+Both meet the pre-registered rule (+1.5 at one K, no more than -1.0 at the other): +3.2 / +2.4 at 15 tools, -0.4 /
+-0.8 at 10. Both stores now carry the setting in their (:Meta) node, so `reproduce.py` and `find_tools` use it. The
+test gain at 15 is about half the dev gain.

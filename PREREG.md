@@ -669,3 +669,56 @@ anti-patterns (also if there is none). One check, decided now: for each candidat
 whose two tools are both in its steps must have the prerequisite before the dependent (consistent pairs / pairs), and
 every anti-pattern on a dependent tool of TRUE must list that tool's TRUE prerequisite among the steps it ran before
 (anti-patterns that do / anti-patterns on such tools). The result is not used to change the rule.
+
+## Ranking settings: conventions and request-conditional optional edges (2026-12-03; tldev.py; written before the trials)
+Branch tl-dev. Retrieval only, no new builds, no API calls: every arm is `toolgraph.rank_tools` with a config the
+product can store in the graph's (:Meta) node, on the 705 dev requests without the 20 labelled tools, saved embedding
+rankings and main picks. Baselines (dev complete@10 / @15): o5v4 tier3 4 hops 0.687 / 0.773, o5e plain 4 hops
+0.661 / 0.773. Failure analysis before this section (NOTES-tldev.md): most misses are the catalog's convention tools,
+mostly over optional dataset edges; 50 of the ~112 edge-missing failures at 15 tools are a needed tool 5-6 hops away
+(get_cellular_service_status -> set_cellular_service_status beyond the 4-hop limit); unneeded tools that eat the budget
+come over optional edges 7-8x more often than over required ones. Seen during that analysis, before this section was
+written (a hop sweep through the existing `hops` setting): o5v4 tier3 5 hops 0.702 / 0.835, 6 hops 0.702 / 0.830; o5e
+plain 5 hops 0.658 / 0.779, 6 hops 0.674 / 0.835. The needed set in ToolLinkOS depends on the main tool only (235 dev
+main tools, none with two different needed sets), so request wording cannot decide an optional prerequisite there.
+
+Variants (each also run at the better of 5 / 6 hops for its store, so the table has every combination):
+- A1, conventions at the lowest tier (closure suffix "+conv"). Conventions are learned from the 20 labelled tools only
+  (tg.examples(20, 3)): a convention is a prerequisite in the labels of at least 2 labelled tools. Each tool's nearest
+  labelled tool is the one whose labelled prerequisites overlap most (Jaccard) with the tool's own direct
+  prerequisites in the store (ties: name-word Jaccard; none if the overlap is 0); the tool gets a CONVENTION edge to
+  each convention of that labelled tool it does not already reach. The closure walks its usual order, then appends the
+  CONVENTION targets. A1-3: conventions shared by at least 2 of the 3 nearest labelled tools.
+- A3, request-conditional optional edges. An optional (required=false) edge "matches" the request when (A3-lex) a
+  content word of the request (lowercase, 3+ letters, not a stopword, trailing "s" stripped) is a word of the target's
+  name or description or of the edge's reason, or (A3-hits) the target is among the request's top 20 search hits (the
+  ranking rank_tools gets; find_tools searches 20). "+ask": the usual order over paths whose optional edges all match,
+  then the rest in the usual order. "+askdrop": unmatched optional edges are not followed.
+- D1, hop limit 5 or 6 (existing setting).
+Margin rule, fixed now: a variant is a candidate for its store if dev complete rises by at least 1.5 points at 10 or at
+15 tools and falls by no more than 1.0 point at the other. Per store, the candidate with the highest dev sum @10 + @15
+goes to test (ties: the one with fewer new mechanisms). If no variant is a candidate for either store, there is no test
+look. Otherwise ONE test look (786 test requests, a keyless script like reproduce.py) for both stores' chosen settings,
+reported whatever it shows; the choice is committed here before the look. A store's (:Meta) is set to its setting only
+if its test numbers meet the same margin rule against its current test row (o5v4 66.8 / 76.8, o5e 63.7 / 77.6).
+Amendment D2 (written after A1 / A3 / D1 dev numbers came in, before running D2): the failure analysis found
+get/set_airplane_mode_status as the top unneeded tools (146 / 132 budget slots at 10 on o5v4), pulled in by the
+single-builder edge get_wifi_status -> get_airplane_mode_status. D2 (o5v4 only; o5e has no votes): closure
+"tier3min2", tier3 as now but the second walk follows only edges at least 2 of the 4 builder graphs have (1-vote edges
+never followed), at 4 and 5 hops. Same margin rule; it joins the candidate list on equal terms.
+Dev results (NOTES-tldev.md section 2, all 34 arms): A3 in every form -9 to -57 points at 10 (the dataset counts
+optional prerequisites as needed whatever the wording); A1 / A1-3 equal at 10, -0.1 to -0.6 at 15; D2 0.689 / 0.742
+(rejected). Candidates under the margin rule: o5v4 tier3 at 5 hops 0.702 / 0.835 (495 / 589 of 705, +1.6 / +6.2),
+tier3+conv at 5 hops 0.702 / 0.834, tier3 at 6 hops 0.702 / 0.830; o5e plain at 6 hops 0.674 / 0.835 (475 / 589,
++1.3 / +6.2), plain+conv at 6 hops the same numbers. Chosen for the single test look, committed before it: **o5v4
+tier3, 5 hops** and **o5e plain, 6 hops** (highest dev sum; for o5e the tie goes to the setting without CONVENTION
+edges). Both are the existing `hops` setting, so adoption is a (:Meta {hops}) value, no new code path. The test look
+runs `tldev.py test` (keyless, saved rankings and picks, the 786 test requests, through rank_tools), and also prints
+the gold graph at the same hop limits as a descriptive reference.
+Result (2026-12-03, fourteenth test look, `tldev.py test`, 786 test requests, complete@10 / @15): o5v4 tier3 at 5 hops
+0.664 / 0.800 (522 / 629; current row at 4 hops 0.668 / 0.768): -0.4 / +3.2. o5e plain at 6 hops 0.630 / 0.800
+(495 / 629; current 0.637 / 0.776): -0.8 / +2.4. Both meet the margin rule (+1.5 at one K, no more than -1.0 at the
+other), so both stores get (:Meta {closure, hops}): o5v4 tier3 / 5, o5e plain / 6. Descriptive: the hand-made graph is
+0.762 / 0.981 at 4, 5 and 6 hops alike; recall@10 / mAP@10 o5v4 0.897 / 0.826 at both hop limits, o5e 0.892 / 0.804
+(was 0.893 / 0.803). The test gain at 15 is half the dev gain (+6.2 on both stores) and the @10 headline falls slightly.
+No further ToolLinkOS dev work on this branch after the look.

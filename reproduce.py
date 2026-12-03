@@ -35,4 +35,4 @@ for label, store in ROWS:
         got = [tg.rank_tools(db, [pk[q["user_query"]]] + [x for x in rk[q["user_query"]] if x != pk[q["user_query"]]], k, cfg)
                if db else rk[q["user_query"]][:k] for q in qs]
         row.append(sum(set(q["golden_function_names"]) <= set(g) for q, g in zip(qs, got)) / len(qs))
-    print(f"{label:78} {row[0]:7.1%}  {row[1]:7.1%}" + (f"   ({cfg['closure']}, {cfg['hops']} hops)" if cfg else ""))
+    print(f"{label:78} {row[0]:7.1%}  {row[1]:7.1%}" + (f"   ({cfg['closure']}, {cfg['hops']} hops)" if cfg else ""))  # the store's (:Meta) settings (o5e, o5v4: hop limit since the fourteenth test look)

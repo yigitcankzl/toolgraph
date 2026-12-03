@@ -886,23 +886,57 @@ def config(db):
             "fill": True if m.get("f") is None else m.get("f")}
 
 
-def prereqs(db, name, closure="plain", hops=4):
+STOP = set("""the and for you your can could would please with from this that what when how are was will have has
+need want like help make sure know tell show find get set check current status tool user use any all some just about
+into out now there them they their its also then than but not""".split())
+
+
+def words(text):
+    return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", (text or "").lower().replace("_", " "))} - STOP
+
+
+def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
     """A tool's prerequisites, nearest first, then reached by more paths. required_tail: beyond the first hop, required
-    edges only (the demo store). tier3: edges at least 3 builder graphs agree on first, then the rest (vote_rank.py)."""
+    edges only (the demo store). tier3: edges at least 3 builder graphs agree on first, then the rest (vote_rank.py).
+    Suffixes (tldev.py, dev trials): +ask / +hits walk optional edges the request matches first (+ask: a request word
+    in the target's name or description or the edge's reason; +hits: the target is among the search hits), then the
+    rest; +askdrop / +hitsdrop never follow the unmatched ones; +conv appends the tool's CONVENTION targets last."""
+    base, *mods = closure.split("+")
+    cond = next((m for m in mods if m.startswith(("ask", "hits"))), None)
+    rows = walk(db, name, base, hops)
+    if cond:
+        req = words(task)
+        ok = [f"{r['a']}>{r['b']}" for r in db.execute(
+            f"MATCH (:Tool {{name: $n}})-[:DEPENDS_ON*0..{hops - 1}]->(a:Tool)-[r:DEPENDS_ON]->(b:Tool) WHERE NOT r.required "
+            "RETURN DISTINCT a.name AS a, b.name AS b, b.description AS d, r.reason AS why", {"n": name})
+              if (r["b"] in hits if cond.startswith("hits") else req & words(f"{r['b']} {r['d']} {r['why']}"))]
+        first = walk(db, name, base, hops, " AND all(r IN relationships(p) WHERE r.required OR startNode(r).name + '>' + endNode(r).name IN $ok)", ok)
+        rows = first if cond.endswith("drop") else first + [n for n in rows if n not in first]
+    if "conv" in mods:
+        rows += [r["b"] for r in db.execute("MATCH (:Tool {name: $n})-[:CONVENTION]->(b:Tool) RETURN b.name AS b ORDER BY b", {"n": name})
+                 if r["b"] not in rows and r["b"] != name]
+    return rows
+
+
+def walk(db, name, closure, hops, extra="", ok=()):
     where = {"plain": "", "required_tail": " AND all(r IN tail(relationships(p)) WHERE r.required)",
-             "tier3": " AND all(r IN relationships(p) WHERE r.votes >= 3)"}[closure]
+             "tier3": " AND all(r IN relationships(p) WHERE r.votes >= 3)", "min2": " AND all(r IN relationships(p) WHERE r.votes >= 2)",
+             "tier3min2": " AND all(r IN relationships(p) WHERE r.votes >= 3)"}[closure] + extra
     rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}})-[:DEPENDS_ON*1..{hops}]->(d:Tool) WHERE d <> t{where} "
-                                       "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d", {"n": name})]
-    return rows + [n for n in prereqs(db, name, "plain", hops) if n not in rows] if closure == "tier3" else rows
+                                       "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d",
+                                       {"n": name, "ok": list(ok)})]
+    rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # tier3min2 (tldev.py): edges of a single builder never followed
+    return rows + [n for n in walk(db, name, rest, hops, extra, ok) if n not in rows] if rest else rows
 
 
-def rank_tools(db, ranking, k=15, cfg=None):
+def rank_tools(db, ranking, k=15, cfg=None, task=None):
     """The tools find() returns for a ranking of candidate main tools (best first): each one followed by its
-    prerequisites until k tools, or only the first one's chain when the store says fill=false."""
+    prerequisites until k tools, or only the first one's chain when the store says fill=false. task: the request text,
+    read only by the closures that match optional edges to the request (+ask, +hits)."""
     cfg = cfg or config(db)
     out = []
     for hit in ranking if cfg["fill"] else ranking[:1]:
-        for n in [hit] + prereqs(db, hit, cfg["closure"], cfg["hops"]):
+        for n in [hit] + prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20]):
             if n not in out:
                 out.append(n)
             if len(out) == k:
@@ -926,7 +960,7 @@ def find(db, task, k=15, mode=None, cfg=None):  # product default: 15 tools (K s
             main = pick_main(task, list(hits)[:10], hits)
         except Exception as e:
             print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
-    return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg)
+    return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg, task)
 
 
 if __name__ == "__main__":
