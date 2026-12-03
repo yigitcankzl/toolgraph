@@ -5,8 +5,8 @@ in Relate, so asking for a task returns the tool for it plus every lookup, check
 before it, in run order, with the reason for each.**
 
 An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
-every tool a request needs 4.6% of the time. Toolgraph, with a graph an LLM built from plain tool definitions, does it
-46.3% of the time with no labels, and 66.8% with 20 hand-labelled example tools and four builder graphs. Agents given
+every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from plain
+tool definitions, hold them 59.2% of the time with no labels, and 80.0% with 20 hand-labelled example tools. Agents given
 the graph's plan complete the chain 63-67% of the time instead of 5%. Connected context makes the agent more reliable.
 
 ![Toolgraph page: the dependency graph of 5 MCP servers, and the chain found for "commit my changes to git"](docs/page.png)
@@ -70,13 +70,15 @@ held-out requests whose main tool was never seen during that work.
 | Embedding search | 4.6% | 5.0% |
 | **Toolgraph**, no labels at all | **46.3%** | **59.2%** |
 | **Toolgraph**, plus 20 hand-labelled example tools, two open builder models | **61.8%** | **70.5%** |
-| **Toolgraph**, same 20 labels, Claude Opus 5.5 added as a third builder | **63.7%** | **77.6%** |
-| **Toolgraph**, four builder graphs, edges most builders agree on first | **66.8%** | **76.8%** |
+| **Toolgraph**, same 20 labels, Claude Opus 5.5 added as a third builder | **63.0%** | **80.0%** |
+| **Toolgraph**, four builder graphs, edges most builders agree on first | **66.4%** | **80.0%** |
 | Hand-made graph from the benchmark's labels, upper bound | 76.2% | 98.1% |
 
 The 20 labelled tools teach the builder the catalog's conventions (every online tool checks connectivity first).
 All rows include the LLM's pick of the main tool, and count all 786 requests. `find_tools` returns up to 15 tools,
-because a chain cut off after 10 is still a failed chain.
+because a chain cut off after 10 is still a failed chain. The hop limit of the last two rows (6 and 5) was chosen on
+the dev split from a failure analysis (a fix tool one hop past the old limit of 4) and is stored in each graph; at 4
+hops they were 63.7 / 77.6 and 66.8 / 76.8.
 
 - **Against the paper that made the benchmark.** [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)
   retrieves the same way (vector search, then a walk over a dependency graph in Neo4j) but over the **hand-made**
@@ -85,7 +87,7 @@ because a chain cut off after 10 is still a failed chain.
 - **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
   with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's 15 tools and its plan as a code
   template, 67.0% (qwen3.6-35b) and 63.0% (gpt-oss-120b). A chain counts as finished when the main tool and every
-  required prerequisite were called; the simulated results never fail.
+  required prerequisite were called; the simulated results never fail. (Graph o5e at its earlier 4-hop setting.)
 - **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
   of embedding search's misses. The graph alone helps where preconditions are hidden (ToolSandbox: 40% to 60%); on
   the four catalogs whose requests spell out their steps it is flat or worse, and the gain comes from splitting the
@@ -243,7 +245,7 @@ streams of the second), but neither met its rule for fewer errors on both models
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
-- A hand-made graph still scores higher (76.2% vs 66.8%), mostly on optional dependencies (the weather before
+- A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
 - On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks or
   more; Toolgraph's advantage there is 4-5x fewer tokens, and over search, finished tasks. The gain in finished
