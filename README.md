@@ -44,9 +44,13 @@ Who has this problem:
 
 Toolgraph is the procedural part of an agent's knowledge layer: which tools, in what order, and why.
 
-- **Explainable.** Every edge carries a kind and a one-line reason, and `find_tools` returns the reason with each
-  prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST` path and its reasons. A learned
-  edge names the runs it was learned from.
+- **Explainable.** Every edge carries a kind, a one-line reason and its source (the builder model's first pass,
+  Claude Opus, the refine pass, a hand label, a learned edge with its runs, or a vote across builder graphs), and
+  `find_tools` returns them with each prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST`
+  path, and `contracts.py provenance` counts the graph by source (demo.rl: 75 edges from Opus, 4 from refine).
+- **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
+  edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
+  and `toolgraph.py reindex` rebuilds only the changed tools.
 - **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
   goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
   Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
@@ -119,7 +123,7 @@ open the `.rl` store directly, with no server to start. Each graph is committed,
 number can be inspected.
 
 ```
-(:Tool {name, description, server, schema, emb})-[:DEPENDS_ON {kind, required, reason, votes}]->(:Tool)
+(:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
 (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from the MCP server's call log
 (:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory

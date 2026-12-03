@@ -30,19 +30,20 @@ import toolgraph as tg
 # committed store: (the store name it was built under, which sets its cache keys; labels; first-pass builder)
 STORES = {"demo-gptoss.rl": ("demo.rl", None, "llm"), "demo.rl": ("demo-opus.rl", None, "opus"),
           "skills/demo-skills.rl": ("demo-opus.rl", None, "opus"),  # skills.py copied demo.rl, then added skills
-          "demo-labelled.rl": ("demo-labelled.rl", "labels.demo.json", "llm")}
+          "demo-labelled.rl": ("demo-labelled.rl", "labels.demo.json", "llm"),
+          "large.rl": ("large.rl", None, "llm", "catalog.large.json")}
 EDGES = ("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, d.required AS required, "
          "d.reason AS reason, d.source AS source")
 
 
-def replay(tmp, name, labels, first):
+def replay(tmp, name, labels, first, cat="catalog.demo.json"):
     out = tmp / name
     if not out.exists():
         infer = tg.infer_edges
         if first == "opus":
             ob.index(tg.ROOT / "catalog.demo.json", out)  # swaps in Opus' cached first pass
         else:
-            tg.index(tg.ROOT / "catalog.demo.json", out, labels and tg.ROOT / labels)
+            tg.index(tg.ROOT / cat, out, labels and tg.ROOT / labels)
         tg.infer_edges = infer
     db = relate.connect(str(out), read_only=True)
     got = {(r["a"], r["b"]): r for r in db.execute(EDGES, {})}
@@ -81,8 +82,8 @@ def source():
 
 
 def def_hash():
-    cat = {t["name"]: t for t in tg.catalog(tg.ROOT / "catalog.demo.json")}
-    for store in STORES:
+    for store, spec in STORES.items():
+        cat = {t["name"]: t for t in tg.catalog(tg.ROOT / (spec[3:] or ["catalog.demo.json"])[0])}
         db = relate.connect(str(tg.ROOT / store))
         if list(db.execute("SHOW CURRENT GRAPH TYPE", {}))[0]["specification"].strip("{}\n "):
             db.execute(contracts.GRAPH_TYPE, {})
