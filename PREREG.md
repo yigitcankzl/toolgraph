@@ -624,8 +624,9 @@ changes state (Tool.mutates in the graph, else contracts.mutates_by_name), else 
 counts if the main tool does not fail again later in it. Its chain is the distinct tools that ran without error before
 that call, in the order of their first success, then the main tool. Chains of 2 or more tools that are identical (same
 main tool, same prerequisites in the same order) in at least 2 runs become one skill candidate in the memory store,
-with DISTILLED_FROM edges to those runs; every failed call before the main tool in those runs becomes an anti-pattern
-(the tool, the chain steps before it that had not run yet, the error) with GROUNDED_IN edges to the run and step.
+with DISTILLED_FROM edges to those runs; the failed calls before the main tool in those runs become anti-patterns, one
+per failed tool (the tool, the chain steps before it that had not run yet at any of its failures, the first error),
+with GROUNDED_IN edges to each run and step.
 Candidates go into the authored graph only by `memory.py accept-skill`. Setup: memory_eval's base graph (demo-gptoss.rl
 without add_observations -> create_entities and write_file -> create_directory), the real filesystem / git / memory
 servers in a fresh /tmp sandbox, gpt-oss-120b at temperature 0 driving serve.py itself over stdio (find_tools +
