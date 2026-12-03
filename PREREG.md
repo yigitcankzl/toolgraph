@@ -442,3 +442,16 @@ no added votes, tier3. Same acceptance rule as W3.
 W3b / W3c result (dev, complete counts of 705 at 10 / 15): o5v4 tier3 484 / 545; W3b (five builders, tier4) 493 / 544
 (0.699 / 0.772); W3c (o5v4 + the 58 missing rule edges, tier3) 493 / 544. +9 requests at 10, -1 at 15. By the rule
 (neither K falls) both are rejected; recorded as the closest miss of the round. The candidate stays o5v4 tier3.
+W1 result (dev, 100 requests, chain done / main_called, qwen / gpt-oss). Code mode + keep, o5e, 15 tools: without
+-gate 0.75 / 0.73 and 0.91 / 0.88; with -gate 0.79 / 0.70 and 0.93 / 0.84. Tool calling (plan, o5e, 15 tools): without
+0.74 / 0.54 and 0.88 / 0.65; with 0.70 / 0.58 and 0.86 / 0.68. Chain done rises on one model and falls on the other in
+both modes: rejected in both. (The warnings stay in serve.py as a product feature; they are not part of a scored arm.)
+
+Work group 4 summary (dev only; no test look was made). Tried: W1 graph warnings in the agent loop, W2 RRF ranking,
+W3 / W3b / W3c rule labels from Opus applied by gpt-oss, W4 / W4b brand hedge; W5 skipped. None passed its rule. The
+closest miss is W3c (o5v4 + 58 rule edges, tier3): +9 requests at 10 tools, -1 at 15. Ceiling found on the way: with
+the gold main tool picked by an oracle, o5e reaches only 0.702 / 0.810, so main-pick changes can add at most about 4
+points; the remaining loss is prerequisites the graphs lack.
+Proposed configuration for the combined test look, unchanged by this round: retrieval o5v4 tier3 (vote_rank.py,
+dev 0.687 / 0.773), reported next to o5e (0.661 / 0.773); agent: code mode + keep on o5e with 15 tools, 200 test
+requests, both models (dev 0.75 / 0.73).
