@@ -671,3 +671,26 @@ Where the chain falls short, as seen before the results:
 - **time_to_db:** the chain holds only the sqlite steps. The time tool is "another part of the request", which the
   agent has to ask find_tools for again.
 - **sqlite:** the chain has `list_tables` and `read_query` but not `describe_table`.
+
+## Ranking settings and hop limit (tldev.py; PREREG "Ranking settings"; fourteenth test look)
+
+Dev first (705 requests, 34 arms, all through `rank_tools`; NOTES-tldev.md has the full table and the failure
+analysis). Tried and rejected on dev: A1, convention prerequisites learned from the 20 labelled tools appended after
+the chain (o5v4 0.687 / 0.767-0.769 vs 0.687 / 0.773); A3, optional edges followed first or only when the request
+matches them, by words or by search hits (-9 to -57 points at 10: ToolLinkOS counts optional prerequisites as needed
+whatever the wording; its needed set depends on the main tool only); D2, tier3 without single-builder edges (0.689 /
+0.742). Kept: the hop limit. The failure analysis found the biggest hole one hop past the limit (a fix tool at the end
+of a convention chain, get_cellular_service_status -> set_cellular_service_status), and 5 hops (o5v4) / 6 hops (o5e)
+gave dev 0.702 / 0.835 and 0.674 / 0.835. One test look, 786 test requests:
+
+| Graph | hops | complete@10 | complete@15 | recall@10 | mAP@10 |
+|---|---|---|---|---|---|
+| o5v4 tier3 (previous row) | 4 | 0.668 | 0.768 | 0.897 | 0.826 |
+| **o5v4 tier3** | **5** | **0.664** | **0.800** | 0.897 | 0.826 |
+| o5e plain (previous row) | 4 | 0.637 | 0.776 | 0.893 | 0.803 |
+| **o5e plain** | **6** | **0.630** | **0.800** | 0.892 | 0.804 |
+| Hand-made graph | 4-6 | 0.762 | 0.981 | | |
+
+Both meet the pre-registered rule (+1.5 at one K, no more than -1.0 at the other): +3.2 / +2.4 at 15 tools, -0.4 /
+-0.8 at 10. Both stores now carry the setting in their (:Meta) node, so `reproduce.py` and `find_tools` use it. The
+test gain at 15 is about half the dev gain.

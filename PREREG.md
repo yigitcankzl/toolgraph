@@ -715,3 +715,10 @@ tier3, 5 hops** and **o5e plain, 6 hops** (highest dev sum; for o5e the tie goes
 edges). Both are the existing `hops` setting, so adoption is a (:Meta {hops}) value, no new code path. The test look
 runs `tldev.py test` (keyless, saved rankings and picks, the 786 test requests, through rank_tools), and also prints
 the gold graph at the same hop limits as a descriptive reference.
+Result (2026-12-03, fourteenth test look, `tldev.py test`, 786 test requests, complete@10 / @15): o5v4 tier3 at 5 hops
+0.664 / 0.800 (522 / 629; current row at 4 hops 0.668 / 0.768): -0.4 / +3.2. o5e plain at 6 hops 0.630 / 0.800
+(495 / 629; current 0.637 / 0.776): -0.8 / +2.4. Both meet the margin rule (+1.5 at one K, no more than -1.0 at the
+other), so both stores get (:Meta {closure, hops}): o5v4 tier3 / 5, o5e plain / 6. Descriptive: the hand-made graph is
+0.762 / 0.981 at 4, 5 and 6 hops alike; recall@10 / mAP@10 o5v4 0.897 / 0.826 at both hop limits, o5e 0.892 / 0.804
+(was 0.893 / 0.803). The test gain at 15 is half the dev gain (+6.2 on both stores) and the @10 headline falls slightly.
+No further ToolLinkOS dev work on this branch after the look.
