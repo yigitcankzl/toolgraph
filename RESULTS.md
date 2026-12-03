@@ -285,3 +285,16 @@ CLI), gpt-oss-120b runs refine and check -> fix as in f5. o5e = o5 union f5e (ac
 Diagnosis before the trials (missed_edges.py, dev): the 15-tool gap to the hand-made graph is missing edges, not
 extra ones (adding all 313 missing dataset edges: 0.733 -> 0.945; removing all 394 extra ones: 0.733 -> 0.738),
 mostly family conventions (logins -> cellular status and installed apps, airline tools -> airplane mode).
+
+## Vote-ordered closure over four builder graphs (vote_rank.py; twelfth test look)
+
+o5v4 = the union of o5 (Claude Opus 5.5), o5b (a second Opus run, other tool order), f5 (gpt-oss) and f5q (qwen), 20
+labelled tools. tier3 first walks the edges at least 3 of the 4 graphs agree on, then the rest. Chosen on dev (PREREG
+"Dev round before the next test look", T4 and work group 4); 786 held-out test requests:
+
+| Graph | complete@10 | complete@15 | recall@10 | mAP@10 |
+|---|---|---|---|---|
+| f5e (two open builders) | 0.618 | 0.705 | 0.873 | 0.794 |
+| o5e (Opus + the two open builders, plain closure) | 0.637 | 0.776 | 0.893 | 0.803 |
+| o5v4, plain closure | 0.615 | 0.771 | | |
+| **o5v4, tier3** | **0.668** | **0.768** | **0.897** | **0.826** |
