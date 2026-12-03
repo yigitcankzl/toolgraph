@@ -145,7 +145,8 @@ number can be inspected.
 ```
 
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, a reason that
-isn't a string, two tools with one name (the name is a key, which also indexes it).
+isn't a string, two tools with one name (the name is a key, which also indexes it). The product stores carry it
+(`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
 
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
 `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
