@@ -701,3 +701,8 @@ goes to test (ties: the one with fewer new mechanisms). If no variant is a candi
 look. Otherwise ONE test look (786 test requests, a keyless script like reproduce.py) for both stores' chosen settings,
 reported whatever it shows; the choice is committed here before the look. A store's (:Meta) is set to its setting only
 if its test numbers meet the same margin rule against its current test row (o5v4 66.8 / 76.8, o5e 63.7 / 77.6).
+Amendment D2 (written after A1 / A3 / D1 dev numbers came in, before running D2): the failure analysis found
+get/set_airplane_mode_status as the top unneeded tools (146 / 132 budget slots at 10 on o5v4), pulled in by the
+single-builder edge get_wifi_status -> get_airplane_mode_status. D2 (o5v4 only; o5e has no votes): closure
+"tier3min2", tier3 as now but the second walk follows only edges at least 2 of the 4 builder graphs have (1-vote edges
+never followed), at 4 and 5 hops. Same margin rule; it joins the candidate list on equal terms.
