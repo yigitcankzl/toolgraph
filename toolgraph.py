@@ -2,6 +2,9 @@
 
   .venv/bin/python toolgraph.py build      # LLM builds the dependency graph -> toollinkos.rl (no dataset labels)
   .venv/bin/python toolgraph.py eval       # embedding top-10 vs auto graph vs gold graph on all queries
+  .venv/bin/python toolgraph.py index <catalog.json> <store.rl> [labels.json]   # any MCP catalog -> store
+  .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
+  .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
 """
 import json
 import os
@@ -480,8 +483,9 @@ def conventions(ts, shots, prefix):
     return f.read_text()
 
 
-def infer_edges(ts, prompt, prefix, shots=None):
-    """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool. shots(tool) fills {examples}."""
+def infer_edges(ts, prompt, prefix, shots=None, only=None):
+    """Ask the LLM, tool by tool, which catalog tools must run first. Cached per tool. shots(tool) fills {examples}.
+    only: ask for these tools (names) only; the catalog shown is still all of ts."""
     names = {t["name"] for t in ts}
     catalog = "\n".join(f"- {t['name']}: {t['description'][:110]}" for t in ts)
     CACHE.mkdir(exist_ok=True)
@@ -503,9 +507,10 @@ def infer_edges(ts, prompt, prefix, shots=None):
         json.dump(got, open(f, "w"))
         return got
 
+    todo = [t for t in ts if only is None or t["name"] in only]
     with ThreadPoolExecutor(16) as pool:
         return {(t["name"], d["tool"] if isinstance(d, dict) else d): {**(d if isinstance(d, dict) else {}), "source": f"llm:{LLM}"}
-                for t, ds in zip(ts, pool.map(deps, ts)) for d in ds}
+                for t, ds in zip(todo, pool.map(deps, todo)) for d in ds}
 
 
 LABELSETS = {"f5q": lambda: examples(20, 3), "f5g": lambda: examples(20, 3), "f5d": lambda: examples(20, 3),
@@ -594,13 +599,17 @@ def load(ts, edges, store):
     db = relate.connect(str(store))
     db.execute("UNWIND $t AS t CREATE (:Tool {name: t.name, description: t.description, parameters: t.p})",
                {"t": [{"name": t["name"], "description": t["description"], "p": json.dumps(t["parameters"])} for t in ts]})
+    write_edges(db, edges)
+    db.close()
+
+
+def write_edges(db, edges):
     meta = edges if isinstance(edges, dict) else {}
     db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) "
                "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
                {"e": [{"a": a, "b": b, "kind": meta.get((a, b), {}).get("kind"), "source": meta.get((a, b), {}).get("source"),
                        "required": meta.get((a, b), {}).get("required", True),
                        "reason": meta.get((a, b), {}).get("reason", "")} for a, b in edges]})
-    db.close()
 
 
 def closure(db, name):
@@ -680,7 +689,7 @@ def apply_labels(edges, labels):
 def index(catalog_path, store_path, labels_path=None):
     """Any MCP catalog (from mcp_tools.py) -> Relate store: tools, dependencies (final builder), vector + full-text index.
     With labels, the builder follows the hand-labelled tools as examples and keeps their labels as they are."""
-    ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in json.load(open(catalog_path))]
+    ts = catalog(catalog_path)
     store = Path(store_path)
     labels = read_labels(labels_path, {t["name"] for t in ts}) if labels_path else {}
     embs = embed([f"{t['name']}: {t['description']}" for t in ts], f"idx-{store.stem}")
@@ -701,13 +710,98 @@ def index(catalog_path, store_path, labels_path=None):
     load(ts, edges, store)
     add_vectors(store, ts, embs)
     db = relate.connect(str(store))
-    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.schema = t.schema",
-               {"t": [{"name": t["name"], "server": t["server"], "schema": json.dumps(t.get("input_schema") or {})} for t in ts]})
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.name}) SET x.server = t.server, x.schema = t.schema, x.def_hash = t.h",
+               {"t": [{"name": t["name"], "server": t["server"], "schema": json.dumps(t.get("input_schema") or {}), "h": def_hash(t)}
+                      for t in ts]})
     db.execute("UNWIND $n AS n MATCH (x:Tool {name: n}) SET x.labelled = true", {"n": list(labels)})
     db.execute(WORDS, {})
     db.execute(TEXT_INDEX, {})
     db.close()
     print(f"{len(ts)} tools, {len(edges)} dependencies ({len(labels)} tools hand-labelled) -> {store}")
+
+
+def catalog(path):
+    """A catalog.json (mcp_tools.py output), or a servers.json whose servers are asked for their tools now; names
+    become server.tool."""
+    raw = json.load(open(path))
+    if isinstance(raw, dict):
+        import mcp_tools
+        raw = []
+        for name, spec in json.load(open(path))["mcpServers"].items():
+            s = mcp_tools.Session(name, spec)
+            raw += [mcp_tools.catalog_entry(name, t) for t in s.tools()]
+            s.close()
+    return [{**t, "name": f"{t['server']}.{t['name']}"} for t in raw]
+
+
+def def_hash(t):
+    """Fingerprint of a tool definition as indexed: name, description, input schema (drift compares it)."""
+    import hashlib
+    return hashlib.sha256(json.dumps([t["name"], t["description"], t.get("input_schema") or {}], sort_keys=True).encode()).hexdigest()[:16]
+
+
+TOUCHING = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE (a.name IN $n OR b.name IN $n) AND d.stale IS NULL "
+
+
+def drift(catalog_path, store_path, dry_run=False):
+    """Compares the tool definitions in a catalog (or live servers) with the hashes stored at index time. The
+    DEPENDS_ON edges from and to a changed or removed tool get stale = true, stale_since = today; new tools are listed
+    (they need reindex). dry_run: report only."""
+    import datetime
+    now = {t["name"]: def_hash(t) for t in catalog(catalog_path)}
+    db = relate.connect(str(store_path), read_only=dry_run)
+    had = {r["n"]: r["h"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h", {})}
+    out = {"changed": sorted(n for n, h in had.items() if h and n in now and h != now[n]),
+           "removed": sorted(set(had) - set(now)), "new": sorted(set(now) - set(had)),
+           "no_hash": sorted(n for n, h in had.items() if not h and n in now)}
+    names, since = out["changed"] + out["removed"], datetime.date.today().isoformat()
+    out["stale"] = [(r["a"], r["b"]) for r in db.execute(TOUCHING + "RETURN a.name AS a, b.name AS b ORDER BY a, b", {"n": names})]
+    if not dry_run:
+        db.execute(TOUCHING + "SET d.stale = true, d.stale_since = $s", {"n": names, "s": since})
+    db.close()
+    print(f"{store_path} vs {catalog_path}: {len(had)} tools indexed, {len(now)} now")
+    for k, label in [("changed", "changed since index"), ("removed", "removed"), ("new", "new, not indexed (run reindex)"),
+                     ("no_hash", "indexed without a definition hash, not compared")]:
+        print(f"  {label}: {', '.join(out[k]) or '-'}")
+    print(f"  {'would mark' if dry_run else 'marked'} {len(out['stale'])} edges stale" + ("" if dry_run else f" (since {since})")
+          + "".join(f"\n    {a} -> {b}" for a, b in out["stale"]))
+    return out
+
+
+def reindex(catalog_path, store_path):
+    """After drift: rebuilds the tools whose definition changed and adds new ones (node properties, vector, then their
+    own prerequisites: first pass, refine, cross-server check, asked again under a cache key holding the new
+    definitions), replacing their outgoing edges, so those lose the stale flag. Removed tools are deleted with their
+    edges. Edges into a changed tool from unchanged tools stay stale: those tools were not asked again."""
+    import hashlib
+    ts, store = catalog(catalog_path), Path(store_path)
+    db = relate.connect(str(store))
+    had = {r["n"]: r["h"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h", {})}
+    todo = [t for t in ts if t["name"] not in had or (had[t["name"]] and had[t["name"]] != def_hash(t))]
+    gone = sorted(set(had) - {t["name"] for t in ts})
+    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": gone})
+    names = {t["name"] for t in todo}
+    if todo:
+        tag = hashlib.sha1(" ".join(sorted(def_hash(t) for t in todo)).encode()).hexdigest()[:8]
+        embs = embed([f"{t['name']}: {t['description']}" for t in todo], f"idx-{store.stem}-{tag}")
+        db.execute("UNWIND $t AS t MERGE (x:Tool {name: t.name}) SET x.description = t.d, x.parameters = t.p, x.server = t.server, "
+                   "x.schema = t.schema, x.def_hash = t.h, x.emb = t.emb",
+                   {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]), "server": t["server"],
+                           "schema": json.dumps(t.get("input_schema") or {}), "h": def_hash(t), "emb": e} for t, e in zip(todo, embs)]})
+        db.execute(WORDS, {})
+        edges = infer_edges(ts, BUILD_MCP, f"idxr3-{tag}-{store.stem}", only=names)
+        db.execute("MATCH (t:Tool)-[d:DEPENDS_ON]->() WHERE t.name IN $n DELETE d", {"n": list(names)})
+        write_edges(db, edges)
+        db.close()  # refine reads the store through its own connection
+        edges = cross_server_check(ts, refine(todo, edges, store, f"idxr4-{tag}-{store.stem}", REFINE_MCP), f"idxrx-{tag}-{store.stem}")
+        db = relate.connect(str(store))
+        db.execute("MATCH (t:Tool)-[d:DEPENDS_ON]->() WHERE t.name IN $n DELETE d", {"n": list(names)})
+        write_edges(db, edges)
+    left = list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b ORDER BY a, b", {}))
+    db.close()
+    print(f"{store}: rebuilt {', '.join(sorted(names)) or 'no tools'}" + (f", {len(edges)} edges" if todo else "")
+          + f"; deleted {', '.join(gone) or 'no tools'}; {len(left)} edges still stale"
+          + "".join(f"\n    {r['a']} -> {r['b']}" for r in left))
 
 
 TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]"
@@ -821,6 +915,10 @@ if __name__ == "__main__":
         V = "v5"  # the final builder and closure
     if cmd == "index":  # index <catalog.json> <store.rl> [labels.json]
         index(*sys.argv[2:5])
+    elif cmd == "drift":  # drift <catalog.json|servers.json> <store.rl> [--dry-run]
+        drift(sys.argv[2], sys.argv[3], "--dry-run" in sys.argv)
+    elif cmd == "reindex":  # reindex <catalog.json|servers.json> <store.rl>
+        reindex(sys.argv[2], sys.argv[3])
     elif cmd == "find":
         print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
     else:

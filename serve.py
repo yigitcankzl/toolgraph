@@ -118,12 +118,12 @@ def tool_entries(db, names):
     rows = {r["name"]: r for r in db.execute(
         "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
         "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
-        "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source} END) AS needs",
-        {"n": names})}
+        "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale} END) "
+        "AS needs", {"n": names})}
     names = [n for n in names if n in rows]
     if not names:
         return []
-    needs = {n: [x for x in rows[n]["needs"] if x] for n in names}
+    needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x] for n in names}  # stale: toolgraph.py drift
     graph = tg.store_mode(db) == "graph"
     # graph mode: the main tool's own chain gets steps; the rest (next search hits and their prerequisites, which
     # fill the k slots as in the evaluation) are candidates without a step. Per-action mode: all tools get steps.

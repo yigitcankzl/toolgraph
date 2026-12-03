@@ -3,7 +3,8 @@ the LLM (once; cached).
 
   contracts.py enrich <store.rl>                 # graph type + (:Type) nodes, (Tool)-[:CONSUMES|PRODUCES]->(Type)
   contracts.py mine <store.rl> <log.jsonl>...    # (later)-[:CALLED_AFTER {n, ok}]->(earlier) from call logs
-  contracts.py check <store.rl>...               # CI gate: cycles without fix edges, edges without a reason
+  contracts.py check <store.rl>... [--fail-stale]  # CI gate: cycles without fix edges, edges without a reason;
+                                                 # stale edges (toolgraph.py drift) warn, or fail with --fail-stale
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
@@ -25,10 +26,10 @@ import sys
 import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
-  (:Tool => {name :: STRING NOT NULL, mutates :: BOOLEAN, destructive :: BOOLEAN}),
+  (:Tool => {name :: STRING NOT NULL, mutates :: BOOLEAN, destructive :: BOOLEAN, def_hash :: STRING}),
   (:Type => {name :: STRING NOT NULL, json :: STRING}),
   (:Type)-[:FITS =>]->(:Type),
-  (:Tool)-[:DEPENDS_ON => {reason :: STRING, source :: STRING}]->(:Tool),
+  (:Tool)-[:DEPENDS_ON => {reason :: STRING, source :: STRING, stale :: BOOLEAN, stale_since :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
   (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
@@ -42,6 +43,7 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
 CYCLES = """MATCH p = (t:Tool)-[:DEPENDS_ON*1..6]->(t) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
 RETURN [n IN nodes(p) | n.name] AS cycle LIMIT 20"""
 NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reason), '') = '' RETURN a.name AS a, b.name AS b"
+STALE = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
 NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS*0..1]-(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
 WHY = """MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
@@ -215,16 +217,19 @@ def mine(store, logs):
           f"from {sum(len(r) for p in logs for r in runs(p))} calls")
 
 
-def check(stores):
+def check(stores, fail_stale=False):
     bad = 0
     for store in stores:
         db = relate.connect(str(store), read_only=True)
-        cyc, nor = list(db.execute(CYCLES)), list(db.execute(NO_REASON))
+        cyc, nor, stale = list(db.execute(CYCLES)), list(db.execute(NO_REASON)), list(db.execute(STALE))
         db.close()
-        print(f"{store}: {len(cyc)}{'+' if len(cyc) == 20 else ''} cycles, {len(nor)} edges without a reason")
+        print(f"{store}: {len(cyc)}{'+' if len(cyc) == 20 else ''} cycles, {len(nor)} edges without a reason, "
+              f"{len(stale)} stale edges (a tool's definition changed since index)")
         for r in cyc[:3]:
             print("  cycle:", " -> ".join(r["cycle"]))
-        bad += bool(cyc or nor)
+        for r in stale[:5]:
+            print(f"  {'stale' if fail_stale else 'warning, stale'}: {r['a']} -> {r['b']} (since {r['since']})")
+        bad += bool(cyc or nor or (fail_stale and stale))
     sys.exit(bad and 1)
 
 
@@ -338,7 +343,7 @@ if __name__ == "__main__":
     elif cmd == "mine":
         mine(store, rest)
     elif cmd == "check":
-        check([store] + rest)
+        check([s for s in [store] + rest if s != "--fail-stale"], "--fail-stale" in [store] + rest)
     elif cmd == "next":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":
