@@ -267,5 +267,5 @@ without a graph (highest complete@10 on the 20; ties to current). Test split:
 | TaskBench dailylifeapis (226) | trial 2 | **0.929** | **0.951** | 0.761 / 0.845 |
 | NESTFUL (308) | per-action, no graph | **0.604** | **0.633** | 0.344 / 0.419 |
 
-The choice matched the best mode on test in 4 of 6 cases (dailylife: per-action without graph 0.942; huggingface:
-tie). Hidden-prerequisite catalogs keep the graph; spelled-out-step catalogs drop it or put per-action picks first.
+The choice matched the best mode on test in 5 of 6 cases (huggingface a tie; on dailylife per-action without graph
+was 0.942). Hidden-prerequisite catalogs keep the graph; spelled-out-step catalogs drop it or put per-action picks first.
