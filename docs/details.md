@@ -193,6 +193,32 @@ promoted) and alternatives; `memory.py accept <store> <tool> <prereq>` writes th
 `DEPENDS_ON {kind: 'learned', reason: "learned: ... failed until ... ran (runs ...; verified by replay)"}`. Only by
 that command, never automatically.
 
+**Successful chains become skills.** The memory also keeps what worked: `memory.py skills <store>` distils every chain
+of calls that did a task in at least 2 runs into a skill candidate in the memory store. The rule (`memory.chains`): a
+run's main tool is its last successful call that changes state (`Tool.mutates`, else the name rule), and the run
+counts if that tool does not fail again later; its chain is the distinct tools that ran without error before it, in the
+order of their first success, then the main tool. Identical chains (same main tool, same prerequisites in the same
+order) in 2+ runs become one candidate. The failed calls before the main tool in those runs become anti-patterns, each
+grounded in the runs and steps it came from:
+
+```
+(:Skill {name, description, steps, status: 'candidate'})-[:USES {i, reason}]->(:Tool)
+(:Skill)-[:DISTILLED_FROM]->(:Run)
+(:Skill)-[:AVOIDS]->(:AntiPattern {tool, before, error})-[:GROUNDED_IN {i}]->(:Run)
+```
+
+Each step's reason comes from the graph: an authored `DEPENDS_ON` from a later step, else a `LEARNED` edge, else "ran
+before the main tool in every source run". The description is one LLM sentence, or a template without a key.
+`memory.py export-skill <store> <name> <dir>` writes a SKILL.md (front matter, steps with reasons, a Don't section from
+the anti-patterns, the source runs); `memory.py accept-skill <store> <name> [dir]` writes it into the authored graph
+as a `Skill` with `USES` edges, the same shape `skills.py` builds, so `find_tools` returns it; accepted learned skills
+are also returned when their chain ends at the request's main tool. Only by that command, never automatically. On
+the real servers, 12 agent runs gave 4 candidates, e.g. `list_allowed_directories -> create_directory -> write_file`
+with "Don't call `list_directory` before `create_directory`" (ENOENT); the SKILL.md files are in
+[results/learned-skills/](../results/learned-skills/), the run in [RESULTS.md](../RESULTS.md#successful-chains-become-skills-skill_demopy-prereg-successful-chains-become-skills-descriptive).
+The idea follows William Lyon's "From Agent Memory to Portable Skills" (skills distilled from tool calls in reasoning
+memory, claims grounded in their source, failures as anti-patterns).
+
 **Where the idea comes from.** jexp/relate-ideas asks for this in three places: *Agent Trace Warehouse* (runs stored as
 a graph and queried), *Tools as Graphs* (call-sequence edges mined from traces, with failure rates on the edges) and
 *Graph-native agent memory* (corrections invalidate edges instead of deleting them). The closest published work is
@@ -478,6 +504,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
 | `memory.py`, `memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
+| `skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
 | `demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
