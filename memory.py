@@ -216,8 +216,8 @@ def roots_of(specs):
     out = set()
     for spec in specs.values():
         for v in list(spec.get("args", [])) + list(spec.get("env", {}).values()):
-            if isinstance(v, str) and v.startswith("/"):
-                out.add(str(Path(v).parent) if Path(v).suffix else v.rstrip("/"))
+            if isinstance(v, str) and v.startswith("/"):  # a directory, or a file such as MEMORY_FILE_PATH (env only)
+                out.add(str(Path(v).parent) if v in spec.get("env", {}).values() and not Path(v).is_dir() else v.rstrip("/"))
     return out
 
 
@@ -347,6 +347,7 @@ def _selfcheck():
         t.start(), t.join()
         assert show(own)[0]["needs"] == "x"
         own.close()
+    assert roots_of({"fs": {"args": ["-y", "pkg", "/tmp/box3.6"]}, "m": {"env": {"F": "/tmp/box3.6/memory.jsonl"}}}) == {"/tmp/box3.6"}
     # replay-verified edges promote after one run; a refuting replay is a contradiction
     f = lambda *xs: [{"tool": t, "ok": ok, "hint": h} for t, ok, h in xs]
     assert alternatives(f(("a", False, ["s"]), ("s", True, []), ("r", True, []))) == {("a", "s")}  # r: not pointed to

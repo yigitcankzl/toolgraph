@@ -507,3 +507,22 @@ recover more of the 3 true edges and cut errors on both models? Claimed only if 
 occurrences 3-4 are lower with memory on than off for BOTH models AND the precision of the promoted edges over all 6
 streams is at least 0.9; reported whatever it is. Also reported: true edges recovered per stream (first trial: 0.5 of
 3), replay verdicts (verified / refuted / not checkable), alternatives, held-out empty vs final, done.
+Second trial result (126 lines, 120 runs; results/memory-eval2-*.jsonl, memory_eval2.py score). Errors / turns /
+prompt tokens per task at the family's occurrences 3-4, memory on vs off: gpt-oss 0.28 / 6.3 / 8540 vs 0.50 / 7.2 /
+9992 (done 18/18 vs 16/18); qwen 1.06 / 6.3 / 9635 vs 0.78 / 7.1 / 10345 (done 18/18 both). Promoted edges over the
+6 streams: 12, 9 true (precision 0.75): add_observations -> create_entities in all 6 streams (the first trial learned
+it in none), git_checkout -> git_create_branch in 3, and list_directory -> create_directory in 3 (gpt-oss; verified by
+replay: listing a directory that doesn't exist fails, so it is true for those arguments, but it is not one of the 3
+labelled edges). True edges recovered per stream: 1.50 of 3 (first trial 0.50). Replays: gpt-oss 12 (9 verified, 3
+refuted), qwen 24 (5 verified, 19 not checkable). By the pre-registered rule (errors lower on both models AND
+precision >= 0.9) the effect is NOT claimed: qwen's errors rose and precision is 0.75. Two causes found after scoring,
+reported, not used to change the result: (a) a bug in memory.roots_of read the sandbox /tmp/tg-mem2-qwen3.6 as a file
+(".6" taken as an extension), so qwen's filesystem and git replays could not run; fixed after the trial (gpt-oss's
+sandbox has no dot). Re-running only those 19 replays on the recorded runs with the fix (no LLM calls, descriptive):
+git_checkout -> git_create_branch verified 6, write_file -> create_directory verified 3, list_directory ->
+create_directory verified 3, git_checkout -> git_status refuted 2, git_checkout -> git_branch refuted 2, 3 not
+checkable. (b) qwen sometimes calls a tool by its own name as a function instead of through call_tool (the harness
+counts it as an error, as in the first trial, where it happened 4 times in all); here 10 times at occurrences 3-4 with
+the memory on and 0 with it off. Without those calls qwen's errors at occurrences 3-4 are 0.50 on vs 0.78 off
+(descriptive). Held-out families: gpt-oss h-fs errors 1.00 -> 0.00, others unchanged; done 3/3 everywhere with the
+fixed check.
