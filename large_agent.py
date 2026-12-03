@@ -124,6 +124,9 @@ d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
 d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
 
 
+LARGE1K_SHA256 = "3b368b0853041cc43f81c62cfeb4db0feaae6af4b0334688fc40ae6d142f788d"
+
+
 class Turn:
     """1k: the agent's own requests (they carry tools) in the current run, and a context rejection among them."""
     context = None
@@ -189,6 +192,11 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     elif sys.argv[1:2] == ["1k"]:  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
+        if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 (GitHub takes files under 100 MB)
+            import hashlib
+            blob = b"".join(p.read_bytes() for p in sorted(ROOT.glob("large1k.rl.part*")))
+            assert hashlib.sha256(blob).hexdigest() == LARGE1K_SHA256, "large1k.rl parts incomplete"
+            (ROOT / store).write_bytes(blob)
         d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.1k.json"))}
         assert len(d.CATALOG) == 1003 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
         tg.api = api_1k
