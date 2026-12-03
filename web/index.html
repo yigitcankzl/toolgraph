@@ -72,14 +72,19 @@ fetch("/api/graph").then(r => r.json()).then(g => {
       {selector: "edge[?optional]", style: {"line-style": "dashed"}},
       {selector: "node[?labelled]", style: {"border-width": 3, "border-color": "#ffffff"}},
       {selector: ".faded", style: {opacity: .12}},
+      {selector: "node.faded", style: {label: ""}},
       {selector: "node.main", style: {"background-color": "#ffb000", width: 26, height: 26, "font-size": 13, "font-weight": 700}},
       {selector: "node.pre", style: {"background-color": "#4cc2ff", width: 20, height: 20, "font-size": 12}},
-      {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff"}},
+      {selector: "edge.on", style: {width: 2.5, "line-color": "#4cc2ff", "target-arrow-color": "#4cc2ff", "z-index": 1}},
+      {selector: "node.main, node.pre", style: {"text-background-color": "#0d1117", "text-background-opacity": .85,
+                                               "text-background-padding": 2, "z-index": 2}},
     ],
   });
   cy.on("tap", "node", e => detail(e.target.id()));
   $("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
   $("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; find(); } };
+  const q = new URLSearchParams(location.search).get("task");  // ?task=... runs it on load (shareable link)
+  if (q) { $("task").value = q; find(); }
 });
 
 function detail(id) {
@@ -117,11 +122,14 @@ async function find() {
   const chain = cy.nodes().filter(n => names.has(n.id()));
   const links = cy.edges().filter(e => names.has(e.source().id()) && names.has(e.target().id()));
   links.removeClass("faded").addClass("on");
-  // the chain as a tree: main tool on top, what it needs below it
-  chain.union(links).layout({name: "breadthfirst", directed: true, roots: main ? [main.name] : undefined, spacingFactor: 1.1,
-                             animate: true, animationDuration: 500, fit: false,
-                             boundingBox: {x1: 0, y1: 0, w: cy.width() * .9, h: cy.height() * .8}}).run();
-  setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
+  // the chain in run order: one column per step, left to right, the main tool last; arrows point to what runs first
+  const bb = cy.elements().boundingBox(), pos = {};
+  steps.forEach((st, i) => tools.filter(t => t.step === st).forEach((t, j, g) =>
+    pos[t.name] = {x: bb.x1 + bb.w / 2 + (i - (steps.length - 1) / 2) * 200, y: bb.y1 + bb.h / 2 + (j - (g.length - 1) / 2) * 110 + (g.length > 1 ? 0 : i % 2 ? 60 : -60)}));  // zigzag: edges that skip a step stay visible
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  chain.layout({name: "preset", positions: n => pos[n.id()], animate: !still, animationDuration: 500, fit: false}).run();
+  if (still) cy.fit(chain, 70);
+  else setTimeout(() => cy.animate({fit: {eles: chain, padding: 70}}, {duration: 400}), 550);
   if (main) detail(main.name);
 }
 async function showCode(task) {

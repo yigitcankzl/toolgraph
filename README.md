@@ -378,7 +378,8 @@ same catalog built by gpt-oss-120b alone (62 dependencies).
 .venv/bin/python app.py demo.rl          # open http://127.0.0.1:8000
 ```
 
-Type a task, or click an example. Without a key, search uses Relate's full-text index; with a key, it uses the
+Type a task, or click an example (or open `http://127.0.0.1:8000/?task=commit%20my%20changes`). The chain is
+drawn in run order, one column per step, the main tool on the right. Without a key, search uses Relate's full-text index; with a key, it uses the
 vector index plus an LLM pick of the main tool.
 
 **2. Reproduce the retrieval numbers** (*no key*). The embedding ranking ships in `data/rankings.json`; the graphs
