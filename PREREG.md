@@ -165,10 +165,10 @@ so values are guessed rather than taken from earlier results). 15 tools: not ado
 Test run (ninth look): same 200 test requests (seed 13), SIM=1, f5e, both models, arms plan-code-keep and plan again
 (the third run kept no call trace, so plan is re-run to get data flow; the third run's numbers stay reported).
 Reported: chain done, main called, data flow, whatever they show.
-Result (2026-12-03, 03:10): code-keep qwen 0.485 / gpt-oss 0.490 chain done vs plan re-run 0.450 / 0.380; data flow
+Result (2026-12-03): code-keep qwen 0.485 / gpt-oss 0.490 chain done vs plan re-run 0.450 / 0.380; data flow
 0.202 / 0.279 vs 0.543 / 0.710. plan-code-keep-k15 on dev 0.660 / 0.640: not adopted.
 
-## Generalization: other benchmarks (2026-12-03 03:20, before any test look on them)
+## Generalization: other benchmarks (2026-12-03, before any test look on them)
 Datasets (bench_adapters.py -> data/bench/, each with SOURCE.md):
 - ToolSandbox (Apple): 33 tools, 55 requests (single + multiple tool call scenarios; needed = tool_allow_list +
   milestone tools). Hidden preconditions, like ToolLinkOS. No published dependency graph.
@@ -183,7 +183,7 @@ published; LLM main pick from the top 20 (gpt-oss-120b); complete@10, complete@1
 20 labelled tools left out of every arm when f5 is scored. Builders and prompts are the ToolLinkOS ones, untouched.
 One test look per dataset after its dev numbers are written here; reported whatever they show. A method change is
 adopted only if it helps on dev on at least 2 datasets.
-Dev numbers (03:45; complete@10 / complete@15 / recall@10). ToolSandbox (25): embedding 0.400/0.440/0.687, v5
+Dev numbers (complete@10 / complete@15 / recall@10). ToolSandbox (25): embedding 0.400/0.440/0.687, v5
 0.400/0.400/0.773. TaskBench, requests not touching the labelled tools (a tenth of the catalog: 4 or 2 labels):
 dailylife (218) embedding 0.798/0.853/0.941, v5 0.794/0.853/0.933, f5 0.358/0.385/0.658, benchmark graph
 0.321/0.358/0.601; huggingface (214) 0.701/0.883/0.888, v5 0.715/0.888/0.899, f5 0.505/0.593/0.768, graph
@@ -192,7 +192,7 @@ dailylife (218) embedding 0.798/0.853/0.941, v5 0.794/0.853/0.933, f5 0.358/0.38
 finds them; "can follow" edges fill the K slots with followers of one main tool. Bench closure expands one hop at a
 time (no path counts: path counting exhausted memory on the near-complete dailylife graph).
 
-## Generalization: research and trial list (2026-12-03 04:00, dev only)
+## Generalization: research and trial list (2026-12-03, dev only)
 Literature scan: GRTF on ToolSandbox used all 1032 scenarios (augmented variants), ada-002, and needed a GPT-4o
 reranker for its Recall@10 gain (0.663 naive -> 0.598 GRTF -> 0.704 GRTF + rerank), so not comparable with our 55.
 No retrieval paper on NESTFUL; on TaskBench the closest is graph-constrained planning (GNN4TaskPlan: decompose, then
