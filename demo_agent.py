@@ -87,7 +87,7 @@ def run_one(model, arm, scenario, db):
     sessions = {}
 
     def call(name, args):
-        server, tool = name.split(".", 1)
+        server, _, tool = name.partition(".")  # a bare tool name is an unknown server, not a crash
         if server not in SPECS:
             return {"isError": True, "content": [{"type": "text", "text": f"unknown server {server}"}]}
         if server not in sessions:
