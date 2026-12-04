@@ -41,7 +41,7 @@ Keyless: a tool whose definition matches one of the 126 in `large.rl` (git, file
 github, slack, ...) keeps its edges. Other tools are added without edges and found by words; with `OPENAI_API_KEY` set
 the LLM builds their edges (as `toolgraph.py reindex` does). It prints how many tools went each way.
 
-![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) draws nothing and asks which tool does it, if any](docs/demo.gif)
+![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* ([both runs, verbatim](results/coldopen/); `./check.sh` replays their calls on the real sqlite server)
