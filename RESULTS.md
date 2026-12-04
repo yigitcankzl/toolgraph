@@ -1282,6 +1282,81 @@ set resumed. No completed run was redone.
 `.venv/bin/python eval/long_learn.py show` (what was learned and accepted, with the judgement per item),
 `eval/long_learn.py score` and `eval/large_agent.py score long-learned` (the tables; all keyless).
 
+## Long tasks, learning from done runs only (eval/long_learn.py learn2, large_agent.py long-learned2; PREREG "Long tasks, learning from done runs only")
+
+The section above traced the bad skills to `memory.chains` counting a run as a success when its last state-changing
+call worked. Product fix (commit 908c53c, before the PREREG entry): a run carries the task's outcome as the host reports
+it (`memory.record(..., done=)`, `memory.outcome()`, serve.py's JSON-RPC request `toolgraph/outcome {"done": ...}`);
+`memory.distil` reads only runs reported done (a run with no report is never a skill; edges are still learned from
+every run); `memory.accept_skill` refuses a skill whose step is not a tool in the graph or comes before one of its
+required prerequisites (`DEPENDS_ON {required: true}`) that is also in the skill (`memory.refusal`). Then the same
+learn-then-rerun, both arms re-run. **Pre-registered rule: not met**, on one part: one harmful skill was still
+accepted. The other three parts held, and the learned graph finished **5 of 18** against **3 of 18** on large.rl (an
+improvement of 2, under the 4 the earlier bar asked for, so no improvement is claimed).
+
+**Learning step** (`eval/long_learn.py learn2`; `results/long-learned2-learning.json`, `results/long-learned2-skills/`).
+The same 466 runs (465 recorded), each run's recorded `done` passed as the host's outcome: **350 done**. Same 87
+replays, same 20 LEARNED edges, the same **4 promoted edges accepted, all right** (one new: `git_checkout ->
+git_create_branch`). Skills: **49 candidates** from done runs, **3 refused** (all three use `sqlite.query`, "not a tool
+in the graph"; `judge` would have called each harmful), **46 accepted**. By the unchanged `judge`:
+
+| accepted skills | all | right | wrong | of them harmful |
+|---|---:|---:|---:|---:|
+| before (learn, any run whose last change worked) | 61 | 23 | 38 | 8 |
+| now (done runs only, refusal rule) | 46 | 20 | 26 | **1** |
+
+- Gone: the 12-step skill from two not-done runs that committed on main, `git-create-branch-then-git-add-then-git-commit`,
+  `git-checkout-then-git-create-branch` (no done run has that chain; the order rule would also have refused it, the
+  learned edge being in the copy), and the four `sqlite.query` skills (three refused, one not distilled).
+- **The harmful one left:** `git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout`, from 7
+  done runs of the first-8 `git_branch` task (gpt-oss, all-tools arm 6, Toolgraph 1). Those runs called status,
+  create_branch, **checkout**, add, commit, then checkout main again. `chains()` takes the last state-changing call
+  as the main tool (the final `git_checkout`) and lists the other tools by first success **without the main tool**,
+  so the first checkout drops out and the skill reads "commit, then checkout". The outcome was right; the chain
+  `chains()` wrote from it was not. The refusal rule doesn't catch it because large.rl has no `git_commit ->
+  git_checkout` edge. Not fixed here (no change after the learning step); the fix is for `chains()` to keep a main
+  tool's earlier successful calls in the chain.
+- The 25 wrong-but-harmless skills carry exploration calls the done runs happened to make (`list_allowed_directories`,
+  `git_status`, `search_nodes`, `open_nodes`, ...), as expected in the PREREG.
+- The right git skill `git-create-branch-then-git-checkout-then-git-add-then-git-commit` (5 runs) was accepted.
+
+**Scored runs** (`results/large-agent-long-learned2-<model>.jsonl`; the same 3 variants in their own sandbox
+/tmp/tg-long-learned2, 2 models x 3 repeats x 2 arms = 36 runs, none incomplete; both arms run in this session).
+
+| | Toolgraph, large.rl | Toolgraph, learned from done runs | (earlier: large.rl / learned from all runs) |
+|---|---|---|---|
+| **done, all models** | **3/18** | **5/18** | 3/18 / 1/18 |
+| gpt-oss-120b | 1/9 | 1/9 | 1/9 / 0/9 |
+| qwen3.6-35b-a3b | 2/9 | 4/9 | 2/9 / 1/9 |
+| reorder / northwind / bestsellers | 0/6 / 0/6 / 3/6 | 1/6 / 0/6 / 4/6 | |
+| report on the branch / main untouched / db unchanged / memory | 3 / 11 / 18 / 11 of 18 | 6 / **18** / 18 / 12 of 18 | 3 / 14 / 18 / 12 and 1 / 9 / 18 / 7 |
+| runs calling `git_checkout` (ok) / checkout before the last commit | 6 / 6 | 15 / 12 | 9 / 7 and 5 / 4 |
+| runs that called a skill's name as a tool | 0 | 0 | 0 and 8 |
+| failed calls per run | 2.78 | 6.00 | 3.39 / 6.50 |
+| turns / prompt tokens per run | 27.3 / 143.9k | 26.3 / 189.4k | |
+
+**Claim rule** (`eval/long_learn.py score2`): 0 harmful accepted skills: **no** (1); fewer than 38 wrong: yes (26);
+learned >= large.rl pooled and for each model: yes (5 vs 3; gpt-oss 1 vs 1, qwen 4 vs 2); at most 3 incomplete: yes
+(0). **Not met.** The improvement bar (4 more done) was not reached either.
+
+What the logs show, descriptively: with the new learned graph no run committed on main (main untouched 18 of 18,
+against 11 of 18 on large.rl in the same session) and 15 of 18 runs checked out the branch (6 on large.rl). The first
+find_tools answer led with a skill in all 18 learned-arm runs; the logged answers (cut at 200 characters, so these are
+lower bounds) show the create, checkout, add, commit skill in at least 9 of 18 runs and the harmful skill in at least
+1 (gpt-oss, bestsellers, a run that was done). The learned
+arm failed more calls (6.00 vs 2.78 a run, mostly argument errors: 58 against 16) and used more prompt tokens.
+northwind (prices on each report line) was never done in either arm, as before. With 18 runs per arm, 5 vs 3 is
+within noise; the clear difference is the git part (main untouched, checkout before commit).
+
+**API errors during the runs (as pre-registered):** two runs were redone from a fresh reset after an API error
+(gpt-oss reorder learned repeat 0: a DNS failure, tg.api's cool-down; qwen reorder learned repeat 1: a timeout). No
+completed run was redone.
+
+`.venv/bin/python eval/long_learn.py show2` (every accepted and refused skill with its judgement),
+`eval/long_learn.py score2` and `eval/large_agent.py score long-learned2` (keyless). The learned copy is not committed
+(26 MB); `eval/long_learn.py learn2` rebuilds it at /tmp/tg-long-learned2-work/large-learned.rl (about 40 minutes, the
+replays need the filesystem, git and memory servers; the skill embeddings need the key).
+
 ## Said done, was not: final replies of the recorded real-server runs (eval/false_done_eval.py; PREREG "Said done, was not")
 
 Of the recorded runs on the real servers that ended **not done** (the existing end-state check), how many final

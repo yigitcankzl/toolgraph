@@ -17,6 +17,9 @@ $P eval/large_agent.py score long | grep -E "^all models +(flat +0/10|toolgraph 
 $P eval/large_agent.py score long-learned | grep -E "^all models +(toolgraph +3/18|toolgraph-learned +1/18)" | wc -l | grep -qx 2  # the long task after learning from the runs (RESULTS)
 $P eval/long_learn.py score | grep -q "not met (learned 1, original 3, incomplete 0)"
 $P eval/long_learn.py show | grep -q "judged: edges right 4, wrong 0; skills right 23, wrong 38 (harmful 8)"
+$P eval/large_agent.py score long-learned2 | grep -E "^all models +(toolgraph +3/18|toolgraph-learned +5/18)" | wc -l | grep -qx 2  # learning from done runs only (RESULTS)
+$P eval/long_learn.py score2 | grep -qF "claim rule (harmful skills 0: no, wrong skills fewer than 38: yes, learned >= large.rl, pooled and for each model: yes, <= 3 of 36 incomplete: yes): not met"
+$P eval/long_learn.py show2 | grep -q "judged: edges right 4, wrong 0; skills right 20, wrong 26 (harmful 1)"
 $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
 $P toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"

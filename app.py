@@ -86,7 +86,9 @@ def runs():
             ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3),
             ("long", "2 long tasks across 4 servers, 126 tools (pre-registered)", "long", la.SCENARIOS_LONG),
             ("long-learned", "3 new long tasks, large.rl vs the graph learned from 466 runs (pre-registered)", "long-learned",
-             la.SCENARIOS_LONG_NEW)]
+             la.SCENARIOS_LONG_NEW),
+            ("long-learned2", "the same 3 long tasks, large.rl vs the graph learned from done runs only (pre-registered)",
+             "long-learned2", la.SCENARIOS_LONG_NEW2)]
     out = []
     for key, title, tag, tasks in sets:  # one file per model (a glob on long-* would also take long-learned-*)
         files = [ROOT / "results" / f"large-agent-{tag}-{m}.jsonl" for m in ("gpt-oss-120b", "qwen3.6-35b-a3b")]
