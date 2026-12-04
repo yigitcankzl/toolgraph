@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as d:
     db = relate.connect(str(store), read_only=True)
     a = next(t for t in serve.tool_entries(db, ["s.a", "s.b"]) if t["name"] == "s.a")
     db.close()
-    assert a["needs"] == [{"tool": "s.b", "kind": "parameter", "reason": "id", "source": "label", "stale": True}], a["needs"]
+    assert a["needs"] == [{"tool": "s.b", "kind": "parameter", "reason": "id", "source": "label", "stale": True, "required": True}], a["needs"]
 
     for fail, code in ((True, 1), (False, 0)):  # stale edges: a warning, a failure only with --fail-stale
         try:
