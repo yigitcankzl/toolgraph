@@ -602,7 +602,7 @@ reports no change on any of them. Stores with a graph type got the current one.
 
 ### Checks
 
-The backfills change no ranking: `reproduce.py` prints the same table, `test_site.py` matches 24 of 24, and
+The backfills change no ranking: `reproduce.py` prints the same table, `test_site.py` matched 24 of 24 (26 of 26 now, with two chosen-main cases), and
 `plan_code` on the 24 test tasks is byte-identical before and after (`find_tools` differs only by the new
 `needs[].source`).
 

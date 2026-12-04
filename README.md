@@ -16,7 +16,7 @@ before it, in run order, with the reason for each.**
 >    from failed calls on the real git server; `app.py /tmp/tg-learn/graph.rl`, "switch branches" shows it `learned`.
 >
 > Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
-> among the five shown 34 of 40 (one click), and an unsure match asks you to pick. Agent runs need a key; CI re-scores
+> among the five shown 34 of 40 (one click), and a weak match (most off-catalog requests, not all) asks you to pick. Agent runs need a key; CI re-scores
 > their committed logs (`eval/large_agent.py score v3`). [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
@@ -80,7 +80,7 @@ tools as nodes, selection, sequencing, parallelism, and code-mode composition be
 | The idea asks for | In Toolgraph |
 |---|---|
 | Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
-| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`, its longest path of prerequisites inside the chain, computed by the query that returns the tools (server and WASM page alike); the main tool is last |
+| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`, its longest path of prerequisites inside the chain, computed by the query that returns the tools (server and WASM page alike); Python only breaks cycles, separates two tools that read the same state, places fix tools after their check and puts the main tool last |
 | Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
 | Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
 | The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
