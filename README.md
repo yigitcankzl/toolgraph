@@ -119,7 +119,7 @@ a key, the embedding and the LLM's pick over the network take far longer.
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
 (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
 (:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory,
-                                                          learned from the STEP edges by one Cypher query
+                                                          credit per run from the STEP edges by Cypher, promotion in Python
 ```
 
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge
@@ -279,7 +279,7 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 | Test | Without Toolgraph | With Toolgraph | Read with it |
 |---|---|---|---|
 | [126 real MCP tools](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run): 15 servers, 8 running; 8 tasks x 2 models x 3 | 10 nearest tools 25/48 (wrong end states reported as success); all 126 tools 48/48 at 71k tokens a run | **48/48** at 13.6k tokens, 6.0 turns (all tools: 4.5) | second run, after two fixes partly chosen on these tasks (first: 45/48); in 10 runs the model also called tools directly, which a strict host would refuse |
-| [Eight held-out tasks, same 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks): written before the run, graph and product unchanged; 2 models x 3 | 10 nearest tools 19/48 (misses table names, `git_add`, `git_show`); all 126 tools 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens, 0.42 tool errors a run (flat: 2.19) | two misses: the LLM's no-match check wrongly answered "no tool can do this"; the all-tools misses (and one of Toolgraph's) named the memory entities by SKU |
+| [Eight held-out tasks, same 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks): written before the run, graph and product unchanged; 2 models x 3 | 10 nearest tools 19/48 (misses table names, `git_add`, `git_show`); all 126 tools 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens, 0.42 tool errors a run (flat: 2.19; all tools: 0.06) | two misses: the LLM's no-match check wrongly answered "no tool can do this"; the all-tools misses (and one of Toolgraph's) named the memory entities by SKU |
 | [1,003 real MCP tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run): 100 servers, 290k tokens of definitions, same tasks | all tools: the API refuses 48/48; 10 nearest 25/48 at 12.8k | **38/48** (bar: 40, missed) at 28.6k, 8.3 turns | each loss called a look-alike server that wasn't running; post hoc, searching and walking only the running servers: 44/48 at 15.4k (66 tools offered, which would fit). The 208 MB graph is on the `large1k` branch |
 | Agent test: 200 held-out ToolLinkOS requests, simulated tool results | 10 nearest tools: 5.0-5.5% of chains finished | **67.0%** (qwen3.6-35b), **63.0%** (gpt-oss-120b), with the plan as a code template | finished = main tool and every required prerequisite called; a prerequisite's output reached the later call in 22-27% (graph o5e, 4 hops) |
 | [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)'s metrics, all 1569 requests | the paper's hand-made graph in Neo4j: recall@10 0.943, mAP@10 0.856 | 0.885 / 0.804 from a graph an LLM built from 20 labelled tools | the same hand-made graph through Toolgraph's pipeline: 0.958 / 0.892 |
@@ -360,8 +360,9 @@ streams of the second), but neither met its rule for fewer errors on both models
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
 - On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks as
-  Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens and fewer failed calls, and over search, more
-  finished tasks. On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
+  Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens, and over search, more finished tasks. Failed
+  calls go both ways: fewer than all tools on the first eight tasks (9 vs 16), more on the held-out ones (20 vs 3,
+  in 7.4 turns a run vs 5.5). On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
   pre-registered 40: in a big catalog, servers that do almost the same thing compete. `find_tools` now searches
   and walks only the servers the host runs (44 of 48, post hoc, with 66 tools offered: few enough to load them all),
   and a graph built from 1,003 tools misses edges the 126-tool graph has (`sqlite.write_query` got none).
