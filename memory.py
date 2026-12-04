@@ -3,7 +3,8 @@
 A separate Relate store next to the graph (<store>.memory.rl, git-ignored), so normal use never changes the committed
 graph:
 
-  (:Run {id, seq, task, ok, alt, checked})-[:STEP {i, ok, error}]->(:Tool {name})   evidence: Cypher over STEP
+  (:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool {name})   evidence: Cypher over STEP
+  (:Run)-[:REPLAYED {needs, verdict}]->(:Tool)   a sandbox replay of "tool needs `needs`" in that run
   (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
   (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 
@@ -47,8 +48,9 @@ import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
-  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, alt :: STRING, checked :: STRING}),
-  (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING}]->(:Tool),
+  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN}),
+  (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>}]->(:Tool),
+  (:Run)-[:REPLAYED => {needs :: STRING NOT NULL, verdict :: BOOLEAN}]->(:Tool),
   (:Tool)-[:LEARNED => {support :: FLOAT, contra :: INTEGER, runs :: LIST<STRING NOT NULL>, valid_from :: INTEGER,
                         invalidated_at :: INTEGER, verified :: BOOLEAN, accepted :: BOOLEAN}]->(:Tool),
   (:Tool)-[:ALTERNATIVE => {support :: INTEGER, runs :: LIST<STRING NOT NULL>}]->(:Tool),
@@ -113,19 +115,6 @@ def atomic(mem, fn):
     return mem.pool.submit(run, mem.db).result() if isinstance(mem, Owned) else run(mem)
 
 
-def alternatives(steps):
-    """steps: [{"tool", "ok", "hint"}]. {(T, S)}: T failed and never succeeded later in the run, and S, a tool its error
-    pointed to (step["hint"], serve.error_producers), ran without error after it: S got done what T was asked for."""
-    out = set()
-    for i, s in enumerate(steps):
-        if s["ok"] or any(x["tool"] == s["tool"] and x["ok"] for x in steps[i + 1:]):
-            continue
-        later = [x["tool"] for x in steps[i + 1:] if x["ok"] and x["tool"] in s.get("hint", [])]
-        if later:
-            out.add((s["tool"], later[-1]))
-    return out
-
-
 # Evidence, from the runs' STEP edges: T fails at step i, next succeeds at step k; the distinct tools that ran ok in
 # between share one unit of credit (per run: the largest share over T's failures)
 EVIDENCE = """MATCH (r:Run)-[f:STEP {ok: false}]->(t:Tool)
@@ -141,6 +130,16 @@ FIRST = """MATCH (r:Run)-[s:STEP {ok: true}]->(t:Tool)
 WITH r, t, min(s.i) AS i
 OPTIONAL MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE x.i < i AND p <> t
 RETURN r.id AS run, t.name AS t, collect(DISTINCT p.name) AS before"""
+
+
+# Alternative: T failed and never succeeded later in the run; S, the last tool its error pointed to (STEP.hint) that ran
+# ok after it, got done what T was asked for
+ALTERNATIVES = """MATCH (r:Run)-[f:STEP {ok: false}]->(t:Tool)
+WHERE NOT EXISTS { MATCH (r)-[s:STEP {ok: true}]->(t) WHERE s.i > f.i }
+MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE x.i > f.i AND p.name IN coalesce(f.hint, [])
+WITH r, t, f, max(x.i) AS last
+MATCH (r)-[:STEP {i: last}]->(s:Tool)
+RETURN DISTINCT r.id AS run, t.name AS t, s.name AS s"""
 
 
 def evidence(mem):
@@ -160,18 +159,17 @@ def record(mem, run_id, task, steps):
 
 
 def _record(mem, run_id, task, steps):
-    alt = alternatives(steps)
-    old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s, r.checked AS c", {"id": run_id})), {})
-    seq, checked = old.get("s"), old.get("c") or "[]"
+    old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s", {"id": run_id})), {})
+    seq = old.get("s")
     if seq is None:
         seq = next(iter(mem.execute("MATCH (r:Run) RETURN count(r) AS c")))["c"] + 1
     mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
-    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.alt = $alt, r.checked = $checked WITH r "
-                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error}]->(t)",
+    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok WITH r "
+                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"],
-                 "alt": json.dumps(sorted(alt)), "checked": checked,
-                 "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300]} for i, s in enumerate(steps)]})
+                 "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300],
+                        "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []]} for i, s in enumerate(steps)]})
     relearn(mem)
 
 
@@ -181,25 +179,29 @@ def add_check(mem, run_id, t, x, verdict):
 
 
 def _add_check(mem, run_id, t, x, verdict):
-    r = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.checked AS c", {"id": run_id})), None)
-    if r is None:
+    if not list(mem.execute("MATCH (r:Run {id: $id}) RETURN r.id", {"id": run_id})):
         return
-    c = [k for k in json.loads(r["c"] or "[]") if k[:2] != [t, x]] + [[t, x, verdict]]
-    mem.execute("MATCH (r:Run {id: $id}) SET r.checked = $c", {"id": run_id, "c": json.dumps(c)})
     mem.execute("MERGE (:Tool {name: $t}) MERGE (:Tool {name: $x})", {"t": t, "x": x})
+    mem.execute("MATCH (:Run {id: $id})-[c:REPLAYED {needs: $x}]->(:Tool {name: $t}) DELETE c", {"id": run_id, "t": t, "x": x})
+    mem.execute("MATCH (r:Run {id: $id}), (t:Tool {name: $t}) CREATE (r)-[:REPLAYED {needs: $x, verdict: $v}]->(t)",
+                {"id": run_id, "t": t, "x": x, "v": verdict})
     relearn(mem)
 
 
 def checked_pairs(mem, run_id):
-    r = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.checked AS c", {"id": run_id})), None)
-    return {(t, x) for t, x, _ in json.loads((r or {}).get("c") or "[]")}
+    return {(r["t"], r["x"]) for r in mem.execute("MATCH (:Run {id: $id})-[c:REPLAYED]->(t:Tool) RETURN t.name AS t, c.needs AS x",
+                                                     {"id": run_id})}
 
 
 def relearn(mem):
     sups, firsts = evidence(mem)
-    runs = [(r["seq"], r["id"], sups.get(r["id"], {}), firsts.get(r["id"], {}),
-             {(t, x): v for t, x, v in json.loads(r["checked"] or "[]")}, [tuple(p) for p in json.loads(r["alt"] or "[]")])
-            for r in mem.execute("MATCH (r:Run) RETURN r.seq AS seq, r.id AS id, r.checked AS checked, r.alt AS alt ORDER BY seq")]
+    checks, alt = {}, {}
+    for r in mem.execute("MATCH (r:Run)-[c:REPLAYED]->(t:Tool) RETURN r.id AS run, t.name AS t, c.needs AS x, c.verdict AS v"):
+        checks.setdefault(r["run"], {})[(r["t"], r["x"])] = r["v"]
+    for r in mem.execute(ALTERNATIVES):
+        alt.setdefault(r["run"], []).append((r["t"], r["s"]))
+    runs = [(r["seq"], r["id"], sups.get(r["id"], {}), firsts.get(r["id"], {}), checks.get(r["id"], {}), sorted(alt.get(r["id"], [])))
+            for r in mem.execute("MATCH (r:Run) RETURN r.seq AS seq, r.id AS id ORDER BY seq")]
     pairs = sorted({p for _, _, sup, _, chk, _ in runs for p in list(sup) + [k for k, v in chk.items() if v is True]})
     for t, x in pairs:
         old = list(mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED]->(:Tool {name: $x}) RETURN max(e.invalidated_at) AS end, "
@@ -628,8 +630,13 @@ def _selfcheck():
     assert roots_of({"fs": {"args": ["-y", "pkg", "/tmp/box3.6"]}, "m": {"env": {"F": "/tmp/box3.6/memory.jsonl"}}}) == {"/tmp/box3.6"}
     # replay-verified edges promote after one run; a refuting replay is a contradiction
     f = lambda *xs: [{"tool": t, "ok": ok, "hint": h} for t, ok, h in xs]
-    assert alternatives(f(("a", False, ["s"]), ("s", True, []), ("r", True, []))) == {("a", "s")}  # r: not pointed to
-    assert alternatives(f(("a", False, ["s"]), ("s", True, []), ("a", True, []))) == set() and alternatives(f(("a", False, []), ("s", True, []))) == set()
+    with tempfile.TemporaryDirectory() as d:  # alternatives (Cypher over STEP edges and their error hints)
+        al = open_store(None, Path(d) / "a.rl")
+        record(al, "a1", "t", f(("a", False, ["s"]), ("s", True, []), ("r", True, [])))  # r: not pointed to
+        record(al, "a2", "t", f(("a", False, ["s"]), ("s", True, []), ("a", True, [])))  # a succeeded later
+        record(al, "a3", "t", f(("a", False, []), ("s", True, [])))  # no hint
+        assert [(r["run"], r["t"], r["s"]) for r in al.execute(ALTERNATIVES)] == [("a1", "a", "s")]
+        al.close()
     st = [{"tool": "a", "ok": False, "args": {"p": 1}, "hint": ["h"]}, {"tool": "x", "ok": True, "args": {"q": 2}},
           {"tool": "h", "ok": True, "args": {"r": 3}}, {"tool": "a", "ok": True, "args": {"p": 9}}]
     assert pending(st) == [("a", "x", {"p": 9}, {"q": 2}), ("a", "h", {"p": 9}, {"r": 3})]
