@@ -1852,3 +1852,58 @@ rep 2: API timeouts, 4 tries), not rerun. One run (qwen model_csv, 10 nearest, r
 second try the embedding call failed on DNS and search fell back to full text, the try that completed printed no
 such fallback. Table: `.venv/bin/python eval/neo4j_agent.py score` (no key); `eval/neo4j_agent.py` with no argument
 compares it with these numbers.
+
+## Catalog size: Toolgraph against loading every tool (eval/domains_agent.py catsize; PREREG "Catalog size: Toolgraph against loading every tool")
+
+The 8 held-out tasks on catalogs of 126, 300 and 506 tools: the 126 tools plus whole third-party servers from
+`catalog.1k.json` in a seeded order (32 and 55 servers; 19.9k, 76.4k and 134.6k tokens of definitions). The same 8
+servers run in every case; a call to any other server fails the same way in every arm. `all` puts every tool of the
+catalog in the prompt; `toolgraph` is find_tools + call_tool on `large1k.rl` searching and walking only the catalog's
+servers (no host filter: the distractors are offered too); `toolgraph-host` searches only the 8 running servers, the
+realistic setting, which is the same at every size by construction (run once). Pre-registered (1a75e9e) before any
+scored run; v2 harness, 15 turns, 2 models x 3 repetitions, 336 runs, 3 incomplete.
+
+| tools in the catalog | all tools in the prompt | Toolgraph, no host filter | Toolgraph, running servers only |
+|---|---|---|---|
+| 126 | 42/48 at 85k tokens a run | 43/48 at 18.4k | |
+| 300 | 38/45 (3 incomplete) at 322k | 45/48 at 23.6k | 43/48 at 17.0k (same at every size) |
+| 506 | 41/48 at 650k | 45/48 at 25.4k | |
+
+| per model (126 / 300 / 506) | all tools | Toolgraph, no host filter |
+|---|---|---|
+| gpt-oss-120b | 21/24, 16/21 (3 incomplete), 20/24 | 22/24, 21/24, 22/24 |
+| qwen3.6-35b-a3b | 21/24, 22/24, 21/24 | 21/24, 24/24, 23/24 |
+
+Tool errors per run (all / Toolgraph): 0.12 / 0.46, 0.02 / 0.85, 0.06 / 0.77; turns 5.4 / 7.6, 5.2 / 8.2, 6.0 / 8.5.
+No run hit the context limit (the largest first request, qwen at 506, is 130k of 262k tokens). The host-filter arm:
+gpt-oss 22/24, qwen 21/24, 0.33 tool errors, 7.3 turns.
+
+Per task (done of 6; sqlite_update, sqlite_count, sqlite_stock, memory_from_db, git_edit_commit, git_changed,
+fs_copy_nested, time_to_file):
+
+| | 126 | 300 | 506 |
+|---|---|---|---|
+| all | 6 6 6 0 6 6 6 6 | 6 6 3 of 3 3 5 3 6 6 | 6 4 6 1 6 6 6 6 |
+| Toolgraph | 6 6 5 2 6 6 6 6 | 6 6 4 5 6 6 6 6 | 6 6 6 4 5 6 6 6 |
+| Toolgraph, running servers only | | 5 6 6 3 5 6 6 6 | |
+
+**Against the pre-registered bar** (at 506 tools, Toolgraph done >= all + 6 of 48): **missed**, 45 vs 41 (needed 47).
+Secondary statements: "the all-tools arm degrades as the catalog grows" (needs all at 506 <= 36): **no**, 42 -> 38 of
+45 -> 41; "Toolgraph holds" (at 506 >= 41): **yes**, 43 -> 45 -> 45; "with the host's filter Toolgraph beats all tools
+at 506" (needs >= 47): **no**, 43. Incomplete: 3 of 336 (limit 10), all three gpt-oss all-tools runs of the stock-column
+task at 300 tools: the endpoint answered HTTP 503 on every try of that one request (other sizes and models of the
+same task ran).
+
+What changes with size is the cost: the all-tools prompt grows from 85k to 650k tokens a run (qwen at 506: 931k), while
+Toolgraph stays at 18-25k (26x fewer at 506). Done counts stay within the noise of 48 runs for both. Where all tools
+lost runs at the larger sizes: gpt-oss at 300 ended 4 git runs on its first turn with no tool call and an empty reply;
+at 506 gpt-oss once wrote "I have written this number to count.txt" without a write call, and qwen called
+`sqlite.query` (a tool the server doesn't have) until its turns ran out; the memory task (entities named by SKU, a
+strict check) failed in every arm. Toolgraph without the host filter called servers that don't run in 8 / 16 / 11
+runs (`postgres.query` most often; at 506 also the look-alikes `text-editor` and `efficient-gitlab-mcp-server`); 0 / 1 / 2
+of those runs ended not done. The expectation written before the run (all within 4 of its 126-tool score,
+the bar more likely missed than met) held.
+
+Raw runs: `results/large-agent-catsize-{126,300,506,host}-<model>.jsonl`; table: `.venv/bin/python
+eval/domains_agent.py score catsize` (no key). The two catalog-size dev runs before the pre-registration were printed
+only (PREREG).
