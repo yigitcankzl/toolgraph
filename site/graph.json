@@ -5,301 +5,344 @@
 "server": "fetch",
 "description": "Fetches a URL from the internet and optionally extracts its contents as markdown.\n\nAlthough originally you did not have internet access, and were advised to refuse and tell the user this, this tool now grants you internet access. Now you can fetch the most up-to-date information and let the user know that.",
 "words": "fetch fetch",
-"asks": "Get the latest news article ; Show me the page content ; Pull that URL ; Grab the site as markdown ; Retrieve the link ; Load the webpage ; Extract the text from the page ; Fetch the document"
+"asks": "Get the latest news article ; Show me the page content ; Pull that URL ; Grab the site as markdown ; Retrieve the link ; Load the webpage ; Extract the text from the page ; Fetch the document",
+"destructive": false
 },
 {
 "name": "filesystem.append_file",
 "server": "filesystem",
 "description": "Append text to the end of a file, creating the file if it does not exist. The existing content is never changed or replaced. The text is appended exactly as given, with no newline added before or after it, so end it with a newline if the next append should start on a new line. Only works within allowed directories.",
 "words": "filesystem append file",
-"asks": "add this line to notes.txt ; append log entry ; write more to file ; add text at end ; update file with new data ; push new content ; extend file with details ; tack on info"
+"asks": "add this line to notes.txt ; append log entry ; write more to file ; add text at end ; update file with new data ; push new content ; extend file with details ; tack on info",
+"destructive": false
 },
 {
 "name": "filesystem.copy_file",
 "server": "filesystem",
 "description": "Copy a file to a new location, without reading its content into the conversation. Copies one regular file, keeping its permissions and modification time; directories are not copied. If the destination exists, the operation will fail: it never overwrites. Both source and destination must be within allowed directories.",
 "words": "filesystem copy file",
-"asks": "Copy the report to backup ; Duplicate the log file ; Make a copy of config.txt ; Clone the image into archive ; Copy file to new folder ; Create a copy of the document ; Copy this file elsewhere ; Duplicate this file now"
+"asks": "Copy the report to backup ; Duplicate the log file ; Make a copy of config.txt ; Clone the image into archive ; Copy file to new folder ; Create a copy of the document ; Copy this file elsewhere ; Duplicate this file now",
+"destructive": false
 },
 {
 "name": "filesystem.create_directory",
 "server": "filesystem",
 "description": "Create a new directory or ensure a directory exists. Can create multiple nested directories in one operation. If the directory already exists, this operation will succeed silently. Perfect for setting up directory structures for projects or ensuring required paths exist. Only works within allowed directories.",
 "words": "filesystem create directory",
-"asks": "make a new folder ; ensure the path exists ; create project directory ; set up nested folders ; add missing directory ; initialize folder structure ; make required dir ; prepare the directory tree"
+"asks": "make a new folder ; ensure the path exists ; create project directory ; set up nested folders ; add missing directory ; initialize folder structure ; make required dir ; prepare the directory tree",
+"destructive": false
 },
 {
 "name": "filesystem.directory_tree",
 "server": "filesystem",
 "description": "Get a recursive tree view of files and directories as a JSON structure. Each entry includes 'name', 'type' (file/directory), and 'children' for directories. Files have no children array, while directories always have a children array (which may be empty), except at the last level when 'depth' limits the tree: those directories are not read and have no children array. The output is formatted with 2-space indentation for readability. Only works within allowed directories.",
 "words": "filesystem directory tree",
-"asks": "show me the folder structure ; list all files recursively ; display directory tree ; give me a file map ; tree view of my project ; show folder hierarchy ; list directory contents depth ; output file tree"
+"asks": "show me the folder structure ; list all files recursively ; display directory tree ; give me a file map ; tree view of my project ; show folder hierarchy ; list directory contents depth ; output file tree",
+"destructive": false
 },
 {
 "name": "filesystem.edit_file",
 "server": "filesystem",
 "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. Returns a git-style diff showing the changes made. Only works within allowed directories.",
 "words": "filesystem edit file",
-"asks": "replace old URL with new one ; update version number to 2.5 ; fix typo in README ; change config flag to true ; swap debug mode off ; remove trailing spaces ; add license header ; update author name"
+"asks": "replace old URL with new one ; update version number to 2.5 ; fix typo in README ; change config flag to true ; swap debug mode off ; remove trailing spaces ; add license header ; update author name",
+"destructive": true
 },
 {
 "name": "filesystem.get_file_info",
 "server": "filesystem",
 "description": "Retrieve detailed metadata about a file or directory. Returns comprehensive information including size, creation time, last modified time, permissions, type and hard-link count. This tool is perfect for understanding file characteristics without reading the actual content. Only works within allowed directories.",
 "words": "filesystem get file info",
-"asks": "show file details ; get file stats ; display file metadata ; what are the permissions ; list size and timestamps ; fetch attributes of this directory ; show creation and modification times ; retrieve hard link count"
+"asks": "show file details ; get file stats ; display file metadata ; what are the permissions ; list size and timestamps ; fetch attributes of this directory ; show creation and modification times ; retrieve hard link count",
+"destructive": false
 },
 {
 "name": "filesystem.list_allowed_directories",
 "server": "filesystem",
 "description": "Returns the list of directories that this server is allowed to access. Subdirectories within these allowed directories are also accessible. Use this to understand which directories and their nested paths are available before trying to access files.",
 "words": "filesystem list allowed directories",
-"asks": "What folders can I access? ; Show me allowed paths ; List accessible directories ; Which directories are permitted? ; Give me the allowed directory list ; Show accessible folders ; What directories are available? ; List permitted paths"
+"asks": "What folders can I access? ; Show me allowed paths ; List accessible directories ; Which directories are permitted? ; Give me the allowed directory list ; Show accessible folders ; What directories are available? ; List permitted paths",
+"destructive": false
 },
 {
 "name": "filesystem.list_directory",
 "server": "filesystem",
 "description": "List the files and directories directly inside a path, each marked [FILE] or [DIR]. Use it to see what a directory contains; when you also need each entry's size or want entries sorted by size, use list_directory_with_sizes instead, and for a recursive view use directory_tree. Returns one line per entry. Only works within allowed directories.",
 "words": "filesystem list directory",
-"asks": "list this folder ; show me the contents ; what's inside this directory ; display files here ; show directory listing ; list items in current path ; what files are present ; show folder contents"
+"asks": "list this folder ; show me the contents ; what's inside this directory ; display files here ; show directory listing ; list items in current path ; what files are present ; show folder contents",
+"destructive": false
 },
 {
 "name": "filesystem.list_directory_with_sizes",
 "server": "filesystem",
 "description": "List the files and directories directly inside a path with each file's size, marked [FILE] or [DIR], sorted by name or by size, largest first (sortBy). Use it when sizes matter, such as finding the largest files; for names only, use list_directory, which returns less text. Returns one line per entry, followed by the totals. Only works within allowed directories.",
 "words": "filesystem list directory with sizes",
-"asks": "show sizes of items here ; list directory with file sizes ; display folder contents and sizes ; what are the biggest files ; list files sorted by size ; show me all entries with sizes ; list items by size descending ; give me size info for this folder"
+"asks": "show sizes of items here ; list directory with file sizes ; display folder contents and sizes ; what are the biggest files ; list files sorted by size ; show me all entries with sizes ; list items by size descending ; give me size info for this folder",
+"destructive": false
 },
 {
 "name": "filesystem.move_file",
 "server": "filesystem",
 "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. Both source and destination must be within allowed directories.",
 "words": "filesystem move file",
-"asks": "Move report.docx to Projects ; Rename draft.txt to final.txt ; Shift photo.jpg into Backup folder ; Transfer logs to archive directory ; Change filename summary.pdf to summary_old.pdf ; Put presentation.pptx in Slides ; Move old_data.csv to old folder ; Rename notes to notes_2023"
+"asks": "Move report.docx to Projects ; Rename draft.txt to final.txt ; Shift photo.jpg into Backup folder ; Transfer logs to archive directory ; Change filename summary.pdf to summary_old.pdf ; Put presentation.pptx in Slides ; Move old_data.csv to old folder ; Rename notes to notes_2023",
+"destructive": true
 },
 {
 "name": "filesystem.read_file",
 "server": "filesystem",
 "description": "Read the complete contents of a file as text. DEPRECATED: Use read_text_file instead.",
 "words": "filesystem read file",
-"asks": "show me the file ; open the config file ; read the log ; display notes.txt ; fetch file contents ; load settings ; show contents of file ; read my file"
+"asks": "show me the file ; open the config file ; read the log ; display notes.txt ; fetch file contents ; load settings ; show contents of file ; read my file",
+"destructive": false
 },
 {
 "name": "filesystem.read_media_file",
 "server": "filesystem",
 "description": "Read a file and return it as a base64-encoded content block with its MIME type. Image and audio files are returned as image/audio content; any other file type is returned as an embedded resource. Only works within allowed directories.",
 "words": "filesystem read media file",
-"asks": "show me the image ; fetch the audio file ; read the document ; load the picture ; open the video ; display the PDF ; retrieve the song ; get the media file"
+"asks": "show me the image ; fetch the audio file ; read the document ; load the picture ; open the video ; display the PDF ; retrieve the song ; get the media file",
+"destructive": false
 },
 {
 "name": "filesystem.read_multiple_files",
 "server": "filesystem",
 "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. Only works within allowed directories.",
 "words": "filesystem read multiple files",
-"asks": "Read all the log files ; Fetch several documents at once ; Load multiple reports together ; Grab the contents of files ; Open several files simultaneously ; Pull data from many files ; Retrieve multiple file contents ; Get all selected files now"
+"asks": "Read all the log files ; Fetch several documents at once ; Load multiple reports together ; Grab the contents of files ; Open several files simultaneously ; Pull data from many files ; Retrieve multiple file contents ; Get all selected files now",
+"destructive": false
 },
 {
 "name": "filesystem.read_text_file",
 "server": "filesystem",
 "description": "Read the complete contents of a file from the file system as text. Handles various text encodings and provides detailed error messages if the file cannot be read. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. Operates on the file as text regardless of extension. Only works within allowed directories.",
 "words": "filesystem read text file",
-"asks": "show me the file contents ; open the config file ; display the log text ; read the notes ; show first ten lines ; show last five lines ; dump the file ; view the document"
+"asks": "show me the file contents ; open the config file ; display the log text ; read the notes ; show first ten lines ; show last five lines ; dump the file ; view the document",
+"destructive": false
 },
 {
 "name": "filesystem.search_files",
 "server": "filesystem",
 "description": "Find files and directories by NAME, not by content: this tool never reads or searches inside files. It walks the tree under 'path' and matches a glob pattern against each entry's path relative to 'path' (case-sensitive). Use '*.ext' to match entries directly under 'path', and '**/*.ext' or '**/name' to match at any depth. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.",
 "words": "filesystem search files",
-"asks": "find all .txt files ; list pdf documents ; search for log files ; where is config.yaml ; locate backup folder ; show images in subfolders ; get all markdown files ; retrieve *.csv files"
+"asks": "find all .txt files ; list pdf documents ; search for log files ; where is config.yaml ; locate backup folder ; show images in subfolders ; get all markdown files ; retrieve *.csv files",
+"destructive": false
 },
 {
 "name": "filesystem.write_file",
 "server": "filesystem",
 "description": "Create a new file or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
 "words": "filesystem write file",
-"asks": "Save this text ; Overwrite the config file ; Create a new notes file ; Write content to log ; Replace file with new data ; Store the message ; Update the README ; Make a file with this"
+"asks": "Save this text ; Overwrite the config file ; Create a new notes file ; Write content to log ; Replace file with new data ; Store the message ; Update the README ; Make a file with this",
+"destructive": true
 },
 {
 "name": "git.git_add",
 "server": "git",
 "description": "Adds file contents to the staging area",
 "words": "git git add",
-"asks": "Stage my changes ; Add these files ; Put files in staging area ; Track modifications ; Prepare files for commit ; Include all changes ; Mark files for commit ; Stage everything now"
+"asks": "Stage my changes ; Add these files ; Put files in staging area ; Track modifications ; Prepare files for commit ; Include all changes ; Mark files for commit ; Stage everything now",
+"destructive": false
 },
 {
 "name": "git.git_branch",
 "server": "git",
 "description": "List Git branches",
 "words": "git git branch",
-"asks": "show all branches ; list git branches ; what branches are there ; display branch list ; branches? ; list repository branches ; show branch names ; list all branch names"
+"asks": "show all branches ; list git branches ; what branches are there ; display branch list ; branches? ; list repository branches ; show branch names ; list all branch names",
+"destructive": false
 },
 {
 "name": "git.git_checkout",
 "server": "git",
 "description": "Switches branches",
 "words": "git git checkout",
-"asks": "switch to develop ; checkout master branch ; change to feature-x ; move to release ; go to hotfix ; switch branches now ; change branch to staging ; checkout new-branch"
+"asks": "switch to develop ; checkout master branch ; change to feature-x ; move to release ; go to hotfix ; switch branches now ; change branch to staging ; checkout new-branch",
+"destructive": false
 },
 {
 "name": "git.git_commit",
 "server": "git",
 "description": "Records changes to the repository",
 "words": "git git commit",
-"asks": "commit my changes ; save current work ; record updates ; make a commit ; snapshot the repository ; log the changes ; store modifications ; commit now"
+"asks": "commit my changes ; save current work ; record updates ; make a commit ; snapshot the repository ; log the changes ; store modifications ; commit now",
+"destructive": false
 },
 {
 "name": "git.git_create_branch",
 "server": "git",
 "description": "Creates a new branch from an optional base branch or commit",
 "words": "git git create branch",
-"asks": "create a new branch ; make branch from master ; start feature branch ; branch off commit abc123 ; new branch based on develop ; spin up a branch ; initiate branch from main ; generate branch from HEAD"
+"asks": "create a new branch ; make branch from master ; start feature branch ; branch off commit abc123 ; new branch based on develop ; spin up a branch ; initiate branch from main ; generate branch from HEAD",
+"destructive": false
 },
 {
 "name": "git.git_diff",
 "server": "git",
 "description": "Shows differences between branches or commits, or across a revision range (main..feature, main...feature)",
 "words": "git git diff",
-"asks": "show changes between main and feature ; compare branch main to dev ; what's different in this commit range ; list differences from master to new ; diff main..feature ; show revision differences ; compare these two branches ; show changes across commits"
+"asks": "show changes between main and feature ; compare branch main to dev ; what's different in this commit range ; list differences from master to new ; diff main..feature ; show revision differences ; compare these two branches ; show changes across commits",
+"destructive": false
 },
 {
 "name": "git.git_diff_staged",
 "server": "git",
 "description": "Shows changes that are staged for commit",
 "words": "git git diff staged",
-"asks": "show staged changes ; what's staged for commit ; list staged diffs ; diff of staged files ; display staged modifications ; staged changes summary ; view staged differences ; show what's ready to commit"
+"asks": "show staged changes ; what's staged for commit ; list staged diffs ; diff of staged files ; display staged modifications ; staged changes summary ; view staged differences ; show what's ready to commit",
+"destructive": false
 },
 {
 "name": "git.git_diff_unstaged",
 "server": "git",
 "description": "Shows changes in the working directory that are not yet staged",
 "words": "git git diff unstaged",
-"asks": "show unstaged changes ; what's changed in my working directory ; diff uncommitted files ; list modified but not staged ; display working tree differences ; unstaged diff ; any changes not staged ; see local modifications"
+"asks": "show unstaged changes ; what's changed in my working directory ; diff uncommitted files ; list modified but not staged ; display working tree differences ; unstaged diff ; any changes not staged ; see local modifications",
+"destructive": false
 },
 {
 "name": "git.git_log",
 "server": "git",
 "description": "Shows the commit log, newest commit first. For the latest commits, pass only repo_path (and optionally max_count). start_timestamp and end_timestamp are optional filters for a date range: omit them unless a specific period is asked for, because a range that holds no commits returns none.",
 "words": "git git log",
-"asks": "show recent commits ; list latest changes ; display commit history ; show last 5 commits ; show commits from yesterday ; list commits this week ; show recent commit log ; show latest commit entries"
+"asks": "show recent commits ; list latest changes ; display commit history ; show last 5 commits ; show commits from yesterday ; list commits this week ; show recent commit log ; show latest commit entries",
+"destructive": false
 },
 {
 "name": "git.git_merge",
 "server": "git",
 "description": "Merges a branch into the current branch. Fast-forward only unless fast_forward_only is false; refuses a dirty working tree, and aborts a merge that conflicts, leaving the repository unchanged",
 "words": "git git merge",
-"asks": "Merge feature branch now ; Bring in develop changes ; Fast-forward only merge ; Integrate hotfix into current ; Pull branch updates ; Combine release with master ; Sync current with staging ; Apply branch changes safely"
+"asks": "Merge feature branch now ; Bring in develop changes ; Fast-forward only merge ; Integrate hotfix into current ; Pull branch updates ; Combine release with master ; Sync current with staging ; Apply branch changes safely",
+"destructive": false
 },
 {
 "name": "git.git_remote",
 "server": "git",
 "description": "Lists the repository's remotes with their fetch and push URLs, like `git remote -v`. Credentials embedded in a URL's userinfo, query values or fragment are shown as <redacted>; path segments are shown as configured",
 "words": "git git remote",
-"asks": "list remotes ; show remote URLs ; display remote configuration ; what remotes are set ; show fetch and push URLs ; remote list ; show remote -v output ; list remote connections"
+"asks": "list remotes ; show remote URLs ; display remote configuration ; what remotes are set ; show fetch and push URLs ; remote list ; show remote -v output ; list remote connections",
+"destructive": false
 },
 {
 "name": "git.git_reset",
 "server": "git",
 "description": "Unstages all staged changes",
 "words": "git git reset",
-"asks": "unstage everything ; remove all staged files ; clear staged changes ; reset staging area ; undo all staging ; drop all staged changes ; unstage all files ; unstage all changes"
+"asks": "unstage everything ; remove all staged files ; clear staged changes ; reset staging area ; undo all staging ; drop all staged changes ; unstage all files ; unstage all changes",
+"destructive": false
 },
 {
 "name": "git.git_show",
 "server": "git",
 "description": "Shows the contents of a commit, or of a file or directory given as <revision>:<path>",
 "words": "git git show",
-"asks": "show commit abc123 ; display file at HEAD ; view revision:src/main.c ; show changes for 9f2e3b ; show file path at commit ; display contents of rev:file ; view tree at v1.2 ; show file history"
+"asks": "show commit abc123 ; display file at HEAD ; view revision:src/main.c ; show changes for 9f2e3b ; show file path at commit ; display contents of rev:file ; view tree at v1.2 ; show file history",
+"destructive": false
 },
 {
 "name": "git.git_status",
 "server": "git",
 "description": "Shows the working tree status",
 "words": "git git status",
-"asks": "What's the repo status? ; Show me current changes ; Check working tree status ; Any uncommitted changes? ; List modified files ; Show pending changes ; Current status of files ; Display repository status"
+"asks": "What's the repo status? ; Show me current changes ; Check working tree status ; Any uncommitted changes? ; List modified files ; Show pending changes ; Current status of files ; Display repository status",
+"destructive": false
 },
 {
 "name": "memory.add_observations",
 "server": "memory",
 "description": "Add new observations to existing entities in the knowledge graph",
 "words": "memory add observations",
-"asks": "Add note to project ; Record observation for client ; Update entity with new data ; Log new info on product ; Append details to record ; Insert recent findings into case ; Add latest observation to profile ; Update knowledge graph entry"
+"asks": "Add note to project ; Record observation for client ; Update entity with new data ; Log new info on product ; Append details to record ; Insert recent findings into case ; Add latest observation to profile ; Update knowledge graph entry",
+"destructive": false
 },
 {
 "name": "memory.create_entities",
 "server": "memory",
 "description": "Create multiple new entities in the knowledge graph. An entity whose name already exists, or repeats an earlier entity in the same call, is skipped and its observations are not added; the result lists the skipped names in `skipped`. Use add_observations to add observations to an existing entity.",
 "words": "memory create entities",
-"asks": "Add new concepts ; Create several entities ; Make fresh nodes ; Insert multiple items ; Generate new entries ; Add batch of entities ; Create new knowledge graph nodes ; Add multiple entities now"
+"asks": "Add new concepts ; Create several entities ; Make fresh nodes ; Insert multiple items ; Generate new entries ; Add batch of entities ; Create new knowledge graph nodes ; Add multiple entities now",
+"destructive": false
 },
 {
 "name": "memory.create_relations",
 "server": "memory",
 "description": "Create multiple new relations between entities in the knowledge graph. Relations should be in active voice",
 "words": "memory create relations",
-"asks": "Add new connections between items ; Link these entities together ; Create relationships for the graph ; Establish active links now ; Connect the concepts ; Set up multiple relations ; Bind the nodes in active voice ; Generate fresh relations"
+"asks": "Add new connections between items ; Link these entities together ; Create relationships for the graph ; Establish active links now ; Connect the concepts ; Set up multiple relations ; Bind the nodes in active voice ; Generate fresh relations",
+"destructive": false
 },
 {
 "name": "memory.delete_entities",
 "server": "memory",
 "description": "Delete whole entities from the knowledge graph, together with every relation that points to or from them and all their observations. Use it only to remove an entity entirely; to remove a link between two entities and keep both, use delete_relations, and to remove facts from an entity, use delete_observations. Cannot be undone.",
 "words": "memory delete entities",
-"asks": "Delete this entity ; Remove the whole record ; Erase the node completely ; Purge all data about it ; Wipe out the item ; Eliminate the entity entirely ; Clear all references to this ; Trash the object from graph"
+"asks": "Delete this entity ; Remove the whole record ; Erase the node completely ; Purge all data about it ; Wipe out the item ; Eliminate the entity entirely ; Clear all references to this ; Trash the object from graph",
+"destructive": true
 },
 {
 "name": "memory.delete_observations",
 "server": "memory",
 "description": "Delete specific observations from entities in the knowledge graph",
 "words": "memory delete observations",
-"asks": "Delete the recent observation ; Remove this data point ; Erase the entry for that entity ; Clear the specific note ; Purge the observation from the graph ; Drop the recorded observation ; Forget that particular observation ; Eliminate the selected entry"
+"asks": "Delete the recent observation ; Remove this data point ; Erase the entry for that entity ; Clear the specific note ; Purge the observation from the graph ; Drop the recorded observation ; Forget that particular observation ; Eliminate the selected entry",
+"destructive": true
 },
 {
 "name": "memory.delete_relations",
 "server": "memory",
 "description": "Delete specific relations (from, to, relationType) from the knowledge graph and keep the entities they connect. Each relation must match an existing one exactly on all three fields; if unsure, call open_nodes (or search_nodes) first to read the stored relationType. Use it to remove a link between two entities; to remove an entity itself, use delete_entities. Cannot be undone.",
 "words": "memory delete relations",
-"asks": "Delete the relation between Alice and Bob ; Remove link from Project to Deadline ; Unlink these two entities ; Erase the depends_on connection ; Cut the edge between NodeA and NodeB ; Drop the relationship from Item to Category ; Clear the association linking User to Role ; Take out the link from Source to Target"
+"asks": "Delete the relation between Alice and Bob ; Remove link from Project to Deadline ; Unlink these two entities ; Erase the depends_on connection ; Cut the edge between NodeA and NodeB ; Drop the relationship from Item to Category ; Clear the association linking User to Role ; Take out the link from Source to Target",
+"destructive": true
 },
 {
 "name": "memory.open_nodes",
 "server": "memory",
 "description": "Retrieve specific entities by their exact names, with every relation that touches one of them. Use this when you already know the names (from the conversation, or from an earlier search_nodes or read_graph result); it is the cheapest way to read entities you can name. Prefer search_nodes when you only have a keyword or part of a name. Names that do not exist are skipped.",
 "words": "memory open nodes",
-"asks": "Show Alice and Bob ; Open node Charlie ; Get details for ProjectX ; Fetch entity Alpha ; Retrieve node Gamma ; Load data for John Doe ; Pull info on Server42 ; Display relations for Database1"
+"asks": "Show Alice and Bob ; Open node Charlie ; Get details for ProjectX ; Fetch entity Alpha ; Retrieve node Gamma ; Load data for John Doe ; Pull info on Server42 ; Display relations for Database1",
+"destructive": false
 },
 {
 "name": "memory.read_graph",
 "server": "memory",
 "description": "Read the entire knowledge graph: every entity with its observations, and every relation. The result grows with the graph, so use this only when you need everything; prefer search_nodes to find entities by keyword and open_nodes to read entities whose names you know.",
 "words": "memory read graph",
-"asks": "show the entire graph ; dump all knowledge data ; export full graph ; retrieve every entity and relation ; load complete knowledge base ; fetch all nodes and edges ; give me everything ; pull the whole dataset"
+"asks": "show the entire graph ; dump all knowledge data ; export full graph ; retrieve every entity and relation ; load complete knowledge base ; fetch all nodes and edges ; give me everything ; pull the whole dataset",
+"destructive": false
 },
 {
 "name": "memory.search_nodes",
 "server": "memory",
 "description": "Search the knowledge graph for entities whose name, type or observations contain the query (case-insensitive). Use this when you have a keyword, a topic or part of a name but not the exact entity names. Prefer open_nodes when you already know the exact names, and use read_graph only when you need the whole graph. Returns the matching entities and every relation that touches one of them.",
 "words": "memory search nodes",
-"asks": "find entities about climate change ; search for quantum topics ; show nodes mentioning AI ; lookup Mars observations ; list items containing photosynthesis ; any info on economics ; retrieve entities with history ; search keyword renewable energy"
+"asks": "find entities about climate change ; search for quantum topics ; show nodes mentioning AI ; lookup Mars observations ; list items containing photosynthesis ; any info on economics ; retrieve entities with history ; search keyword renewable energy",
+"destructive": false
 },
 {
 "name": "time.convert_time",
 "server": "time",
 "description": "Convert time between timezones",
 "words": "time convert time",
-"asks": "Show me the time in London ; Convert 9 AM GMT to EST ; What is 14:00 CET in Tokyo? ; Change 6pm PST to GMT ; Time in Sydney from New York ; Translate 3:30 PM CET to PST ; Give me the Paris time for 8am UTC ; Shift 10:15 AM EST to IST"
+"asks": "Show me the time in London ; Convert 9 AM GMT to EST ; What is 14:00 CET in Tokyo? ; Change 6pm PST to GMT ; Time in Sydney from New York ; Translate 3:30 PM CET to PST ; Give me the Paris time for 8am UTC ; Shift 10:15 AM EST to IST",
+"destructive": false
 },
 {
 "name": "time.get_current_time",
 "server": "time",
 "description": "Get current time in a specific timezone",
 "words": "time get current time",
-"asks": "What time is it in Tokyo? ; Current time PST ; Give me the time in London ; Time now in EST ; Show me Berlin's current hour ; What's the time in Sydney? ; Current hour for New York ; Time in GMT right now"
+"asks": "What time is it in Tokyo? ; Current time PST ; Give me the time in London ; Time now in EST ; Show me Berlin's current hour ; What's the time in Sydney? ; Current hour for New York ; Time in GMT right now",
+"destructive": false
 },
 {
 "name": "time.get_time_ago",
 "server": "time",
 "description": "Get the time a given number of days, hours, minutes and seconds ago in a specific timezone",
 "words": "time get time ago",
-"asks": "Show me the time 5 hours ago PST ; When was it 2 days ago in Tokyo ; Time 10 minutes ago GMT ; What time was it 1 hour ago EST ; Give me the timestamp 30 seconds ago CET ; Past time 3 days UTC ; Time 4 hours ago in New York ; What was the clock 15 minutes ago Sydney"
+"asks": "Show me the time 5 hours ago PST ; When was it 2 days ago in Tokyo ; Time 10 minutes ago GMT ; What time was it 1 hour ago EST ; Give me the timestamp 30 seconds ago CET ; Past time 3 days UTC ; Time 4 hours ago in New York ; What was the clock 15 minutes ago Sydney",
+"destructive": false
 }
 ],
 "deps": [

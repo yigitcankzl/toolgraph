@@ -1,4 +1,4 @@
-"""The in-browser page (site/find.js on Relate WASM) returns the same tools, roles, steps and other matches as serve.find_tools
+"""The in-browser page (site/find.js on Relate WASM) returns the same tools, roles, steps, flags and other matches as serve.find_tools
 without a key, on the demo tasks below. Needs Node 18+.
 
   .venv/bin/python test_site.py
@@ -34,7 +34,7 @@ const data = JSON.parse(fs.readFileSync("%s/graph.json"));
 for (const q of LOAD) ex(q, data);
 const tasks = JSON.parse(fs.readFileSync(0));  // [task, the main tool the user chose or null]
 const stop = new Set(data.stop);
-console.log(JSON.stringify(tasks.map(([t, m]) => find(ex, t, stop, m).tools.map(x => [x.name, x.role, x.step, !!x.weak_match, x.other_matches || null]))));
+console.log(JSON.stringify(tasks.map(([t, m]) => find(ex, t, stop, m).tools.map(x => [x.name, x.role, x.step, !!x.weak_match, !!x.confirm, x.other_matches || null]))));
 """
 
 
@@ -44,7 +44,7 @@ CHOSEN = [["undo the staging of my files", "git.git_reset"], ["forget everything
 def main():
     db = relate.connect(str(SITE.parent / "demo.rl"), read_only=True)
     tasks = [[t, None] for t in TASKS] + CHOSEN
-    want = [[[x["name"], x["role"], x["step"], bool(x.get("weak_match")), x.get("other_matches")] for x in serve.find_tools(db, t, m)] for t, m in tasks]
+    want = [[[x["name"], x["role"], x["step"], bool(x.get("weak_match")), bool(x.get("confirm")), x.get("other_matches")] for x in serve.find_tools(db, t, m)] for t, m in tasks]
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as f:
         f.write(JS % ((SITE,) * 4))
     got = json.loads(subprocess.run(["node", f.name], input=json.dumps(tasks), capture_output=True, text=True, check=True).stdout)

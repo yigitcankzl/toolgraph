@@ -4,10 +4,10 @@
 export const LOAD = [
   // the product stores' graph type (contracts.GRAPH_TYPE), the part this page loads: Relate refuses a malformed graph.json
   "ALTER CURRENT GRAPH TYPE SET {\n" +
-  "  (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, words :: STRING, asks :: STRING}),\n" +
+  "  (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, words :: STRING, asks :: STRING, destructive :: BOOLEAN}),\n" +
   "  (:Tool)-[:DEPENDS_ON => {kind :: STRING NOT NULL, required :: BOOLEAN NOT NULL, reason :: STRING NOT NULL, source :: STRING}]->(:Tool),\n" +
   "  CONSTRAINT FOR (t:Tool) REQUIRE t.name IS KEY\n}",
-  "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words, asks: t.asks})",
+  "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words, asks: t.asks, destructive: t.destructive})",
   "UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b})\n" +
   "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
   "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description, t.asks]",
@@ -27,7 +27,7 @@ export const QUERIES = {
          "OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE NOT r.kind = 'fix']->(n:Tool WHERE n.name IN $chain)){1,9}\n" +
          "WITH t, max(length(p)) AS longest\n" +
          "OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain\n" +
-         "RETURN t.name AS tool, t.description AS description, coalesce(longest, 0) + 1 AS step,\n" +
+         "RETURN t.name AS tool, t.description AS description, t.destructive AS destructive, coalesce(longest, 0) + 1 AS step,\n" +
          "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason, source: d.source} END) AS needs",
 };
 
@@ -66,11 +66,13 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     checks[f] = edges.filter(e => e.to === f && e.kind === "fix" && !fixOnly.has(e.from)).map(e => e.from);
     step[f] = Math.max(1, ...checks[f].map(c => step[c] || 1));
   }
+  const weak = weakMatch(task, `${main} ${rows[main].description || ""}`, stop);
   const key = n => [n === main ? 1 : 0, step[n], fixOnly.has(n) ? 1 : 0];
   const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
-    ...(n === main && !chosen && weakMatch(task, `${n} ${rows[n].description || ""}`, stop) ? {weak_match: true} : {}),
+    ...(n === main && !chosen && weak ? {weak_match: true} : {}),
+    ...(n === main && !chosen && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
     ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !chain.includes(h)).slice(0, 4)} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }

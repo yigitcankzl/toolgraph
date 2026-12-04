@@ -187,7 +187,9 @@ function search(chosen) {
   const top = tools.find(t => t.role === "main");
   const unsure = html => top && top.weak_match ? `<div class="unsure"><b>No confident match</b> (word search only). Which tool does it? ` +
     [top.name, ...(top.other_matches || [])].map(m => `<a class="mainlink" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") +
-    `</div><details><summary>chain of the top search hit, ${esc(short(top.name))} (unconfirmed)</summary>${html}</details>` : html;
+    `</div><details><summary>chain of the top search hit, ${esc(short(top.name))} (unconfirmed)</summary>${html}</details>` :
+    top && top.confirm ? `<div class="unsure">⚠ <b>${esc(short(top.name))}</b> deletes or overwrites data, and word search picked it. Is it the tool? ` +
+    [top.name, ...(top.other_matches || [])].map(m => `<a class="mainlink" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") + `</div>` + html : html;
   $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : unsure(steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";

@@ -16,7 +16,8 @@ before it, in run order, with the reason for each.**
 >    from failed calls on the real git server; `app.py /tmp/tg-learn/graph.rl`, "switch branches" shows it `learned`.
 >
 > Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
-> among the five shown 34 of 40 (one click), and a weak match (most off-catalog requests, not all) asks you to pick. Agent runs need a key; CI re-scores
+> among the five shown 34 of 40 (one click); a weak match (most off-catalog requests, not all) asks you to pick, and
+> a pick that deletes or overwrites data asks you to confirm. Agent runs need a key; CI re-scores
 > their committed logs (`eval/large_agent.py score v3`). [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the

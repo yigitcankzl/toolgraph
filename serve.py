@@ -125,6 +125,8 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 
 WEAK = ("few of the request's words match this tool (no API key: word match only); it may not be able to do this task. "
         "If one of other_matches fits better, call find_tools again with main set to it")
+CONFIRM = ("picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool "
+           "before calling it; other_matches lists the next search hits")
 
 
 SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
@@ -161,6 +163,8 @@ def find_tools(db, task, main=None):
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     if main and not chosen and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
         main["weak_match"] = WEAK + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
+    elif main and not chosen and not os.environ.get("OPENAI_API_KEY") and main.get("destructive"):
+        main["confirm"] = CONFIRM  # a wrong word-search pick that deletes or overwrites data costs most
     if main and not os.environ.get("OPENAI_API_KEY"):  # keyless picks miss often: the next search hits (cached), for main=...
         main["other_matches"] = [h for h in tg.search(once, task) if h not in {t["name"] for t in found}][:4]
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
@@ -192,7 +196,7 @@ OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->(m
 WITH t, CASE WHEN t.name IN $c THEN coalesce(max(length(p)), 0) + 1 END AS level,
      EXISTS { (t)(()-[e:DEPENDS_ON WHERE coalesce(e.kind, '') <> 'fix']->(x:Tool WHERE x.name IN $c)){1,9}(t) } AS cycle
 OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
-RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, level, cycle,
+RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, t.destructive AS destructive, level, cycle,
        collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs"""
 
 
@@ -214,6 +218,7 @@ def tool_entries(db, names, mains=()):
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
+             **({"destructive": True} if rows[n]["destructive"] else {}),
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
              "needs": needs[n]} for n in order]
 
