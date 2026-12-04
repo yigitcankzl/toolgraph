@@ -35,7 +35,7 @@ on the real sqlite server without one and checks the database)
 |---|---|---|
 | 8 held-out tasks, 126 real MCP tools, real servers, written after the graph was built (pre-registered); 48 runs | 10 nearest tools 19/48; all 126 tools in the prompt 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens |
 | The first 8 tasks (the request above is one; second run, after fixes partly chosen on them) | 10 nearest tools 25/48; all tools 48/48 at 5.3x the tokens | **48/48** |
-| 573-tool benchmark, held-out requests: the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** |
+| 573-tool benchmark, 786 test requests (the test split was scored at 14 points during the work, each look logged): the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** (77-78% before the last look) |
 
 Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
 doesn't, the graph decides what to load ([Results](#results)).
@@ -267,7 +267,9 @@ Every store and file: [docs/details.md](docs/details.md#where-the-data-lives).
 Measured on [ToolLinkOS](https://github.com/EliasLumer/Graph-RAG-Tool-Fusion-ToolLinkOS): 573 tools, 1569 requests,
 labelled with every tool each request needs. The labels are **never shown to the builder**. The method was
 pre-registered ([PREREG.md](PREREG.md)), builder changes were chosen on a dev split, and the scores are on 786
-held-out requests whose main tool was never seen during that work.
+held-out requests whose main tool was never seen during that work. The test split was still scored after each
+builder version, 14 times in all, every look logged in RESULTS.md, so the later rows are not untouched held-out
+numbers.
 
 | All needed tools returned (786 held-out requests) | 10 tools | 15 tools |
 |---|---|---|
@@ -282,7 +284,7 @@ The 20 labelled tools teach the builder the catalog's conventions (every online 
 All rows include the LLM's pick of the main tool, and count all 786 requests. `find_tools` returns up to 15 tools,
 because a chain cut off after 10 is still a failed chain. The hop limit of the last two rows (6 and 5) was chosen on
 the dev split from a failure analysis (a fix tool one hop past the old limit of 4) and is stored in each graph; at 4
-hops they were 63.7 / 77.6 and 66.8 / 76.8.
+hops they were 63.7 / 77.6 and 66.8 / 76.8 (the hop change came after the fourteenth test look).
 
 Beyond that table (all pre-registered; the runs on real tools check the end state on the real servers):
 
@@ -360,7 +362,7 @@ streams of the second), but neither met its rule for fewer errors on both models
   gets the commit chain, "git commit" `git_branch`, "save a note that Alice prefers dark mode"
   `memory.delete_observations` (a weak match on a tool that changes state tells the agent to ask the user first;
   `call_tool` doesn't block it), and a request with two actions gets only the first one's chain. Any key fixes most:
-  the LLM's pick is right on 35 of 40 held-out requests. Three dev trials to do better without a key were rejected
+  the LLM's pick is right on 35 of 40 held-out requests. Five dev trials to do better without a key were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
   Keyless, the main tool lists the next search hits (`other_matches`); a wrong pick can be overridden with
   `find_tools(task, main=...)` or one click on the page, when the right tool is among them (34 of 40; "remember that
