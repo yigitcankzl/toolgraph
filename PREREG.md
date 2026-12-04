@@ -939,3 +939,22 @@ the 80 requests of `data/keyless-requests.demo.json`, demo.rl, keyless, top full
   rejected and listed with the three earlier keyless trials; test is not looked at.
 
 Result (2026-12-04): dev 28/40 against 27, under the rule's 30. Rejected; test not looked at.
+
+## Keyless weak flag: a request word that names another server's objects (2026-12-04, written before the data was seen)
+
+A judge's keyless requests that no tool does but that name the catalog's objects ("delete the file old.txt" ->
+`memory.delete_observations`, "push my branch") got a main tool with no `weak_match`: they share enough words with
+some tool. Candidate addition, **server clash**: with the main tool on server S and N(X) the words (`toolgraph.words`)
+of the short names of server X's tools, flag the main tool also when a request word is in N(X) for some X != S and not
+in N(S) ("file" is in filesystem's names, not memory's). `weak_match` would become old flag OR clash.
+
+Data: `data/near-off-requests.demo.json`, 30 requests written by a separate agent that read only `catalog.demo.json`
+(the same objects, an action no tool does), and the 80 keyless requests (`data/keyless-requests.demo.json`); demo.rl,
+no key, main tool = keyless `find_tools`' main tool. Even indices are dev, odd test, in both files.
+
+Measured on dev only: near-off requests flagged (old vs old OR clash); keyless requests whose main tool is right and
+get flagged (false flags), and whose main tool is wrong and get flagged. **Rule: adopt only if, on dev, the new flag
+catches at least 4 more near-off requests than the old one and adds at most 2 false flags on right keyless picks.**
+Then test is measured once and reported as it comes out, and the flag changes in `toolgraph.weak_match`, `serve.py`
+and `site/find.js` together (test_site parity). Otherwise rejected, listed with the keyless trials, test not looked
+at. Script: `experiments/server_clash.py`.
