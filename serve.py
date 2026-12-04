@@ -205,6 +205,9 @@ LEARNED_SKILLS = ("MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $
 
 WEAK = ("few of the request's words match this tool (no API key: word match only); it may not be able to do this task. "
         "If one of other_matches fits better, call find_tools again with main set to it")
+CONTESTED = ("under half of the request's words match this tool, and tools of other servers match about as well (no API key: "
+             "word match only); it may be the wrong server. by_server lists the best matches of each server: call find_tools "
+             "again with main set to the one that does the task")
 CONFIRM = ("picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool "
            "before calling it; other_matches lists the next search hits")
 
@@ -237,16 +240,29 @@ class Once:
         return seen[key]
 
 
+def weak_why(db, task, main):
+    """Why a main tool word search picked (no key, or the LLM's pick failed) may be wrong, or None."""
+    text = f"{main['name']} {main.get('description', '')}"
+    if tg.weak_match(task, text):
+        return WEAK
+    if (not os.environ.get("OPENAI_API_KEY") or tg.SEARCH_NOTE) and tg.contested(task, text, main["name"], tg.search(db, task, scores=True)):
+        return CONTESTED  # full-text scores only (cached: the same statement as the search)
+
+
 def find_tools(db, task, main=None):
     once = Once(db)
     found = _find_tools(once, task, main)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
-    if main and not chosen and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
-        main["weak_match"] = WEAK + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
-    elif main and not chosen and not os.environ.get("OPENAI_API_KEY") and main.get("destructive"):
+    guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
+    if main and not chosen and guessed and (why := weak_why(once, task, main)):
+        main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
+        main["by_server"] = tg.by_server(tg.search(once, task))
+    elif main and not chosen and guessed and main.get("destructive"):
         main["confirm"] = CONFIRM  # a wrong word-search pick that deletes or overwrites data costs most
-    if main and not os.environ.get("OPENAI_API_KEY"):  # keyless picks miss often: the next search hits (cached), for main=...
+    if main and guessed:  # keyless picks miss often: the next search hits (cached), for main=...
         main["other_matches"] = [h for h in tg.search(once, task) if h not in {t["name"] for t in found}][:4]
+    if main and tg.PICK_NOTE and not chosen:  # a key is set but the LLM's pick failed: say so to the agent, not only on stderr
+        main["pick"] = tg.PICK_NOTE
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
     return found + [v for t in found if t.get("role") == "main" and (v := verify_entry(once, t["name"], t.get("step")))] if VERIFY else found

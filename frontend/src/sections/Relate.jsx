@@ -22,7 +22,7 @@ const ITEMS = [
 const QUERY = `MATCH (node:Tool)
   SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k)
   SCORE AS score WHERE $s IS NULL OR node.server IN $s
-RETURN node.name AS n, node.description AS d ORDER BY score DESC
+RETURN node.name AS n, node.description AS d, score ORDER BY score DESC
 
 UNWIND $ns AS n MATCH (t:Tool {name: n})
 CALL (t) {

@@ -60,6 +60,7 @@ API_REFUSED = None
 TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
 LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
 SEARCH_NOTE = None  # why the last search() used the full-text index although a key is set (None: vector search or no key)
+PICK_NOTE = None  # why the last find() took the top search hit as the main tool although a key is set (None: the LLM picked)
 HOST_SERVERS = None  # the servers this host runs (serve.py sets it from servers.json): search and the walk offer only their tools; None: all
 
 
@@ -961,11 +962,13 @@ def plan(task, store="stores/demo.rl", mcpfs=None, main=None):
         out.append(f"# skill {k['name']}: read it first. " + (f"cat {mcpfs}/{k['server']}/skills/{uri}" if mcpfs and k.get("server")
                                                                 else f"(server {k['server']}) {k['path']}" if k.get("server") else f"cat {k['path']}"))
     main = next(t for t in tools if t["role"] == "main")
-    for key in ("weak_match", "confirm"):
+    for key in ("weak_match", "confirm", "pick"):
         if main.get(key):
             out.append(f"# {main['name']}: {main[key]}")
     if main.get("other_matches"):
         out.append(f"# not the right main tool? other matches: {', '.join(main['other_matches'])} (plan again with --main=<one>)")
+    if main.get("by_server"):
+        out.append("# best matches by server: " + "; ".join(f"{s}: {', '.join(ns)}" for s, ns in main["by_server"].items()))
     if main.get("weak_match"):  # as on the page: nothing to run until someone says which tool, if any
         return "\n".join(out + ["# No plan: ask the user which tool does this, if any, then plan again with --main=<tool>."])
 
@@ -1185,11 +1188,15 @@ def pick_main(task, hits, describe, none_ok=False):
         reply = {}
     if none_ok and "tool" in reply and reply["tool"] is None:
         return None
-    return reply.get("tool") if reply.get("tool") in hits else hits[0]
+    if reply.get("tool") not in hits:  # find_tools tells the agent (PICK_NOTE), not only this process
+        global PICK_NOTE
+        PICK_NOTE = "the model named no tool among the search hits: the top search hit is the main tool"
+        return hits[0]
+    return reply["tool"]
 
 
-def search(db, task, n=20):
-    """Vector hits from Relate (full-text hits when there is no API key)."""
+def search(db, task, n=20, scores=False):
+    """Vector hits from Relate (full-text hits when there is no API key): {name: description}, or {name: score}."""
     global SEARCH_NOTE
     SEARCH_NOTE = None
     dims = list(db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN size(t.emb) AS n LIMIT 1", {}))
@@ -1206,15 +1213,15 @@ def search(db, task, n=20):
     if q and len(q) == dims[0]["n"]:
         # the Cypher 25 SEARCH clause: a WHERE after it narrows the candidates before the LIMIT window
         rows = db.execute("MATCH (node:Tool) SEARCH node IN (VECTOR INDEX tool_emb FOR $q LIMIT $n) SCORE AS score "
-                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
+                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d, score ORDER BY score DESC",
                           {"q": q, "n": n, "s": HOST_SERVERS})
     else:  # no key, or vectors from another embedder: full-text index
         # lower case: AND/OR/NOT are not operators; _ splits words, so "git_commit" matches the indexed name words
         words = " ".join(re.findall(r"[^\W_]+", task.lower())) or "tool"
         rows = db.execute("MATCH (node:Tool) SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k) SCORE AS score "
-                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
+                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d, score ORDER BY score DESC",
                           {"q": words, "k": n, "s": HOST_SERVERS})
-    return {r["n"]: r["d"] or "" for r in rows}
+    return {r["n"]: r["score"] if scores else r["d"] or "" for r in rows}
 
 
 MODES = ("graph", "graph+actions", "actions")  # decompose.choose stores one per catalog; no :Meta node = graph
@@ -1253,6 +1260,30 @@ def weak_match(task, main_text):
     set on). site/find.js does the same with graph.json's stop words."""
     w = words(task)
     return not w or len(w & words(main_text)) / len(w) < 0.2  # no content word at all ("a"): nothing matched either
+
+
+def contested(task, main_text, main, scores):
+    """Keyless: the main tool holds under half of the request's words, and a tool of another server among the top 10
+    full-text hits scores at least 0.6 of it: word search can't tell which server does the task ("Add a product ... to
+    the shop database": memory.add_observations, with sqlite close behind). Set after the fact on the 110 demo.rl
+    requests of data/keyless-requests.demo.json and data/near-off-requests.demo.json, with weak_match: flagged right
+    picks 11 -> 14 of 52, wrong picks 13 -> 18 of 28, off-catalog requests 24 -> 27 of 30. site/find.js does the same."""
+    w = words(task)
+    if not w or main not in scores or len(w & words(main_text)) / len(w) >= 0.5:
+        return False
+    server = main.split(".")[0]
+    return any(n.split(".")[0] != server and v >= 0.6 * scores[main] for n, v in list(scores.items())[:10])
+
+
+def by_server(hits, per=3, servers=5):
+    """The search hits grouped by server, best first: up to `per` tools of each of the first `servers` servers."""
+    out = {}
+    for h in hits:
+        s = h.split(".")[0]
+        if s in out or len(out) < servers:
+            if len(out.setdefault(s, [])) < per:
+                out[s].append(h)
+    return out
 
 
 def prereqs(db, name, closure="plain", hops=4, task=None, hits=(), optional=None):
@@ -1366,6 +1397,8 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
     """The main tool for a task, then its prerequisites from the graph (nearest first), then the next candidates.
     Stores whose 20 labelled requests chose per-action retrieval (decompose.py choose) use decompose.find instead.
     none_ok (needs a key): [] when the LLM says no search hit can do the task; keyless search has no such signal."""
+    global PICK_NOTE
+    PICK_NOTE = None
     mode = mode or store_mode(db)
     if mode != "graph":
         hits = None
@@ -1387,6 +1420,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
             main = pick_main(task, list(hits)[:10], hits, none_ok)
         except (Exception, SystemExit) as e:
             print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
+            PICK_NOTE = f"the main-tool pick failed ({str(e)[:80]}): the top search hit is the main tool"
         if main is None:
             return []
     return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg, task)

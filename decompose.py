@@ -138,6 +138,7 @@ def find(db, task, k=15, mode="graph+actions", mains=None, hits=None):
                 found.append(p)
     except (Exception, SystemExit) as e:
         print(f"per-action pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
+        tg.PICK_NOTE = f"the main-tool pick failed ({str(e)[:80]}): the top search hit is the main tool"
         found = [next(iter(hits))]
     if mains is not None:
         mains.extend(found)

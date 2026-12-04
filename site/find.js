@@ -40,6 +40,26 @@ export function weakMatch(task, mainText, stop) {
   const w = wordset(task, stop), m = wordset(mainText, stop);
   return w.size === 0 || [...w].filter(x => m.has(x)).length / w.size < 0.2;  // no content word: nothing matched either
 }
+// toolgraph.contested: under half of the request's words in the main tool's text, and a tool of another server among
+// the top 10 full-text hits scores at least 0.6 of it. scores: [[name, score]], best first
+export function contested(task, mainText, main, scores, stop) {
+  const w = wordset(task, stop), m = wordset(mainText, stop), top = scores.find(([n]) => n === main);
+  if (!w.size || !top || [...w].filter(x => m.has(x)).length / w.size >= 0.5) return false;
+  const server = main.split(".")[0];
+  return scores.slice(0, 10).some(([n, v]) => n.split(".")[0] !== server && v >= 0.6 * top[1]);
+}
+// toolgraph.by_server: the hits grouped by server, best first, up to 3 tools of each of the first 5 servers
+export function byServer(hits, per = 3, servers = 5) {
+  const out = {};
+  for (const h of hits) {
+    const s = h.split(".")[0];
+    if (s in out || Object.keys(out).length < servers) {
+      out[s] ||= [];
+      if (out[s].length < per) out[s].push(h);
+    }
+  }
+  return out;
+}
 
 export function find(ex, task, stop = new Set(), chosen = null) {
   const ran = [];
@@ -66,7 +86,8 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     checks[f] = edges.filter(e => e.to === f && e.kind === "fix" && !fixOnly.has(e.from)).map(e => e.from);
     step[f] = Math.max(1, ...checks[f].map(c => step[c] || 1));
   }
-  const weak = weakMatch(task, `${main} ${rows[main].description || ""}`, stop);
+  const text = `${main} ${rows[main].description || ""}`;
+  const weak = weakMatch(task, text, stop) || contested(task, text, main, hits.map(h => [h.tool, h.score]), stop);
   const key = n => [n === main ? 1 : 0, step[n], fixOnly.has(n) ? 1 : 0];
   const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
@@ -102,6 +123,9 @@ const SETTINGS = ["MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "M
                   "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL"];
 export const WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task. " +
   "If one of other_matches fits better, call find_tools again with main set to it";
+export const CONTESTED = "under half of the request's words match this tool, and tools of other servers match about as well (no API key: " +
+  "word match only); it may be the wrong server. by_server lists the best matches of each server: call find_tools " +
+  "again with main set to the one that does the task";
 export const CONFIRM = "picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool " +
   "before calling it; other_matches lists the next search hits";
 const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order";
@@ -119,11 +143,11 @@ function once(ex, settings) {
 }
 
 // toolgraph.search without a key: the full-text index, top n names (with descriptions), best first
-export function search(ex, task, n = 20) {
+export function search(ex, task, n = 20, scores = false) {
   const words = (task.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ") || "tool";
   return ex("MATCH (node:Tool) SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k) SCORE AS score " +
-            "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
-            {q: words, k: n, s: null}).map((r) => r.n);
+            "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d, score ORDER BY score DESC",
+            {q: words, k: n, s: null}).map((r) => (scores ? [r.n, r.score] : r.n));
 }
 
 function config(ex) {
@@ -308,9 +332,12 @@ function findTools0(ex, task, main) {
 export function findTools(ex, task, main = null, stop = new Set(), settings = new Map()) {
   const run = once(ex, settings), found = findTools0(run, task, main);
   const m = found.find((t) => t.role === "main");
-  if (m && !main && weakMatch(task, `${m.name} ${m.description || ""}`, stop))
-    m.weak_match = WEAK + (m.changes_state ? "; it changes state: ask the user before calling it" : "");
-  else if (m && !main && m.destructive) m.confirm = CONFIRM;
+  const text = m && `${m.name} ${m.description || ""}`;
+  const why = m && !main && (weakMatch(task, text, stop) ? WEAK : contested(task, text, m.name, search(run, task, 20, true), stop) ? CONTESTED : null);
+  if (why) {
+    m.weak_match = why + (m.changes_state ? "; it changes state: ask the user before calling it" : "");
+    m.by_server = byServer(search(run, task));
+  } else if (m && !main && m.destructive) m.confirm = CONFIRM;
   if (m) { const have = new Set(found.map((t) => t.name)); m.other_matches = search(run, task).filter((h) => !have.has(h)).slice(0, 4); }
   return found;
 }
