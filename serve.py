@@ -236,9 +236,10 @@ def plan_code(db, task, main=None):
     why = {}
     for t in tools:
         for x in t["needs"]:
-            why.setdefault(x["tool"], []).append((t["name"], x["kind"], one(x["reason"])))
+            why.setdefault(x["tool"], []).append((t["name"], x["kind"], one(x["reason"]), x.get("required") is not False))
     args = lambda t: "{" + ", ".join(f'{json.dumps(k)}: ARG({json.dumps(k)})' for k in t["input_schema"].get("required", [])) + "}"
-    notes = lambda t: [f"# {short(u)} needs {short(t['name'])}: {r}" for u, k, r in why.get(t["name"], []) if k != "fix"] + (
+    notes = lambda t: [f"# {short(u)} {'needs' if req else 'may use'} {short(t['name'])}{'' if req else ' (optional)'}: {r}"
+                       for u, k, r, req in why.get(t["name"], []) if k != "fix"] + (
         [f"# {short(t['name'])} changes state: check the arguments before running"] if t.get("changes_state") else [])
     out = [f"# Toolgraph plan for: {task}",
            "# One block per step of the dependency graph; the tools inside a step don't depend on each other.",
@@ -258,9 +259,9 @@ def plan_code(db, task, main=None):
             out += ["    }", "r.update({name: job.result() for name, job in jobs.items()})"]
         for t in tools:
             if t["step"] == s and "only_if" in t:
-                cs = [u for u, k, _ in why[t["name"]] if k == "fix"]
+                cs = [u for u, k, *_ in why[t["name"]] if k == "fix"]
                 out += [f"# fix: {short(t['name'])} runs only if {' or '.join(map(short, cs))} reports a problem: "
-                        + "; ".join(r for _, k, r in why[t["name"]] if k == "fix"),
+                        + "; ".join(r for _, k, r, _ in why[t["name"]] if k == "fix"),
                         "if " + " or ".join(f'problem(r["{c}"])' for c in cs) + ":",
                         f'    r["{t["name"]}"] = call("{t["name"]}", {args(t)})']
     return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
