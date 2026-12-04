@@ -1,6 +1,5 @@
 model qwen3.6-35b-a3b, arm flat, request: Add a product called 'Graph Mug' that costs 12.5 to the shop database.
 
-sqlite.write_query               ok    'Database error: no such table: products'
 sqlite.create_table              ok    'Table created successfully'
 sqlite.write_query               ok    "[{'affected_rows': 1}]"
 

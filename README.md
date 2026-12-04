@@ -7,15 +7,16 @@ in Relate, so asking for a task returns the tool for it plus every lookup, check
 before it, in run order, with the reason for each.**
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
-shop database."* ([both runs, verbatim](results/coldopen/))
+shop database."* ([both runs, verbatim](results/coldopen/); with a key; `eval/replay_coldopen.py` replays their calls
+on the real sqlite server without one and checks the database)
 
 | Given the 10 nearest tools (embedding search) | Given Toolgraph's `find_tools` |
 |---|---|
-| `write_query` -> "no such table: products" | `find_tools` -> step 1 `list_tables`, `read_query`; step 2 `create_table`; main `write_query` |
-| `create_table` (a new table, `products`) | `list_tables` -> items, notes |
-| `write_query` -> 1 row | `read_query` (one error on the way) -> `items (sku TEXT PRIMARY KEY, label, cost)` |
-| replies "I've successfully added the 'Graph Mug' product" | `write_query` -> 1 row |
-| **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('MUG-001', 'Graph Mug', 12.5)`** |
+| `create_table` (a new table, `products`) | `find_tools` -> step 1 `list_tables`, `read_query`; step 2 `create_table`; main `write_query` |
+| `write_query` -> 1 row | `list_tables` -> items, notes |
+| replies "I've successfully added the 'Graph Mug' product to the shop database" | `read_query` -> `items (sku TEXT PRIMARY KEY, label, cost)` |
+| | `write_query` -> 1 row |
+| **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('GRAPH-MUG-001', 'Graph Mug', 12.5)`** |
 
 Over the pre-registered run, 25 of 48 vs 48 of 48 (all 126 tools in the prompt: also 48 of 48, at 5.3x the tokens).
 On a 573-tool benchmark (held-out, pre-registered), embedding search's top 15 hold every tool a request needs 5.0% of

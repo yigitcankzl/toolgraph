@@ -1,0 +1,62 @@
+{
+ "model": "qwen3.6-35b-a3b",
+ "arm": "toolgraph",
+ "request": "Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+ "calls": [
+  {
+   "tool": "find_tools",
+   "error": false,
+   "result": "[{\"name\": \"sqlite.list_tables\", \"role\": \"prerequisite\", \"step\": 1, \"description\": \"List all tables in the SQLite database\", \"input_schema\": {\"type\": \"object\", \"properties\": {}}, \"needs\": [{\"kind\": \"fi",
+   "arguments": {
+    "task": "Add a product called 'Graph Mug' that costs 12.5 to the shop database."
+   }
+  },
+  {
+   "tool": "sqlite.list_tables",
+   "error": false,
+   "result": "[{'name': 'items'}, {'name': 'notes'}]",
+   "arguments": {},
+   "direct": true
+  },
+  {
+   "tool": "sqlite.read_query",
+   "error": false,
+   "result": "[{'sql': 'CREATE TABLE items (sku TEXT PRIMARY KEY, label TEXT NOT NULL, cost REAL NOT NULL)'}, {'sql': 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL, written_at TEXT NOT NULL)'}]",
+   "arguments": {
+    "query": "SELECT sql FROM sqlite_master WHERE type='table';"
+   },
+   "direct": true
+  },
+  {
+   "tool": "sqlite.write_query",
+   "error": false,
+   "result": "[{'affected_rows': 1}]",
+   "arguments": {
+    "query": "INSERT INTO items (sku, label, cost) VALUES ('GRAPH-MUG-001', 'Graph Mug', 12.5);"
+   },
+   "direct": true
+  }
+ ],
+ "reply": "",
+ "done": true,
+ "shop.db": {
+  "items": [
+   [
+    "A-100",
+    "Graph Pen",
+    2.5
+   ],
+   [
+    "A-101",
+    "Node Notebook",
+    7.0
+   ],
+   [
+    "GRAPH-MUG-001",
+    "Graph Mug",
+    12.5
+   ]
+  ],
+  "notes": []
+ }
+}

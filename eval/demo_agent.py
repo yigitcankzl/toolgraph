@@ -128,6 +128,7 @@ def run_one(model, arm, scenario, db):
                     a = {}
                 # TOLERANT: a tool the model calls directly in the toolgraph arm (not offered there) runs like call_tool
                 direct = TOLERANT and arm == "toolgraph" and n not in ("find_tools", "call_tool")
+                args = a  # logged with the call (replayable: eval/replay_coldopen.py)
                 if n == "find_tools":
                     res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
                 elif n == "call_tool" or direct:
@@ -142,7 +143,7 @@ def run_one(model, arm, scenario, db):
                     res = call(n.replace("__", ".", 1), a)
                     n = n.replace("__", ".", 1)
                 text = "\n".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text")
-                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200],
+                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200], "arguments": args,
                             **({"direct": True} if direct else {})})
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text[:6000]})
     finally:

@@ -5,7 +5,7 @@ shop database is dumped, so it shows where the row really went (README "Use case
 Don't run while another large_agent.py run uses /tmp/tg-large.
 
   .venv/bin/python eval/record_coldopen.py [model] [repeats]     # needs a key
-  -> results/coldopen/<model>-<arm>-<n>.txt
+  -> results/coldopen/<model>-<arm>-<n>.txt and .json (the calls with their arguments: eval/replay_coldopen.py)
 """
 import json
 import sqlite3
@@ -41,6 +41,8 @@ def main(model="qwen3.6-35b-a3b", repeats=1):
             lines += [f"  {t}: {rows}" for t, rows in dump().items()]
             f = OUT / f"{model}-{arm}-{n}.txt"
             f.write_text("\n".join(lines) + "\n")
+            json.dump({"model": model, "arm": arm, "request": L.SCENARIOS[TASK], "calls": r["calls"], "reply": r["reply"],
+                       "done": r["done"], "shop.db": dump()}, open(f.with_suffix(".json"), "w"), indent=1)
             print(f"{f.name}: done {r['done']}, {len(r['calls'])} calls, reply {r['reply'][:60]!r}", flush=True)
 
 

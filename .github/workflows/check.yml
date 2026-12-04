@@ -1,5 +1,5 @@
 # Keyless checks on every push: the Results table, keyless search, the agent runs re-scored from their logs, the self-checks, the in-browser page against the server,
-# the CI gate on the product graphs, and the learned-edge demo on the real git MCP server.
+# the CI gate on the product graphs, the learned-edge demo on the real git MCP server, and the cold open replayed on sqlite.
 name: check
 on: [push, pull_request, workflow_dispatch]
 jobs:
@@ -31,3 +31,6 @@ jobs:
       - run: .venv/bin/python test_site.py
       - run: .venv/bin/python contracts.py check demo.rl && .venv/bin/python contracts.py check large.rl
       - run: .venv/bin/python learn_demo.py
+      - name: Cold open replayed on the real sqlite server (README first table)
+        run: |
+          .venv/bin/python eval/replay_coldopen.py | grep -q "coldopen: ok"

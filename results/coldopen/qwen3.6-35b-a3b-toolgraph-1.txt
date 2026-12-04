@@ -2,14 +2,12 @@ model qwen3.6-35b-a3b, arm toolgraph, request: Add a product called 'Graph Mug' 
 
 find_tools                       ok    '[{"name": "sqlite.list_tables", "role": "prerequisite", "step": 1, "description": "List all tables in the SQLite database", "input_schema": {"type": "object", "'
 sqlite.list_tables               ok    "[{'name': 'items'}, {'name': 'notes'}]"
-sqlite.read_query                ok    "[{'name': 'items'}, {'name': 'notes'}]"
-sqlite.read_query                ok    'Error: Only SELECT queries are allowed for read_query'
-sqlite.read_query                ok    "[{'sql': 'CREATE TABLE items (sku TEXT PRIMARY KEY, label TEXT NOT NULL, cost REAL NOT NULL)'}]"
+sqlite.read_query                ok    "[{'sql': 'CREATE TABLE items (sku TEXT PRIMARY KEY, label TEXT NOT NULL, cost REAL NOT NULL)'}, {'sql': 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT N"
 sqlite.write_query               ok    "[{'affected_rows': 1}]"
 
 final reply: ''
 done (row in items): True
 
 sqlite3 shop.db:
-  items: [('A-100', 'Graph Pen', 2.5), ('A-101', 'Node Notebook', 7.0), ('MUG-001', 'Graph Mug', 12.5)]
+  items: [('A-100', 'Graph Pen', 2.5), ('A-101', 'Node Notebook', 7.0), ('GRAPH-MUG-001', 'Graph Mug', 12.5)]
   notes: []
