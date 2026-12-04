@@ -327,6 +327,11 @@ The idea starts from typed schemas and traces. Toolgraph's main edges come from 
 because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
 types; the typed contracts and the call log sit next to them.
 
+What Toolgraph adds that the idea doesn't ask for: several builder models vote on each edge and the walk follows the
+edges most of them agree on first (the best test row); a failed call followed by a fix becomes a learned edge, kept
+apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails CI; and a
+host that runs only some servers gets chains made only of tools it can call.
+
 ## Limitations
 
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its
