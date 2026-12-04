@@ -83,6 +83,8 @@ without a kind or a reason, a `required` that isn't a boolean (the walk filters 
 name is a key, which also indexes it). The product stores carry it
 (`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
 
+![The page's "Cypher Relate ran for this" box for "commit my changes to git": seven statements, each with rows and ms](docs/cypher.png)
+
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
 `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
 store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
