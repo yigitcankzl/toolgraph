@@ -1310,3 +1310,22 @@ incomplete (three API timeouts, each redone from a fresh reset). Failed calls pe
   1.00 per task on fs and 0 vs 0 on git. The skill did change what gpt-oss finished: without it, 5 of 12 git runs
   created the branch and stopped without checking it out (the servers show `main`; the replies say the branch was
   created); with it, 12 of 12 ended on the new branch (23 of 24 done overall vs 19 of 24).
+
+**Second run, gpt-oss tests, after the skill-entry fix** (PREREG "Second run, gpt-oss tests"): the skill entry now says
+it is not a tool and to call its steps; the same skills, tasks and rule; both arms re-run (new API calls), no API
+error. Failed calls per task / turns / prompt tokens / done:
+
+| gpt-oss-120b, qwen's skills | Skill | No skill |
+|---|---|---|
+| fs | 0.00 / 6.3 / 13,145 / 10 of 12 | 1.00 / 7.2 / 10,946 / 12 of 12 |
+| git | 0.00 / 6.0 / 12,502 / 11 of 12 | 0.00 / 5.9 / 9,059 / 8 of 12 |
+| **both** | **0.00** / 6.2 / 12,824 / **21 of 24** | **0.50** / 6.5 / 10,003 / **20 of 24** |
+
+- **The rule is met:** 0.50 -> 0.00 failed calls per task (no call on a skill's name; without the skill, the 12
+  failures are all `list_directory` on the missing directory, which the fs skill's Don't line names), and 21 of 24
+  finished vs 20 of 24. The prompt grows by 28% (the skill entries).
+- **Not all better:** on fs the skill arm finished 10 of 12 vs 12 of 12. In both misses (the same task, two reps)
+  gpt-oss ran `list_allowed_directories` and `create_directory` and stopped before `write_file`, replying that the
+  file held the text. On git the skill arm finished 11 of 12 vs 8 of 12: without the skill gpt-oss again often
+  created the branch and stopped without checking it out.
+- The first run, before the fix, stays as reported above (0.50 -> 2.29).

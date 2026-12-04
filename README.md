@@ -521,10 +521,10 @@ ORDER BY r.seq
 | 1412331-1796394007 | Switch the git repository to a new branch named feature-b. | | | |
 
 **Measured across models** (pre-registered, real servers, 8 held-out tasks, 24 runs per arm): with the skills learned
-from gpt-oss's runs, qwen made 0.63 fewer failed calls per task (0.67 -> 0.04) and finished 24 of 24 in both arms. The
-other way round is not claimed: gpt-oss with qwen's skills failed more (0.50 -> 2.29), almost all by calling the
-skill's name as a tool, though it finished more (23 of 24 vs 19 of 24)
-([RESULTS](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer)).
+from gpt-oss's runs, qwen made 0.63 fewer failed calls per task (0.67 -> 0.04) and finished 24 of 24 in both arms.
+After a fix to how skills are shown, gpt-oss with qwen's skills made 0.50 fewer failed calls per task (0.50 -> 0.00)
+and finished 21 of 24 vs 20 of 24 (second run; the first run, before the fix, failed more, 0.50 -> 2.29, mostly by
+calling the skill's name as a tool) ([RESULTS](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer)).
 
 ## Limitations
 
