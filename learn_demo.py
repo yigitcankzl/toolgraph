@@ -85,6 +85,10 @@ def main():
     print("\nmemory store, MATCH (a:Tool)-[l:LEARNED]->(b:Tool):")
     for r in rows:
         print(f"  {r['a']} -[:LEARNED support {r['support']}, contra {r['contra']}, runs {r['runs']}]-> {r['b']}")
+    import memory
+    mem = relate.connect(str(GRAPH) + ".memory.rl", read_only=True)
+    print("memory.py asof, what it had promoted after each run: " + "; ".join(f"run {n}: {memory.asof(mem, n)}" for n in (1, 2)))
+    mem.close()
     found = json.loads(text(session(["switch branches"])[0]))
     checkout = next((t for t in found if t["name"] == EDGE[0]), None)
     print("\nfind_tools('switch branches'), git_checkout needs:")

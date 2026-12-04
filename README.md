@@ -256,7 +256,8 @@ The MCP server keeps a second Relate store, `<store>.memory.rl`, with every sess
 other tools run, and the tool then succeeds, those tools get credit for "T needs X first"; a later run where T
 succeeds without X counts against it. An edge is promoted after 2 runs, or after 1 if replaying the pair in a
 throwaway sandbox of the same servers confirms it. Promoted edges show up in `find_tools`, the gate and the
-recovery hint, with the runs as provenance; contradicted edges get `invalidated_at` and stay as history.
+recovery hint, with the runs as provenance; contradicted edges get `invalidated_at` and stay as history, so
+`memory.py asof <store> <run>` reads back what the memory believed at any earlier run.
 `memory.py review` lists them and `memory.py accept` writes one into the authored graph, never automatically.
 
 **See it learn, in a minute, keyless:** `.venv/bin/python learn_demo.py` deletes one true edge from a copy of

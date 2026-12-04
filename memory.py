@@ -23,6 +23,7 @@ unit for "S got done what T was asked for" (promoted after 2 runs). Kept apart f
   .venv/bin/python memory.py show <store.rl>                      # the learned edges, promoted or not
   .venv/bin/python memory.py review <store.rl>                    # learned edges and alternatives, with their runs
   .venv/bin/python memory.py accept <store.rl> <tool> <prereq>    # write it into the graph as DEPENDS_ON {kind: learned}
+  .venv/bin/python memory.py asof <store.rl> <run>                # what it had promoted at that run (nothing is deleted)
 
 Skills (procedural memory): a chain of calls that did a task in 2+ runs becomes a skill candidate (chains() has the
 rule), with its provenance and the failures seen on the way as anti-patterns:
@@ -330,6 +331,18 @@ def accept(store, mem, tool, prereq):
     return n[0]["n"] if n else 0
 
 
+ASOF = """MATCH (t:Tool)-[e:LEARNED]->(p:Tool) WHERE e.valid_from <= $n AND (e.invalidated_at IS NULL OR e.invalidated_at > $n)
+OPTIONAL MATCH (r:Run) WHERE r.id IN e.runs AND r.seq <= $n
+WITH t, p, e, count(r) AS runs WHERE runs >= $min OR (coalesce(e.verified, false) AND runs >= 1)
+RETURN t.name AS tool, p.name AS needs, runs ORDER BY tool, needs"""
+
+
+def asof(mem, n):
+    """The prerequisites the memory had promoted at run n: edges valid then (valid_from <= n < invalidated_at), with
+    the runs that backed them by then. Nothing is deleted, so any earlier belief can be read back."""
+    return [(r["tool"], r["needs"], r["runs"]) for r in mem.execute(ASOF, {"n": int(n), "min": MIN_RUNS})]
+
+
 def show(mem):
     return list(mem.execute("MATCH (a:Tool)-[e:LEARNED]->(b:Tool) RETURN a.name AS tool, b.name AS needs, e.support AS support, "
                             "e.contra AS contra, e.runs AS runs, e.valid_from AS valid_from, e.invalidated_at AS invalidated_at ORDER BY tool, needs"))
@@ -543,6 +556,7 @@ def _selfcheck():
         record(mem, "r5", "t", fail_fix)
         record(mem, "r6", "t", fail_fix)  # new evidence after the invalidation: a new edge
         assert [p for p, _, _ in promoted(mem, "a")] == ["x"] and len(show(mem)) == 2
+        assert [asof(mem, n) for n in (1, 2, 3, 4, 5, 6)] == [[], [("a", "x", 2)], [("a", "x", 2)], [], [], [("a", "x", 2)]]
         mem.close()
     import threading
     with tempfile.TemporaryDirectory() as d:
@@ -639,6 +653,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1:2]
     if cmd == ["show"]:
         print(json.dumps(show(relate.connect(str(path_of(sys.argv[2])), read_only=True)), indent=1))
+    elif cmd == ["asof"]:  # memory.py asof <store.rl> <run number>: what it believed then
+        print(json.dumps(asof(relate.connect(str(path_of(sys.argv[2])), read_only=True), sys.argv[3]), indent=1))
     elif cmd == ["review"]:
         print(json.dumps(review(relate.connect(str(path_of(sys.argv[2])), read_only=True)), indent=1))
     elif cmd == ["accept"]:
