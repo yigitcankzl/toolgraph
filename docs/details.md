@@ -156,9 +156,14 @@ The MCP server keeps a second Relate store next to the graph, `<store>.memory.rl
 never changes in use). Every session is a run:
 
 ```
-(:Run {id, seq, task, ok})-[:STEP {i, ok, error}]->(:Tool)
-(dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at}]->(pre:Tool)
+(:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool)      hint: tools a failed call's error points to
+(:Run)-[:REPLAYED {needs, verdict}]->(:Tool)                             a sandbox replay of "tool needs `needs`"
+(dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified}]->(pre:Tool)
+(t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 ```
+
+Everything learned is derived from the runs by Cypher (`memory.EVIDENCE`, `FIRST`, `ALTERNATIVES`) and rewritten in
+the same transaction as the run; the graph type keys `Tool.name`, `Run.id` and `Skill.name`.
 
 **Evidence.** Within a run, tool T fails, other tools run, and T then succeeds: the tools that ran without error in
 between share one unit of credit for "T needs X first" (one Cypher query over the runs' `STEP {i, ok}` edges,
