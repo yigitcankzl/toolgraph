@@ -208,7 +208,7 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Agents pick the right tool, then skip the steps it needs first.</h1>
         <p className="hero-sub">
-          Toolgraph returns every step a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
+          Toolgraph returns the steps a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
           Your agent connects to one MCP server.
         </p>
         <HeroGraph />

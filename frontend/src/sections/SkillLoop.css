@@ -1,0 +1,60 @@
+/* The graph writes its own skills: a numbered sequence that lights up as the live run streams, then SKILL.md and its
+   provenance. Uses the shared tokens; .log and .panel come from styles.css. */
+.sl-head { margin-bottom: 40px; }
+.sl-head .lead { margin: 20px 0 0; color: var(--text); }
+.sl-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: start; }
+.sl-left > p { margin-bottom: 14px; }
+.sl-small { font-size: var(--small); color: var(--label); }
+.sl-left .btn { margin-top: 6px; }
+.sl-fail { margin: 14px 0 0; font-size: var(--small); color: var(--bad); }
+
+/* the sequence: a thin rail, one numbered marker per step; dim until the stream reaches it */
+.sl-seq { list-style: none; margin: 32px 0 0; padding: 0; }
+.sl-seq li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; padding-bottom: 14px; }
+.sl-seq li:not(:last-child)::before { content: ""; position: absolute; left: 13.5px; top: 28px; bottom: 0; width: 1px; background: var(--line); }
+.sl-num { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); color: var(--faint);
+          font: 12px var(--mono); background: var(--ink); transition: color .3s, border-color .3s; }
+.sl-step { min-width: 0; padding-top: 3px; }
+.sl-step h3 { font-size: 16px; color: var(--faint); transition: color .3s; }
+.sl-seq li.is-lit .sl-num { border-color: var(--violet); color: var(--violet); }
+.sl-seq li.is-lit .sl-step h3 { color: var(--text); }
+.sl-step p { margin: 4px 0 0; font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
+.sl-step code { font-size: 12px; color: var(--text); }
+.sl-step .sl-err { color: var(--bad); font: 12px/1.5 var(--mono); }
+.sl-step .sl-ok { color: var(--ok); }
+
+.sl-calls { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sl-calls li { display: inline-flex; gap: 8px; align-items: baseline; padding: 3px 8px; font: 12px var(--mono); border: 1px solid;
+               color: var(--text); animation: sl-in .25s ease-out; }
+.sl-calls li span { font-family: var(--sans); font-size: 12px; }
+.sl-calls .ok { border-color: color-mix(in srgb, var(--ok) 60%, transparent); background: color-mix(in srgb, var(--ok) 8%, var(--ink)); }
+.sl-calls .ok span { color: var(--ok); }
+.sl-calls .bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--ink)); }
+.sl-calls .bad span { color: var(--bad); }
+@keyframes sl-in { from { opacity: 0; } }
+
+/* right: a placeholder, then the panels */
+.sl-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sl-wait { border: 1px dashed var(--line); padding: 28px 24px; color: var(--label); font-size: 15px; min-height: 160px; display: grid; place-items: center; text-align: center; }
+.sl-panel { overflow: hidden; }
+.sl-md { max-height: 600px; }
+.sl-md, .sl-cypher { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.sl-cypher { color: var(--violet-hi); border-bottom: 1px solid var(--line); }
+[data-theme="light"] .sl-cypher { color: var(--violet); }
+.sl-rows { padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sl-rows span { display: inline-block; min-width: 84px; color: var(--label); font-size: 13px; }
+.sl-rows code { color: var(--text); margin-right: 6px; overflow-wrap: anywhere; }
+.sl-row-run { padding-left: 14px; border-left: 1px solid var(--line); color: var(--mute); display: flex; flex-direction: column; gap: 4px; }
+.sl-row-fail, .sl-row-none { padding-left: 14px; }
+.sl-row-fail { color: var(--bad); }
+.sl-row-fail code { color: var(--bad); }
+.sl-log summary { cursor: pointer; font-size: var(--small); color: var(--mute); }
+.sl-log pre { margin: 10px 0 0; max-height: 320px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; border: 1px solid var(--line); }
+
+@media (max-width: 860px) {
+  .sl-grid { grid-template-columns: 1fr; gap: 32px; }
+  .sl-head { margin-bottom: 28px; }
+  .sl-rows span { display: block; min-width: 0; }
+  .sl-wait.is-idle { display: none; }
+  .sl-md { max-height: 420px; }
+}

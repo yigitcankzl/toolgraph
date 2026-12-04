@@ -253,8 +253,48 @@ export default function Demo() {
             </>
           )}
         </div>
+        <SaidDone />
       </div>
     </section>
+  );
+}
+
+const SAID_DONE = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md#said-done-was-not-final-replies-of-the-recorded-real-server-runs-evalfalse_done_evalpy-prereg-said-done-was-not";
+const cut = (s, n) => (s.length > n ? s.slice(0, s.lastIndexOf(" ", n)).replace(/[,.:;]$/, "") + " …" : s);
+
+// /api/falsedone (eval/false_done_eval.py): runs the servers show not done, and whether the final reply said done.
+// The line is the README's wording; the examples are the endpoint's, minus the cold open the replay above already shows.
+function SaidDone() {
+  const [d, setD] = useState(null);
+  useEffect(() => { getJSON("/api/falsedone").then(setD).catch(() => {}); }, []);
+  const arm = (a) => d?.pooled.find((p) => p.arm === a);
+  const flat = arm("flat"), tg = arm("toolgraph"), all = arm("all");
+  if (!flat || !tg || !all) return null;
+  const examples = d.examples.filter((e) => !e.key.startsWith("coldopen")).slice(0, 2);
+  return (
+    <div className="sd">
+      <p className="sd-line">
+        Given the 10 nearest tools, the agent told the user the task was done in <b>{flat.claims_done} of {flat.not_done}</b> runs
+        the servers show were not done.
+      </p>
+      <p className="sd-sub">
+        {flat.no_reply} of the {flat.not_done} ended with no reply. Runs the servers show not done: 10 nearest tools {flat.not_done} of {flat.runs}, Toolgraph {tg.not_done} of {tg.runs}, all tools in the prompt {all.not_done} of {all.runs}.{" "}
+        <a href={SAID_DONE}>How the replies were judged</a>
+      </p>
+      <ul className="sd-list">
+        {examples.map((e) => (
+          <li key={e.key}>
+            <p className="sd-task">“{cut(tidy(e.task.replace(/(of|in) \/tmp\/tg-large\/repo\b/, "$1 the repo")), 120)}”</p>
+            <p className="sd-said"><span>It replied</span>{cut(tidy(e.reply), 150)}</p>
+            <p className="sd-real"><span>The servers showed</span>{tidy(e.check_false)}</p>
+            <p className="sd-meta">
+              <span className="mono">{e.model}</span>, 10 nearest tools, {e.calls.length} calls,{" "}
+              {e.calls.filter((c) => c.failed).length} failed
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

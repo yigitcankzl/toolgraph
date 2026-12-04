@@ -4,6 +4,7 @@ import Demo from "./sections/Demo.jsx";
 import Numbers from "./sections/Numbers.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import Relate from "./sections/Relate.jsx";
+import SkillLoop from "./sections/SkillLoop.jsx";
 import SelfCorrect from "./sections/SelfCorrect.jsx";
 import AgentGets from "./sections/AgentGets.jsx";
 import Trust from "./sections/Trust.jsx";
@@ -18,6 +19,7 @@ export default function App() {
         <Demo />
         <Numbers />
         <HowItWorks />
+        <SkillLoop />
         <Relate />
         <SelfCorrect />
         <AgentGets />

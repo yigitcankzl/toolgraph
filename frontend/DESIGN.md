@@ -45,6 +45,15 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - Cold open: "Add a product called 'Graph Mug' that costs 12.5 to the shop database." Same model (qwen3.6-35b-a3b).
   Without Toolgraph the agent creates a new table "products", inserts the mug there and replies it succeeded; the
   shop's real table "items" is unchanged. With Toolgraph: list tables, read the schema, insert into items with a SKU.
+- Said done, was not (RESULTS, PREREG rule; README wording): "given the 10 nearest tools, the agent told the user the
+  task was done in 17 of 67 runs the servers show were not done (16 of the 67 ended with no reply)". Runs not done:
+  10 nearest 67 of 125, Toolgraph 5 of 144, all tools 5 of 96. Toolgraph's 3 and all tools' 5 "said done" are one
+  task with a strict check (SKU-named entities): give the not-done counts only, the rest behind the RESULTS link.
+- Skill loop (skill_loop_demo.py, live): run 1 calls git_checkout before git_create_branch, fails with git's error,
+  recovers; run 2 goes right; memory.distil makes a Skill (USES, DISTILLED_FROM both runs, an AntiPattern GROUNDED_IN
+  the failed call); export-skill writes SKILL.md, accept-skill puts it in the graph copy, serve.py lists it over
+  skills/list, and a new session's find_tools returns it first and follows it with 0 failed calls. Scripted calls, no
+  model. No cross-model transfer claim.
 - Learns: learn_demo.py deletes one true edge (git_checkout needs git_create_branch) from a copy; two sessions on the
   real git MCP server fail and recover; the memory store promotes the edge; find_tools returns it tagged "learned".
 - Changes (drift): git_add's argument "files" renamed to "paths" upstream: 4 edges marked stale, the check exits 1.
@@ -61,6 +70,9 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   flat: [names: what plain search returns, top 10], near, cypher: [{cypher, rows, ms, params}]}.
   store=large: 126 real tools; store=main: 43 demo tools. Keyless: search matches words.
 - GET /api/why?store=&a=&b= -> {query, path: {chain: [names], reasons: [..], sources: [..]}}
+- GET /api/falsedone -> {pooled: [{arm, runs, not_done, claims_done, no_reply, ...}], examples: [{key, model, task,
+  reply, calls: [{tool, failed}], check_false}], ...}. GET /api/skillloop -> streamed lines of skill_loop_demo.py, last
+  line "__done__ ok {skill, skill_md, cypher, rows, find_tools, failed_calls_after, ...}" or "__done__ failed".
 - GET /api/learn -> streamed text, one line at a time, last line "__done__ ok" or "__done__ failed" (takes ~10 s,
   needs uvx). GET /api/drift -> {change, changed, stale: [[a, b]], gate: {exit, output}}.
 - The old full explorer stays at /explorer (graph view, skills, everything). Link to it for depth.
