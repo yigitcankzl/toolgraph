@@ -44,6 +44,10 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   25/48, Toolgraph 38/48 (bar missed); post hoc, walking only the servers the host runs: 44/48. That setting on the
   eight held-out tasks, pre-registered: 46/48 (bar 40 met), 17.4k tokens a run.
   [Details](#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run).
+- **Two long tasks across four real servers** (`large_agent.py long`, pre-registered: sqlite, filesystem, git,
+  memory; about 12 calls each): Toolgraph 2/12, 10 nearest tools 0/10 (2 runs stopped by API timeouts), all 126
+  tools 3/12 at 446k tokens a run. The bar (8/12) is missed: large.rl has no edge to `git_checkout`, and 5 of
+  Toolgraph's 10 misses committed on main. [Details](#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers).
 - **Keyless search** (no API key, 80 requests written blind): main tool right 25/40 on test, the right one among the
   five shown 34/40; five dev trials to raise it were rejected. [Details](#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
@@ -1123,6 +1127,70 @@ the agent.
 path"; "in the first run, 11 calls failed on a malformed name, the resolver fixes 5 and refuses the 6 that name no
 tool; since then no call failed on a malformed name of a real tool". No count of argument repairs, and no claim that the notes made the agent
 recover: they were not in these runs.
+
+## Long tasks across four servers (large_agent.py long; PREREG "Long tasks across four servers")
+
+Two long tasks on the 126-tool catalog and real servers, each about 12 calls on sqlite, filesystem, git and memory:
+**restock** ("find the products that sold fewer than 5 units last month, write a restock report to
+reports/restock.md, commit it on a new branch 'restock', leave main as it is, record each product with its supplier
+in memory") and **acme** (the products Acme Paper supplies, with prices, to reports/acme.md on branch 'acme', and
+"Acme Paper supplies" each of them in memory). The shop's tables are `items`, `vendors`, `order_lines`; `reports/`
+and the branch don't exist. v2 harness, 30 turns, 2 models x 3 repeats x 3 arms. A run is done only if all four
+checks hold on the real end state: the report committed on the branch (right products, no others; prices for acme),
+main untouched, the database unchanged, each product linked to its supplier in memory.
+
+| | flat (10 nearest) | Toolgraph | all 126 tools |
+|---|---|---|---|
+| **done, all models** | 0/10 (2 incomplete) | **2/12** | 3/12 |
+| gpt-oss-120b | 0/6 | 0/6 | 3/6 |
+| qwen3.6-35b-a3b | 0/4 (2 incomplete) | 2/6 | 0/6 |
+| restock / acme | 0/6 / 0/4 | 0/6 / 2/6 | 1/6 / 2/6 |
+| report on the branch / main untouched / db unchanged / memory | 0 / 10 / 10 / 0 of 10 | 2 / 7 / 12 / 8 of 12 | 4 / 11 / 12 / 4 of 12 |
+| tool errors per run | 6.40 | 1.75 | 0.75 |
+| turns | 13.5 | 24.1 | 23.5 |
+| prompt tokens per run | 30.1k | 121.7k | 445.6k |
+
+**Pre-registered rule: not met.** Toolgraph needed at least 8 of 12 and 6 more than flat; it got 2 of 12, 2 more.
+Neither task reaches the per-task bar (4 of 6). So the README and the site make no "finishes the long task" claim;
+the numbers are shown as they are.
+
+What happened, per arm (all from the logged calls):
+- **flat** never had the tools. Its 10 nearest tools for both tasks are branch and push tools (git, github, gitlab),
+  `memory.add_observations` and, for acme, `sqlite.append_insight`: no sqlite read tool, no filesystem tool, no
+  `git_add` or `git_commit`, no `create_entities`. In 10 runs it called `list_tables`, `read_query`, `write_file`,
+  `git_add`, `git_commit` and `create_entities` zero times; it created the branch in 8 and then guessed names
+  (`exec`, `github.push_files`, ...). Two qwen runs on acme (repeats 2 and 3) never got an answer: every try ended in
+  an API read timeout (16 and 8 tries over the restarts), so they are counted as incomplete, not as failures. The
+  same run on repeat 1 timed out seven times, then ended after 2 turns.
+- **Toolgraph** found the database and the files: every run left the database unchanged, 9 of 12 wrote the report
+  and stored the products in memory (8 of 12 linked to their suppliers). It lost on git. 5 of its 10 misses committed
+  on main: they called `git_create_branch` but never `git_checkout`. 3 more (gpt-oss, restock, all three repeats at
+  temperature 0) called `list_allowed_directories` 28 times after the first `find_tools` and ran out of turns. 2
+  (gpt-oss, acme) checked out the branch and staged the file, then stopped without `git_commit`, replying that it was
+  committed. One qwen restock run also took October as "last month".
+- **all 126 tools**: gpt-oss 3 of 6; qwen 0 of 6, every run at the 30-turn cap with 670k-713k prompt tokens,
+  calling a `sqlite.query` tool that doesn't exist 19-27 times a run (the server answers "Unknown tool" without an
+  error flag, so these don't count as tool errors).
+
+Why Toolgraph missed `git_checkout` (a gap in large.rl, left as it is; no edge was added): `git_commit` has no edge to
+`git_checkout`, and `git_checkout` none to `git_create_branch`. Asked for the whole request, `find_tools` returns
+its 15 tools with no `git_checkout` (for both tasks); asked "create new git branch, add file, commit" (as gpt-oss
+did) it also puts `git_create_branch` at the last step, after `git_commit`. Asked "commit notes.txt on a new branch",
+the per-action split returns create_branch, checkout, add, commit in that order, which is how the two finished
+runs got it (qwen asked for "switch to the branch" separately). Also missing: `sqlite.read_query` has no
+prerequisite, so the table names come from the model, not the chain (it still looked them up in 9 of 12 runs).
+
+Prompt tokens: Toolgraph 121.7k a run, 3.7x fewer than all tools (445.6k) and 4x more than flat (30.1k).
+**Three runs redone (a fault outside the harness).** Three of qwen's all-tools runs (acme repeats 2 and 3, restock
+repeat 3) first ended with the database "changed" although they made no write. Their logs show why: mid-run,
+`list_tables` went from four tables to `items, notes`, the plain sandbox of the other run sets. Another process
+(`eval/replay_coldopen.py`, which `check.sh` runs, resets the same /tmp/tg-large) reset the sandbox during them. Those
+three records are kept apart in `results/contaminated-large-agent-long-qwen3.6-35b-a3b.jsonl` and the three runs
+were redone from a fresh reset (all three again not done, at the turn cap). No other run shows the sign (every other
+`list_tables` lists four tables and every other run left the database as seeded).
+
+`results/large-agent-long-<model>.jsonl` (34 runs, each with `parts`); `.venv/bin/python eval/large_agent.py score
+long` (no key). The 6 unscored dev runs are in `results/large-agent-dev-long-<model>.jsonl`.
 
 ## Said done, was not: final replies of the recorded real-server runs (eval/false_done_eval.py; PREREG "Said done, was not")
 

@@ -1160,6 +1160,13 @@ as replayed, never as seen by the agent. Examples on the site, by a fixed rule, 
 1k, long, first run, calls in file order: the first recovered failure whose replayed note names the fix, the first
 direct call that succeeded, and the first first-run name the resolver repairs.
 
+Result (2026-12-04 17:25): Toolgraph 2/12, flat 0/10 (2 qwen acme runs incomplete: every try an API read timeout),
+all 3/12. Rule not met (needs 8/12 and 6 more than flat); no per-task line meets 4/6 either. Two changes during the
+run: after four failed tries a long run is logged as incomplete and the set goes on, instead of the process stopping;
+and three all-tools runs whose sandbox another process (`replay_coldopen.py`) reset mid-run were set aside
+(`results/contaminated-...`) and redone from a fresh reset (still 0 of 3). No other completed run was redone.
+RESULTS "Long tasks across four servers".
+
 ## Said done, was not: final replies of the recorded real-server runs (2026-12-04 17:15, written before any count)
 
 Question: how often did the agent tell the user the task was done when the real servers show it was not? Data: every

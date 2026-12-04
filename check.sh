@@ -13,6 +13,7 @@ $P eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
 $P eval/large_agent.py score 1k-host2 | grep -qE "^all models +toolgraph +44/48"
 $P eval/large_agent.py score v3 | grep -E "^all models +(flat +19/48|toolgraph +45/48|all +43/48)" | wc -l | grep -qx 3
 $P eval/large_agent.py score 1k-v3-host | grep -qE "^all models +toolgraph +46/48"
+$P eval/large_agent.py score long | grep -E "^all models +(flat +0/10|toolgraph +2/12|all +3/12)" | wc -l | grep -qx 3
 $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
 $P toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
