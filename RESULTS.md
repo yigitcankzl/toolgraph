@@ -963,7 +963,9 @@ rejected, no test look:
   `data/near-off-requests.demo.json`): also flag the main tool when a request word is in another server's tool names
   and not its own. Dev: the current flag already catches 10 of 15 near-catalog requests and the clash adds none; it
   adds 2 false flags on right picks ("just the last 20 lines of server.log", "add a line 'buy milk' to the end of
-  todo.txt"). The 5 it misses get an unrelated tool ("Tag the current commit as v2.1.0" -> `time.get_current_time`).
+  todo.txt"). Of the 5 it misses, 3 get a tool of the server the request is about, which reads instead ("Pull the
+  latest changes from origin into main" -> `git_diff`, "Change my laptop's time zone to Tokyo time" ->
+  `get_current_time`), where no word clashes.
 
 **With a key but without the store's embedder** (PREREG "Keyless search, then the LLM's pick"; `eval/keyless_eval.py
 pick`): another provider's key gives `find_tools` an LLM but not qwen3-embedding-8b, so it searches full-text and the
