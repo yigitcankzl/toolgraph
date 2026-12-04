@@ -31,6 +31,12 @@ SETS = [  # (id, files, store), pinned when the PREREG section was written; the 
 REFUSED = "Toolgraph: not called"
 
 
+def here():
+    """The sets whose store and run logs are on disk: large1k.rl is not in git (208 MB; eval/large_agent.py rebuilds it),
+    and a run log may not be committed yet."""
+    return {sid for sid, files, store in SETS if (ROOT / store).exists() and all((ROOT / "results" / f).exists() for f in files)}
+
+
 def name_of(tools, n):
     try:
         return serve.resolve(tools, n)
@@ -122,8 +128,10 @@ def count(sid, files, db, tools, ex):
                                 "answer": c["result"], "note": replay_note(db, n, c, done)}
             if sid == "first-run" and n != c["tool"] and names[i] and "name" not in ex:
                 ex["name"] = {**where(sid, r, i, c, n, db, done), "kind": "name", "sent": c["tool"], "tool": n, "answer": c["result"],
-                              "next": next(({"tool": d["tool"], "error": d["error"], "answer": d["result"][:160]}
-                                            for d in calls[i + 1:] if d["tool"] == n), None)}
+                              "next": next(({"tool": d["tool"], "error": d["error"], "answer": d["result"][:160], "note": replay_note(
+                                  db, n, d, done | {names[k] or calls[k]["tool"] for k in range(i, j) if not calls[k]["error"]}),
+                                  "hint": [t for t, _ in serve.error_producers(db, n, d["result"])] if d["error"] else []}
+                                  for j, d in enumerate(calls) if j > i and d["tool"] == n), None)}
             if not c["error"]:
                 done.add(n)
     return list(rows.values())
@@ -148,7 +156,7 @@ def sent(c):
 def measure():
     rows, ex = [], {}
     for sid, files, store in SETS:
-        if not (ROOT / store).exists():  # large1k.rl is not in git (208 MB; eval/large_agent.py rebuilds it)
+        if sid not in here():
             continue
         db = relate.connect(str(ROOT / store), read_only=True)
         rows += count(sid, files, db, serve.catalog(db), ex)
@@ -192,9 +200,9 @@ if __name__ == "__main__":
         json.dump(a, open(OUT, "w"), indent=1)
         sys.exit()
     old = json.load(open(OUT))
-    if (ROOT / "large1k.rl").exists():
+    if len(here()) == len(SETS):
         assert a == old, "results/callpath.json differs: run eval/callpath_eval.py write and review the diff"
     else:
-        print("large1k.rl not here: the 1,003-tool rows are not recomputed")
-        assert a["rows"] == [r for r in old["rows"] if r["set"] != "1k"]
+        print(f"not here (large1k.rl or an uncommitted run log): sets {', '.join(s for s, *_ in SETS if s not in here())} not recomputed")
+        assert a["rows"] == [r for r in old["rows"] if r["set"] in here()]
     print("callpath: ok")
