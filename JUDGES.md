@@ -22,7 +22,8 @@ Top to bottom, the page is:
    graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (about 5 s, needs `uvx`).
 5. **It keeps itself right.** A tool's argument is renamed upstream: its edges turn stale and the check exits 1.
 
-The full explorer (graph view, every tool, skills) is at http://127.0.0.1:8000/explorer.
+The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
+http://127.0.0.1:8000/explorer.
 
 ## One command for everything
 

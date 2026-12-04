@@ -18,8 +18,9 @@ before it, in run order, with the reason for each.**
 >      git_add upstream* renames an argument, its edges turn stale and the check exits 1. Skills drift the same way.
 >    - **Try it with your own task**: 43 or 126 real tools, the chain in run order next to what search alone returns
 >      (try "get the elevation of the Eiffel Tower").
->    - The full explorer (graph view, skills, every scene) is at http://127.0.0.1:8000/explorer, tabs Overview, Real
->      runs, Try it, Skills ("write a docx report of the git history"), Learns, Changes.
+>    - The graph itself is at http://127.0.0.1:8000/explorer: every tool of a store (126, 43, 43 with 18 skills, or
+>      1,003) grouped by server; click a tool for what it needs first and what needs it (kind, required, reason,
+>      source, stale), light a task's steps, ask why one tool needs another (shortest path), each with its Cypher.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 20 s.
 >
 > `./check.sh` and *Run it live* need `uvx` (from [uv](https://docs.astral.sh/uv/): `curl -LsSf https://astral.sh/uv/install.sh | sh` or `pip install uv`), and network the first time; `./check.sh` also needs Node 18+ (`test_site.py`), and `npx` runs the filesystem and memory demo servers.

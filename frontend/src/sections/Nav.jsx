@@ -24,7 +24,7 @@ export function Glyph() {
 }
 
 // Light or dark: index.html sets <html data-theme> before paint; the OS decides until the reader picks one here.
-function ThemeToggle() {
+export function ThemeToggle() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "dark");
   useEffect(() => {
     const os = matchMedia("(prefers-color-scheme: light)");

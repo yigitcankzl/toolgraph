@@ -548,7 +548,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `eval/tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers (`call`), lists and reads skills (SEP-2640) with digest checks |
-| `app.py`, `web/` | The graph page (chain by step, edge sources, skills, "why?" paths, and the `plan_code` program) |
+| `app.py`, `frontend/`, `web/home/` | The page and the graph explorer (React + Vite in `frontend/`, built into `web/home/`): `/explorer` draws a store's tools by server, one tool's edges in and out with kind, reason, source and stale flag (`/api/tool`), a task's chain (`/api/find`), the shortest "why?" path (`/api/why`), each with the Cypher it ran |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |

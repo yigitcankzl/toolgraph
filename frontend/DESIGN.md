@@ -79,7 +79,10 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   line "__done__ ok {skill, skill_md, cypher, rows, find_tools, failed_calls_after, ...}" or "__done__ failed".
 - GET /api/learn -> streamed text, one line at a time, last line "__done__ ok" or "__done__ failed" (takes ~10 s,
   needs uvx). GET /api/drift -> {change, changed, stale: [[a, b]], gate: {exit, output}}.
-- The old full explorer stays at /explorer (graph view, skills, everything). Link to it for depth.
+- GET /api/tool?store=&name= -> {tool: {name, server, description}, needs, needed_by: [{tool, kind, required, reason, source,
+  stale}], skills: [{skill, description, reason}], guided_by: [{skill, reason}], cypher}. /api/why also returns cypher.
+- The explorer (frontend/explorer.html, src/explorer/) is at /explorer: the whole graph of a store (large, main, skills,
+  large1k), ?tool=, ?task= (&main=), ?a=&b=. Link to it for depth.
 
 ## Files
 Each section owns src/sections/<Name>.jsx and, if needed, src/sections/<Name>.css (import it from the .jsx).

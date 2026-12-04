@@ -1,6 +1,6 @@
 """The Toolgraph page: find the tools for a task, replay the recorded agent runs, skills, learning from runs, drift.
 
-  .venv/bin/python app.py              # demo.rl, plus large.rl and the skill store when present; http://127.0.0.1:8000
+  .venv/bin/python app.py              # demo.rl, plus large.rl, large1k.rl and the skill store when present; http://127.0.0.1:8000
   .venv/bin/python app.py my.rl 8011   # another store and port
 """
 import json
@@ -20,8 +20,7 @@ import serve
 import toolgraph as tg
 
 ROOT = Path(__file__).resolve().parent
-PAGE = ROOT / "web/index.html"  # the explorer (graph, chains, skills, live learn and drift)
-HOME = ROOT / "web/home"  # the landing page, built from frontend/ (npm run build)
+HOME = ROOT / "web/home"  # the landing page and the graph explorer, built from frontend/ (npm run build)
 DRIFT = Path("/tmp/tg-drift")
 
 
@@ -56,7 +55,7 @@ class Stores:
     """The stores the page switches between, opened read-only once (learned and drift: reopened after each live run)."""
     def __init__(self, main):
         self.paths = {"main": Path(main)}
-        for k, p in (("large", ROOT / "large.rl"), ("skills", ROOT / "skills/demo-skills.rl")):
+        for k, p in (("large", ROOT / "large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "large1k.rl")):
             if p.exists() and p.resolve() != Path(main).resolve():
                 self.paths[k] = p
         self.open = {}
@@ -156,6 +155,19 @@ def provenance(db):
     edge = list(db.execute("MATCH (a:Tool {name: 'git.git_commit'})-[d:DEPENDS_ON]->(b:Tool {name: 'git.git_add'}) RETURN a.name AS a, "
                            "b.name AS b, d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source, d.votes AS votes", {}))
     return {"sources": list(db.execute(contracts.PROVENANCE, {})), "edge": edge[0] if edge else None, "votes": votes, "votes_store": VOTES.name}
+
+
+def tool(rec, name):
+    """One tool as stored: its server and description, each DEPENDS_ON edge in and out, the skills that use or guide it."""
+    n, edge = {"n": name}, "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source, d.stale AS stale ORDER BY tool"
+    t = rec.execute("MATCH (t:Tool {name: $n}) RETURN t.name AS name, t.server AS server, t.description AS description", n)
+    return {"tool": t[0] if t else None,
+            "needs": rec.execute(f"MATCH (:Tool {{name: $n}})-[d:DEPENDS_ON]->(p:Tool) RETURN p.name AS tool, {edge}", n),
+            "needed_by": rec.execute(f"MATCH (x:Tool)-[d:DEPENDS_ON]->(:Tool {{name: $n}}) RETURN x.name AS tool, {edge}", n),
+            "skills": rec.execute("MATCH (s:Skill)-[r:USES]->(:Tool {name: $n}) RETURN s.name AS skill, s.description AS description, "
+                                  "r.reason AS reason ORDER BY skill", n),
+            "guided_by": rec.execute("MATCH (:Tool {name: $n})-[r:GUIDED_BY]->(s:Skill) RETURN s.name AS skill, r.reason AS reason ORDER BY skill", n),
+            "cypher": rec.ran}
 
 
 def scope(db, task):
@@ -280,15 +292,13 @@ def main(store, port=8000):
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             k = q.get("store", "main")
             if url.path == "/":
-                return self.send((HOME / "index.html" if (HOME / "index.html").exists() else PAGE).read_bytes(), "text/html")
+                return self.send((HOME / "index.html").read_bytes(), "text/html")
             if url.path == "/explorer":
-                return self.send(PAGE.read_bytes(), "text/html")
+                return self.send((HOME / "explorer.html").read_bytes(), "text/html")
             f = HOME / url.path.lstrip("/")
             if url.path.startswith(("/assets/", "/fonts/")) and ".." not in url.path and f.is_file():  # the built site's files
                 kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
                 return self.send(f.read_bytes(), kinds.get(f.suffix, "application/octet-stream"))
-            if url.path == "/cytoscape.min.js":
-                return self.send((PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript")
             if url.path == "/scoreboard.json" and (ROOT / "site/scoreboard.json").exists():
                 return self.send((ROOT / "site/scoreboard.json").read_bytes())
             if url.path == "/api/stores":
@@ -346,8 +356,11 @@ def main(store, port=8000):
                 return self.send({"task": task, "steps": [{k: t[k] for k in ("name", "step", "role", "needs", "feeds", "only_if") if k in t}
                                                           for t in chain]})
             if url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
-                rows = list(db.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")}))
-                return self.send({"query": contracts.WHY, "path": rows[0] if rows else None})
+                rec = Recorder(db)
+                rows = rec.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")})
+                return self.send({"query": contracts.WHY, "path": rows[0] if rows else None, "cypher": rec.ran})
+            if url.path == "/api/tool":  # the explorer's side panel: one tool, what it needs first, what needs it, its skills
+                return self.send(tool(Recorder(db), q.get("name", "")))
             if url.path == "/api/provenance":
                 return self.send(provenance(db))
             if url.path == "/api/scope":
