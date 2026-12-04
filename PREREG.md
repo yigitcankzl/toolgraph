@@ -1269,6 +1269,20 @@ claimed; this one is held to the same standard.
   (`skill_loop_demo.py`) stays a feature, not a result. Whatever comes out goes to RESULTS; the rule, tasks and code
   do not change between runs (a harness crash fixed mid-run would be reported there).
 
+### Second run, gpt-oss tests, after the skill-entry fix (2026-12-04 22:30, written before the run)
+
+The first run's primary direction failed its rule: 50 of gpt-oss's 55 failed calls with the skill were `call_tool`
+on the skill's own name. The fix, in `serve.py` only: a learned skill's `find_tools` entry gets
+`"how": "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order"`, and `call_tool`
+on a skill of the last answer is still refused (still a failed call) but names the steps to call instead. Nothing
+else changes: the same two skills learned from qwen's runs (the same accepted store, not learned again), the same 8
+held-out tasks, 3 reps, both arms re-run (new API calls, not cache replays), memory off, the same metrics, incomplete
+rule and claim rule, written to `results/skill-transfer-test2.jsonl`. gpt-oss-120b tests only; the reverse direction
+already met its rule and is not re-run. The first run's numbers stay as they are in RESULTS; this run is reported
+next to them, whatever it shows. If it meets the rule, the README may say: "after a fix to how skills are shown, gpt-oss
+with qwen's skills made X fewer failed calls per task (a -> b) and finished N of 24 vs M of 24 (second run; the first
+run, before the fix, failed more)".
+
 ## Long tasks: does the graph learn the missing step? (2026-12-04 21:00, written before the learning step and before any scored run)
 
 Question: the long tasks above failed mostly on git: `large.rl` has no `git_checkout -> git_create_branch` edge and

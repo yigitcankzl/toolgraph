@@ -176,8 +176,19 @@ def skill_entries(db, skills, found):
     rows = {r["name"]: r for r in db.execute(SKILL_WHY, {"s": skills, "all": skills + found})}
     return [{"name": n, "kind": "skill", "path": rows[n]["path"], **({"server": rows[n]["server"]} if rows[n]["server"] else {}),
              "description": (rows[n]["description"] or "")[:300], "needed_by": rows[n]["needed_by"], "uses": rows[n]["uses"],
-             **({"steps": rows[n]["steps"]} if rows[n]["steps"] else {}), **({"avoid": dont} if (dont := learned_dont(rows[n]["body"])) else {})}
+             **({"steps": rows[n]["steps"], "how": SKILL_HOW} if rows[n]["steps"] else {}), **({"avoid": dont} if (dont := learned_dont(rows[n]["body"])) else {})}
             for i, n in enumerate(skills) if n in rows]
+
+
+SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order"
+
+
+def not_a_tool(plan, name):
+    """call_tool's refusal for a skill of the last find_tools answer: what to call instead."""
+    sk = next((t for t in plan if t.get("kind") == "skill" and t["name"] == name), None)
+    if sk:
+        return (f"{name!r} is a skill, not a tool: call its steps with call_tool, in order: {', '.join(sk['steps'])}." if sk.get("steps")
+                else f"{name!r} is a skill, not a tool: its SKILL.md is {sk.get('path')}; call the tools it uses with call_tool.")
 
 
 def learned_dont(body):
@@ -787,7 +798,7 @@ def main(servers_path, store):
                     if str(name).split(".", 1)[0] in specs and "." in str(name):  # a tool the store doesn't know (yet): as before
                         args = coerce({}, args)
                     else:
-                        result = {**text(f"Toolgraph: not called. {e}"), "isError": True}
+                        result = {**text(f"Toolgraph: not called. {not_a_tool(plan[0], name) or e}"), "isError": True}
                 if result is None and (no := out_of_scope(plan[0], name)):
                     result = {**text(no), "isError": True}
                 if result is None:
@@ -890,6 +901,8 @@ if __name__ == "__main__":
             raise AssertionError(uri)
         except InvalidParams:
             pass
+    assert not_a_tool([{"kind": "skill", "name": "skill.a", "steps": ["s.x", "s.y"]}], "skill.a").endswith("in order: s.x, s.y.")
+    assert not_a_tool([{"kind": "skill", "name": "skill.a"}], "skill.b") is None
     print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)

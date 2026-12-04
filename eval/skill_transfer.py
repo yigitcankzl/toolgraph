@@ -12,6 +12,7 @@ with the teacher's skills) and "none" (the base graph). Forward: qwen teaches, g
 
   .venv/bin/python eval/skill_transfer.py learn <model>     # -> results/skill-transfer-learn.jsonl, results/skill-transfer/<model>/
   .venv/bin/python eval/skill_transfer.py test <student>    # -> results/skill-transfer-test.jsonl (resumes)
+  .venv/bin/python eval/skill_transfer.py test2 <student>   # second run, after the skill-entry fix -> results/skill-transfer-test2.jsonl
   .venv/bin/python eval/skill_transfer.py score             # keyless, from the committed logs
 """
 import sys  # noqa: E402
@@ -189,21 +190,23 @@ def learn(model):
     mem.close()
 
 
-def test(student):
+def test(student, log_path=None):
     tg.V = "v5"
+    log_path = log_path or TEST_LOG
+    salt = "test" if log_path == TEST_LOG else log_path.stem  # a second run makes new API calls, not cache replays
     teacher = TEACHER[student]
     base, skilled = WORK / "base.rl", WORK / f"teach-{teacher}" / "skills.rl"
     m1.base_store(base)
     assert skilled.exists(), f"run learn {teacher} first"
-    have = {(r["rep"], r["task"], r["arm"]) for r in map(json.loads, open(TEST_LOG)) if r["student"] == student} if TEST_LOG.exists() else set()
-    with open(TEST_LOG, "a") as log:
+    have = {(r["rep"], r["task"], r["arm"]) for r in map(json.loads, open(log_path)) if r["student"] == student} if log_path.exists() else set()
+    with open(log_path, "a") as log:
         for rep in range(REPS):
             for fam, task, check in HELD:
                 for arm, store in (("skill", skilled), ("none", base)):
                     if (rep, task, arm) in have:
                         continue
                     t = time.time()
-                    r = retried(lambda: session(student, store, task, check, False, f"test|{arm}|{rep}"), f"{student} {arm} rep{rep} {task}")
+                    r = retried(lambda: session(student, store, task, check, False, salt + f"|{arm}|{rep}"), f"{student} {arm} rep{rep} {task}")
                     row = {"phase": "test", "student": student, "teacher": teacher, "arm": arm, "family": fam, "task": task, "rep": rep,
                            **(r or {"incomplete": True})}
                     log.write(json.dumps(row) + "\n")
@@ -213,17 +216,23 @@ def test(student):
 
 
 def score():
-    rows = [json.loads(line) for line in open(TEST_LOG)] if TEST_LOG.exists() else []
     mean = lambda xs: sum(xs) / len(xs) if xs else float("nan")
     for r in (json.loads(line) for line in open(LEARN_LOG)) if LEARN_LOG.exists() else []:
         if r["phase"] == "skill":
             print(f"skill learned from {r['model']} ({r['family']}): {r['name'] or 'none'}"
                   + (f", {len(r['runs'])} runs, {r['anti_patterns']} anti-patterns" if r["name"] else ""))
-    for student in MODELS:
-        rs = [r for r in rows if r["student"] == student]
-        if not rs:
-            continue
-        print(f"\n{TEACHER[student]} teaches, {student} tests (failed calls per task / turns / prompt tokens / done / skill shown)")
+    for run, f in (("", TEST_LOG), (", second run", TEST_LOG.with_name("skill-transfer-test2.jsonl"))):
+        rows = [json.loads(line) for line in open(f)] if f.exists() else []
+        for student in MODELS:
+            if any(r["student"] == student for r in rows):
+                score_one(rows, student, run, mean)
+    print("skill-transfer: ok")
+
+
+def score_one(rows, student, run, mean):
+    rs = [r for r in rows if r["student"] == student]
+    if rs:
+        print(f"\n{TEACHER[student]} teaches, {student} tests{run} (failed calls per task / turns / prompt tokens / done / skill shown)")
         stat = {}
         for fam in list(MAIN) + ["all"]:
             for arm in ("skill", "none"):
@@ -237,10 +246,10 @@ def score():
         inc = sum(1 for r in rs if r.get("incomplete"))
         claim = (stat["all", "skill"][0] < stat["all", "none"][0] and all(stat[f, "skill"][0] <= stat[f, "none"][0] for f in MAIN)
                  and stat["all", "skill"][1] >= stat["all", "none"][1] and inc <= n // 10)
-        print(f"  claim ({student}): {'yes' if claim else 'no'}, failed calls per task {stat['all', 'none'][0]:.2f} -> {stat['all', 'skill'][0]:.2f}, "
+        print(f"  claim ({student}{run}): {'yes' if claim else 'no'}, failed calls per task {stat['all', 'none'][0]:.2f} -> {stat['all', 'skill'][0]:.2f}, "
               f"done {stat['all', 'none'][1]} -> {stat['all', 'skill'][1]}")
-    print("skill-transfer: ok")
 
 
 if __name__ == "__main__":
-    {"learn": lambda: learn(sys.argv[2]), "test": lambda: test(sys.argv[2]), "score": score}[sys.argv[1]]()
+    {"learn": lambda: learn(sys.argv[2]), "test": lambda: test(sys.argv[2]),
+     "test2": lambda: test(sys.argv[2], TEST_LOG.with_name("skill-transfer-test2.jsonl")), "score": score}[sys.argv[1]]()
