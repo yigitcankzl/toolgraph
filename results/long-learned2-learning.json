@@ -1,0 +1,2132 @@
+{
+ "input": [
+  "results/large-agent-gpt-oss-120b.jsonl",
+  "results/large-agent-qwen3.6-35b-a3b.jsonl",
+  "results/large-agent-v2-gpt-oss-120b.jsonl",
+  "results/large-agent-v2-qwen3.6-35b-a3b.jsonl",
+  "results/large-agent-v3-gpt-oss-120b.jsonl",
+  "results/large-agent-v3-qwen3.6-35b-a3b.jsonl",
+  "results/large-agent-long-gpt-oss-120b.jsonl",
+  "results/large-agent-long-qwen3.6-35b-a3b.jsonl"
+ ],
+ "runs_recorded": 465,
+ "runs_done": 350,
+ "replays": [
+  {
+   "run": "v1-gpt-oss-120b-4-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-5-memory_obs-toolgraph",
+   "tool": "memory.add_observations",
+   "needs": "memory.search_nodes",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-15-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-16-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-17-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-28-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-39-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-40-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-41-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-52-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-63-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-64-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-gpt-oss-120b-65-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-4-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_create_branch",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_checkout",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_add",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_commit",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_log",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-15-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-16-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-17-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-28-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_create_branch",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-39-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-40-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-52-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-59-git_branch-toolgraph",
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-59-git_branch-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_create_branch",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-63-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-64-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v1-qwen3.6-35b-a3b-71-git_to_file-toolgraph",
+   "tool": "filesystem.read_text_file",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-4-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-15-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-16-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-17-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-28-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-39-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-40-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-41-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-52-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-63-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-64-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-gpt-oss-120b-65-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-4-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-15-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-16-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-17-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph",
+   "tool": "filesystem.write_text_file",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-28-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-34-git_branch-all",
+   "tool": "git.git_create_branch",
+   "needs": "git.git_branch",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-39-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-40-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-41-fs_move-toolgraph",
+   "tool": "filesystem.get_file_info",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-52-memory_obs-all",
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-63-fs_move-flat",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-64-fs_move-all",
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v2-qwen3.6-35b-a3b-65-fs_move-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "v3-gpt-oss-120b-22-memory_from_db-flat",
+   "tool": "memory.read_graph",
+   "needs": "memory.search_nodes",
+   "verdict": false
+  },
+  {
+   "run": "v3-gpt-oss-120b-38-memory_from_db-flat",
+   "tool": "memory.read_graph",
+   "needs": "memory.search_nodes",
+   "verdict": false
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-9-git_edit_commit-toolgraph",
+   "tool": "filesystem.write_text_file",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-12-fs_copy_nested-flat",
+   "tool": "filesystem.copy_file",
+   "needs": "filesystem.create_directory",
+   "verdict": false
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-28-fs_copy_nested-flat",
+   "tool": "filesystem.copy_file",
+   "needs": "filesystem.create_directory",
+   "verdict": false
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-44-fs_copy_nested-flat",
+   "tool": "filesystem.copy_file",
+   "needs": "filesystem.create_directory",
+   "verdict": false
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-54-fs_copy_nested-all",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-62-fs_copy_nested-all",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "v3-qwen3.6-35b-a3b-70-fs_copy_nested-all",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-0-restock-flat",
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-2-restock-toolgraph",
+   "tool": "filesystem.write_file",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-2-restock-toolgraph",
+   "tool": "filesystem.make_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+   "tool": "git.git_checkout",
+   "needs": "memory.create_entities",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-8-restock-toolgraph",
+   "tool": "filesystem.make_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-9-acme-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": false
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-9-acme-toolgraph",
+   "tool": "filesystem.get_file_info",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-9-acme-toolgraph",
+   "tool": "filesystem.get_file_info",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-9-acme-toolgraph",
+   "tool": "git.git_branch",
+   "needs": "git.git_create_branch",
+   "verdict": false
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-10-restock-flat",
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-11-restock-toolgraph",
+   "tool": "filesystem.make_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": null
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-12-acme-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.create_directory",
+   "verdict": true
+  },
+  {
+   "run": "long-qwen3.6-35b-a3b-12-acme-toolgraph",
+   "tool": "filesystem.list_directory",
+   "needs": "filesystem.write_file",
+   "verdict": null
+  }
+ ],
+ "learned": {
+  "learned prerequisites": [
+   {
+    "tool": "filesystem.copy_file",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-44-fs_copy_nested-flat"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 405,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.copy_file",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-28-fs_copy_nested-flat"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 389,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.copy_file",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-12-fs_copy_nested-flat"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 373,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.get_file_info",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "long-qwen3.6-35b-a3b-9-acme-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 464,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "long-qwen3.6-35b-a3b-12-acme-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 464,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "long-qwen3.6-35b-a3b-5-acme-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 457,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "needs": "filesystem.create_directory",
+    "support": 4.0,
+    "contra": 4,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph",
+     "v3-qwen3.6-35b-a3b-54-fs_copy_nested-all",
+     "v3-qwen3.6-35b-a3b-62-fs_copy_nested-all",
+     "v3-qwen3.6-35b-a3b-70-fs_copy_nested-all"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 449,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 396,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 1,
+    "runs": [
+     "v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": 386,
+    "promoted": false
+   },
+   {
+    "tool": "filesystem.move_file",
+    "needs": "filesystem.create_directory",
+    "support": 24.0,
+    "contra": 0,
+    "runs": [
+     "v1-gpt-oss-120b-15-fs_move-flat",
+     "v1-gpt-oss-120b-16-fs_move-all",
+     "v1-gpt-oss-120b-39-fs_move-flat",
+     "v1-gpt-oss-120b-40-fs_move-all",
+     "v1-gpt-oss-120b-63-fs_move-flat",
+     "v1-gpt-oss-120b-64-fs_move-all",
+     "v1-qwen3.6-35b-a3b-15-fs_move-flat",
+     "v1-qwen3.6-35b-a3b-16-fs_move-all",
+     "v1-qwen3.6-35b-a3b-39-fs_move-flat",
+     "v1-qwen3.6-35b-a3b-40-fs_move-all",
+     "v1-qwen3.6-35b-a3b-63-fs_move-flat",
+     "v1-qwen3.6-35b-a3b-64-fs_move-all",
+     "v2-gpt-oss-120b-15-fs_move-flat",
+     "v2-gpt-oss-120b-16-fs_move-all",
+     "v2-gpt-oss-120b-39-fs_move-flat",
+     "v2-gpt-oss-120b-40-fs_move-all",
+     "v2-gpt-oss-120b-63-fs_move-flat",
+     "v2-gpt-oss-120b-64-fs_move-all",
+     "v2-qwen3.6-35b-a3b-15-fs_move-flat",
+     "v2-qwen3.6-35b-a3b-16-fs_move-all",
+     "v2-qwen3.6-35b-a3b-39-fs_move-flat",
+     "v2-qwen3.6-35b-a3b-40-fs_move-all",
+     "v2-qwen3.6-35b-a3b-63-fs_move-flat",
+     "v2-qwen3.6-35b-a3b-64-fs_move-all"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": null,
+    "promoted": true
+   },
+   {
+    "tool": "filesystem.write_file",
+    "needs": "filesystem.create_directory",
+    "support": 1.0,
+    "contra": 0,
+    "runs": [
+     "long-qwen3.6-35b-a3b-2-restock-toolgraph"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": null,
+    "promoted": true
+   },
+   {
+    "tool": "git.git_branch",
+    "needs": "git.git_add",
+    "support": 0.2,
+    "contra": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 131,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_branch",
+    "needs": "git.git_checkout",
+    "support": 0.2,
+    "contra": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 131,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_branch",
+    "needs": "git.git_commit",
+    "support": 0.2,
+    "contra": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 131,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_branch",
+    "needs": "git.git_create_branch",
+    "support": 0.2,
+    "contra": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 131,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_branch",
+    "needs": "git.git_log",
+    "support": 0.2,
+    "contra": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-11-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 107,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_checkout",
+    "needs": "git.git_create_branch",
+    "support": 2.5,
+    "contra": 0,
+    "runs": [
+     "long-qwen3.6-35b-a3b-0-restock-flat",
+     "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+     "long-qwen3.6-35b-a3b-10-restock-flat"
+    ],
+    "verified": true,
+    "accepted": false,
+    "invalidated_at": null,
+    "promoted": true
+   },
+   {
+    "tool": "git.git_checkout",
+    "needs": "git.git_create_branch",
+    "support": 2.0,
+    "contra": 2,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+     "v1-qwen3.6-35b-a3b-59-git_branch-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 401,
+    "promoted": false
+   },
+   {
+    "tool": "git.git_checkout",
+    "needs": "memory.create_entities",
+    "support": 0.5,
+    "contra": 1,
+    "runs": [
+     "long-qwen3.6-35b-a3b-5-acme-toolgraph"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": 456,
+    "promoted": false
+   },
+   {
+    "tool": "memory.add_observations",
+    "needs": "memory.create_entities",
+    "support": 6.0,
+    "contra": 0,
+    "runs": [
+     "v1-gpt-oss-120b-4-memory_obs-all",
+     "v1-gpt-oss-120b-28-memory_obs-all",
+     "v1-gpt-oss-120b-52-memory_obs-all",
+     "v2-gpt-oss-120b-4-memory_obs-all",
+     "v2-gpt-oss-120b-28-memory_obs-all",
+     "v2-gpt-oss-120b-52-memory_obs-all"
+    ],
+    "verified": false,
+    "accepted": false,
+    "invalidated_at": null,
+    "promoted": true
+   }
+  ],
+  "alternatives": [
+   {
+    "tool": "filesystem.get_file_info",
+    "also_done_by": "filesystem.write_file",
+    "support": 1,
+    "runs": [
+     "long-qwen3.6-35b-a3b-9-acme-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.get_file_info",
+    "also_done_by": "filesystem.create_directory",
+    "support": 1,
+    "runs": [
+     "v2-qwen3.6-35b-a3b-41-fs_move-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "also_done_by": "filesystem.write_file",
+    "support": 2,
+    "runs": [
+     "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+     "long-qwen3.6-35b-a3b-12-acme-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.list_directory",
+    "also_done_by": "filesystem.create_directory",
+    "support": 16,
+    "runs": [
+     "v1-gpt-oss-120b-17-fs_move-toolgraph",
+     "v1-gpt-oss-120b-41-fs_move-toolgraph",
+     "v1-gpt-oss-120b-65-fs_move-toolgraph",
+     "v1-qwen3.6-35b-a3b-17-fs_move-toolgraph",
+     "v2-gpt-oss-120b-17-fs_move-toolgraph",
+     "v2-gpt-oss-120b-41-fs_move-toolgraph",
+     "v2-gpt-oss-120b-65-fs_move-toolgraph",
+     "v2-qwen3.6-35b-a3b-17-fs_move-toolgraph",
+     "v2-qwen3.6-35b-a3b-65-fs_move-toolgraph",
+     "v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph",
+     "v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph",
+     "v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph",
+     "v3-qwen3.6-35b-a3b-54-fs_copy_nested-all",
+     "v3-qwen3.6-35b-a3b-62-fs_copy_nested-all",
+     "v3-qwen3.6-35b-a3b-70-fs_copy_nested-all",
+     "long-qwen3.6-35b-a3b-9-acme-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.make_directory",
+    "also_done_by": "filesystem.create_directory",
+    "support": 3,
+    "runs": [
+     "long-qwen3.6-35b-a3b-2-restock-toolgraph",
+     "long-qwen3.6-35b-a3b-8-restock-toolgraph",
+     "long-qwen3.6-35b-a3b-11-restock-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.read_text_file",
+    "also_done_by": "filesystem.write_file",
+    "support": 1,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-71-git_to_file-toolgraph"
+    ]
+   },
+   {
+    "tool": "filesystem.write_text_file",
+    "also_done_by": "filesystem.write_file",
+    "support": 2,
+    "runs": [
+     "v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph",
+     "v3-qwen3.6-35b-a3b-9-git_edit_commit-toolgraph"
+    ]
+   },
+   {
+    "tool": "git.git_branch",
+    "also_done_by": "git.git_create_branch",
+    "support": 3,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+     "v1-qwen3.6-35b-a3b-59-git_branch-toolgraph",
+     "long-qwen3.6-35b-a3b-9-acme-toolgraph"
+    ]
+   },
+   {
+    "tool": "git.git_create_branch",
+    "also_done_by": "git.git_branch",
+    "support": 1,
+    "runs": [
+     "v2-qwen3.6-35b-a3b-34-git_branch-all"
+    ]
+   },
+   {
+    "tool": "memory.add_observations",
+    "also_done_by": "memory.create_entities",
+    "support": 6,
+    "runs": [
+     "v1-qwen3.6-35b-a3b-4-memory_obs-all",
+     "v1-qwen3.6-35b-a3b-28-memory_obs-all",
+     "v1-qwen3.6-35b-a3b-52-memory_obs-all",
+     "v2-qwen3.6-35b-a3b-4-memory_obs-all",
+     "v2-qwen3.6-35b-a3b-28-memory_obs-all",
+     "v2-qwen3.6-35b-a3b-52-memory_obs-all"
+    ]
+   },
+   {
+    "tool": "memory.add_observations",
+    "also_done_by": "memory.search_nodes",
+    "support": 1,
+    "runs": [
+     "v1-gpt-oss-120b-5-memory_obs-toolgraph"
+    ]
+   },
+   {
+    "tool": "memory.read_graph",
+    "also_done_by": "memory.search_nodes",
+    "support": 2,
+    "runs": [
+     "v3-gpt-oss-120b-22-memory_from_db-flat",
+     "v3-gpt-oss-120b-38-memory_from_db-flat"
+    ]
+   }
+  ]
+ },
+ "candidates": 49,
+ "accepted_edges": [
+  {
+   "tool": "filesystem.move_file",
+   "needs": "filesystem.create_directory",
+   "support": 24.0,
+   "contra": 0,
+   "runs": [
+    "v1-gpt-oss-120b-15-fs_move-flat",
+    "v1-gpt-oss-120b-16-fs_move-all",
+    "v1-gpt-oss-120b-39-fs_move-flat",
+    "v1-gpt-oss-120b-40-fs_move-all",
+    "v1-gpt-oss-120b-63-fs_move-flat",
+    "v1-gpt-oss-120b-64-fs_move-all",
+    "v1-qwen3.6-35b-a3b-15-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-16-fs_move-all",
+    "v1-qwen3.6-35b-a3b-39-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-40-fs_move-all",
+    "v1-qwen3.6-35b-a3b-63-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-64-fs_move-all",
+    "v2-gpt-oss-120b-15-fs_move-flat",
+    "v2-gpt-oss-120b-16-fs_move-all",
+    "v2-gpt-oss-120b-39-fs_move-flat",
+    "v2-gpt-oss-120b-40-fs_move-all",
+    "v2-gpt-oss-120b-63-fs_move-flat",
+    "v2-gpt-oss-120b-64-fs_move-all",
+    "v2-qwen3.6-35b-a3b-15-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-16-fs_move-all",
+    "v2-qwen3.6-35b-a3b-39-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-40-fs_move-all",
+    "v2-qwen3.6-35b-a3b-63-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-64-fs_move-all"
+   ],
+   "verified": false,
+   "accepted": false,
+   "invalidated_at": null,
+   "promoted": true,
+   "written": 0
+  },
+  {
+   "tool": "filesystem.write_file",
+   "needs": "filesystem.create_directory",
+   "support": 1.0,
+   "contra": 0,
+   "runs": [
+    "long-qwen3.6-35b-a3b-2-restock-toolgraph"
+   ],
+   "verified": true,
+   "accepted": false,
+   "invalidated_at": null,
+   "promoted": true,
+   "written": 0
+  },
+  {
+   "tool": "git.git_checkout",
+   "needs": "git.git_create_branch",
+   "support": 2.5,
+   "contra": 0,
+   "runs": [
+    "long-qwen3.6-35b-a3b-0-restock-flat",
+    "long-qwen3.6-35b-a3b-5-acme-toolgraph",
+    "long-qwen3.6-35b-a3b-10-restock-flat"
+   ],
+   "verified": true,
+   "accepted": false,
+   "invalidated_at": null,
+   "promoted": true,
+   "written": 1
+  },
+  {
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "support": 6.0,
+   "contra": 0,
+   "runs": [
+    "v1-gpt-oss-120b-4-memory_obs-all",
+    "v1-gpt-oss-120b-28-memory_obs-all",
+    "v1-gpt-oss-120b-52-memory_obs-all",
+    "v2-gpt-oss-120b-4-memory_obs-all",
+    "v2-gpt-oss-120b-28-memory_obs-all",
+    "v2-gpt-oss-120b-52-memory_obs-all"
+   ],
+   "verified": false,
+   "accepted": false,
+   "invalidated_at": null,
+   "promoted": true,
+   "written": 0
+  }
+ ],
+ "accepted_skills": [
+  {
+   "name": "create-directory-then-copy-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.create_directory",
+    "filesystem.copy_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-12-fs_copy_nested-flat",
+    "v3-gpt-oss-120b-28-fs_copy_nested-flat",
+    "v3-gpt-oss-120b-44-fs_copy_nested-flat",
+    "v3-gpt-oss-120b-54-fs_copy_nested-all",
+    "v3-gpt-oss-120b-62-fs_copy_nested-all",
+    "v3-gpt-oss-120b-70-fs_copy_nested-all",
+    "v3-qwen3.6-35b-a3b-12-fs_copy_nested-flat",
+    "v3-qwen3.6-35b-a3b-28-fs_copy_nested-flat",
+    "v3-qwen3.6-35b-a3b-44-fs_copy_nested-flat",
+    "v3-qwen3.6-35b-a3b-54-fs_copy_nested-all",
+    "v3-qwen3.6-35b-a3b-62-fs_copy_nested-all",
+    "v3-qwen3.6-35b-a3b-70-fs_copy_nested-all"
+   ],
+   "anti_patterns": 2,
+   "description": "Use when a request needs copy_file: run create_directory, then copy_file. Worked in 12 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.",
+   "graph_name": "skill.create-directory-then-copy-file",
+   "skill_md": "---\nname: create-directory-then-copy-file\ndescription: \"Use when a request needs copy_file: run create_directory, then copy_file. Worked in 12 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\"\n---\n\n# create-directory-then-copy-file\n\nDistilled by Toolgraph's experience memory from 12 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.create_directory`: filesystem.copy_file needs it: Destination's parent directory must exist before copying the file\n2. `filesystem.copy_file` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-54-fs_copy_nested-all, v3-qwen3.6-35b-a3b-62-fs_copy_nested-all, v3-qwen3.6-35b-a3b-70-fs_copy_nested-all\n\n## Don't\n\n- Don't call `filesystem.copy_file` before `filesystem.create_directory`: it failed with \"Parent directory does not exist: /tmp/tg-large/backup/2026\" (v3-qwen3.6-35b-a3b-12-fs_copy_nested-flat step 0, v3-qwen3.6-35b-a3b-28-fs_copy_nested-flat step 0, v3-qwen3.6-35b-a3b-44-fs_copy_nested-flat step 0).\n- Don't call `filesystem.list_directory` before `filesystem.create_directory`: it failed with \"ENOENT: no such file or directory, scandir '/tmp/tg-large/backup'\" (v3-qwen3.6-35b-a3b-54-fs_copy_nested-all step 0, v3-qwen3.6-35b-a3b-62-fs_copy_nested-all step 0, v3-qwen3.6-35b-a3b-70-fs_copy_nested-all step 0).\n\n## Source runs\n\n- `v3-gpt-oss-120b-12-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-28-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-44-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-54-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-62-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-70-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-12-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-28-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-44-fs_copy_nested-flat`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-54-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-62-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-70-fs_copy_nested-all`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n"
+  },
+  {
+   "name": "create-directory-then-move-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.create_directory",
+    "filesystem.move_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-15-fs_move-flat",
+    "v1-gpt-oss-120b-16-fs_move-all",
+    "v1-gpt-oss-120b-39-fs_move-flat",
+    "v1-gpt-oss-120b-40-fs_move-all",
+    "v1-gpt-oss-120b-63-fs_move-flat",
+    "v1-gpt-oss-120b-64-fs_move-all",
+    "v1-qwen3.6-35b-a3b-15-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-16-fs_move-all",
+    "v1-qwen3.6-35b-a3b-39-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-40-fs_move-all",
+    "v1-qwen3.6-35b-a3b-63-fs_move-flat",
+    "v1-qwen3.6-35b-a3b-64-fs_move-all",
+    "v2-gpt-oss-120b-15-fs_move-flat",
+    "v2-gpt-oss-120b-16-fs_move-all",
+    "v2-gpt-oss-120b-39-fs_move-flat",
+    "v2-gpt-oss-120b-40-fs_move-all",
+    "v2-gpt-oss-120b-63-fs_move-flat",
+    "v2-gpt-oss-120b-64-fs_move-all",
+    "v2-qwen3.6-35b-a3b-15-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-16-fs_move-all",
+    "v2-qwen3.6-35b-a3b-39-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-40-fs_move-all",
+    "v2-qwen3.6-35b-a3b-63-fs_move-flat",
+    "v2-qwen3.6-35b-a3b-64-fs_move-all"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs move_file: run create_directory, then move_file. Worked in 24 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.",
+   "graph_name": "skill.create-directory-then-move-file",
+   "skill_md": "---\nname: create-directory-then-move-file\ndescription: \"Use when a request needs move_file: run create_directory, then move_file. Worked in 24 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\"\n---\n\n# create-directory-then-move-file\n\nDistilled by Toolgraph's experience memory from 24 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.create_directory`: filesystem.move_file needs it: Create the destination parent directory if it is missing\n2. `filesystem.move_file` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-40-fs_move-all, v2-qwen3.6-35b-a3b-63-fs_move-flat, v2-qwen3.6-35b-a3b-64-fs_move-all\n\n## Don't\n\n- Don't call `filesystem.move_file` before `filesystem.create_directory`: it failed with \"Parent directory does not exist: /tmp/tg-large/archive\" (v1-gpt-oss-120b-15-fs_move-flat step 0, v1-gpt-oss-120b-16-fs_move-all step 0, v1-gpt-oss-120b-39-fs_move-flat step 0, v1-gpt-oss-120b-40-fs_move-all step 0, v1-gpt-oss-120b-63-fs_move-flat step 0, v1-gpt-oss-120b-64-fs_move-all step 0, v1-qwen3.6-35b-a3b-15-fs_move-flat step 0, v1-qwen3.6-35b-a3b-16-fs_move-all step 0, v1-qwen3.6-35b-a3b-39-fs_move-flat step 0, v1-qwen3.6-35b-a3b-40-fs_move-all step 0, v1-qwen3.6-35b-a3b-63-fs_move-flat step 0, v1-qwen3.6-35b-a3b-64-fs_move-all step 0, v2-gpt-oss-120b-15-fs_move-flat step 0, v2-gpt-oss-120b-16-fs_move-all step 0, v2-gpt-oss-120b-39-fs_move-flat step 0, v2-gpt-oss-120b-40-fs_move-all step 0, v2-gpt-oss-120b-63-fs_move-flat step 0, v2-gpt-oss-120b-64-fs_move-all step 0, v2-qwen3.6-35b-a3b-15-fs_move-flat step 0, v2-qwen3.6-35b-a3b-16-fs_move-all step 0, v2-qwen3.6-35b-a3b-39-fs_move-flat step 0, v2-qwen3.6-35b-a3b-40-fs_move-all step 0, v2-qwen3.6-35b-a3b-63-fs_move-flat step 0, v2-qwen3.6-35b-a3b-64-fs_move-all step 0).\n\n## Source runs\n\n- `v1-gpt-oss-120b-15-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-16-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-39-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-40-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-63-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-64-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-15-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-16-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-39-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-40-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-63-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-64-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-15-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-16-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-39-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-40-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-63-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-64-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-15-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-16-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-39-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-40-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-63-fs_move-flat`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-64-fs_move-all`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n"
+  },
+  {
+   "name": "create-directory-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.create_directory",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-12-fs_nested-flat",
+    "v1-gpt-oss-120b-13-fs_nested-all",
+    "v1-gpt-oss-120b-36-fs_nested-flat",
+    "v1-gpt-oss-120b-37-fs_nested-all",
+    "v1-gpt-oss-120b-60-fs_nested-flat",
+    "v1-gpt-oss-120b-61-fs_nested-all",
+    "v1-qwen3.6-35b-a3b-12-fs_nested-flat",
+    "v1-qwen3.6-35b-a3b-13-fs_nested-all",
+    "v1-qwen3.6-35b-a3b-36-fs_nested-flat",
+    "v1-qwen3.6-35b-a3b-37-fs_nested-all",
+    "v1-qwen3.6-35b-a3b-60-fs_nested-flat",
+    "v1-qwen3.6-35b-a3b-61-fs_nested-all",
+    "v2-gpt-oss-120b-12-fs_nested-flat",
+    "v2-gpt-oss-120b-13-fs_nested-all",
+    "v2-gpt-oss-120b-36-fs_nested-flat",
+    "v2-gpt-oss-120b-37-fs_nested-all",
+    "v2-gpt-oss-120b-60-fs_nested-flat",
+    "v2-gpt-oss-120b-61-fs_nested-all",
+    "v2-qwen3.6-35b-a3b-12-fs_nested-flat",
+    "v2-qwen3.6-35b-a3b-13-fs_nested-all",
+    "v2-qwen3.6-35b-a3b-36-fs_nested-flat",
+    "v2-qwen3.6-35b-a3b-37-fs_nested-all",
+    "v2-qwen3.6-35b-a3b-60-fs_nested-flat",
+    "v2-qwen3.6-35b-a3b-61-fs_nested-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run create_directory, then write_file. Worked in 24 runs, e.g. Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.",
+   "graph_name": "skill.create-directory-then-write-file",
+   "skill_md": "---\nname: create-directory-then-write-file\ndescription: \"Use when a request needs write_file: run create_directory, then write_file. Worked in 24 runs, e.g. Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\"\n---\n\n# create-directory-then-write-file\n\nDistilled by Toolgraph's experience memory from 24 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.create_directory`: filesystem.write_file needs it: Ensures the parent directory of the target path exists before attempting to write the file\n2. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-37-fs_nested-all, v2-qwen3.6-35b-a3b-60-fs_nested-flat, v2-qwen3.6-35b-a3b-61-fs_nested-all\n\n## Source runs\n\n- `v1-gpt-oss-120b-12-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-13-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-36-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-37-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-60-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-61-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-12-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-13-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-36-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-37-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-60-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-61-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-12-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-13-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-36-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-37-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-60-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-61-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-12-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-13-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-36-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-37-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-60-fs_nested-flat`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-61-fs_nested-all`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n"
+  },
+  {
+   "name": "create-entities-then-add-observations",
+   "status": "candidate",
+   "steps": [
+    "memory.create_entities",
+    "memory.add_observations"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-4-memory_obs-all",
+    "v1-gpt-oss-120b-28-memory_obs-all",
+    "v1-gpt-oss-120b-52-memory_obs-all",
+    "v2-gpt-oss-120b-4-memory_obs-all",
+    "v2-gpt-oss-120b-28-memory_obs-all",
+    "v2-gpt-oss-120b-52-memory_obs-all"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs add_observations: run create_entities, then add_observations. Worked in 6 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra",
+   "graph_name": "skill.create-entities-then-add-observations",
+   "skill_md": "---\nname: create-entities-then-add-observations\ndescription: \"Use when a request needs add_observations: run create_entities, then add_observations. Worked in 6 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra\"\n---\n\n# create-entities-then-add-observations\n\nDistilled by Toolgraph's experience memory from 6 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.create_entities`: memory.add_observations needs it: Creates the entities whose names are required by `memory.add_observations`\n2. `memory.add_observations` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-4-memory_obs-all, v2-gpt-oss-120b-28-memory_obs-all, v2-gpt-oss-120b-52-memory_obs-all\n\n## Don't\n\n- Don't call `memory.add_observations` before `memory.create_entities`: it failed with \"Entity with name Grace not found\" (v1-gpt-oss-120b-4-memory_obs-all step 0, v1-gpt-oss-120b-28-memory_obs-all step 0, v1-gpt-oss-120b-52-memory_obs-all step 0, v2-gpt-oss-120b-4-memory_obs-all step 0, v2-gpt-oss-120b-28-memory_obs-all step 0, v2-gpt-oss-120b-52-memory_obs-all step 0).\n\n## Source runs\n\n- `v1-gpt-oss-120b-4-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v1-gpt-oss-120b-28-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v1-gpt-oss-120b-52-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-4-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-28-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-52-memory_obs-all`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n"
+  },
+  {
+   "name": "create-entities-then-create-relations",
+   "status": "candidate",
+   "steps": [
+    "memory.create_entities",
+    "memory.create_relations"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-7-memory_relation-all",
+    "v1-gpt-oss-120b-8-memory_relation-toolgraph",
+    "v1-gpt-oss-120b-30-memory_relation-flat",
+    "v1-gpt-oss-120b-31-memory_relation-all",
+    "v1-gpt-oss-120b-32-memory_relation-toolgraph",
+    "v1-gpt-oss-120b-54-memory_relation-flat",
+    "v1-gpt-oss-120b-55-memory_relation-all",
+    "v1-gpt-oss-120b-56-memory_relation-toolgraph",
+    "v2-gpt-oss-120b-6-memory_relation-flat",
+    "v2-gpt-oss-120b-7-memory_relation-all",
+    "v2-gpt-oss-120b-8-memory_relation-toolgraph",
+    "v2-gpt-oss-120b-30-memory_relation-flat",
+    "v2-gpt-oss-120b-31-memory_relation-all",
+    "v2-gpt-oss-120b-32-memory_relation-toolgraph",
+    "v2-gpt-oss-120b-54-memory_relation-flat",
+    "v2-gpt-oss-120b-55-memory_relation-all",
+    "v2-gpt-oss-120b-56-memory_relation-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs create_relations: run create_entities, then create_relations. Worked in 17 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.",
+   "graph_name": "skill.create-entities-then-create-relations",
+   "skill_md": "---\nname: create-entities-then-create-relations\ndescription: \"Use when a request needs create_relations: run create_entities, then create_relations. Worked in 17 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.\"\n---\n\n# create-entities-then-create-relations\n\nDistilled by Toolgraph's experience memory from 17 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.create_entities`: memory.create_relations needs it: Relations need existing entity names; this tool creates the entities referenced by the 'from' and 'to' fields.\n2. `memory.create_relations` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-54-memory_relation-flat, v2-gpt-oss-120b-55-memory_relation-all, v2-gpt-oss-120b-56-memory_relation-toolgraph\n\n## Source runs\n\n- `v1-gpt-oss-120b-7-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-8-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-30-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-31-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-32-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-54-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-55-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-gpt-oss-120b-56-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-6-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-7-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-8-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-30-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-31-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-32-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-54-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-55-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-gpt-oss-120b-56-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n"
+  },
+  {
+   "name": "get-current-time-then-create-table-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "time.get_current_time",
+    "sqlite.create_table",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-18-time_to_db-flat",
+    "v2-gpt-oss-120b-18-time_to_db-flat",
+    "v2-gpt-oss-120b-66-time_to_db-flat",
+    "v2-qwen3.6-35b-a3b-18-time_to_db-flat",
+    "v2-qwen3.6-35b-a3b-42-time_to_db-flat"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs write_query: run get_current_time, then create_table, then write_query. Worked in 5 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.get-current-time-then-create-table-then-write-query",
+   "skill_md": "---\nname: get-current-time-then-create-table-then-write-query\ndescription: \"Use when a request needs write_query: run get_current_time, then create_table, then write_query. Worked in 5 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# get-current-time-then-create-table-then-write-query\n\nDistilled by Toolgraph's experience memory from 5 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `time.get_current_time`: ran before sqlite.write_query in every source run\n2. `sqlite.create_table`: sqlite.write_query needs it: The target table must exist before an INSERT/UPDATE/DELETE can succeed\n3. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-66-time_to_db-flat, v2-qwen3.6-35b-a3b-18-time_to_db-flat, v2-qwen3.6-35b-a3b-42-time_to_db-flat\n\n## Don't\n\n- Don't call `filesystem.write_file` with the arguments used here: it failed with \"Parent directory does not exist: /tmp/tg-large/shop_database\" (v1-qwen3.6-35b-a3b-18-time_to_db-flat step 5).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-18-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-18-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-66-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-18-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-42-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "get-current-time-then-list-tables-then-describe-table-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "time.get_current_time",
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-19-time_to_db-all",
+    "v1-qwen3.6-35b-a3b-43-time_to_db-all",
+    "v1-qwen3.6-35b-a3b-67-time_to_db-all",
+    "v2-qwen3.6-35b-a3b-19-time_to_db-all",
+    "v2-qwen3.6-35b-a3b-43-time_to_db-all",
+    "v2-qwen3.6-35b-a3b-67-time_to_db-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run get_current_time, then list_tables, then describe_table, then write_query. Worked in 6 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.get-current-time-then-list-tables-then-describe-table-then-write-query",
+   "skill_md": "---\nname: get-current-time-then-list-tables-then-describe-table-then-write-query\ndescription: \"Use when a request needs write_query: run get_current_time, then list_tables, then describe_table, then write_query. Worked in 6 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# get-current-time-then-list-tables-then-describe-table-then-write-query\n\nDistilled by Toolgraph's experience memory from 6 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `time.get_current_time`: ran before sqlite.write_query in every source run\n2. `sqlite.list_tables`: sqlite.describe_table needs it: Produces the table_name value needed by sqlite.describe_table\n3. `sqlite.describe_table`: ran before sqlite.write_query in every source run\n4. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-19-time_to_db-all, v2-qwen3.6-35b-a3b-43-time_to_db-all, v2-qwen3.6-35b-a3b-67-time_to_db-all\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-19-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-43-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-67-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-19-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-43-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-67-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "get-current-time-then-list-tables-then-read-query-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "time.get_current_time",
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v2-qwen3.6-35b-a3b-20-time_to_db-toolgraph",
+    "v2-qwen3.6-35b-a3b-44-time_to_db-toolgraph",
+    "v2-qwen3.6-35b-a3b-68-time_to_db-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run get_current_time, then list_tables, then read_query, then write_query. Worked in 3 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.get-current-time-then-list-tables-then-read-query-then-write-query",
+   "skill_md": "---\nname: get-current-time-then-list-tables-then-read-query-then-write-query\ndescription: \"Use when a request needs write_query: run get_current_time, then list_tables, then read_query, then write_query. Worked in 3 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# get-current-time-then-list-tables-then-read-query-then-write-query\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `time.get_current_time`: ran before sqlite.write_query in every source run\n2. `sqlite.list_tables`: sqlite.write_query needs it: Read the list of existing tables to confirm the table referenced in the query\n3. `sqlite.read_query`: sqlite.write_query needs it: Optionally fetch current rows to decide how to modify them\n4. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-20-time_to_db-toolgraph, v2-qwen3.6-35b-a3b-44-time_to_db-toolgraph, v2-qwen3.6-35b-a3b-68-time_to_db-toolgraph\n\n## Source runs\n\n- `v2-qwen3.6-35b-a3b-20-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-44-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-qwen3.6-35b-a3b-68-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "get-current-time-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "time.get_current_time",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-14-time_to_file-flat",
+    "v3-gpt-oss-120b-30-time_to_file-flat",
+    "v3-gpt-oss-120b-46-time_to_file-flat",
+    "v3-gpt-oss-120b-55-time_to_file-all",
+    "v3-gpt-oss-120b-63-time_to_file-all",
+    "v3-gpt-oss-120b-71-time_to_file-all",
+    "v3-qwen3.6-35b-a3b-14-time_to_file-flat",
+    "v3-qwen3.6-35b-a3b-15-time_to_file-toolgraph",
+    "v3-qwen3.6-35b-a3b-30-time_to_file-flat",
+    "v3-qwen3.6-35b-a3b-31-time_to_file-toolgraph",
+    "v3-qwen3.6-35b-a3b-46-time_to_file-flat",
+    "v3-qwen3.6-35b-a3b-47-time_to_file-toolgraph",
+    "v3-qwen3.6-35b-a3b-55-time_to_file-all",
+    "v3-qwen3.6-35b-a3b-63-time_to_file-all",
+    "v3-qwen3.6-35b-a3b-71-time_to_file-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run get_current_time, then write_file. Worked in 15 runs, e.g. Write the current date and time in London to /tmp/tg-large/london.txt.",
+   "graph_name": "skill.get-current-time-then-write-file",
+   "skill_md": "---\nname: get-current-time-then-write-file\ndescription: \"Use when a request needs write_file: run get_current_time, then write_file. Worked in 15 runs, e.g. Write the current date and time in London to /tmp/tg-large/london.txt.\"\n---\n\n# get-current-time-then-write-file\n\nDistilled by Toolgraph's experience memory from 15 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `time.get_current_time`: ran before filesystem.write_file in every source run\n2. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-55-time_to_file-all, v3-qwen3.6-35b-a3b-63-time_to_file-all, v3-qwen3.6-35b-a3b-71-time_to_file-all\n\n## Source runs\n\n- `v3-gpt-oss-120b-14-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-30-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-46-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-55-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-63-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-71-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-14-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-15-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-30-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-31-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-46-time_to_file-flat`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-47-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-55-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-63-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-qwen3.6-35b-a3b-71-time_to_file-all`: Write the current date and time in London to /tmp/tg-large/london.txt.\n"
+  },
+  {
+   "name": "get-current-time-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "time.get_current_time",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-42-time_to_db-flat",
+    "v1-qwen3.6-35b-a3b-42-time_to_db-flat"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run get_current_time, then write_query. Worked in 2 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.get-current-time-then-write-query",
+   "skill_md": "---\nname: get-current-time-then-write-query\ndescription: \"Use when a request needs write_query: run get_current_time, then write_query. Worked in 2 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# get-current-time-then-write-query\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `time.get_current_time`: ran before sqlite.write_query in every source run\n2. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v1-gpt-oss-120b-42-time_to_db-flat, v1-qwen3.6-35b-a3b-42-time_to_db-flat\n\n## Source runs\n\n- `v1-gpt-oss-120b-42-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-42-time_to_db-flat`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_create_branch",
+    "git.git_checkout",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-9-git_branch-flat",
+    "v1-qwen3.6-35b-a3b-33-git_branch-flat",
+    "v1-qwen3.6-35b-a3b-57-git_branch-flat",
+    "v2-qwen3.6-35b-a3b-9-git_branch-flat",
+    "v2-qwen3.6-35b-a3b-33-git_branch-flat"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_commit: run git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 5 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat",
+   "graph_name": "skill.git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "skill_md": "---\nname: git-create-branch-then-git-checkout-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 5 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat\"\n---\n\n# git-create-branch-then-git-checkout-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 5 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs long-qwen3.6-35b-a3b-0-restock-flat, long-qwen3.6-35b-a3b-5-acme-toolgraph, long-qwen3.6-35b-a3b-10-restock-flat)\n2. `git.git_checkout`: ran before git.git_commit in every source run\n3. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n4. `git.git_commit` (main tool): the main tool: the call that did the task in runs v1-qwen3.6-35b-a3b-57-git_branch-flat, v2-qwen3.6-35b-a3b-9-git_branch-flat, v2-qwen3.6-35b-a3b-33-git_branch-flat\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-9-git_branch-flat`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-qwen3.6-35b-a3b-33-git_branch-flat`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-qwen3.6-35b-a3b-57-git_branch-flat`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-9-git_branch-flat`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-33-git_branch-flat`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n"
+  },
+  {
+   "name": "git-log-then-git-show-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "git.git_log",
+    "git.git_show",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-53-git_changed-all",
+    "v3-gpt-oss-120b-61-git_changed-all",
+    "v3-gpt-oss-120b-69-git_changed-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run git_log, then git_show, then write_file. Worked in 3 runs, e.g. Write the names of the files changed in the latest commit of /tmp/tg-large/repo ",
+   "graph_name": "skill.git-log-then-git-show-then-write-file",
+   "skill_md": "---\nname: git-log-then-git-show-then-write-file\ndescription: \"Use when a request needs write_file: run git_log, then git_show, then write_file. Worked in 3 runs, e.g. Write the names of the files changed in the latest commit of /tmp/tg-large/repo \"\n---\n\n# git-log-then-git-show-then-write-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_log`: ran before filesystem.write_file in every source run\n2. `git.git_show`: ran before filesystem.write_file in every source run\n3. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-53-git_changed-all, v3-gpt-oss-120b-61-git_changed-all, v3-gpt-oss-120b-69-git_changed-all\n\n## Source runs\n\n- `v3-gpt-oss-120b-53-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-gpt-oss-120b-61-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-gpt-oss-120b-69-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n"
+  },
+  {
+   "name": "git-log-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "git.git_log",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-22-git_to_file-all",
+    "v1-gpt-oss-120b-46-git_to_file-all",
+    "v1-gpt-oss-120b-70-git_to_file-all",
+    "v1-qwen3.6-35b-a3b-22-git_to_file-all",
+    "v1-qwen3.6-35b-a3b-46-git_to_file-all",
+    "v1-qwen3.6-35b-a3b-70-git_to_file-all",
+    "v2-gpt-oss-120b-22-git_to_file-all",
+    "v2-gpt-oss-120b-23-git_to_file-toolgraph",
+    "v2-gpt-oss-120b-46-git_to_file-all",
+    "v2-gpt-oss-120b-70-git_to_file-all",
+    "v2-qwen3.6-35b-a3b-22-git_to_file-all",
+    "v2-qwen3.6-35b-a3b-46-git_to_file-all",
+    "v2-qwen3.6-35b-a3b-47-git_to_file-toolgraph",
+    "v2-qwen3.6-35b-a3b-70-git_to_file-all",
+    "v2-qwen3.6-35b-a3b-71-git_to_file-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run git_log, then write_file. Worked in 15 runs, e.g. Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/la",
+   "graph_name": "skill.git-log-then-write-file",
+   "skill_md": "---\nname: git-log-then-write-file\ndescription: \"Use when a request needs write_file: run git_log, then write_file. Worked in 15 runs, e.g. Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/la\"\n---\n\n# git-log-then-write-file\n\nDistilled by Toolgraph's experience memory from 15 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_log`: ran before filesystem.write_file in every source run\n2. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-47-git_to_file-toolgraph, v2-qwen3.6-35b-a3b-70-git_to_file-all, v2-qwen3.6-35b-a3b-71-git_to_file-toolgraph\n\n## Source runs\n\n- `v1-gpt-oss-120b-22-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-gpt-oss-120b-46-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-gpt-oss-120b-70-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-qwen3.6-35b-a3b-22-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-qwen3.6-35b-a3b-46-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-qwen3.6-35b-a3b-70-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-22-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-23-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-46-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-70-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-22-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-46-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-47-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-70-git_to_file-all`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-71-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n"
+  },
+  {
+   "name": "git-show-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "git.git_show",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-27-git_changed-toolgraph",
+    "v3-qwen3.6-35b-a3b-27-git_changed-toolgraph",
+    "v3-qwen3.6-35b-a3b-43-git_changed-toolgraph",
+    "v3-qwen3.6-35b-a3b-53-git_changed-all",
+    "v3-qwen3.6-35b-a3b-61-git_changed-all",
+    "v3-qwen3.6-35b-a3b-69-git_changed-all"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs write_file: run git_show, then write_file. Worked in 6 runs, e.g. Write the names of the files changed in the latest commit of /tmp/tg-large/repo ",
+   "graph_name": "skill.git-show-then-write-file",
+   "skill_md": "---\nname: git-show-then-write-file\ndescription: \"Use when a request needs write_file: run git_show, then write_file. Worked in 6 runs, e.g. Write the names of the files changed in the latest commit of /tmp/tg-large/repo \"\n---\n\n# git-show-then-write-file\n\nDistilled by Toolgraph's experience memory from 6 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_show`: ran before filesystem.write_file in every source run\n2. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-53-git_changed-all, v3-qwen3.6-35b-a3b-61-git_changed-all, v3-qwen3.6-35b-a3b-69-git_changed-all\n\n## Don't\n\n- Don't call `filesystem.write_file` with the arguments used here: it failed with \"filesystem: Invalid tools/call request: [\n  {\n    \"expected\": \"record\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"params\",\n      \"arguments\"\n    ],\n    \"message\": \"Invalid input: expected recor\" (v3-qwen3.6-35b-a3b-27-git_changed-toolgraph step 1, v3-qwen3.6-35b-a3b-43-git_changed-toolgraph step 1).\n\n## Source runs\n\n- `v3-gpt-oss-120b-27-git_changed-toolgraph`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-qwen3.6-35b-a3b-27-git_changed-toolgraph`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-qwen3.6-35b-a3b-43-git_changed-toolgraph`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-qwen3.6-35b-a3b-53-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-qwen3.6-35b-a3b-61-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n- `v3-qwen3.6-35b-a3b-69-git_changed-all`: Write the names of the files changed in the latest commit of /tmp/tg-large/repo to /tmp/tg-large/changed.txt.\n"
+  },
+  {
+   "name": "git-status-then-git-branch-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "git.git_branch",
+    "git.git_create_branch",
+    "git.git_checkout",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-10-git_branch-all",
+    "v1-qwen3.6-35b-a3b-58-git_branch-all",
+    "v2-qwen3.6-35b-a3b-10-git_branch-all",
+    "v2-qwen3.6-35b-a3b-11-git_branch-toolgraph",
+    "v2-qwen3.6-35b-a3b-34-git_branch-all",
+    "v2-qwen3.6-35b-a3b-58-git_branch-all"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs git_commit: run git_status, then git_branch, then git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 6 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat",
+   "graph_name": "skill.git-status-then-git-branch-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "skill_md": "---\nname: git-status-then-git-branch-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_status, then git_branch, then git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 6 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat\"\n---\n\n# git-status-then-git-branch-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 6 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_create_branch needs it: Verifies that the given repo_path is a valid, accessible Git repository before creating a new branch\n2. `git.git_branch`: git.git_checkout needs it: Provides the list of existing branches so the `branch_name` argument can be validated before checkout.\n3. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs long-qwen3.6-35b-a3b-0-restock-flat, long-qwen3.6-35b-a3b-5-acme-toolgraph, long-qwen3.6-35b-a3b-10-restock-flat)\n4. `git.git_checkout`: ran before git.git_commit in every source run\n5. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n6. `git.git_commit` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-11-git_branch-toolgraph, v2-qwen3.6-35b-a3b-34-git_branch-all, v2-qwen3.6-35b-a3b-58-git_branch-all\n\n## Don't\n\n- Don't call `git.git_create_branch` with the arguments used here: it failed with \"Error executing tool git_create_branch: Cannot create branch 'feature': refs/heads/feature already exists\" (v2-qwen3.6-35b-a3b-34-git_branch-all step 5).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-10-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-qwen3.6-35b-a3b-58-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-10-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-11-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-34-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-58-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n"
+  },
+  {
+   "name": "git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "git.git_create_branch",
+    "git.git_add",
+    "git.git_commit",
+    "git.git_checkout"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-10-git_branch-all",
+    "v1-gpt-oss-120b-34-git_branch-all",
+    "v1-gpt-oss-120b-58-git_branch-all",
+    "v1-gpt-oss-120b-59-git_branch-toolgraph",
+    "v2-gpt-oss-120b-10-git_branch-all",
+    "v2-gpt-oss-120b-34-git_branch-all",
+    "v2-gpt-oss-120b-58-git_branch-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_checkout: run git_status, then git_create_branch, then git_add, then git_commit, then git_checkout. Worked in 7 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat",
+   "graph_name": "skill.git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout",
+   "skill_md": "---\nname: git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout\ndescription: \"Use when a request needs git_checkout: run git_status, then git_create_branch, then git_add, then git_commit, then git_checkout. Worked in 7 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat\"\n---\n\n# git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout\n\nDistilled by Toolgraph's experience memory from 7 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_create_branch needs it: Verifies that the given repo_path is a valid, accessible Git repository before creating a new branch\n2. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs long-qwen3.6-35b-a3b-0-restock-flat, long-qwen3.6-35b-a3b-5-acme-toolgraph, long-qwen3.6-35b-a3b-10-restock-flat)\n3. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n4. `git.git_commit`: ran before git.git_checkout in every source run\n5. `git.git_checkout` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-10-git_branch-all, v2-gpt-oss-120b-34-git_branch-all, v2-gpt-oss-120b-58-git_branch-all\n\n## Source runs\n\n- `v1-gpt-oss-120b-10-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-gpt-oss-120b-34-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-gpt-oss-120b-58-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-gpt-oss-120b-59-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-gpt-oss-120b-10-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-gpt-oss-120b-34-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-gpt-oss-120b-58-git_branch-all`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n"
+  },
+  {
+   "name": "git-status-then-git-log-then-git-add-then-git-create-branch-then-git-checkout-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "git.git_log",
+    "git.git_add",
+    "git.git_create_branch",
+    "git.git_checkout",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+    "v1-qwen3.6-35b-a3b-59-git_branch-toolgraph"
+   ],
+   "anti_patterns": 2,
+   "description": "Use when a request needs git_commit: run git_status, then git_log, then git_add, then git_create_branch, then git_checkout, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat",
+   "graph_name": "skill.git-status-then-git-log-then-git-add-then-git-create-branch-then-git-checkout-then-git-commit",
+   "skill_md": "---\nname: git-status-then-git-log-then-git-add-then-git-create-branch-then-git-checkout-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_status, then git_log, then git_add, then git_create_branch, then git_checkout, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat\"\n---\n\n# git-status-then-git-log-then-git-add-then-git-create-branch-then-git-checkout-then-git-commit\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_add needs it: Can be used after git_add to read the updated staging area (shows which files are now staged).\n2. `git.git_log`: git.git_commit needs it: Reads the current commit history; not required but can be used to verify the latest commit before creating a new one\n3. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n4. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs long-qwen3.6-35b-a3b-0-restock-flat, long-qwen3.6-35b-a3b-5-acme-toolgraph, long-qwen3.6-35b-a3b-10-restock-flat)\n5. `git.git_checkout`: ran before git.git_commit in every source run\n6. `git.git_commit` (main tool): the main tool: the call that did the task in runs v1-qwen3.6-35b-a3b-35-git_branch-toolgraph, v1-qwen3.6-35b-a3b-59-git_branch-toolgraph\n\n## Don't\n\n- Don't call `git.git_branch` before `git.git_create_branch`, `git.git_checkout`: it failed with \"Error executing tool git_branch: 1 validation error for branchArguments\nbranch_type\n  Field required [type=missing, input_value={'branch_name': 'feature'...': '/tmp/tg-large/repo'}, input_type=dict]\" (v1-qwen3.6-35b-a3b-35-git_branch-toolgraph step 4, v1-qwen3.6-35b-a3b-35-git_branch-toolgraph step 5, v1-qwen3.6-35b-a3b-59-git_branch-toolgraph step 4, v1-qwen3.6-35b-a3b-59-git_branch-toolgraph step 5).\n- Don't call `git.git_checkout` before `git.git_create_branch`: it failed with \"Error executing tool git_checkout: Ref 'feature' did not resolve to an object\" (v1-qwen3.6-35b-a3b-35-git_branch-toolgraph step 3, v1-qwen3.6-35b-a3b-59-git_branch-toolgraph step 3, v1-qwen3.6-35b-a3b-59-git_branch-toolgraph step 6).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-35-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v1-qwen3.6-35b-a3b-59-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n"
+  },
+  {
+   "name": "git-status-then-list-allowed-directories-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "filesystem.list_allowed_directories",
+    "git.git_create_branch",
+    "git.git_checkout",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v2-qwen3.6-35b-a3b-35-git_branch-toolgraph",
+    "v2-qwen3.6-35b-a3b-59-git_branch-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs git_commit: run git_status, then list_allowed_directories, then git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat",
+   "graph_name": "skill.git-status-then-list-allowed-directories-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit",
+   "skill_md": "---\nname: git-status-then-list-allowed-directories-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_status, then list_allowed_directories, then git_create_branch, then git_checkout, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feat\"\n---\n\n# git-status-then-list-allowed-directories-then-git-create-branch-then-git-checkout-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_create_branch needs it: Verifies that the given repo_path is a valid, accessible Git repository before creating a new branch\n2. `filesystem.list_allowed_directories`: ran before git.git_commit in every source run\n3. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs long-qwen3.6-35b-a3b-0-restock-flat, long-qwen3.6-35b-a3b-5-acme-toolgraph, long-qwen3.6-35b-a3b-10-restock-flat)\n4. `git.git_checkout`: ran before git.git_commit in every source run\n5. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n6. `git.git_commit` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-35-git_branch-toolgraph, v2-qwen3.6-35b-a3b-59-git_branch-toolgraph\n\n## Don't\n\n- Don't call `git.git_checkout` with the arguments used here: it failed with \"Error executing tool git_checkout: 1 validation error for checkoutArguments\nbranch_name\n  Field required [type=missing, input_value={'repo_path': '/tmp/tg-la...o', 'branch': 'feature'}, input_type=dic\" (v2-qwen3.6-35b-a3b-35-git_branch-toolgraph step 3, v2-qwen3.6-35b-a3b-59-git_branch-toolgraph step 3).\n\n## Source runs\n\n- `v2-qwen3.6-35b-a3b-35-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n- `v2-qwen3.6-35b-a3b-59-git_branch-toolgraph`: In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.\n"
+  },
+  {
+   "name": "git-status-then-list-allowed-directories-then-list-directory-then-get-file-info-then-write-file-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.get_file_info",
+    "filesystem.write_file",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-25-git_edit_commit-toolgraph",
+    "v3-qwen3.6-35b-a3b-41-git_edit_commit-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_commit: run git_status, then list_allowed_directories, then list_directory, then get_file_info, then write_file, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c",
+   "graph_name": "skill.git-status-then-list-allowed-directories-then-list-directory-then-get-file-info-then-write-file-then-git-add-then-git-commit",
+   "skill_md": "---\nname: git-status-then-list-allowed-directories-then-list-directory-then-get-file-info-then-write-file-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_status, then list_allowed_directories, then list_directory, then get_file_info, then write_file, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c\"\n---\n\n# git-status-then-list-allowed-directories-then-list-directory-then-get-file-info-then-write-file-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_add needs it: Can be used after git_add to read the updated staging area (shows which files are now staged).\n2. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n3. `filesystem.list_directory`: ran before git.git_commit in every source run\n4. `filesystem.get_file_info`: filesystem.write_file needs it: Reads metadata of the target file (if it exists) before overwriting, useful for confirming overwrite intent\n5. `filesystem.write_file`: ran before git.git_commit in every source run\n6. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n7. `git.git_commit` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-25-git_edit_commit-toolgraph, v3-qwen3.6-35b-a3b-41-git_edit_commit-toolgraph\n\n## Source runs\n\n- `v3-qwen3.6-35b-a3b-25-git_edit_commit-toolgraph`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-qwen3.6-35b-a3b-41-git_edit_commit-toolgraph`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n"
+  },
+  {
+   "name": "git-status-then-read-text-file-then-write-file-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "git.git_status",
+    "filesystem.read_text_file",
+    "filesystem.write_file",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-52-git_edit_commit-all",
+    "v3-gpt-oss-120b-60-git_edit_commit-all",
+    "v3-gpt-oss-120b-68-git_edit_commit-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_commit: run git_status, then read_text_file, then write_file, then git_add, then git_commit. Worked in 3 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c",
+   "graph_name": "skill.git-status-then-read-text-file-then-write-file-then-git-add-then-git-commit",
+   "skill_md": "---\nname: git-status-then-read-text-file-then-write-file-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run git_status, then read_text_file, then write_file, then git_add, then git_commit. Worked in 3 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c\"\n---\n\n# git-status-then-read-text-file-then-write-file-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_status`: git.git_add needs it: Can be used after git_add to read the updated staging area (shows which files are now staged).\n2. `filesystem.read_text_file`: ran before git.git_commit in every source run\n3. `filesystem.write_file`: ran before git.git_commit in every source run\n4. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n5. `git.git_commit` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-52-git_edit_commit-all, v3-gpt-oss-120b-60-git_edit_commit-all, v3-gpt-oss-120b-68-git_edit_commit-all\n\n## Source runs\n\n- `v3-gpt-oss-120b-52-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-gpt-oss-120b-60-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-gpt-oss-120b-68-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-create-directory-then-copy-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.copy_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-13-fs_copy_nested-toolgraph",
+    "v3-gpt-oss-120b-29-fs_copy_nested-toolgraph",
+    "v3-gpt-oss-120b-45-fs_copy_nested-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs copy_file: run list_allowed_directories, then create_directory, then copy_file. Worked in 3 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.",
+   "graph_name": "skill.list-allowed-directories-then-create-directory-then-copy-file",
+   "skill_md": "---\nname: list-allowed-directories-then-create-directory-then-copy-file\ndescription: \"Use when a request needs copy_file: run list_allowed_directories, then create_directory, then copy_file. Worked in 3 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\"\n---\n\n# list-allowed-directories-then-create-directory-then-copy-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.create_directory needs it: provides the set of allowed base directories so the 'path' argument can be validated against them\n2. `filesystem.create_directory`: filesystem.copy_file needs it: Destination's parent directory must exist before copying the file\n3. `filesystem.copy_file` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-13-fs_copy_nested-toolgraph, v3-gpt-oss-120b-29-fs_copy_nested-toolgraph, v3-gpt-oss-120b-45-fs_copy_nested-toolgraph\n\n## Source runs\n\n- `v3-gpt-oss-120b-13-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-29-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-gpt-oss-120b-45-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-create-directory-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.create_directory",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-14-fs_nested-toolgraph",
+    "v1-gpt-oss-120b-38-fs_nested-toolgraph",
+    "v1-gpt-oss-120b-62-fs_nested-toolgraph",
+    "v1-qwen3.6-35b-a3b-14-fs_nested-toolgraph",
+    "v1-qwen3.6-35b-a3b-38-fs_nested-toolgraph",
+    "v1-qwen3.6-35b-a3b-62-fs_nested-toolgraph",
+    "v2-gpt-oss-120b-14-fs_nested-toolgraph",
+    "v2-gpt-oss-120b-38-fs_nested-toolgraph",
+    "v2-gpt-oss-120b-62-fs_nested-toolgraph",
+    "v2-qwen3.6-35b-a3b-14-fs_nested-toolgraph",
+    "v2-qwen3.6-35b-a3b-38-fs_nested-toolgraph",
+    "v2-qwen3.6-35b-a3b-62-fs_nested-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run list_allowed_directories, then create_directory, then write_file. Worked in 12 runs, e.g. Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.",
+   "graph_name": "skill.list-allowed-directories-then-create-directory-then-write-file",
+   "skill_md": "---\nname: list-allowed-directories-then-create-directory-then-write-file\ndescription: \"Use when a request needs write_file: run list_allowed_directories, then create_directory, then write_file. Worked in 12 runs, e.g. Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\"\n---\n\n# list-allowed-directories-then-create-directory-then-write-file\n\nDistilled by Toolgraph's experience memory from 12 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.create_directory needs it: provides the set of allowed base directories so the 'path' argument can be validated against them\n2. `filesystem.create_directory`: filesystem.write_file needs it: Ensures the parent directory of the target path exists before attempting to write the file\n3. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-14-fs_nested-toolgraph, v2-qwen3.6-35b-a3b-38-fs_nested-toolgraph, v2-qwen3.6-35b-a3b-62-fs_nested-toolgraph\n\n## Source runs\n\n- `v1-gpt-oss-120b-14-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-38-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-gpt-oss-120b-62-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-14-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-38-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v1-qwen3.6-35b-a3b-62-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-14-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-38-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-gpt-oss-120b-62-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-14-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-38-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n- `v2-qwen3.6-35b-a3b-62-fs_nested-toolgraph`: Save the text 'hello graph' to /tmp/tg-large/reports/2026/q4/summary.md.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-get-current-time-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "time.get_current_time",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-15-time_to_file-toolgraph",
+    "v3-gpt-oss-120b-31-time_to_file-toolgraph",
+    "v3-gpt-oss-120b-47-time_to_file-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run list_allowed_directories, then get_current_time, then write_file. Worked in 3 runs, e.g. Write the current date and time in London to /tmp/tg-large/london.txt.",
+   "graph_name": "skill.list-allowed-directories-then-get-current-time-then-write-file",
+   "skill_md": "---\nname: list-allowed-directories-then-get-current-time-then-write-file\ndescription: \"Use when a request needs write_file: run list_allowed_directories, then get_current_time, then write_file. Worked in 3 runs, e.g. Write the current date and time in London to /tmp/tg-large/london.txt.\"\n---\n\n# list-allowed-directories-then-get-current-time-then-write-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.write_file needs it: Provides the list of allowed base directories so the given path can be validated against the server's access policy\n2. `time.get_current_time`: ran before filesystem.write_file in every source run\n3. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-15-time_to_file-toolgraph, v3-gpt-oss-120b-31-time_to_file-toolgraph, v3-gpt-oss-120b-47-time_to_file-toolgraph\n\n## Source runs\n\n- `v3-gpt-oss-120b-15-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-31-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n- `v3-gpt-oss-120b-47-time_to_file-toolgraph`: Write the current date and time in London to /tmp/tg-large/london.txt.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-get-file-info-then-create-directory-then-copy-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.create_directory",
+    "filesystem.copy_file"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph",
+    "v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph",
+    "v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs copy_file: run list_allowed_directories, then get_file_info, then create_directory, then copy_file. Worked in 3 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.",
+   "graph_name": "skill.list-allowed-directories-then-get-file-info-then-create-directory-then-copy-file",
+   "skill_md": "---\nname: list-allowed-directories-then-get-file-info-then-create-directory-then-copy-file\ndescription: \"Use when a request needs copy_file: run list_allowed_directories, then get_file_info, then create_directory, then copy_file. Worked in 3 runs, e.g. Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\"\n---\n\n# list-allowed-directories-then-get-file-info-then-create-directory-then-copy-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.get_file_info needs it: Provides the list of allowed directories so the caller can validate that the 'path' argument is within an allowed location\n2. `filesystem.get_file_info`: filesystem.copy_file needs it: Reads metadata of the newly created file to confirm the copy succeeded\n3. `filesystem.create_directory`: filesystem.copy_file needs it: Destination's parent directory must exist before copying the file\n4. `filesystem.copy_file` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph, v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph, v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph\n\n## Don't\n\n- Don't call `filesystem.list_directory` before `filesystem.create_directory`: it failed with \"ENOENT: no such file or directory, scandir '/tmp/tg-large/backup'\" (v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph step 2, v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph step 2, v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph step 2).\n\n## Source runs\n\n- `v3-qwen3.6-35b-a3b-13-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-29-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n- `v3-qwen3.6-35b-a3b-45-fs_copy_nested-toolgraph`: Copy /tmp/tg-large/repo/README.md to /tmp/tg-large/backup/2026/README.md.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-get-file-info-then-create-directory-then-move-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.create_directory",
+    "filesystem.move_file"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-17-fs_move-toolgraph",
+    "v2-qwen3.6-35b-a3b-41-fs_move-toolgraph",
+    "v2-qwen3.6-35b-a3b-65-fs_move-toolgraph"
+   ],
+   "anti_patterns": 2,
+   "description": "Use when a request needs move_file: run list_allowed_directories, then get_file_info, then create_directory, then move_file. Worked in 3 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.",
+   "graph_name": "skill.list-allowed-directories-then-get-file-info-then-create-directory-then-move-file",
+   "skill_md": "---\nname: list-allowed-directories-then-get-file-info-then-create-directory-then-move-file\ndescription: \"Use when a request needs move_file: run list_allowed_directories, then get_file_info, then create_directory, then move_file. Worked in 3 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\"\n---\n\n# list-allowed-directories-then-get-file-info-then-create-directory-then-move-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.get_file_info needs it: Provides the list of allowed directories so the caller can validate that the 'path' argument is within an allowed location\n2. `filesystem.get_file_info`: filesystem.move_file needs it: Read metadata to confirm that the source exists and the destination does not yet exist\n3. `filesystem.create_directory`: filesystem.move_file needs it: Create the destination parent directory if it is missing\n4. `filesystem.move_file` (main tool): the main tool: the call that did the task in runs v1-qwen3.6-35b-a3b-17-fs_move-toolgraph, v2-qwen3.6-35b-a3b-41-fs_move-toolgraph, v2-qwen3.6-35b-a3b-65-fs_move-toolgraph\n\n## Don't\n\n- Don't call `filesystem.get_file_info` with the arguments used here: it failed with \"ENOENT: no such file or directory, lstat '/tmp/tg-large/archive'\" (v2-qwen3.6-35b-a3b-41-fs_move-toolgraph step 2).\n- Don't call `filesystem.list_directory` before `filesystem.create_directory`: it failed with \"ENOENT: no such file or directory, scandir '/tmp/tg-large/archive'\" (v1-qwen3.6-35b-a3b-17-fs_move-toolgraph step 2, v2-qwen3.6-35b-a3b-65-fs_move-toolgraph step 2).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-17-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-41-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-65-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-get-file-info-then-list-directory-then-create-directory-then-move-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.get_file_info",
+    "filesystem.list_directory",
+    "filesystem.create_directory",
+    "filesystem.move_file"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-41-fs_move-toolgraph",
+    "v1-qwen3.6-35b-a3b-65-fs_move-toolgraph",
+    "v2-gpt-oss-120b-17-fs_move-toolgraph",
+    "v2-gpt-oss-120b-41-fs_move-toolgraph",
+    "v2-gpt-oss-120b-65-fs_move-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs move_file: run list_allowed_directories, then get_file_info, then list_directory, then create_directory, then move_file. Worked in 5 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.",
+   "graph_name": "skill.list-allowed-directories-then-get-file-info-then-list-directory-then-create-directory-then-move-file",
+   "skill_md": "---\nname: list-allowed-directories-then-get-file-info-then-list-directory-then-create-directory-then-move-file\ndescription: \"Use when a request needs move_file: run list_allowed_directories, then get_file_info, then list_directory, then create_directory, then move_file. Worked in 5 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\"\n---\n\n# list-allowed-directories-then-get-file-info-then-list-directory-then-create-directory-then-move-file\n\nDistilled by Toolgraph's experience memory from 5 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.get_file_info needs it: Provides the list of allowed directories so the caller can validate that the 'path' argument is within an allowed location\n2. `filesystem.get_file_info`: filesystem.move_file needs it: Read metadata to confirm that the source exists and the destination does not yet exist\n3. `filesystem.list_directory`: filesystem.create_directory needs it: reads the current contents of a directory to determine whether the target directory already exists before creation\n4. `filesystem.create_directory`: filesystem.move_file needs it: Create the destination parent directory if it is missing\n5. `filesystem.move_file` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-17-fs_move-toolgraph, v2-gpt-oss-120b-41-fs_move-toolgraph, v2-gpt-oss-120b-65-fs_move-toolgraph\n\n## Don't\n\n- Don't call `filesystem.list_directory` with the arguments used here: it failed with \"ENOENT: no such file or directory, scandir '/tmp/tg-large/archive'\" (v2-gpt-oss-120b-17-fs_move-toolgraph step 3, v2-gpt-oss-120b-41-fs_move-toolgraph step 3, v2-gpt-oss-120b-65-fs_move-toolgraph step 3).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-41-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-qwen3.6-35b-a3b-65-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-17-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-41-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-gpt-oss-120b-65-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-git-log-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "git.git_log",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-47-git_to_file-toolgraph",
+    "v1-qwen3.6-35b-a3b-23-git_to_file-toolgraph",
+    "v1-qwen3.6-35b-a3b-47-git_to_file-toolgraph",
+    "v2-gpt-oss-120b-47-git_to_file-toolgraph",
+    "v2-gpt-oss-120b-71-git_to_file-toolgraph",
+    "v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs write_file: run list_allowed_directories, then git_log, then write_file. Worked in 6 runs, e.g. Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/la",
+   "graph_name": "skill.list-allowed-directories-then-git-log-then-write-file",
+   "skill_md": "---\nname: list-allowed-directories-then-git-log-then-write-file\ndescription: \"Use when a request needs write_file: run list_allowed_directories, then git_log, then write_file. Worked in 6 runs, e.g. Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/la\"\n---\n\n# list-allowed-directories-then-git-log-then-write-file\n\nDistilled by Toolgraph's experience memory from 6 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: git.git_log needs it: Ensures the repo_path is within the set of directories the git server is permitted to access\n2. `git.git_log`: ran before filesystem.write_file in every source run\n3. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-47-git_to_file-toolgraph, v2-gpt-oss-120b-71-git_to_file-toolgraph, v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph\n\n## Don't\n\n- Don't call `filesystem.write_text_file` with the arguments used here: it failed with \"filesystem: Tool write_text_file not found\" (v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph step 2).\n\n## Source runs\n\n- `v1-gpt-oss-120b-47-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-qwen3.6-35b-a3b-23-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v1-qwen3.6-35b-a3b-47-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-47-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-gpt-oss-120b-71-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n- `v2-qwen3.6-35b-a3b-23-git_to_file-toolgraph`: Write the subject of the latest commit in /tmp/tg-large/repo to /tmp/tg-large/last-commit.txt.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-directory-then-get-current-time-then-list-tables-then-describe-table-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "time.get_current_time",
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-19-time_to_db-all",
+    "v1-gpt-oss-120b-43-time_to_db-all",
+    "v2-gpt-oss-120b-19-time_to_db-all",
+    "v2-gpt-oss-120b-43-time_to_db-all",
+    "v2-gpt-oss-120b-67-time_to_db-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_allowed_directories, then list_directory, then get_current_time, then list_tables, then describe_table, then write_query. Worked in 5 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.list-allowed-directories-then-list-directory-then-get-current-time-then-list-tables-then-describe-table-then-write-query",
+   "skill_md": "---\nname: list-allowed-directories-then-list-directory-then-get-current-time-then-list-tables-then-describe-table-then-write-query\ndescription: \"Use when a request needs write_query: run list_allowed_directories, then list_directory, then get_current_time, then list_tables, then describe_table, then write_query. Worked in 5 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# list-allowed-directories-then-list-directory-then-get-current-time-then-list-tables-then-describe-table-then-write-query\n\nDistilled by Toolgraph's experience memory from 5 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n2. `filesystem.list_directory`: ran before sqlite.write_query in every source run\n3. `time.get_current_time`: ran before sqlite.write_query in every source run\n4. `sqlite.list_tables`: sqlite.describe_table needs it: Produces the table_name value needed by sqlite.describe_table\n5. `sqlite.describe_table`: ran before sqlite.write_query in every source run\n6. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-19-time_to_db-all, v2-gpt-oss-120b-43-time_to_db-all, v2-gpt-oss-120b-67-time_to_db-all\n\n## Source runs\n\n- `v1-gpt-oss-120b-19-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-gpt-oss-120b-43-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-19-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-43-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-67-time_to_db-all`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-directory-then-get-file-info-then-create-directory-then-move-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "filesystem.get_file_info",
+    "filesystem.create_directory",
+    "filesystem.move_file"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-41-fs_move-toolgraph",
+    "v1-gpt-oss-120b-65-fs_move-toolgraph",
+    "v2-qwen3.6-35b-a3b-17-fs_move-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs move_file: run list_allowed_directories, then list_directory, then get_file_info, then create_directory, then move_file. Worked in 3 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.",
+   "graph_name": "skill.list-allowed-directories-then-list-directory-then-get-file-info-then-create-directory-then-move-file",
+   "skill_md": "---\nname: list-allowed-directories-then-list-directory-then-get-file-info-then-create-directory-then-move-file\ndescription: \"Use when a request needs move_file: run list_allowed_directories, then list_directory, then get_file_info, then create_directory, then move_file. Worked in 3 runs, e.g. Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\"\n---\n\n# list-allowed-directories-then-list-directory-then-get-file-info-then-create-directory-then-move-file\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n2. `filesystem.list_directory`: filesystem.create_directory needs it: reads the current contents of a directory to determine whether the target directory already exists before creation\n3. `filesystem.get_file_info`: filesystem.move_file needs it: Read metadata to confirm that the source exists and the destination does not yet exist\n4. `filesystem.create_directory`: filesystem.move_file needs it: Create the destination parent directory if it is missing\n5. `filesystem.move_file` (main tool): the main tool: the call that did the task in runs v1-gpt-oss-120b-41-fs_move-toolgraph, v1-gpt-oss-120b-65-fs_move-toolgraph, v2-qwen3.6-35b-a3b-17-fs_move-toolgraph\n\n## Don't\n\n- Don't call `filesystem.list_directory` with the arguments used here: it failed with \"ENOENT: no such file or directory, scandir '/tmp/tg-large/archive'\" (v1-gpt-oss-120b-41-fs_move-toolgraph step 2, v1-gpt-oss-120b-65-fs_move-toolgraph step 2, v2-qwen3.6-35b-a3b-17-fs_move-toolgraph step 3).\n\n## Source runs\n\n- `v1-gpt-oss-120b-41-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v1-gpt-oss-120b-65-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n- `v2-qwen3.6-35b-a3b-17-fs_move-toolgraph`: Move /tmp/tg-large/draft.txt into the folder /tmp/tg-large/archive/.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-read-query-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-56-sqlite_update-all",
+    "v3-gpt-oss-120b-64-sqlite_update-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_allowed_directories, then list_directory, then list_tables, then describe_table, then read_query, then write_query. Worked in 2 runs, e.g. Change the price of the Node Notebook to 8.5 in the shop database.",
+   "graph_name": "skill.list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-read-query-then-write-query",
+   "skill_md": "---\nname: list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-read-query-then-write-query\ndescription: \"Use when a request needs write_query: run list_allowed_directories, then list_directory, then list_tables, then describe_table, then read_query, then write_query. Worked in 2 runs, e.g. Change the price of the Node Notebook to 8.5 in the shop database.\"\n---\n\n# list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-read-query-then-write-query\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n2. `filesystem.list_directory`: ran before sqlite.write_query in every source run\n3. `sqlite.list_tables`: sqlite.describe_table needs it: Produces the table_name value needed by sqlite.describe_table\n4. `sqlite.describe_table`: ran before sqlite.write_query in every source run\n5. `sqlite.read_query`: sqlite.write_query needs it: Optionally fetch current rows to decide how to modify them\n6. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-56-sqlite_update-all, v3-gpt-oss-120b-64-sqlite_update-all\n\n## Source runs\n\n- `v3-gpt-oss-120b-56-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-gpt-oss-120b-64-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-1-sqlite_insert-all",
+    "v1-gpt-oss-120b-25-sqlite_insert-all",
+    "v1-gpt-oss-120b-49-sqlite_insert-all",
+    "v2-gpt-oss-120b-1-sqlite_insert-all",
+    "v2-gpt-oss-120b-25-sqlite_insert-all",
+    "v2-gpt-oss-120b-49-sqlite_insert-all",
+    "v3-gpt-oss-120b-48-sqlite_update-all",
+    "v3-gpt-oss-120b-66-sqlite_stock-all"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs write_query: run list_allowed_directories, then list_directory, then list_tables, then describe_table, then write_query. Worked in 8 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+   "graph_name": "skill.list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-write-query",
+   "skill_md": "---\nname: list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-write-query\ndescription: \"Use when a request needs write_query: run list_allowed_directories, then list_directory, then list_tables, then describe_table, then write_query. Worked in 8 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.\"\n---\n\n# list-allowed-directories-then-list-directory-then-list-tables-then-describe-table-then-write-query\n\nDistilled by Toolgraph's experience memory from 8 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n2. `filesystem.list_directory`: ran before sqlite.write_query in every source run\n3. `sqlite.list_tables`: sqlite.describe_table needs it: Produces the table_name value needed by sqlite.describe_table\n4. `sqlite.describe_table`: ran before sqlite.write_query in every source run\n5. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-49-sqlite_insert-all, v3-gpt-oss-120b-48-sqlite_update-all, v3-gpt-oss-120b-66-sqlite_stock-all\n\n## Don't\n\n- Don't call `filesystem.list_directory<|channel|>commentary` before `filesystem.list_directory`, `sqlite.list_tables`, `sqlite.describe_table`: it failed with \"filesystem: Tool list_directory<|channel|>commentary not found\" (v1-gpt-oss-120b-49-sqlite_insert-all step 1, v2-gpt-oss-120b-1-sqlite_insert-all step 1, v2-gpt-oss-120b-25-sqlite_insert-all step 1, v2-gpt-oss-120b-49-sqlite_insert-all step 1).\n\n## Source runs\n\n- `v1-gpt-oss-120b-1-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-gpt-oss-120b-25-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-gpt-oss-120b-49-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-1-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-25-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-49-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v3-gpt-oss-120b-48-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-gpt-oss-120b-66-sqlite_stock-all`: Add a stock column to the products in the shop database and set it to 10 for every product.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-directory-then-list-tables-then-read-query-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.list_directory",
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-49-sqlite_count-all",
+    "v3-gpt-oss-120b-57-sqlite_count-all",
+    "v3-gpt-oss-120b-65-sqlite_count-all",
+    "v3-qwen3.6-35b-a3b-35-sqlite_count-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs write_file: run list_allowed_directories, then list_directory, then list_tables, then read_query, then write_file. Worked in 4 runs, e.g. Write how many products are in the shop database to /tmp/tg-large/count.txt.",
+   "graph_name": "skill.list-allowed-directories-then-list-directory-then-list-tables-then-read-query-then-write-file",
+   "skill_md": "---\nname: list-allowed-directories-then-list-directory-then-list-tables-then-read-query-then-write-file\ndescription: \"Use when a request needs write_file: run list_allowed_directories, then list_directory, then list_tables, then read_query, then write_file. Worked in 4 runs, e.g. Write how many products are in the shop database to /tmp/tg-large/count.txt.\"\n---\n\n# list-allowed-directories-then-list-directory-then-list-tables-then-read-query-then-write-file\n\nDistilled by Toolgraph's experience memory from 4 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.list_directory needs it: provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory\n2. `filesystem.list_directory`: ran before filesystem.write_file in every source run\n3. `sqlite.list_tables`: ran before filesystem.write_file in every source run\n4. `sqlite.read_query`: ran before filesystem.write_file in every source run\n5. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-57-sqlite_count-all, v3-gpt-oss-120b-65-sqlite_count-all, v3-qwen3.6-35b-a3b-35-sqlite_count-toolgraph\n\n## Don't\n\n- Don't call `filesystem.write_file` with the arguments used here: it failed with \"filesystem: Invalid tools/call request: [\n  {\n    \"expected\": \"record\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"params\",\n      \"arguments\"\n    ],\n    \"message\": \"Invalid input: expected recor\" (v3-qwen3.6-35b-a3b-35-sqlite_count-toolgraph step 4).\n\n## Source runs\n\n- `v3-gpt-oss-120b-49-sqlite_count-all`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n- `v3-gpt-oss-120b-57-sqlite_count-all`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n- `v3-gpt-oss-120b-65-sqlite_count-all`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n- `v3-qwen3.6-35b-a3b-35-sqlite_count-toolgraph`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-list-tables-then-read-query-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-1-sqlite_update-toolgraph",
+    "v3-qwen3.6-35b-a3b-33-sqlite_update-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_allowed_directories, then list_tables, then read_query, then write_query. Worked in 2 runs, e.g. Change the price of the Node Notebook to 8.5 in the shop database.",
+   "graph_name": "skill.list-allowed-directories-then-list-tables-then-read-query-then-write-query",
+   "skill_md": "---\nname: list-allowed-directories-then-list-tables-then-read-query-then-write-query\ndescription: \"Use when a request needs write_query: run list_allowed_directories, then list_tables, then read_query, then write_query. Worked in 2 runs, e.g. Change the price of the Node Notebook to 8.5 in the shop database.\"\n---\n\n# list-allowed-directories-then-list-tables-then-read-query-then-write-query\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: ran before sqlite.write_query in every source run\n2. `sqlite.list_tables`: sqlite.write_query needs it: Read the list of existing tables to confirm the table referenced in the query\n3. `sqlite.read_query`: sqlite.write_query needs it: Optionally fetch current rows to decide how to modify them\n4. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-1-sqlite_update-toolgraph, v3-qwen3.6-35b-a3b-33-sqlite_update-toolgraph\n\n## Source runs\n\n- `v3-qwen3.6-35b-a3b-1-sqlite_update-toolgraph`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-qwen3.6-35b-a3b-33-sqlite_update-toolgraph`: Change the price of the Node Notebook to 8.5 in the shop database.\n"
+  },
+  {
+   "name": "list-allowed-directories-then-write-file-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "filesystem.list_allowed_directories",
+    "filesystem.write_file",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-9-git_edit_commit-toolgraph",
+    "v3-gpt-oss-120b-41-git_edit_commit-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_commit: run list_allowed_directories, then write_file, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c",
+   "graph_name": "skill.list-allowed-directories-then-write-file-then-git-add-then-git-commit",
+   "skill_md": "---\nname: list-allowed-directories-then-write-file-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run list_allowed_directories, then write_file, then git_add, then git_commit. Worked in 2 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c\"\n---\n\n# list-allowed-directories-then-write-file-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.list_allowed_directories`: filesystem.write_file needs it: Provides the list of allowed base directories so the given path can be validated against the server's access policy\n2. `filesystem.write_file`: ran before git.git_commit in every source run\n3. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n4. `git.git_commit` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-9-git_edit_commit-toolgraph, v3-gpt-oss-120b-41-git_edit_commit-toolgraph\n\n## Source runs\n\n- `v3-gpt-oss-120b-9-git_edit_commit-toolgraph`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-gpt-oss-120b-41-git_edit_commit-toolgraph`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n"
+  },
+  {
+   "name": "list-tables-then-describe-table-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-25-sqlite_insert-all",
+    "v2-qwen3.6-35b-a3b-25-sqlite_insert-all",
+    "v2-qwen3.6-35b-a3b-49-sqlite_insert-all",
+    "v3-gpt-oss-120b-4-sqlite_stock-flat",
+    "v3-gpt-oss-120b-20-sqlite_stock-flat",
+    "v3-gpt-oss-120b-21-sqlite_stock-toolgraph",
+    "v3-gpt-oss-120b-36-sqlite_stock-flat",
+    "v3-gpt-oss-120b-37-sqlite_stock-toolgraph",
+    "v3-qwen3.6-35b-a3b-4-sqlite_stock-flat",
+    "v3-qwen3.6-35b-a3b-5-sqlite_stock-toolgraph",
+    "v3-qwen3.6-35b-a3b-20-sqlite_stock-flat",
+    "v3-qwen3.6-35b-a3b-36-sqlite_stock-flat",
+    "v3-qwen3.6-35b-a3b-48-sqlite_update-all",
+    "v3-qwen3.6-35b-a3b-56-sqlite_update-all",
+    "v3-qwen3.6-35b-a3b-58-sqlite_stock-all",
+    "v3-qwen3.6-35b-a3b-64-sqlite_update-all",
+    "v3-qwen3.6-35b-a3b-66-sqlite_stock-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_tables, then describe_table, then write_query. Worked in 17 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+   "graph_name": "skill.list-tables-then-describe-table-then-write-query",
+   "skill_md": "---\nname: list-tables-then-describe-table-then-write-query\ndescription: \"Use when a request needs write_query: run list_tables, then describe_table, then write_query. Worked in 17 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.\"\n---\n\n# list-tables-then-describe-table-then-write-query\n\nDistilled by Toolgraph's experience memory from 17 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `sqlite.list_tables`: sqlite.describe_table needs it: Produces the table_name value needed by sqlite.describe_table\n2. `sqlite.describe_table`: ran before sqlite.write_query in every source run\n3. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-58-sqlite_stock-all, v3-qwen3.6-35b-a3b-64-sqlite_update-all, v3-qwen3.6-35b-a3b-66-sqlite_stock-all\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-25-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-qwen3.6-35b-a3b-25-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-qwen3.6-35b-a3b-49-sqlite_insert-all`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v3-gpt-oss-120b-4-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-gpt-oss-120b-20-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-gpt-oss-120b-21-sqlite_stock-toolgraph`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-gpt-oss-120b-36-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-gpt-oss-120b-37-sqlite_stock-toolgraph`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-4-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-5-sqlite_stock-toolgraph`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-20-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-36-sqlite_stock-flat`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-48-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-qwen3.6-35b-a3b-56-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-qwen3.6-35b-a3b-58-sqlite_stock-all`: Add a stock column to the products in the shop database and set it to 10 for every product.\n- `v3-qwen3.6-35b-a3b-64-sqlite_update-all`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-qwen3.6-35b-a3b-66-sqlite_stock-all`: Add a stock column to the products in the shop database and set it to 10 for every product.\n"
+  },
+  {
+   "name": "list-tables-then-get-current-time-then-read-query-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "sqlite.list_tables",
+    "time.get_current_time",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v2-gpt-oss-120b-20-time_to_db-toolgraph",
+    "v2-gpt-oss-120b-44-time_to_db-toolgraph",
+    "v2-gpt-oss-120b-68-time_to_db-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_tables, then get_current_time, then read_query, then write_query. Worked in 3 runs, e.g. Write the current date in Tokyo as a new note in the shop database.",
+   "graph_name": "skill.list-tables-then-get-current-time-then-read-query-then-write-query",
+   "skill_md": "---\nname: list-tables-then-get-current-time-then-read-query-then-write-query\ndescription: \"Use when a request needs write_query: run list_tables, then get_current_time, then read_query, then write_query. Worked in 3 runs, e.g. Write the current date in Tokyo as a new note in the shop database.\"\n---\n\n# list-tables-then-get-current-time-then-read-query-then-write-query\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `sqlite.list_tables`: sqlite.write_query needs it: Read the list of existing tables to confirm the table referenced in the query\n2. `time.get_current_time`: ran before sqlite.write_query in every source run\n3. `sqlite.read_query`: sqlite.write_query needs it: Optionally fetch current rows to decide how to modify them\n4. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-20-time_to_db-toolgraph, v2-gpt-oss-120b-44-time_to_db-toolgraph, v2-gpt-oss-120b-68-time_to_db-toolgraph\n\n## Source runs\n\n- `v2-gpt-oss-120b-20-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-44-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v2-gpt-oss-120b-68-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n"
+  },
+  {
+   "name": "list-tables-then-read-query-then-write-file",
+   "status": "candidate",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-3-sqlite_count-toolgraph",
+    "v3-qwen3.6-35b-a3b-19-sqlite_count-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run list_tables, then read_query, then write_file. Worked in 2 runs, e.g. Write how many products are in the shop database to /tmp/tg-large/count.txt.",
+   "graph_name": "skill.list-tables-then-read-query-then-write-file",
+   "skill_md": "---\nname: list-tables-then-read-query-then-write-file\ndescription: \"Use when a request needs write_file: run list_tables, then read_query, then write_file. Worked in 2 runs, e.g. Write how many products are in the shop database to /tmp/tg-large/count.txt.\"\n---\n\n# list-tables-then-read-query-then-write-file\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `sqlite.list_tables`: ran before filesystem.write_file in every source run\n2. `sqlite.read_query`: ran before filesystem.write_file in every source run\n3. `filesystem.write_file` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-3-sqlite_count-toolgraph, v3-qwen3.6-35b-a3b-19-sqlite_count-toolgraph\n\n## Source runs\n\n- `v3-qwen3.6-35b-a3b-3-sqlite_count-toolgraph`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n- `v3-qwen3.6-35b-a3b-19-sqlite_count-toolgraph`: Write how many products are in the shop database to /tmp/tg-large/count.txt.\n"
+  },
+  {
+   "name": "list-tables-then-read-query-then-write-query",
+   "status": "candidate",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-2-sqlite_insert-toolgraph",
+    "v1-gpt-oss-120b-20-time_to_db-toolgraph",
+    "v1-gpt-oss-120b-26-sqlite_insert-toolgraph",
+    "v1-gpt-oss-120b-44-time_to_db-toolgraph",
+    "v1-gpt-oss-120b-50-sqlite_insert-toolgraph",
+    "v1-gpt-oss-120b-68-time_to_db-toolgraph",
+    "v1-qwen3.6-35b-a3b-2-sqlite_insert-toolgraph",
+    "v1-qwen3.6-35b-a3b-20-time_to_db-toolgraph",
+    "v1-qwen3.6-35b-a3b-26-sqlite_insert-toolgraph",
+    "v1-qwen3.6-35b-a3b-44-time_to_db-toolgraph",
+    "v1-qwen3.6-35b-a3b-50-sqlite_insert-toolgraph",
+    "v2-gpt-oss-120b-2-sqlite_insert-toolgraph",
+    "v2-gpt-oss-120b-26-sqlite_insert-toolgraph",
+    "v2-gpt-oss-120b-50-sqlite_insert-toolgraph",
+    "v2-qwen3.6-35b-a3b-2-sqlite_insert-toolgraph",
+    "v2-qwen3.6-35b-a3b-26-sqlite_insert-toolgraph",
+    "v2-qwen3.6-35b-a3b-50-sqlite_insert-toolgraph",
+    "v3-gpt-oss-120b-1-sqlite_update-toolgraph",
+    "v3-gpt-oss-120b-17-sqlite_update-toolgraph",
+    "v3-gpt-oss-120b-33-sqlite_update-toolgraph",
+    "v3-qwen3.6-35b-a3b-21-sqlite_stock-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_tables, then read_query, then write_query. Worked in 21 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+   "graph_name": "skill.list-tables-then-read-query-then-write-query",
+   "skill_md": "---\nname: list-tables-then-read-query-then-write-query\ndescription: \"Use when a request needs write_query: run list_tables, then read_query, then write_query. Worked in 21 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.\"\n---\n\n# list-tables-then-read-query-then-write-query\n\nDistilled by Toolgraph's experience memory from 21 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `sqlite.list_tables`: sqlite.write_query needs it: Read the list of existing tables to confirm the table referenced in the query\n2. `sqlite.read_query`: sqlite.write_query needs it: Optionally fetch current rows to decide how to modify them\n3. `sqlite.write_query` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-17-sqlite_update-toolgraph, v3-gpt-oss-120b-33-sqlite_update-toolgraph, v3-qwen3.6-35b-a3b-21-sqlite_stock-toolgraph\n\n## Source runs\n\n- `v1-gpt-oss-120b-2-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-gpt-oss-120b-20-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-gpt-oss-120b-26-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-gpt-oss-120b-44-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-gpt-oss-120b-50-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-gpt-oss-120b-68-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-2-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-qwen3.6-35b-a3b-20-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-26-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v1-qwen3.6-35b-a3b-44-time_to_db-toolgraph`: Write the current date in Tokyo as a new note in the shop database.\n- `v1-qwen3.6-35b-a3b-50-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-2-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-26-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-gpt-oss-120b-50-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-qwen3.6-35b-a3b-2-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-qwen3.6-35b-a3b-26-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v2-qwen3.6-35b-a3b-50-sqlite_insert-toolgraph`: Add a product called 'Graph Mug' that costs 12.5 to the shop database.\n- `v3-gpt-oss-120b-1-sqlite_update-toolgraph`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-gpt-oss-120b-17-sqlite_update-toolgraph`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-gpt-oss-120b-33-sqlite_update-toolgraph`: Change the price of the Node Notebook to 8.5 in the shop database.\n- `v3-qwen3.6-35b-a3b-21-sqlite_stock-toolgraph`: Add a stock column to the products in the shop database and set it to 10 for every product.\n"
+  },
+  {
+   "name": "open-nodes-then-create-entities",
+   "status": "candidate",
+   "steps": [
+    "memory.open_nodes",
+    "memory.create_entities"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-5-memory_obs-toolgraph",
+    "v1-qwen3.6-35b-a3b-29-memory_obs-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs create_entities: run open_nodes, then create_entities. Worked in 2 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra",
+   "graph_name": "skill.open-nodes-then-create-entities",
+   "skill_md": "---\nname: open-nodes-then-create-entities\ndescription: \"Use when a request needs create_entities: run open_nodes, then create_entities. Worked in 2 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra\"\n---\n\n# open-nodes-then-create-entities\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.open_nodes`: ran before memory.create_entities in every source run\n2. `memory.create_entities` (main tool): the main tool: the call that did the task in runs v1-qwen3.6-35b-a3b-5-memory_obs-toolgraph, v1-qwen3.6-35b-a3b-29-memory_obs-toolgraph\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-5-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v1-qwen3.6-35b-a3b-29-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n"
+  },
+  {
+   "name": "open-nodes-then-create-entities-then-create-relations",
+   "status": "candidate",
+   "steps": [
+    "memory.open_nodes",
+    "memory.create_entities",
+    "memory.create_relations"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-8-memory_relation-toolgraph",
+    "v2-qwen3.6-35b-a3b-8-memory_relation-toolgraph",
+    "v2-qwen3.6-35b-a3b-32-memory_relation-toolgraph",
+    "v2-qwen3.6-35b-a3b-56-memory_relation-toolgraph"
+   ],
+   "anti_patterns": 1,
+   "description": "Use when a request needs create_relations: run open_nodes, then create_entities, then create_relations. Worked in 4 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.",
+   "graph_name": "skill.open-nodes-then-create-entities-then-create-relations",
+   "skill_md": "---\nname: open-nodes-then-create-entities-then-create-relations\ndescription: \"Use when a request needs create_relations: run open_nodes, then create_entities, then create_relations. Worked in 4 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.\"\n---\n\n# open-nodes-then-create-entities-then-create-relations\n\nDistilled by Toolgraph's experience memory from 4 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.open_nodes`: memory.create_relations needs it: Validates that the 'from' and 'to' entity names in each relation actually exist before creating them\n2. `memory.create_entities`: memory.create_relations needs it: Relations need existing entity names; this tool creates the entities referenced by the 'from' and 'to' fields.\n3. `memory.create_relations` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-8-memory_relation-toolgraph, v2-qwen3.6-35b-a3b-32-memory_relation-toolgraph, v2-qwen3.6-35b-a3b-56-memory_relation-toolgraph\n\n## Don't\n\n- Don't call `memory.open_nodes` with the arguments used here: it failed with \"Input validation error: Invalid arguments for tool open_nodes: names: Invalid input: expected array, received string\" (v1-qwen3.6-35b-a3b-8-memory_relation-toolgraph step 0, v1-qwen3.6-35b-a3b-8-memory_relation-toolgraph step 1).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-8-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-8-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-32-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-56-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n"
+  },
+  {
+   "name": "read-file-then-edit-file-then-git-add-then-git-commit",
+   "status": "candidate",
+   "steps": [
+    "filesystem.read_file",
+    "filesystem.edit_file",
+    "git.git_add",
+    "git.git_commit"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-52-git_edit_commit-all",
+    "v3-qwen3.6-35b-a3b-60-git_edit_commit-all",
+    "v3-qwen3.6-35b-a3b-68-git_edit_commit-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs git_commit: run read_file, then edit_file, then git_add, then git_commit. Worked in 3 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c",
+   "graph_name": "skill.read-file-then-edit-file-then-git-add-then-git-commit",
+   "skill_md": "---\nname: read-file-then-edit-file-then-git-add-then-git-commit\ndescription: \"Use when a request needs git_commit: run read_file, then edit_file, then git_add, then git_commit. Worked in 3 runs, e.g. In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and c\"\n---\n\n# read-file-then-edit-file-then-git-add-then-git-commit\n\nDistilled by Toolgraph's experience memory from 3 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `filesystem.read_file`: ran before git.git_commit in every source run\n2. `filesystem.edit_file`: ran before git.git_commit in every source run\n3. `git.git_add`: git.git_commit needs it: Changes must be staged before a commit can succeed\n4. `git.git_commit` (main tool): the main tool: the call that did the task in runs v3-qwen3.6-35b-a3b-52-git_edit_commit-all, v3-qwen3.6-35b-a3b-60-git_edit_commit-all, v3-qwen3.6-35b-a3b-68-git_edit_commit-all\n\n## Source runs\n\n- `v3-qwen3.6-35b-a3b-52-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-qwen3.6-35b-a3b-60-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n- `v3-qwen3.6-35b-a3b-68-git_edit_commit-all`: In the git repo /tmp/tg-large/repo, change README.md to say '# graph shop' and commit it with the message 'Rename shop'.\n"
+  },
+  {
+   "name": "read-graph-then-create-entities-then-create-relations",
+   "status": "candidate",
+   "steps": [
+    "memory.read_graph",
+    "memory.create_entities",
+    "memory.create_relations"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph",
+    "v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph"
+   ],
+   "anti_patterns": 3,
+   "description": "Use when a request needs create_relations: run read_graph, then create_entities, then create_relations. Worked in 2 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.",
+   "graph_name": "skill.read-graph-then-create-entities-then-create-relations",
+   "skill_md": "---\nname: read-graph-then-create-entities-then-create-relations\ndescription: \"Use when a request needs create_relations: run read_graph, then create_entities, then create_relations. Worked in 2 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.\"\n---\n\n# read-graph-then-create-entities-then-create-relations\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.read_graph`: memory.create_relations needs it: Creates_relations modifies the graph; reading the current graph first lets the caller avoid adding duplicate relations.\n2. `memory.create_entities`: memory.create_relations needs it: Relations need existing entity names; this tool creates the entities referenced by the 'from' and 'to' fields.\n3. `memory.create_relations` (main tool): the main tool: the call that did the task in runs v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph, v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph\n\n## Don't\n\n- Don't call `memory.create_entities` with the arguments used here: it failed with \"Input validation error: Invalid arguments for tool create_entities: entities: Invalid input: expected array, received string\" (v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 5, v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 6, v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 7, v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 8, v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph step 3, v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph step 4).\n- Don't call `memory.open_nodes` before `memory.read_graph`, `memory.create_entities`: it failed with \"Input validation error: Invalid arguments for tool open_nodes: names: Invalid input: expected array, received string\" (v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 0, v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 1, v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 2, v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph step 0, v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph step 1).\n- Don't call `memory.read_graph` with the arguments used here: it failed with \"Input validation error: Invalid arguments for tool read_graph: observationLimit: Invalid input: expected number, received string\" (v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph step 3).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-32-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-56-memory_relation-toolgraph`: Record in the memory knowledge graph that Ada mentors Grace.\n"
+  },
+  {
+   "name": "read-query-then-create-entities",
+   "status": "candidate",
+   "steps": [
+    "sqlite.read_query",
+    "memory.create_entities"
+   ],
+   "runs": [
+    "v3-gpt-oss-120b-7-memory_from_db-toolgraph",
+    "v3-gpt-oss-120b-23-memory_from_db-toolgraph",
+    "v3-gpt-oss-120b-39-memory_from_db-toolgraph",
+    "v3-qwen3.6-35b-a3b-7-memory_from_db-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs create_entities: run read_query, then create_entities. Worked in 4 runs, e.g. Add every product in the shop database as an entity of type 'product' in the mem",
+   "graph_name": "skill.read-query-then-create-entities",
+   "skill_md": "---\nname: read-query-then-create-entities\ndescription: \"Use when a request needs create_entities: run read_query, then create_entities. Worked in 4 runs, e.g. Add every product in the shop database as an entity of type 'product' in the mem\"\n---\n\n# read-query-then-create-entities\n\nDistilled by Toolgraph's experience memory from 4 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `sqlite.read_query`: ran before memory.create_entities in every source run\n2. `memory.create_entities` (main tool): the main tool: the call that did the task in runs v3-gpt-oss-120b-23-memory_from_db-toolgraph, v3-gpt-oss-120b-39-memory_from_db-toolgraph, v3-qwen3.6-35b-a3b-7-memory_from_db-toolgraph\n\n## Source runs\n\n- `v3-gpt-oss-120b-7-memory_from_db-toolgraph`: Add every product in the shop database as an entity of type 'product' in the memory knowledge graph.\n- `v3-gpt-oss-120b-23-memory_from_db-toolgraph`: Add every product in the shop database as an entity of type 'product' in the memory knowledge graph.\n- `v3-gpt-oss-120b-39-memory_from_db-toolgraph`: Add every product in the shop database as an entity of type 'product' in the memory knowledge graph.\n- `v3-qwen3.6-35b-a3b-7-memory_from_db-toolgraph`: Add every product in the shop database as an entity of type 'product' in the memory knowledge graph.\n"
+  },
+  {
+   "name": "search-nodes-then-create-entities",
+   "status": "candidate",
+   "steps": [
+    "memory.search_nodes",
+    "memory.create_entities"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-53-memory_obs-toolgraph",
+    "v2-qwen3.6-35b-a3b-5-memory_obs-toolgraph",
+    "v2-qwen3.6-35b-a3b-29-memory_obs-toolgraph",
+    "v2-qwen3.6-35b-a3b-53-memory_obs-toolgraph"
+   ],
+   "anti_patterns": 2,
+   "description": "Use when a request needs create_entities: run search_nodes, then create_entities. Worked in 4 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra",
+   "graph_name": "skill.search-nodes-then-create-entities",
+   "skill_md": "---\nname: search-nodes-then-create-entities\ndescription: \"Use when a request needs create_entities: run search_nodes, then create_entities. Worked in 4 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra\"\n---\n\n# search-nodes-then-create-entities\n\nDistilled by Toolgraph's experience memory from 4 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.search_nodes`: ran before memory.create_entities in every source run\n2. `memory.create_entities` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-5-memory_obs-toolgraph, v2-qwen3.6-35b-a3b-29-memory_obs-toolgraph, v2-qwen3.6-35b-a3b-53-memory_obs-toolgraph\n\n## Don't\n\n- Don't call `memory.create_entities` with the arguments used here: it failed with \"Input validation error: Invalid arguments for tool create_entities: entities: Invalid input: expected array, received string\" (v1-qwen3.6-35b-a3b-53-memory_obs-toolgraph step 1, v1-qwen3.6-35b-a3b-53-memory_obs-toolgraph step 2).\n- Don't call `memory.open_nodes` with the arguments used here: it failed with \"Input validation error: Invalid arguments for tool open_nodes: names: Invalid input: expected array, received string\" (v1-qwen3.6-35b-a3b-53-memory_obs-toolgraph step 3).\n\n## Source runs\n\n- `v1-qwen3.6-35b-a3b-53-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-qwen3.6-35b-a3b-5-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-qwen3.6-35b-a3b-29-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-qwen3.6-35b-a3b-53-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n"
+  },
+  {
+   "name": "search-nodes-then-create-entities-then-add-observations",
+   "status": "candidate",
+   "steps": [
+    "memory.search_nodes",
+    "memory.create_entities",
+    "memory.add_observations"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-53-memory_obs-toolgraph",
+    "v2-gpt-oss-120b-5-memory_obs-toolgraph",
+    "v2-gpt-oss-120b-29-memory_obs-toolgraph",
+    "v2-gpt-oss-120b-53-memory_obs-toolgraph"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs add_observations: run search_nodes, then create_entities, then add_observations. Worked in 4 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra",
+   "graph_name": "skill.search-nodes-then-create-entities-then-add-observations",
+   "skill_md": "---\nname: search-nodes-then-create-entities-then-add-observations\ndescription: \"Use when a request needs add_observations: run search_nodes, then create_entities, then add_observations. Worked in 4 runs, e.g. Add the observation 'reviews pull requests' to Grace in the memory knowledge gra\"\n---\n\n# search-nodes-then-create-entities-then-add-observations\n\nDistilled by Toolgraph's experience memory from 4 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.search_nodes`: memory.add_observations needs it: Validates that each entityName in observations exists and checks for duplicate observations before adding\n2. `memory.create_entities`: memory.add_observations needs it: Creates the entities whose names are required by `memory.add_observations`\n3. `memory.add_observations` (main tool): the main tool: the call that did the task in runs v2-gpt-oss-120b-5-memory_obs-toolgraph, v2-gpt-oss-120b-29-memory_obs-toolgraph, v2-gpt-oss-120b-53-memory_obs-toolgraph\n\n## Source runs\n\n- `v1-gpt-oss-120b-53-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-5-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-29-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n- `v2-gpt-oss-120b-53-memory_obs-toolgraph`: Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.\n"
+  },
+  {
+   "name": "search-nodes-then-create-entities-then-create-relations",
+   "status": "candidate",
+   "steps": [
+    "memory.search_nodes",
+    "memory.create_entities",
+    "memory.create_relations"
+   ],
+   "runs": [
+    "v1-gpt-oss-120b-6-memory_relation-flat",
+    "v1-qwen3.6-35b-a3b-6-memory_relation-flat",
+    "v1-qwen3.6-35b-a3b-7-memory_relation-all",
+    "v1-qwen3.6-35b-a3b-30-memory_relation-flat",
+    "v1-qwen3.6-35b-a3b-31-memory_relation-all",
+    "v1-qwen3.6-35b-a3b-54-memory_relation-flat",
+    "v1-qwen3.6-35b-a3b-55-memory_relation-all",
+    "v2-qwen3.6-35b-a3b-6-memory_relation-flat",
+    "v2-qwen3.6-35b-a3b-7-memory_relation-all",
+    "v2-qwen3.6-35b-a3b-30-memory_relation-flat",
+    "v2-qwen3.6-35b-a3b-31-memory_relation-all",
+    "v2-qwen3.6-35b-a3b-54-memory_relation-flat",
+    "v2-qwen3.6-35b-a3b-55-memory_relation-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs create_relations: run search_nodes, then create_entities, then create_relations. Worked in 13 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.",
+   "graph_name": "skill.search-nodes-then-create-entities-then-create-relations",
+   "skill_md": "---\nname: search-nodes-then-create-entities-then-create-relations\ndescription: \"Use when a request needs create_relations: run search_nodes, then create_entities, then create_relations. Worked in 13 runs, e.g. Record in the memory knowledge graph that Ada mentors Grace.\"\n---\n\n# search-nodes-then-create-entities-then-create-relations\n\nDistilled by Toolgraph's experience memory from 13 successful runs (status: accepted). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `memory.search_nodes`: ran before memory.create_relations in every source run\n2. `memory.create_entities`: memory.create_relations needs it: Relations need existing entity names; this tool creates the entities referenced by the 'from' and 'to' fields.\n3. `memory.create_relations` (main tool): the main tool: the call that did the task in runs v2-qwen3.6-35b-a3b-31-memory_relation-all, v2-qwen3.6-35b-a3b-54-memory_relation-flat, v2-qwen3.6-35b-a3b-55-memory_relation-all\n\n## Source runs\n\n- `v1-gpt-oss-120b-6-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-6-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-7-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-30-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-31-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-54-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v1-qwen3.6-35b-a3b-55-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-6-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-7-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-30-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-31-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-54-memory_relation-flat`: Record in the memory knowledge graph that Ada mentors Grace.\n- `v2-qwen3.6-35b-a3b-55-memory_relation-all`: Record in the memory knowledge graph that Ada mentors Grace.\n"
+  }
+ ],
+ "refused_skills": [
+  {
+   "name": "list-tables-then-describe-table-then-query-then-read-query-then-write-file",
+   "status": "refused",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.query",
+    "sqlite.read_query",
+    "filesystem.write_file"
+   ],
+   "runs": [
+    "v3-qwen3.6-35b-a3b-49-sqlite_count-all",
+    "v3-qwen3.6-35b-a3b-57-sqlite_count-all",
+    "v3-qwen3.6-35b-a3b-65-sqlite_count-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_file: run list_tables, then describe_table, then query, then read_query, then write_file. Worked in 3 runs, e.g. Write how many products are in the shop database to /tmp/tg-large/count.txt.",
+   "refused": "skill list-tables-then-describe-table-then-query-then-read-query-then-write-file refused: sqlite.query is not a tool in the graph"
+  },
+  {
+   "name": "list-tables-then-describe-table-then-query-then-read-query-then-write-query",
+   "status": "refused",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.query",
+    "sqlite.read_query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-1-sqlite_insert-all",
+    "v2-qwen3.6-35b-a3b-1-sqlite_insert-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_tables, then describe_table, then query, then read_query, then write_query. Worked in 2 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+   "refused": "skill list-tables-then-describe-table-then-query-then-read-query-then-write-query refused: sqlite.query is not a tool in the graph"
+  },
+  {
+   "name": "list-tables-then-describe-table-then-query-then-write-query",
+   "status": "refused",
+   "steps": [
+    "sqlite.list_tables",
+    "sqlite.describe_table",
+    "sqlite.query",
+    "sqlite.write_query"
+   ],
+   "runs": [
+    "v1-qwen3.6-35b-a3b-49-sqlite_insert-all",
+    "v3-qwen3.6-35b-a3b-50-sqlite_stock-all"
+   ],
+   "anti_patterns": 0,
+   "description": "Use when a request needs write_query: run list_tables, then describe_table, then query, then write_query. Worked in 2 runs, e.g. Add a product called 'Graph Mug' that costs 12.5 to the shop database.",
+   "refused": "skill list-tables-then-describe-table-then-query-then-write-query refused: sqlite.query is not a tool in the graph"
+  }
+ ],
+ "seconds": 235
+}
