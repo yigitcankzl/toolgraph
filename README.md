@@ -141,13 +141,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
 for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (after the
 first request has read the store's settings, three: the search, one walk for the chain, the tools' details; a few ms
-on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
-description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
-main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)). Keyless, the
-main tool lists the next search hits (`other_matches`); when the pick is wrong, clicking one (`find_tools(task,
-main=...)` for an agent) returns that tool's chain: "undo the staging of my files" picks `git_add`, `git_reset` is
-one click away; keyless, the headline request lands on `memory.add_observations` on large.rl; with `main=sqlite.write_query`
-it gets the keyed run's chain (test_steps.py).
+on demo.rl). Without a key, search uses Relate's full-text index over each tool's name, description and 8 requests an
+LLM wrote for it at index time (doc2query): on 80 requests written blind, the right main tool comes first 25 of 40
+times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+When it's wrong, the next hits are listed (`other_matches`): one click on the page, or `find_tools(task, main=...)`
+for an agent, returns that tool's chain ("undo the staging of my files" picks `git_add`; `git_reset` is one click away).
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
 e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
