@@ -68,7 +68,8 @@ Who has this problem:
 (`relate-db`), with no server to start. Why a single file: the tool graph ships beside the MCP server config and
 changes only through review, so one file is one commit (read as text in `demo.edges.txt`) and one thing to copy to
 a host, and the MCP server, the
-page, `relate serve` (Bolt, MCP) and the WASM page all open the same file read-only. Not in-memory, because the graph
+page and `relate serve` (Bolt, MCP) all open the same file read-only (the WASM page loads the same graph from its
+export, `site/graph.json`). Not in-memory, because the graph
 must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
 nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
 without a key: 1.9 ms on 43 tools, 4.6 ms on 126, 13.9 ms on 1,003; a 4096-dim vector top-20 query 0.6-3.3 ms); with

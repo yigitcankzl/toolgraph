@@ -79,7 +79,7 @@ among ToolLinkOS's 279 input names.
 
 | Command | What it answers | On `demo.rl` / ToolLinkOS (o5e) |
 |---|---|---|
-| `audit` | edges another two-hop path already implies; calls saved because branches of a plan share prerequisites (diamonds); tools that change the same state put in one parallel step | demo: 33 implied edges; 12 demo plans would make 75 calls if each branch ran its own prerequisites, sharing saves 32. ToolLinkOS: 9 of 200 dev plans ran `set_airplane_mode_status` and `set_wifi_status` in the same step, now fixed (below) |
+| `audit` | edges another two-hop path already implies; calls saved because branches of a plan share prerequisites (diamonds); tools that change the same state put in one parallel step | demo: 33 implied edges; 12 demo plans would make 75 calls if each branch ran its own prerequisites, sharing saves 31. ToolLinkOS: 9 of 200 dev plans ran `set_airplane_mode_status` and `set_wifi_status` in the same step, now fixed (below) |
 | `risk [servers.json]` | which tools change state: MCP annotations (`readOnlyHint`, `destructiveHint`) from the live servers, else a name rule | demo: 18 of 43 change state, 6 destructive; the name rule agrees with the annotations on 29 of 29. ToolLinkOS: 152 of 573 |
 | `blast <tool>` | what depends on a tool, i.e. what breaks if it fails or is removed | `list_allowed_directories`: 15 tools; ToolLinkOS `get_wifi_status`: 516 |
 | `hot [min]` | chains that recur in the call log (stored as `(:Chain)` by `mine`): candidates to fuse into one tool | from your call log |
