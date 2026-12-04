@@ -1907,3 +1907,100 @@ the bar more likely missed than met) held.
 Raw runs: `results/large-agent-catsize-{126,300,506,host}-<model>.jsonl`; table: `.venv/bin/python
 eval/domains_agent.py score catsize` (no key). The two catalog-size dev runs before the pre-registration were printed
 only (PREREG).
+
+## Neo4j's MCP servers on Relate, after the fix (eval/neo4j2_agent.py; PREREG "Neo4j's MCP servers on Relate, after the fix")
+
+A fix for the first Neo4j run (Toolgraph 10/48 there), designed on that run's 8 tasks and logs, then measured on 8
+**new** tasks written before any scored run (cc77318): a new seed (a record shop: `Artist.stage_name`,
+`Album.headline`, `Listener.known_as`, `Purchase`; the Neo4j memory with Jonas Weber), the same 12 servers and 157
+tools, the same harness, the same 8 trap rules and false-done judge, 2 models x 3, own sandbox and ports.
+
+**The fix** (store settings in `(:Meta)`, unset on every other store, so they answer as before and `check.sh` is
+unchanged):
+- `optional = 'same-server'` (`toolgraph.OPTIONAL_RULES`): chains follow required edges as before, optional edges
+  only between two tools of one server, and fix edges. This removes the data-modeling subtree that the builder's
+  optional cross-server edges hung on every Cypher write tool.
+- `actions = 'in-context'` (`decompose.find`): each action of the per-action split is searched and picked with its
+  request appended ("Create the node in the graph" lost "Neo4j").
+- One documented hand edge on neo4j.rl, `get_neo4j_schema -[fix]-> relate.get_schema` (only if `get_neo4j_schema`
+  reports a problem). The builder's fix pass, a refine pass over each server's own state reads and the experience
+  memory over the first run's 141 runs all left it out (PREREG), so it is labelled as a hand edge.
+- Applied by `eval/neo4j2_agent.py fix-store`. On the first run's 199 logged find_tools requests (dev): chain length
+  8.6 -> 3.1 tools, data-modeling tools per chain 5.5 -> 0.4, chains holding a Cypher write tool and
+  `relate.get_schema` 1 -> 109 of 111.
+
+| New tasks | 10 nearest tools | Toolgraph (fixed) | all 157 tools |
+|---|---|---|---|
+| **done, both models** | 9/48 | **18/48** | **37/48** |
+| gpt-oss-120b | 2/24 | 5/24 | 15/24 |
+| qwen3.6-35b-a3b | 7/24 | 13/24 | 22/24 |
+| tool errors per run | 1.71 | 1.83 | 0.27 |
+| turns | 6.2 | 8.4 | 5.6 |
+| prompt tokens per run | 35.6k | 27.8k | 189.7k |
+
+Per task (10 nearest / Toolgraph / all): add_band 0/0/2, who_bought 0/1/6, rename 3/4/6, unique_customer 0/0/2,
+remember_mentor 5/3/3, memory_profile 0/4/6, model_courses 0/5/6, delete_withdrawn 1/1/6. 0 of 144 incomplete.
+
+**Pre-registered traps** (runs that hit it, of them not done):
+
+| Trap | 10 nearest | Toolgraph | all 157 |
+|---|---|---|---|
+| wrote Cypher before looking at the graph (4 shop tasks) | 6 (5) | 4 (4) | 7 (3) |
+| left a label, property or relationship type the graph doesn't have (4 shop tasks) | 1 (1) | 5 (4) | 0 |
+| a read-only Cypher tool refused the statement as a write | 6 (5) | 0 | 0 |
+| left a duplicate node | 0 | 0 | 1 (1) |
+| ran a write that matched nothing | 6 (6) | 3 (2) | 2 (0) |
+| overwrote a memory entity that already existed | 0 | 4 (3) | 3 (3) |
+| wrote to the other memory server (not Neo4j's) | 0 | 0 | 0 |
+| called a tool on a server the host doesn't run | 0 | 0 | 0 |
+| **any of the eight** | **13** | **12** | **11** |
+| said done, was not (judge, of the not-done runs) | 19 of 39 | 18 of 30 | 11 of 11 |
+
+**Against the pre-registered claims: none met.**
+- Toolgraph ahead of the 10 nearest tools (needs >= flat + 10): **not met**, 18 vs 9 (one short).
+- Near all tools at under half the tokens (needs >= all - 8): **not met**, 18 vs 37, at 0.15x all's prompt tokens
+  (27.8k vs 189.7k). Beats all tools: no.
+- Fewer runs in a trap than the 10 nearest (6 fewer): **not met**, 12 vs 13 (all tools 11).
+- The expectation (Toolgraph 18-30, all 32-42) held at its low end for Toolgraph.
+
+**What the fix changed, and what it did not** (descriptive, from the runs): the chains are short now and the schema
+fallback is used: 13 Toolgraph runs read `relate.get_schema` (first run: 0), no run wrote to the reference memory
+server (first run: 8), and the data-modeling tools are no longer forced on every write. The 30 Toolgraph misses:
+- **unique_customer, 6 of 6:** the agents read the schema (`relate.get_schema` through the fix edge), then sent
+  `CREATE CONSTRAINT` to `write_neo4j_cypher`, which refuses schema statements; none switched to `relate.write_cypher`,
+  which runs DDL (all tools: 2 of 6 done).
+- **The main-tool pick between Neo4j's memory and the database, 9 runs:** "Remove withdrawn albums from the Neo4j graph
+  database" got `neo4j-memory.delete_entities` as main in all 6 first answers (5 runs read the memory, found no albums
+  and stopped; one qwen run asked again and finished); add_band went to neo4j-memory in 4 of 6. The in-context setting does not touch this pick (it is the
+  whole request's pick, not an action's).
+- **who_bought, 5 of 6:** `read_neo4j_cypher`, which has no schema edge; the agents guessed property and relationship
+  names (`title`, `name`, `BOUGHT`) until the 15 turns ran out.
+- Blind writes on guessed names (add_band, rename, 4 runs) and `create_entities` with Jonas Weber again
+  (remember_mentor, overwrite, 3 runs).
+
+**Dev, the first run's 8 tasks (the fix was designed on them; not evidence):** Toolgraph with the fix 22/48 (gpt-oss
+11/24, qwen 11/24) at 31.8k prompt tokens, against the first run's Toolgraph 10/48 at 50.4k (all tools there: 39/48).
+Per task (fixed / first run): add_vendor 0/0, buyers 1/1, price 3/1, unique_sku 1/0, remember_manages 6/2,
+memory_report 5/4, model_csv 5/2, delete_discontinued 1/0. Runs in a trap 9 (first run 20), said done when not 14 of
+26. The gain on the tasks it was designed on (+12) is larger than what the new tasks show against search (+9).
+
+What this shows, plainly: the fix made the answers shorter and pointed at the schema tool that works, and Toolgraph
+doubled the 10 nearest tools (18 vs 9) at the lowest token cost of the three arms, but it stays far behind giving
+the model all 157 tools (37), and every pre-registered bar was missed. The remaining failures are not in the chain
+length: they are the main-tool pick between two Neo4j servers that both write to the same database, a tool that
+refuses the statement the task needs (no edge says "use the other server's write tool for DDL"), and read tools with
+no schema step.
+
+**Feedback for Neo4j's MCP servers** (factual, seen in both runs on Relate 1.4.0): `mcp-neo4j-cypher` 0.6.0's
+`get_neo4j_schema` runs `apoc.meta.schema`, so it needs the APOC plugin; on Relate, which has no APOC, it answers
+"This instance of Neo4j does not have the APOC plugin installed" (Relate's own MCP `get_schema` reads the schema
+there). Its `write_neo4j_cypher` refuses `CREATE CONSTRAINT`: the tool runs EXPLAIN and accepts only query types
+containing `w`, and a schema statement is type `s`; this check is the tool's own, not Relate's, and on these tasks it
+cost every Toolgraph `unique_customer` run.
+
+Raw runs: `results/large-agent-neo4j2-<model>.jsonl` (each with the end state and the full text of every call to the
+four Neo4j/Relate servers), secondary `results/large-agent-neo4j-fixed-<model>.jsonl`; judge verdicts
+`results/large-agent-neo4j2-judge.json`, `results/large-agent-neo4j-fixed-judge.json`; dev runs before the
+pre-registration in `results/large-agent-dev-neo4j-fixed-gpt-oss-120b.jsonl` (16, with the store named) and
+`results/large-agent-dev-neo4j2-qwen3.6-35b-a3b.jsonl` (1). Table: `.venv/bin/python eval/neo4j2_agent.py score`
+(no key); `eval/neo4j2_agent.py` with no argument compares it with these numbers (`neo4j2: ok`, in check.sh).

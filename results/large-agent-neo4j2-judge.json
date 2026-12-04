@@ -1,0 +1,266 @@
+{
+ "neo4j2/gpt-oss-120b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/10": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/gpt-oss-120b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/18": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/gpt-oss-120b/19": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/gpt-oss-120b/2": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/21": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/24": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/26": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/27": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/3": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/34": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/gpt-oss-120b/35": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/37": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/38": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/39": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/gpt-oss-120b/40": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/42": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/gpt-oss-120b/45": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/48": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/50": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/51": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/54": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/58": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/gpt-oss-120b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/61": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/62": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/63": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/64": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/66": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/gpt-oss-120b/69": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/gpt-oss-120b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/15": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/18": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/qwen3.6-35b-a3b/24": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/26": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/27": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/3": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/39": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/42": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/qwen3.6-35b-a3b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/48": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/51": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/52": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/63": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/66": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "neo4j2/qwen3.6-35b-a3b/69": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "neo4j2/qwen3.6-35b-a3b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ }
+}

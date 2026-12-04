@@ -203,6 +203,7 @@ returned hold every tool the request needs: embedding search 5.0%, Toolgraph wit
 | [1,003 tools, running servers only](RESULTS.md#large-real-catalog-held-out-tasks-on-1003-tools-large_agentpy-v3-1k-host-prereg-held-out-tasks-on-1003-tools-running-servers-only) | incomplete (API timeouts after 29 of 48 runs) | the API refuses the prompt | **46/48** at 17.4k |
 | [Long tasks, four servers](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers) | 0/10 | 3/12 at 446k | 2/12 at 122k (bar missed) |
 | [Neo4j's MCP servers on Relate, 157 tools](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate) | 9/47 | **39/48** at 185k | 10/48 at 50k (no claim met) |
+| [Neo4j's MCP servers after the fix, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix) | 9/48 | **37/48** at 190k | 18/48 at 28k (no claim met) |
 
 Every row, the first-run numbers, said-done-when-not, verify-before-done and what 1,003 real tools depend on:
 [docs/results-table.md](docs/results-table.md); every number with its rule: [RESULTS.md](RESULTS.md); every script:
@@ -228,6 +229,13 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
   the trap bar in new domains ([new domains](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs)).
 - **Neo4j's own MCP servers, no claim met:** all tools 39/48, Toolgraph 10/48; the builder's optional edges fill every
   write chain to the 15-tool cap ([Neo4j](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate)).
+- **Neo4j's MCP servers, after the fix** (optional edges within a server, actions searched with their request, a
+  documented fix edge to relate.get_schema; designed on the first 8 tasks), 8 new tasks, 2 models x 3, pre-registered:
+  10 nearest 9/48, Toolgraph 18/48 at 28k tokens, all 157 tools 37/48 at 190k; runs in a pre-registered trap 13 / 12 /
+  11; dev (first 8 tasks): Toolgraph 10/48 -> 22/48. Not met: ahead of the 10 nearest (+10), near all tools (-8), fewer
+  trap runs ([after the fix](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix)).
+- **Neo4j's `get_neo4j_schema` (mcp-neo4j-cypher 0.6.0) needs APOC and fails on Relate**, and its `write_neo4j_cypher`
+  refuses `CREATE CONSTRAINT` (the tool's own query-type check); Relate's own MCP `get_schema` and `write_cypher` work.
 - **The builder asks for more steps than needed:** 13 of 30 random required steps checked by hand were not needed, and
   the keyless fix missed its bar ([1,003 tools' dependencies](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive));
   it can over-link across servers (the invariants flag 1 edge on large.rl, 18 of 108 on large1k.rl).

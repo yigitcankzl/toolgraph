@@ -357,6 +357,17 @@ def judge():
 
 
 COMMITTED = [  # the numbers in RESULTS ("Neo4j's MCP servers on Relate, after the fix"): lines `score` must print
+    "all models flat                                9/48 ",
+    "all models toolgraph                          18/48 ",
+    "all models all                                37/48 ",
+    "any trap           flat 13  toolgraph 12  all 11",
+    "said done, was not flat 19 of 39  toolgraph 18 of 30  all 11 of 11",
+    "claims: incomplete 0 of 144 (ok); ahead of 10 nearest (toolgraph >= flat + 10): not met (18/48 vs 9/48); near all tools at "
+    "under half the tokens (toolgraph >= all - 8, tokens < 1/2): not met (18 vs 37/48; 27.8k vs 189.7k); beats all tools "
+    "(toolgraph >= all + 6): no; fewer runs in a trap than 10 nearest (6 fewer): not met (12 / 13 / 11)",
+    "all models toolgraph fixed                    22/48 ",
+    "all models toolgraph first run                10/48 ",
+    "any 9; said done, was not 14 of 26",
 ]
 
 

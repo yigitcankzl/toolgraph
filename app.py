@@ -98,6 +98,9 @@ def runs():
     import neo4j_agent as na
     sets += [("neo4j", "8 tasks on Neo4j's own MCP servers on Relate over Bolt, 157 tools (pre-registered, traps fixed before the runs)",
               "neo4j", na.SCENARIOS)]
+    import neo4j2_agent as n2  # importing it changes nothing in neo4j_agent (use_new() does, and is not called here)
+    sets += [("neo4j2", "8 new tasks on Neo4j's MCP servers on Relate, after the fix (pre-registered, traps fixed before the runs)",
+              "neo4j2", n2.SCENARIOS)]
     out = []
     for key, title, tag, tasks in sets:  # one file per model (a glob on long-* would also take long-learned-*)
         files = [ROOT / "results" / f"large-agent-{tag}-{m}.jsonl" for m in ("gpt-oss-120b", "qwen3.6-35b-a3b")]
