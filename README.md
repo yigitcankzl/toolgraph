@@ -64,6 +64,16 @@ Who has this problem:
 
 ## How it uses Relate
 
+| Relate feature | Where | What for |
+|---|---|---|
+| Embedded single-file store (`relate-db`) | every `.rl`; `relate.connect` | the graph ships and is reviewed as one file |
+| Cypher 25 `SEARCH` over a vector and a full-text index, filtered before the `LIMIT` | `toolgraph.search`, `NEIGHBORS` | the main tool; edges similar tools have |
+| Quantified path patterns, `UNWIND` + `CALL` subqueries | `toolgraph.walk`, `walk_many`; `serve.ENTRIES` | prerequisites in one walk; the run order computed in the query |
+| `SHORTEST` | `contracts.WHY` | why A needs B |
+| Graph types with `KEY` constraints | `contracts.GRAPH_TYPE`, `memory.GRAPH_TYPE`, `site/find.js` | Relate refuses malformed tools, edges and walk rules |
+| Transactions | `toolgraph.reindex`, `contracts.enrich` / `mine`, `memory.atomic` | multi-statement writes land whole or not at all |
+| `relate serve` (MCP `read_cypher`, Bolt), WebAssembly build | `eval/relate_mcp.py`, `site/` | the same graph for an agent, Neo4j Browser and a browser tab |
+
 **Mode: single file, embedded.** Each graph is one `.rl` file that Relate opens inside the Python process
 (`relate-db`), with no server to start. Why a single file: the tool graph ships beside the MCP server config and
 changes only through review, so one file is one commit (read as text in `demo.edges.txt`) and one thing to copy to
