@@ -6,6 +6,19 @@
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
 
+> **For judges, 2 minutes, no key:**
+> 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
+>    .venv/bin/pip install -r requirements.txt`
+> 2. `.venv/bin/python app.py demo.rl` and open http://127.0.0.1:8000 (another port: `app.py demo.rl 8077`). Try
+>    "commit my changes to git", "merge a branch" or "add an observation about Alice to the knowledge graph"; click an
+>    arrow in the graph to see why that tool is needed.
+> 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
+>
+> Without a key, search matches words: the main tool is right about 25 of 40 times on our own wordings, and the right
+> one is among the five shown 34 of 40 (click it under "other search matches"). The agent runs need a key to re-run;
+> their committed logs are re-scored keyless in CI (`eval/large_agent.py score v3`, `score v2`). The graph and every
+> query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* ([both runs, verbatim](results/coldopen/); with a key; `eval/replay_coldopen.py` replays their calls
 on the real sqlite server without one and checks the database)
@@ -18,20 +31,14 @@ on the real sqlite server without one and checks the database)
 | | `write_query` -> 1 row |
 | **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('GRAPH-MUG-001', 'Graph Mug', 12.5)`** |
 
-On eight held-out tasks on the same 126 tools, written after the graph was built (pre-registered, graph untouched),
-the 10 nearest tools finish 19 of 48 runs and Toolgraph 45 of 48; all 126 tools in the prompt finish 43 of 48 at 4.9x
-Toolgraph's tokens. On the first eight tasks (the request above is one; second run, after fixes partly chosen on them): 25 vs 48 of 48, all
-tools also 48 at 5.3x the tokens. On a 573-tool benchmark, held-out requests: the 15 tools embedding search returns
-hold every tool the request needs 5% of the time, the 15 Toolgraph returns 59-80% ([Results](#results)). Where the
-catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it doesn't, the
-graph decides what to load.
+| Measured | Without Toolgraph | With Toolgraph |
+|---|---|---|
+| 8 held-out tasks, 126 real MCP tools, real servers, written after the graph was built (pre-registered); 48 runs | 10 nearest tools 19/48; all 126 tools in the prompt 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens |
+| The first 8 tasks (the request above is one; second run, after fixes partly chosen on them) | 10 nearest tools 25/48; all tools 48/48 at 5.3x the tokens | **48/48** |
+| 573-tool benchmark, held-out requests: the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** |
 
-> **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
-> python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
-> `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", "merge a branch" or "add an observation about Alice to the knowledge graph", click an arrow in the graph to see why that tool is needed; without a key search matches words, so the main tool is right about 25 of 40 times on our own wordings, and the right one is among the five shown 34 of 40: click it under "other search matches") and
-> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 15 s). The agent runs need a
-> key to re-run; their committed logs are re-scored keyless in CI (`eval/large_agent.py score v3`, `score v2`). The graph and every
-> query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
+doesn't, the graph decides what to load ([Results](#results)).
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
@@ -134,8 +141,9 @@ at once (re-indexing a tool, the typed inputs, mined edges, a memory run and the
 <img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: three statements (SEARCH, the walk, the details), each with rows and ms">
 
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, both read with the
-Cypher 25 `SEARCH` clause, in `demo.rl` and `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
-store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
+Cypher 25 `SEARCH` clause, in `demo.rl` and `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal below is the one the benchmark
+store built by four models voting on each edge runs first (edges with 3+ votes); its rule then adds the edges fewer
+builders agreed on. Each store sets
 its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after the first hop:
 
 ```cypher
