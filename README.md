@@ -27,7 +27,8 @@ before it, in run order, with the reason for each.**
 > Without a key, search matches words:
 > - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);
 > - "No confident match" means few words matched: pick the tool; a pick that deletes or overwrites data asks you to confirm;
-> - known miss: "undo my last commit" gets the commit chain. With a key an LLM picks (35-36 of 40, test split).
+> - known miss: "undo my last commit" gets the commit chain (with a key the LLM picks `git_reset`, which unstages; the git
+>   server has no tool that undoes a commit). With a key an LLM picks (35-36 of 40, test split).
 >
 > Agent runs need a key; `./check.sh` re-scores their committed logs, keyless. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
