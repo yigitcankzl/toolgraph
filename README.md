@@ -224,7 +224,7 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
 ## Limitations
 
 - **Where the catalog fits in the prompt, loading every tool finishes about as many tasks** (43 and 126 tools);
-  there Toolgraph saves tokens (about 3x to 5x) and finishes more than search. At 506 tools its bar was still missed
+  there Toolgraph uses 3.7x to 5.3x fewer prompt tokens and finishes more than search. At 506 tools its bar was still missed
   ([catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool)).
 - **Other bars missed:** 1,003 tools without the running-servers filter, 38/48 vs 40 ([1,003 tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run));
   long tasks, 2/12 vs 8, with no edge to `git_checkout` ([long tasks](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers));
