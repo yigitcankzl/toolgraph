@@ -353,7 +353,8 @@ host that runs only some servers gets chains made only of tools it can call.
   the LLM's pick is right on 35 of 40 held-out requests. Three dev trials to do better without a key were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
   Keyless, the main tool lists the next search hits (`other_matches`); a wrong pick can be overridden with
-  `find_tools(task, main=...)` or one click on the page.
+  `find_tools(task, main=...)` or one click on the page, when the right tool is among them (34 of 40; "remember that
+  Bob works at Acme" lists no memory write tool).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
