@@ -22,6 +22,7 @@ $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through To
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
+$P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
 $P toolgraph.py plan "commit my changes to git" demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"

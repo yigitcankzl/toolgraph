@@ -85,6 +85,34 @@ def catalog_entry(server, t):
             "input_schema": schema}
 
 
+def fetch(specs, timeout=120):
+    """(catalog entries, names of the servers that answered): every server asked at once; one that fails or gives no
+    answer within timeout seconds is skipped with one line on stderr."""
+    import threading
+    import time
+    got = {}
+
+    def ask(name, spec):
+        try:
+            s = Session(name, spec)
+            got[name] = [catalog_entry(name, t) for t in s.tools()]
+            s.close()
+        except Exception as e:
+            got[name] = e
+
+    threads = [threading.Thread(target=ask, args=item, daemon=True) for item in specs.items()]
+    for t in threads:
+        t.start()
+    end = time.time() + timeout
+    for t in threads:
+        t.join(max(0, end - time.time()))
+    for name in specs:
+        r = got.get(name, TimeoutError(f"no answer in {timeout} s"))
+        print(f"{name}: {len(r)} tools" if isinstance(r, list) else f"{name}: failed ({r}), skipped", file=sys.stderr)
+    ok = [n for n in specs if isinstance(got.get(n), list)]
+    return [e for n in ok for e in got[n]], ok
+
+
 if __name__ == "__main__":
     if len(sys.argv) in (4, 5) and sys.argv[1] == "call":  # call <servers.json> <server.tool> ['{json arguments}']
         server, tool = sys.argv[3].split(".", 1)
@@ -95,14 +123,4 @@ if __name__ == "__main__":
         sys.exit(1 if r.get("isError") else 0)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    out = []
-    for name, spec in json.load(open(sys.argv[1]))["mcpServers"].items():
-        try:
-            s = Session(name, spec)
-            got = [catalog_entry(name, t) for t in s.tools()]
-            s.close()
-            print(f"{name}: {len(got)} tools", file=sys.stderr)
-            out += got
-        except Exception as e:
-            print(f"{name}: failed ({e})", file=sys.stderr)
-    json.dump(out, sys.stdout, indent=1)
+    json.dump(fetch(json.load(open(sys.argv[1]))["mcpServers"])[0], sys.stdout, indent=1)
