@@ -984,3 +984,39 @@ tools), searching the same running servers only. Descriptive, no bar; appended t
 (`eval/large_agent.py v3-1k-host-flat`).
 
 Addendum result (08:12): incomplete, stopped by API read timeouts after 29 of 48 runs; gpt-oss-120b complete: 10 nearest 12/24.
+
+## Offline audit of the recorded real-server runs: the gate and the scope (2026-12-04, written before any count)
+
+Data: every run in `results/large-agent-v2-*.jsonl` (first 8 tasks, 126 tools), `results/large-agent-v3-*.jsonl`
+(held-out tasks, 126 tools) and `results/large-agent-1k-v3-host-*.jsonl` (held-out tasks, 1,003 tools; its flat arm
+stopped at 29 runs and is reported as incomplete), all arms (flat, all, toolgraph), read as `app.runs()` reads them.
+Store: `large.rl` for v2 and v3, `large1k.rl` for 1k-v3-host (with `toolgraph.HOST_SERVERS` = the servers of
+`servers.large.json`, as in that run), the committed stores at the commit of this section. No key, no API call, no
+server started. A call is every logged entry except `find_tools`; its name is resolved with `serve.resolve` against
+the store's tools (a name that does not resolve has no prerequisites). Script: `audit_runs.py`.
+
+**Gate (the guard).** The recorded runs never went through `serve.checked_call` (the harness calls the servers
+directly), so the gate never fired in them. Replay: per run, in logged order, `done` = the tools whose call returned
+without the `error` flag (serve.py's own rule: not `isError`), and a call is one the gate would have stopped when
+`serve.needs_first(store, tool, done)` has a required prerequisite not in `done` (`TOOLGRAPH_GATE=block`; no memory
+store, so no learned edges). The replay keeps the recorded order: what the agent would have done after a refusal is
+not modelled. Reported per set and arm: calls the gate would have stopped (of all calls), runs with at least one, and
+done / not done among runs with one against runs without one.
+**Rule for the README.** The README may say "the gate would have stopped N calls made before a required
+prerequisite, and runs it fires on fail X% vs Y% for runs it doesn't" with the pooled numbers, whatever they are. It
+may say the gate's firing *predicts* a failed task only if, pooled over all sets and arms, at least 10 runs are on
+each side and the failure rate of runs it fires on is at least 20 points above the rate of runs it doesn't fire on.
+Otherwise the README says it does not predict failure on these runs. If the gate fires on runs that ended done, the
+number of those runs is reported next to it.
+
+**Scope (least privilege, `TOOLGRAPH_SCOPE=plan`).** Primary: per run, the scope is the tools of the keyless
+`serve.find_tools(store, request)` answer for the run's task text (the chain plus its candidates; skills left out),
+the answer a host gets when it asks once for the user's request. A done run is one the scope would have broken when
+at least one of its calls without the `error` flag is outside that set (calls that failed anyway are counted
+separately). Reported per set and arm: done runs broken, of done runs; and the scope's size per task against the
+catalog (126 or 1,003). Secondary, toolgraph arm only: the run's own `find_tools` calls replayed in order, each answer
+recomputed keyless from its logged `task` (the logged answer is cut at 200 characters, so it cannot be used; the
+runs had a key, so their main pick may differ), the scope being the last answer before the call and nothing
+restricted before the first one, as serve.py does. **Rule for the README:** it may say "the scope would have broken
+none of the done runs" only if the primary count is 0 over all sets and arms; otherwise it gives the count and the
+tools that fell outside.
