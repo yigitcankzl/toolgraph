@@ -1329,3 +1329,43 @@ error. Failed calls per task / turns / prompt tokens / done:
   file held the text. On git the skill arm finished 11 of 12 vs 8 of 12: without the skill gpt-oss again often
   created the branch and stopped without checking it out.
 - The first run, before the fix, stays as reported above (0.50 -> 2.29).
+
+## Known violations the invariants find (contracts.py check --invariants; after the fact, no new claim)
+
+Six graph invariants, one Cypher query each (`contracts.py` `INVARIANTS`), run on the three real-server stores. The
+stores are not edited (the results above were measured on them); `check.sh` pins these counts, so any new violation
+fails it. `test_invariants.py` writes 8 bad edges, one at a time, into temp copies of large.rl (a cross-server edge
+without data flow, a cross-server validation, an empty reason, an unknown source, a required cycle, a duplicate edge,
+an unknown kind, a reason that reads backwards) and checks that each is caught by its invariant and moves no other count.
+
+| invariant | demo.rl (79 edges) | large.rl (133) | large1k.rl (1,622) |
+|---|---|---|---|
+| required-acyclic: no cycle through required edges (fix edges aside) | 0 | 0 | 2 |
+| cross-server-dataflow: a cross-server edge is a parameter edge, and the other tool PRODUCES a type this one CONSUMES (or a FITS neighbour) | 0 | 1 | 18 (of 108 cross-server) |
+| reason-and-source: non-empty reason, source opus / refine / fix / label / learned / llm:<model> | 0 | 0 | 0 |
+| one-known-kind: one edge per pair, no self-loop, a known kind | 0 | 0 | 4 |
+| reason-direction: no reason says "after <its own tool>" | 0 | 1 | 3 |
+| server-prefix: a tool's server is its name's prefix | 0 | 0 | 0 |
+
+- **large.rl, cross-server:** `git.git_log -> filesystem.list_allowed_directories` (precondition, "Ensures the
+  repo_path is within the set of directories the git server is permitted to access"), the edge in the "Commit my
+  changes to git" chain. It breaks the README's rule. The type check alone lets it through
+  (list_allowed_directories PRODUCES `path`, which FITS git_log's `repo_path`), so the invariant also requires kind
+  parameter, as the builder prompt does ("never list another server's tool to validate, check or confirm
+  something"). large.rl's other cross-server edge, `github.create_or_update_file -> filesystem.read_text_file`
+  (parameter), passes.
+- **large.rl, reason-direction:** `git.git_add -> git.git_status`, "Can be used after git_add to read the updated
+  staging area": a follow-up check written as a prerequisite.
+- **large1k.rl, cross-server:** 18 of 108. 17 are precondition or state_read edges whose reasons validate a path, a
+  file or a branch on another server (9 to `filesystem.list_allowed_directories`); one is a parameter edge whose reason
+  is also a validation (`word-document-server.add_table -> filesystem.get_file_info`). The build-time LLM check
+  (toolgraph.py `cross_server_check`) let them through.
+- **large1k.rl, required-acyclic:** `mistflow-ai-mcp.mist_session` and `mist_setup` each require the other.
+  `contracts.py check large1k.rl` already reports 20+ cycles; this is the only one through required edges.
+- **large1k.rl, one-known-kind:** 4 edges whose kind is the builder prompt's placeholder copied as is
+  (`parameter|state_read`, once `parameter|precondition|state_read`).
+- **large1k.rl, reason-direction:** 3 more "can be used after X to verify" reasons (fill_form, workflow_create,
+  edit_diagram).
+- **No prune experiment.** Dropping the cross-server violations cannot move the keyless numbers: reproduce.py's
+  benchmark stores have no servers, keyless_eval.py runs on demo.rl (no violation), and the agent scores are re-scored
+  from recorded runs. Its real test would be new agent runs (needs a key); not run.

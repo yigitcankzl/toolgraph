@@ -361,6 +361,10 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   and `check.sh` fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
   malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
   MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
+- **Invariants in Cypher.** `contracts.py check --invariants <store.rl>` runs six graph invariants, one Cypher query each,
+  printed with its violating rows: no required cycle, a cross-server edge only as a parameter edge backed by a
+  PRODUCES/CONSUMES pair, a reason and a known source and kind on every edge, no reason that says "after" its own tool.
+  `check.sh` pins each store's violations ([RESULTS](RESULTS.md)) and a mutation test checks that each bad edge is caught.
 - **Measured.** The results follow a pre-registered protocol; RESULTS.md logs every look at a test split.
 
 **Impact report for MCP server authors.** Before releasing a change to a server, compare its old and new tool
@@ -545,8 +549,10 @@ calling the skill's name as a tool) ([RESULTS](RESULTS.md#cross-model-skill-tran
     10 of 15 near-catalog ones ("Make deploy.sh executable"), and wrongly 1 of 24 and 7 of 54 in-catalog ones (the
     sets the threshold was set on). The page then draws nothing and asks which tool, if any; an agent is told to ask
     the user. An unflagged pick that deletes or overwrites data gets `confirm`. `call_tool` blocks neither.
-- The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
-  inputs; every edge carries its reason and is one Cypher `DELETE` away.
+- The builder can over-link. On real servers a cross-server edge should be kept only if the other tool produces one of
+  the inputs (an LLM check at build time); `contracts.py check --invariants` finds those that slipped through (1 on
+  large.rl, `git_log -> list_allowed_directories`; 18 of 108 on large1k.rl). Every edge carries its reason and is one
+  Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
 - On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks as

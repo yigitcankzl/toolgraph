@@ -5,6 +5,9 @@ the LLM (once; cached).
   contracts.py mine <store.rl> <log.jsonl>...    # (later)-[:CALLED_AFTER {n, ok}]->(earlier) from call logs
   contracts.py check <store.rl>... [--fail-stale]  # CI gate: cycles without fix edges, edges without a reason, unknown kinds, duplicate edges;
                                                  # stale edges (toolgraph.py drift) warn, or fail with --fail-stale
+  contracts.py check --invariants <store.rl>...  # graph invariants, one Cypher query each, printed with their violating rows
+                                                 # (required cycles, cross-server edges without data flow, reasons, sources,
+                                                 # kinds, reasons that read backwards); exits 1 on any violation
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
@@ -299,6 +302,56 @@ def check(stores, fail_stale=False):
     sys.exit(bad and 1)
 
 
+# Graph invariants (check --invariants): one Cypher query each, whose rows are the violations.
+SOURCES = ["opus", "refine", "fix", "label", "learned"]  # and llm:<model>
+INVARIANTS = [
+    ("required-acyclic", "a required prerequisite never depends back on its tool through required edges (any length, fix edges aside)",
+     """MATCH (a:Tool)-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix']->(b:Tool)
+WHERE EXISTS { (b) (()-[q:DEPENDS_ON WHERE q.required AND q.kind <> 'fix']->())+ (a) }
+RETURN a.name AS tool, b.name AS needs, r.kind AS kind, r.reason AS reason ORDER BY tool, needs"""),
+    ("cross-server-dataflow", "an edge to another server's tool is a parameter edge, and that tool PRODUCES a type this one CONSUMES (or a FITS neighbour)",
+     """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.server <> b.server
+  AND (d.kind <> 'parameter' OR NOT EXISTS { (b)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(:Type)<-[:CONSUMES]-(a) })
+RETURN a.name AS tool, b.name AS needs, d.kind AS kind, d.reason AS reason ORDER BY tool, needs"""),
+    ("reason-and-source", "every edge has a non-empty reason and a source: opus, refine, fix, label, learned or llm:<model>",
+     """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)
+WHERE coalesce(trim(d.reason), '') = '' OR NOT (coalesce(d.source, '') IN $sources OR coalesce(d.source, '') =~ 'llm:.+')
+RETURN a.name AS tool, b.name AS needs, d.reason AS reason, d.source AS source ORDER BY tool, needs"""),
+    ("one-known-kind", "one edge per pair of tools, never from a tool to itself, of a known kind (KINDS)",
+     """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WITH a, b, collect(d.kind) AS kinds
+WHERE a = b OR size(kinds) > 1 OR NOT kinds[0] IN $kinds RETURN a.name AS tool, b.name AS needs, kinds ORDER BY tool, needs"""),
+    ("reason-direction", "a reason never says the prerequisite runs after its own tool ('after <tool>')",
+     """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)
+WHERE toLower(d.reason) CONTAINS 'after ' + toLower(substring(a.name, size(a.server) + 1))
+RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool, needs"""),
+    ("server-prefix", "every tool's server is the prefix of its name (what cross-server-dataflow compares)",
+     "MATCH (t:Tool) WHERE NOT t.name STARTS WITH t.server + '.' RETURN t.name AS tool, t.server AS server ORDER BY tool"),
+]
+
+
+def invariants(store):
+    """{invariant: violating rows} for one store."""
+    db = relate.connect(str(store), read_only=True)
+    out = {name: list(db.execute(q, {"kinds": KINDS, "sources": SOURCES})) for name, _, q in INVARIANTS}
+    db.close()
+    return out
+
+
+def check_invariants(stores, show=10):
+    bad = 0
+    for store in stores:
+        got = invariants(store)
+        print(f"{store}: invariants " + ", ".join(f"{n} {len(r)}" for n, r in got.items()))
+        for name, rule, q in INVARIANTS:
+            print(f"  [{name}] {rule}: {len(got[name])} violations\n    " + q.replace("\n", "\n    "))
+            for r in got[name][:show]:
+                print("    !", " | ".join(str(v) for v in r.values()))
+            if len(got[name]) > show:
+                print(f"    ! ... {len(got[name]) - show} more")
+        bad += any(got.values())
+    return bad and 1
+
+
 def audit(store, plans):
     """(1) edges a -> d that a -> b -> d already implies; (2) diamonds: calls a plan saves because branches share
     prerequisites; (3) tools that change the same state (state_read edges to one tool) put in the same parallel step.
@@ -412,7 +465,10 @@ if __name__ == "__main__":
     elif cmd == "mine":
         mine(store, rest)
     elif cmd == "check":
-        check([s for s in [store] + rest if s != "--fail-stale"], "--fail-stale" in [store] + rest)
+        args = [store] + rest
+        if "--invariants" in args:
+            sys.exit(check_invariants([s for s in args if s != "--invariants"]))
+        check([s for s in args if s != "--fail-stale"], "--fail-stale" in args)
     elif cmd == "next":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))
     elif cmd == "why":

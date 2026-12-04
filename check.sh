@@ -30,6 +30,12 @@ $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
 $P test_site.py > /dev/null
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
+$P contracts.py check --invariants demo.rl large.rl large1k.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
+for n in "demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \
+         "large.rl: invariants required-acyclic 0, cross-server-dataflow 1, reason-and-source 0, one-known-kind 0, reason-direction 1, server-prefix 0" \
+         "large1k.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0"; do
+  grep -qxF "$n" /tmp/tg-invariants.txt; done  # pinned per store: a new violation fails
+$P test_invariants.py | grep -q "invariants: ok"  # mutation test: each bad edge in a temp copy is caught by its invariant
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
 L=$(mktemp -d); $P learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
 L=$(mktemp -d); $P skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
