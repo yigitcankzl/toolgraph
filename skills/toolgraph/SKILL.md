@@ -5,8 +5,8 @@ description: Use the Toolgraph MCP server to run a task with the right tools in 
 
 # Toolgraph
 
-Toolgraph gives you four tools in place of every tool of every server: `find_tools`, `call_tool`, `plan_code` and
-`run_code`. The other servers' tools are reached only through `call_tool`.
+Toolgraph stands in for every tool of the servers behind it. It knows which tools a task needs, which must run
+first, and why.
 
 1. **Call `find_tools` first**, with the task in plain words. Do not guess tool names.
 2. **Read the answer.** Each tool has a `role` (`main`, `prerequisite`, `candidate`), a `step` and `needs`: the tools

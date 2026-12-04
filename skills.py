@@ -5,6 +5,8 @@ same pipeline as tools: embedding search, LLM main pick, a skill graph built by 
   .venv/bin/python skills.py fetch            # data/skills/raw/ (SkillRet test split, ~125 MB, git-ignored)
   .venv/bin/python skills.py build            # LLM -> skill graph, skills/skillret-v5.rl (needs a key; cached)
   .venv/bin/python skills.py eval dev [n]     # NDCG@10, Recall@10, Completeness@10 per arm
+  .venv/bin/python skills.py mcp-import <servers.json> <store.rl>   # skills the servers serve over MCP (SEP-2640),
+                                              # linked to the store's tools (keyless: the tools each SKILL.md names)
 """
 import json
 import math
@@ -267,12 +269,29 @@ def add_skills(store, sk, prefix):
     tools = {r["n"]: r["d"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d")}
     db.close()
     emb = embed([f"{n} | {s['description']} | {s['body'][:8000]}" for n, s in sk.items()], f"{prefix}-skills").tolist()
+    edges = llm_links(sk, tools, prefix)
+    db = relate.connect(str(store))
+    db.execute("UNWIND $s AS s CREATE (:Skill {name: s.name, description: s.d, body: s.body, path: s.path, emb: s.emb, "
+               "words: replace(replace(replace(s.name, '.', ' '), '-', ' '), '_', ' ')})",
+               {"s": [{"name": n, "d": s["description"], "body": s["body"][:4000], "path": s["path"], "emb": e} for (n, s), e in zip(sk.items(), emb)]})
+    db.execute("CREATE VECTOR INDEX skill_emb IF NOT EXISTS FOR (s:Skill) ON s.emb OPTIONS {indexConfig: "
+               f"{{`vector.dimensions`: {len(emb[0])}, `vector.similarity_function`: 'cosine'}}}}")
+    db.execute("CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.words, s.description]")
+    write_links(db, edges)
+    db.close()
+    from collections import Counter
+    print(f"{store}: {len(sk)} skills; " + ", ".join(f"{r} {c}" for r, c in Counter(e["rel"] for e in edges).items()))
+
+
+def llm_links(sk, tools, prefix, cache=lambda n: n):
+    """REQUIRES / USES / GUIDED_BY edges with reasons: one LLM call per skill sees every skill and tool name (cached
+    under cache/<prefix>/<cache(name)>.json)."""
     skills_list = "\n".join(f"- {n}: {s['description'][:160]}" for n, s in sk.items())
     tools_list = "\n".join(f"- {n}: {d[:110]}" for n, d in tools.items())
-    (tg.CACHE / prefix).mkdir(exist_ok=True)
+    (tg.CACHE / prefix).mkdir(parents=True, exist_ok=True)
 
     def one(n):
-        f = tg.CACHE / prefix / f"{n}.json"
+        f = tg.CACHE / prefix / f"{cache(n)}.json"
         if f.exists():
             return json.load(open(f))
         s = sk[n]
@@ -295,19 +314,100 @@ def add_skills(store, sk, prefix):
                 if isinstance(d, dict) and d.get("name") in ok and d["name"] != n:
                     a, b = (d["name"], n) if rel == "GUIDED_BY" else (n, d["name"])  # every edge points from what needs to what is needed
                     edges.append({"rel": rel, "a": a, "b": b, "required": d.get("required") is not False, "reason": d.get("reason") or ""})
-    db = relate.connect(str(store))
-    db.execute("UNWIND $s AS s CREATE (:Skill {name: s.name, description: s.d, body: s.body, path: s.path, emb: s.emb, "
-               "words: replace(replace(replace(s.name, '.', ' '), '-', ' '), '_', ' ')})",
-               {"s": [{"name": n, "d": s["description"], "body": s["body"][:4000], "path": s["path"], "emb": e} for (n, s), e in zip(sk.items(), emb)]})
-    db.execute("CREATE VECTOR INDEX skill_emb IF NOT EXISTS FOR (s:Skill) ON s.emb OPTIONS {indexConfig: "
-               f"{{`vector.dimensions`: {len(emb[0])}, `vector.similarity_function`: 'cosine'}}}}")
-    db.execute("CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.words, s.description]")
-    for rel, la, lb in (("REQUIRES", "Skill", "Skill"), ("USES", "Skill", "Tool"), ("GUIDED_BY", "Tool", "Skill")):
-        db.execute(f"UNWIND $e AS e MATCH (a:{la} {{name: e.a}}), (b:{lb} {{name: e.b}}) CREATE (a)-[:{rel} {{required: e.required, reason: e.reason}}]->(b)",
-                   {"e": [e for e in edges if e["rel"] == rel]})
-    db.close()
+    return edges
+
+
+def named_links(sk, tools):
+    """Keyless USES edges: the tools a SKILL.md names (server.tool, or the bare name when it has an underscore or is in
+    backticks and no other server has a tool of that name), numbered (i) in the order the skill first names them, each
+    with the line that names it as its reason."""
+    import re
     from collections import Counter
-    print(f"{store}: {len(sk)} skills; " + ", ".join(f"{r} {c}" for r, c in Counter(e["rel"] for e in edges).items()))
+    bare = Counter(t.split(".", 1)[-1] for t in tools)
+    edges = []
+    for n, s in sk.items():
+        text, found = s["body"], []
+        for t in tools:
+            b = t.split(".", 1)[-1]
+            pats = [rf"(?<![\w.]){re.escape(t)}(?!\w)"] + ([rf"(?<![\w.]){re.escape(b)}(?!\w)" if "_" in b else rf"`{re.escape(b)}`"]
+                                                         if bare[b] == 1 and b != t else [])
+            hits = [m.start() for m in (re.search(p, text) for p in pats) if m]
+            if hits:
+                line = text[text.rfind("\n", 0, min(hits)) + 1:].split("\n", 1)[0]
+                found.append((min(hits), t, " ".join(line.replace("*", "").split())[:200]))
+        edges += [{"rel": "USES", "a": n, "b": t, "required": True, "i": i, "reason": f"the skill names it: {line}"}
+                  for i, (_, t, line) in enumerate(sorted(found), 1)]
+    return edges
+
+
+def write_links(db, edges):
+    for rel, la, lb in (("REQUIRES", "Skill", "Skill"), ("USES", "Skill", "Tool"), ("GUIDED_BY", "Tool", "Skill")):
+        db.execute(f"UNWIND $e AS e MATCH (a:{la} {{name: e.a}}), (b:{lb} {{name: e.b}}) "
+                   f"CREATE (a)-[:{rel} {{required: e.required, reason: e.reason, i: e.i}}]->(b)",
+                   {"e": [{"i": None, **e} for e in edges if e["rel"] == rel]})
+
+
+def mcp_skills(servers_path):
+    """({skill name: skill}, servers reached): the skills each server of a servers.json serves over MCP (SEP-2640),
+    by skills/list, then skills/get and resources/read of each SKILL.md, checked against its sha256 digest."""
+    import mcp_tools
+    sk, reached = {}, []
+    for server, spec in json.load(open(servers_path))["mcpServers"].items():
+        try:
+            s = mcp_tools.Session(server, spec, skills=True)
+            for e in s.skills():
+                entry, text = s.read_skill(e["uri"])
+                res = entry["resources"]
+                sk[f"skill.{server}.{entry['uri'].split('://', 1)[1].rsplit('/SKILL.md', 1)[0]}"] = {
+                    "description": entry["frontmatter"].get("description", ""), "body": frontmatter(text)[1], "path": entry["uri"],
+                    "server": server, "frontmatter": json.dumps(entry["frontmatter"], sort_keys=True),
+                    "digest": next((r["digest"] for r in res if r["uri"] == entry["uri"]), "") if isinstance(res, list) else "dynamic",
+                    "resources": json.dumps(res, sort_keys=True)}
+            s.close()
+            reached.append(server)
+        except Exception as e:
+            print(f"{server}: failed ({e})", file=sys.stderr)
+    return sk, reached
+
+
+def mcp_import(servers_path, store):
+    """Skills served over MCP into a store that holds the tools: (:Skill {name: skill.<server>.<path>, server, path (the
+    SKILL.md uri), frontmatter, digest, resources}) linked to the tools with reasons (an LLM with a key, else the tools
+    each SKILL.md names). Re-importing replaces a skill's edges (clearing stale) and deletes the skills a reached server
+    no longer serves."""
+    import hashlib
+    import os
+    import memory
+    sk, reached = mcp_skills(servers_path)
+    db = relate.connect(str(store))
+    tools = {r["n"]: r["d"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d")}
+    dims = [len(r["e"]) for r in db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN t.emb AS e LIMIT 1")]
+    keyed = bool(os.environ.get("OPENAI_API_KEY"))
+    edges = (llm_links(sk, tools, "mcp-skills", lambda n: hashlib.sha1((n + sk[n]["resources"]).encode()).hexdigest()[:16])
+             if keyed else named_links(sk, tools))
+    emb = {n: decompose.embed_one(f"{n} | {s['description']} | {s['body'][:8000]}") for n, s in sk.items()} if keyed and dims else {}
+
+    def write(db):
+        db.execute("MATCH (s:Skill) WHERE s.server IN $r AND NOT s.name IN $n DETACH DELETE s", {"r": reached, "n": list(sk)})
+        db.execute("MATCH (s:Skill)-[r:USES|REQUIRES]->() WHERE s.name IN $n DELETE r", {"n": list(sk)})
+        db.execute("MATCH ()-[r:GUIDED_BY]->(s:Skill) WHERE s.name IN $n DELETE r", {"n": list(sk)})
+        db.execute("UNWIND $s AS s MERGE (x:Skill {name: s.name}) SET x.description = s.d, x.body = s.body, x.path = s.path, "
+                   "x.server = s.server, x.frontmatter = s.fm, x.digest = s.digest, x.resources = s.res, x.emb = s.emb, "
+                   "x.words = replace(replace(replace(replace(s.name, '.', ' '), '-', ' '), '_', ' '), '/', ' ')",
+                   {"s": [{"name": n, "d": s["description"], "body": s["body"][:4000], "path": s["path"], "server": s["server"],
+                           "fm": s["frontmatter"], "digest": s["digest"], "res": s["resources"], "emb": emb.get(n)} for n, s in sk.items()]})
+        write_links(db, edges)
+
+    memory.atomic(db, write)  # one transaction: a failure halfway leaves the store as it was
+    db.execute("CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.words, s.description]")
+    if dims:  # a store with tool vectors also searches skills by vector (with a key); skills imported keyless have none
+        db.execute("CREATE VECTOR INDEX skill_emb IF NOT EXISTS FOR (s:Skill) ON s.emb OPTIONS {indexConfig: "
+                   f"{{`vector.dimensions`: {dims[0]}, `vector.similarity_function`: 'cosine'}}}}")
+    db.close()
+    print(f"{store}: {len(sk)} skills from {', '.join(reached) or 'no server'} "
+          f"({'linked by the LLM' if keyed else 'keyless: linked to the tools each SKILL.md names'}), {len(edges)} edges"
+          + "".join(f"\n  {e['a']} -{e['rel']}-> {e['b']}: {e['reason']}" for e in edges))
+    return sk, edges
 
 
 def combined():
@@ -541,5 +641,5 @@ if __name__ == "__main__":
     tg.api = patient(tg.api)
     assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
-    {"fetch": fetch, "build": build, "combined": combined, "combined-eval": evaluate_combined, "warm": lambda: warm(*sys.argv[2:4]), "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),
+    {"fetch": fetch, "build": build, "combined": combined, "mcp-import": lambda: mcp_import(*sys.argv[2:4]), "combined-eval": evaluate_combined, "warm": lambda: warm(*sys.argv[2:4]), "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),
      "sb-build": lambda: build(skillsbench_corpus()[0], SB_STORE), "eval": lambda: evaluate(*sys.argv[2:4])}[sys.argv[1]]()

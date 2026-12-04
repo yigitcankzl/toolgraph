@@ -162,17 +162,18 @@ def steps(main, needs, level=None):
 SKILL_WHY = """MATCH (s:Skill) WHERE s.name IN $s
 OPTIONAL MATCH (x)-[r:REQUIRES|GUIDED_BY]->(s) WHERE x.name IN $all
 OPTIONAL MATCH (s)-[u:USES|REQUIRES]->(y) WHERE y.name IN $all
-RETURN s.name AS name, s.description AS description, s.path AS path,
+RETURN s.name AS name, s.description AS description, s.path AS path, s.server AS server,
        collect(DISTINCT CASE WHEN x IS NULL THEN NULL ELSE x.name + ' needs it: ' + r.reason END) AS needed_by,
        collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason END) AS uses"""
 
 
 def skill_entries(db, skills, found):
-    """Skills for the task: what each is for, why it is needed, and where its SKILL.md is (loaded only on demand)."""
+    """Skills for the task: what each is for, why it is needed, and where its SKILL.md is (loaded only on demand; a
+    skill imported over MCP: its skill:// uri on that server)."""
     if not skills:
         return []
     rows = {r["name"]: r for r in db.execute(SKILL_WHY, {"s": skills, "all": skills + found})}
-    return [{"name": n, "kind": "skill", "path": rows[n]["path"],
+    return [{"name": n, "kind": "skill", "path": rows[n]["path"], **({"server": rows[n]["server"]} if rows[n]["server"] else {}),
              "description": (rows[n]["description"] or "")[:300], "needed_by": rows[n]["needed_by"], "uses": rows[n]["uses"]}
             for i, n in enumerate(skills) if n in rows]
 
