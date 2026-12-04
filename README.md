@@ -70,7 +70,7 @@ changes only through review, so one file is one git diff and one thing to copy t
 page, `relate serve` (Bolt, MCP) and the WASM page all open the same file read-only. Not in-memory, because the graph
 must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
 nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
-without a key: 1.5 ms on 43 tools, 4.4 ms on 126, 14.7 ms on 1,003; a 4096-dim vector top-20 query 0.5-3.7 ms); with
+without a key: 2.7 ms on 43 tools, 5.5 ms on 126, 14.2 ms on 1,003; a 4096-dim vector top-20 query 0.8-3.7 ms); with
 a key, the embedding and the LLM's pick over the network take far longer.
 
 ```
@@ -87,13 +87,14 @@ name is a key, which also indexes it). The product stores carry it
 
 <img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: seven statements, each with rows and ms">
 
-**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
-`large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
+**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, both read with the
+Cypher 25 `SEARCH` clause, in `demo.rl` and `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
 store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
 its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after the first hop:
 
 ```cypher
-CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
+MATCH (c:Tool) SEARCH c IN (VECTOR INDEX tool_emb FOR $q LIMIT 20)  // candidates for the main tool (an LLM picks one),
+      SCORE AS score WHERE c.server IN $running                     // only servers the host runs, before the LIMIT
 
 MATCH p = (t:Tool {name: $main})                                    // its prerequisites, nearest first,
       (()-[r:DEPENDS_ON WHERE r.votes >= 3]->()){1,5} (d:Tool)      // over edges at least 3 of 4 builders agree on
@@ -105,7 +106,7 @@ RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DE
 (+3.5 points on the test split):
 
 ```cypher
-MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+MATCH (t:Tool {name: $n}) MATCH (s:Tool) SEARCH s IN (VECTOR INDEX tool_emb FOR t.emb LIMIT 11) SCORE AS sim
 WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
 RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
 ```
@@ -137,7 +138,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
 for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (7
-statements, about 3 ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
+statements, a few ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
 description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
 main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 
@@ -370,7 +371,7 @@ host that runs only some servers gets chains made only of tools it can call.
 - [eval/](eval): every evaluation script (run from the repo root); `experiments/`: rejected dev-split trials.
 
 **Built with** [Relate](https://relatedb.ai) 1.5.0 (embedded Python, vector and full-text indexes, graph types,
-Cypher 25 `SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0); the ToolLinkOS dataset (MIT, Lumer
+Cypher 25 `SEARCH`, `SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0); the ToolLinkOS dataset (MIT, Lumer
 et al. 2025); the official MCP reference servers; cytoscape.js. LLMs: gpt-oss-120b, qwen3.6-35b-a3b and
 qwen3-embedding-8b through an OpenAI-compatible API, Claude Opus 5.5 through the Claude Code CLI. The code was
 written with Claude Code, under my direction and review, during the contest period (Nov 11 to Dec 11, 2026); no

@@ -179,7 +179,7 @@ Reply with JSON only:
 {{"depends_on": [{{"tool": "candidate name", "kind": "parameter|precondition|state_read", "required": true,
                   "reason": "short reason"}}]}}"""
 
-NEIGHBORS = """MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+NEIGHBORS = """MATCH (t:Tool {name: $n}) MATCH (s:Tool) SEARCH s IN (VECTOR INDEX tool_emb FOR t.emb LIMIT 11) SCORE AS sim
 WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
 RETURN p.name AS p, p.description AS d, count(s) AS votes ORDER BY votes DESC, p LIMIT 8"""
 
@@ -434,8 +434,8 @@ def nearest_examples(ts, lines, k=10):
     db = relate.connect(str(store))
     db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) SET t.labelled = true", {"n": list(lines)})
     near = {t["name"]: [r["n"] for r in db.execute(
-        "MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 80, t.emb) YIELD node "
-        "WITH t, node WHERE node.labelled AND node <> t RETURN node.name AS n LIMIT $k", {"n": t["name"], "k": k})] for t in ts}
+        "MATCH (t:Tool {name: $n}) MATCH (node:Tool) SEARCH node IN (VECTOR INDEX tool_emb FOR t.emb LIMIT 80) SCORE AS sim "
+        "WITH t, node, sim WHERE node.labelled AND node <> t RETURN node.name AS n ORDER BY sim DESC LIMIT $k", {"n": t["name"], "k": k})] for t in ts}
     db.close()
     return lambda t: "\n".join(lines[n] for n in near[t["name"]])
 
@@ -918,14 +918,15 @@ def search(db, task, n=20):
               "(re-index the store with this embedder for vector search)", file=sys.stderr)
         SEARCH_NOTE = f"full-text: the embedder returns {len(q)} dimensions, the store holds {dims[0]['n']}"
     if q and len(q) == dims[0]["n"]:
-        rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node "
-                          "WITH node WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d LIMIT $n",
-                          {"q": q, "k": n if HOST_SERVERS is None else 10 * n, "n": n, "s": HOST_SERVERS})
+        # the Cypher 25 SEARCH clause: a WHERE after it narrows the candidates before the LIMIT window
+        rows = db.execute("MATCH (node:Tool) SEARCH node IN (VECTOR INDEX tool_emb FOR $q LIMIT $n) SCORE AS score "
+                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
+                          {"q": q, "n": n, "s": HOST_SERVERS})
     else:  # no key, or vectors from another embedder: full-text index
         # lower case: AND/OR/NOT are not operators; _ splits words, so "git_commit" matches the indexed name words
         words = " ".join(re.findall(r"[^\W_]+", task.lower())) or "tool"
-        rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node "
-                          "WITH node WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d LIMIT $k",
+        rows = db.execute("MATCH (node:Tool) SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k) SCORE AS score "
+                          "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
                           {"q": words, "k": n, "s": HOST_SERVERS})
     return {r["n"]: r["d"] or "" for r in rows}
 

@@ -112,7 +112,7 @@ of the last plan succeeds, the reply names plan steps that never ran. It showed 
 missing no-argument tool had a required edge from what the agent called
 ([RESULTS.md](../RESULTS.md#runtime-pre-flight-prereg-runtime-pre-flight-dev-only-not-claimed)).
 
-`find_tools` takes about 3 ms per task on the demo graph without a key, so plans are not precomputed.
+`find_tools` takes a few ms per task on the demo graph without a key, so plans are not precomputed.
 
 **Ranking settings live in the store.** `find_tools` ranks with `toolgraph.rank_tools`, the function the retrieval
 numbers are measured with, and reads its settings from a `(:Meta)` node: which edges to follow (`plain`, `tier3` =
@@ -139,11 +139,13 @@ the embedded store's walk, the `SHORTEST` "why" query returns the same reason, a
   edges: "what do the tools most similar to this one depend on that it doesn't?" The LLM keeps the candidates that
   apply. This pass alone added +3.5 points on the test split.
   ```cypher
-  MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+  MATCH (t:Tool {name: $n}) MATCH (s:Tool) SEARCH s IN (VECTOR INDEX tool_emb FOR t.emb LIMIT 11) SCORE AS sim
   WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
   RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
   ```
-- **Full-text index** (`tool_text`) for search without an API key.
+- **Full-text index** (`tool_text`) for search without an API key. Both indexes are read through the Cypher 25
+  `SEARCH` clause (the `db.index.*.queryNodes` procedures are deprecated in Relate; test_steps.py checks that no
+  statement `find_tools` runs gets a deprecation notice from `EXPLAIN`).
 - **Run order** for `find_tools` comes from a topological sort of the `DEPENDS_ON` edges among the returned tools.
 - **The same graph in two more places:** Relate's WebAssembly build runs it in the browser (`site/`), and
   `relate serve` hands the committed `demo.rl` to Neo4j Browser over Bolt, read-only. Both are described below.
@@ -382,8 +384,7 @@ MATCH (t:Tool)(()<-[:DEPENDS_ON]-()){1,3}(u:Tool)
 RETURN t.name AS tool, count(DISTINCT u) AS needed_by ORDER BY needed_by DESC LIMIT 5
 
 // 4. The chain for one task, as a graph: full-text search, then two hops of prerequisites
-CALL db.index.fulltext.queryNodes('tool_text', 'rename a file') YIELD node, score
-WITH node ORDER BY score DESC LIMIT 1
+MATCH (node:Tool) SEARCH node IN (FULLTEXT INDEX tool_text FOR 'rename a file' LIMIT 1) SCORE AS score
 MATCH p = (node)(()-[:DEPENDS_ON]->()){1,2}(:Tool) RETURN p
 ```
 

@@ -19,7 +19,7 @@ import large_agent  # noqa: E402
 import serve  # noqa: E402
 
 TASKS = [t if isinstance(t, str) else t[0] for t in __import__("test_site").TASKS] + list(large_agent.SCENARIOS.values())
-VEC = "CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node RETURN node.name AS n"
+VEC = "MATCH (t:Tool) SEARCH t IN (VECTOR INDEX tool_emb FOR $q LIMIT 20) SCORE AS s RETURN t.name AS n"
 
 
 def timed(f, xs):

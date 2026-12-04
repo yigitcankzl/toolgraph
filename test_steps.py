@@ -34,5 +34,21 @@ assert "time.get_time_ago" in tg.prereqs(db, "git.git_log", "plain", 4)
 tg.HOST_SERVERS = ["git"]
 assert tg.prereqs(db, "git.git_log", "plain", 4) == [], tg.prereqs(db, "git.git_log", "plain", 4)
 tg.HOST_SERVERS = None
+
+# no statement find_tools runs gets a deprecation notice from EXPLAIN (the db.index.*.queryNodes procedures are
+# deprecated in Relate, 01N01: search goes through the Cypher 25 SEARCH clause). Optional keys a store never set
+# (stale, mode) still get 01N52 notes.
+import os, serve
+class Explained:
+    def __init__(self, db):
+        self.db, self.notes = db, []
+    def execute(self, q, p=None):
+        self.notes += self.db.execute("EXPLAIN " + q, p or {}).consume().notifications or []
+        return self.db.execute(q, p or {})
+key, os.environ["OPENAI_API_KEY"] = os.environ.get("OPENAI_API_KEY", ""), ""
+ex = Explained(db)
+assert serve.find_tools(ex, "commit my changes to git") and ex.notes
+assert not [n for n in ex.notes if n["category"] == "DEPRECATION"], ex.notes
+os.environ["OPENAI_API_KEY"] = key
 db.close()
 print("steps: ok")

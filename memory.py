@@ -639,7 +639,7 @@ def _skillcheck():
         assert n == "skill.s-then-c-then-a" and f.read_text() == md.replace("status: candidate", "status: accepted") and skills_of(mem)[0]["status"] == "accepted"
         g = relate.connect(str(Path(d) / "g.rl"), read_only=True)
         assert [(r["t"], r["i"]) for r in g.execute("MATCH (:Skill {name: $n})-[u:USES]->(t:Tool) RETURN t.name AS t, u.i AS i ORDER BY i", {"n": n})] == [("s", 0), ("c", 1), ("a", 2)]
-        assert [r["n"] for r in g.execute("CALL db.index.fulltext.queryNodes('skill_text', 'then') YIELD node RETURN node.name AS n")] == [n]
+        assert [r["n"] for r in g.execute("MATCH (s:Skill) SEARCH s IN (FULLTEXT INDEX skill_text FOR 'then' LIMIT 5) SCORE AS sc RETURN s.name AS n")] == [n]
         g.close()
         mem.close()
     if key:

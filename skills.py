@@ -337,14 +337,14 @@ def search_any(db, task, n=20):
     if os.environ.get("OPENAI_API_KEY"):
         q = decompose.embed_one(task)
         for idx in ("tool_emb", "skill_emb"):
-            rows += db.execute(f"CALL db.index.vector.queryNodes('{idx}', $k, $q) YIELD node, score "
+            rows += db.execute(f"MATCH (node) SEARCH node IN (VECTOR INDEX {idx} FOR $q LIMIT $k) SCORE AS score "
                                "RETURN node.name AS n, node.description AS d, score", {"q": q, "k": n})
     else:
         import re
         words = " ".join(re.findall(r"\w+", task)) or "tool"
         for idx in ("tool_text", "skill_text"):
-            rows += db.execute(f"CALL db.index.fulltext.queryNodes('{idx}', $q) YIELD node, score "
-                               "RETURN node.name AS n, node.description AS d, score LIMIT $k", {"q": words, "k": n})
+            rows += db.execute(f"MATCH (node) SEARCH node IN (FULLTEXT INDEX {idx} FOR $q LIMIT $k) SCORE AS score "
+                               "RETURN node.name AS n, node.description AS d, score", {"q": words, "k": n})
     rows = sorted(rows, key=lambda r: -r["score"])[:n]
     return {r["n"]: r["d"] or "" for r in rows}
 

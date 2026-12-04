@@ -10,8 +10,8 @@ export const LOAD = [
 
 export const QUERIES = {
   // 1. the main tool: best full-text hit (toolgraph.search without an API key)
-  search: "CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node, score\n" +
-          "RETURN node.name AS tool, score LIMIT 5",
+  search: "MATCH (t:Tool) SEARCH t IN (FULLTEXT INDEX tool_text FOR $q LIMIT 5) SCORE AS score\n" +
+          "RETURN t.name AS tool, score ORDER BY score DESC",
   // 2. its prerequisites, two hops deep (the second hop over required edges only), nearest and most-needed first
   prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,1}(d:Tool)\n" +
                  "WHERE d <> t\n" +
