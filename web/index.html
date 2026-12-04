@@ -37,7 +37,7 @@
   details.cands summary { cursor:pointer; color:var(--dim); font-size:13px; margin:14px 0 8px; }
   #detail { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
   #right { display:flex; flex-direction:column; min-width:0; height:100vh; }
-  #cy { flex:1; min-height:0; }
+  #cy { position:absolute; inset:0; }
   /* headline numbers, as in README.md "Results" (tables and every test look: RESULTS.md) */
   #numbers { display:flex; gap:34px; padding:12px 22px; border-bottom:1px solid var(--line); background:var(--panel); }
   #numbers .n { font-size:21px; font-weight:600; font-variant-numeric:tabular-nums; } #numbers .n s { color:var(--dim); text-decoration:none; font-weight:500; }
@@ -59,7 +59,7 @@
   .why.weak { color:var(--main); }
   li.opt { opacity:.6; }
   /* search alone vs Toolgraph, side by side */
-  .vs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 8px; font-size:13px; }
+  .vs { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin:4px 0 8px; font-size:13px; }
   .vs > div { border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
   .vs h3 { margin:0 0 6px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:600; }
   .vs code { font-size:12.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .vs .off { color:var(--dim); }
@@ -69,17 +69,62 @@
   details.ran { margin:14px 0 0; font-size:12.5px; color:var(--dim); } details.ran summary { cursor:pointer; color:var(--pre); }
   details.ran .q { margin-top:8px; } details.ran pre { margin:3px 0 0; padding:6px 8px; background:var(--panel); border-radius:6px; white-space:pre-wrap;
     font:11.5px/1.4 ui-monospace, monospace; color:var(--text); } details.ran pre b { color:var(--main); font-weight:500; }
+  /* scenes */
+  .tabs { display:flex; gap:4px; margin:0 0 14px; border-bottom:1px solid var(--line); }
+  .tabs a { padding:7px 10px; color:var(--dim); cursor:pointer; font-size:14px; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs a.on { color:var(--text); border-color:var(--main); } .tabs a:hover { color:var(--text); }
+  .stores { display:flex; gap:6px; margin:0 0 10px; font-size:13px; } .stores a { border:1px solid var(--line); border-radius:12px; padding:2px 10px; cursor:pointer; color:var(--dim); }
+  .stores a.on { color:#000; background:var(--pre); border-color:var(--pre); }
+  .scene p.lead { color:var(--dim); font-size:14px; margin:0 0 12px; }
+  .go { display:inline-block; margin:4px 0 12px; }
+  pre.log { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:12px/1.45 ui-monospace, monospace; white-space:pre-wrap; max-height:340px; overflow:auto; margin:0 0 12px; }
+  pre.log .bad { color:var(--stale); } pre.log .good { color:#7ee787; } pre.log .hl { color:var(--main); }
+  #agents { position:absolute; inset:0; background:var(--bg); overflow:auto; padding:18px 22px; z-index:4; }
+  #rightwrap { position:relative; flex:1; min-height:0; display:flex; flex-direction:column; }
+  .arms { display:grid; gap:14px; } .arm { border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:var(--panel); min-width:0; }
+  .arm h3 { margin:0 0 2px; font-size:15px; } .arm .meta { color:var(--dim); font-size:12.5px; margin-bottom:10px; }
+  .call { font:12.5px/1.4 ui-monospace, monospace; padding:5px 8px; border-left:3px solid var(--line); margin:0 0 6px; background:var(--bg); border-radius:0 4px 4px 0;
+          animation: pop .25s ease-out both; overflow-wrap:anywhere; }
+  .call.err { border-color:var(--stale); } .call.ok { border-color:#2f6f3e; } .call.ft { border-color:var(--main); }
+  .call .r { color:var(--dim); display:block; margin-top:2px; } .call .a { color:#a5b4c3; display:block; margin-top:2px; }
+  @keyframes pop { from { opacity:0; transform:translateY(4px); } }
+  .verdictbox { margin-top:10px; padding:8px 10px; border-radius:6px; font-size:13.5px; animation: pop .3s ease-out both; }
+  .verdictbox.yes { background:#12301c; border:1px solid #2f6f3e; } .verdictbox.no { background:#3a1715; border:1px solid #8a3a35; }
+  .tally { font-size:12.5px; color:var(--dim); } .tally b { color:var(--text); }
+  select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font-size:13.5px; max-width:100%; }
+  .taskq { font-size:16px; margin:4px 0 14px; } .taskq q { color:var(--main); }
 </style>
 </head>
 <body>
 <aside>
   <h1>Tool<span>graph</span></h1>
   <p class="sub">Tool dependencies stored in Relate. Type a task to get the tool for it and every tool that has to run first.</p>
+  <nav class="tabs" id="tabs"><a data-s="find" class="on">Find</a><a data-s="agents">Agents</a><a data-s="skills">Skills</a><a data-s="learn">Learns</a><a data-s="drift">Drift</a></nav>
+  <div class="scene" id="sc-agents" hidden>
+    <p class="lead">Recorded runs of the same model on real MCP servers (sqlite, git, filesystem, memory, time...), scored on what the servers hold afterwards. Pick a task and replay the calls side by side.</p>
+    <select id="runset"></select><div style="height:8px"></div><select id="runtask"></select><div style="height:8px"></div>
+    <select id="runpick"></select>
+    <div><a class="go" id="replay"><button>Replay</button></a></div>
+    <div id="runtally"></div>
+  </div>
+  <div class="scene" id="sc-learn" hidden>
+    <p class="lead">The graph learns from agent runs. A copy of demo.rl loses one true edge (<code>git_checkout</code> needs <code>git_create_branch</code>). Two sessions on the real git MCP server fail on it and recover; the memory store (Relate) promotes the edge, and <code>find_tools</code> returns it. Live, about 10 s, needs <code>uvx</code>.</p>
+    <a class="go" id="learnbtn"><button>Run it live</button></a>
+    <pre class="log" id="learnlog" hidden></pre>
+  </div>
+  <div class="scene" id="sc-drift" hidden>
+    <p class="lead">A server updates a tool: <code>git_add</code>'s argument <code>files</code> becomes <code>paths</code>. <code>toolgraph.py drift</code> compares each definition with the hash stored at index time, marks every edge of the changed tool stale, and the CI gate fails until it is re-indexed. Live, on a copy of demo.rl.</p>
+    <a class="go" id="driftbtn"><button>Change git_add upstream</button></a>
+    <div id="driftout"></div>
+  </div>
+  <div id="findui">
+  <div class="stores" id="stores"></div>
   <form id="f"><input id="task" placeholder="What should the agent do?" autocomplete="off"><button>Find</button></form>
   <div class="examples" id="examples"></div>
   <details id="board" hidden><summary>Agent runs on the real servers</summary><div id="boardbody"></div></details>
   <div id="result"></div>
   <div id="detail"></div>
+  </div>
 </aside>
 <div id="right">
   <!-- hard-coded from README.md "Results" (RESULTS.md has the tables): keep the two identical -->
@@ -91,7 +136,7 @@
     <div><div class="n"><s>19/48</s><i>→</i><b>45/48</b></div>
       <div class="c">agent runs done on 8 held-out tasks, 126 real MCP tools: 10 nearest tools → Toolgraph (all 126 in the prompt: 43/48, at 4.9x the tokens; on 1,003 tools, where all of them can't be loaded: 46/48)</div></div>
   </div>
-  <div id="cy"></div>
+  <div id="rightwrap"><div id="cy"></div><div id="agents" hidden></div></div>
 </div>
 <pre id="code" hidden></pre>
 <div id="whybox" hidden></div>
@@ -110,12 +155,23 @@ const short = n => n.split(".").pop();
 const src = (x, s) => s ? `<span class="src" title="${esc(SOURCES[s] || (s.startsWith("llm:") ? "first pass of the builder model " + s.slice(4) : s))}">` +
   `${esc(s.replace(/^llm:/, ""))}${x.runs ? ` · ${esc(x.runs)} runs` : ""}</span>` : "";
 const stale = x => x.stale ? `<span class="tag stale" title="this tool's definition changed after the edge was written (toolgraph.py drift)">stale</span>` : "";
-let cy, graph, mainTool = null;
+let cy, graph, mainTool = null, store = "main", stores = [], SCENE = "find";
+const LEGEND = $("legend").textContent;
+// examples per store: each one's chain was checked keyless on that store
+const EX = {large: ["get the elevation of the Eiffel Tower", "reply to the latest message in a slack thread", "review a github pull request",
+                    "show the files changed in a github pull request", "take a screenshot of a web page"],
+            skills: ["write a docx report of the git history", "make an xlsx spreadsheet of the files in a folder", "design a poster and save it as a png", "create a gif for slack"],
+            learned: ["switch branches"], drift: ["commit my changes to git", "merge a branch"]};
 
-fetch("/api/graph").then(r => r.json()).then(g => {
+async function loadStore(k) {
+  store = k;
+  const g = await (await fetch("/api/graph?store=" + k)).json();
   graph = g;
+  if (cy) cy.destroy();
+  mainTool = null; $("result").innerHTML = ""; $("detail").innerHTML = "";
+  $("stores").innerHTML = (SCENE === "find" ? stores.filter(x => ["main", "large"].includes(x.id)) : []).map(x => `<a data-k="${x.id}" class="${x.id === k ? "on" : ""}">${x.tools} tools${x.id === "large" ? ", 15 real MCP servers" : ""}</a>`).join("");
   const servers = [...new Set(g.nodes.filter(n => !n.skill).map(n => n.server || n.id.split(".")[0]))];
-  if (g.nodes.some(n => n.skill)) $("legend").textContent += " · pink square = skill (SKILL.md)";
+  $("legend").textContent = LEGEND + (g.nodes.some(n => n.skill) ? " · pink square = skill (SKILL.md)" : "");
   cy = cytoscape({
     container: $("cy"), maxZoom: 2.2,  // a short chain is not blown up to fill the screen
     elements: [
@@ -151,14 +207,9 @@ fetch("/api/graph").then(r => r.json()).then(g => {
   });
   cy.on("tap", "node", e => detail(e.target.id()));
   cy.on("tap", "edge", e => why(e.target.data("source"), e.target.data("target")));
-  // the stores in the README get their own example too: skills (skills/demo-skills.rl), 126 real tools (large.rl)
-  if (g.nodes.some(n => n.id === "skill.pptx")) EXAMPLES.push("make a slide deck summarizing the last 10 commits");
-  if (g.nodes.some(n => n.id === "sqlite.write_query")) EXAMPLES.push("insert a row into the notes table of my sqlite database");
-  $("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
-  $("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; find(); } };
-  const q = new URLSearchParams(location.search).get("task");  // ?task=... runs it on load (shareable link)
-  if (q) { $("task").value = q; find(); }
-});
+  $("examples").innerHTML = (EX[k] || EXAMPLES).map(x => `<a>${esc(x)}</a>`).join("");
+}
+
 
 function detail(id) {
   const n = graph.nodes.find(n => n.id === id) || {id};
@@ -181,7 +232,7 @@ async function why(a, b) {
   let body;
   if (edge && SKILL_EDGES.includes(edge.kind)) body = hop(a, b, edge, null);  // skill edges: the reason on the edge itself
   else {
-    const r = await (await fetch(`/api/why?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)).json();
+    const r = await (await fetch(`/api/why?store=${store}&a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)).json();
     const p = r.path;
     body = !p ? `<div class="why">No DEPENDS_ON path from ${esc(a)} to ${esc(b)} in this graph.</div>` :
       p.chain.slice(1).map((y, i) => hop(p.chain[i], y, {...graph.edges.find(e => e.source === p.chain[i] && e.target === y), reason: p.reasons[i]}, p.sources[i])).join("") +
@@ -195,7 +246,7 @@ async function why(a, b) {
   $("whybox").hidden = false;
   $("whybox").querySelector(".x").onclick = closeWhy;
 }
-const closeWhy = () => { $("whybox").hidden = true; cy.edges().removeClass("path"); };
+const closeWhy = () => { $("whybox").hidden = true; if (cy) cy.edges().removeClass("path"); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeWhy(); });
 document.addEventListener("click", e => { if (e.target.classList.contains("whylink")) why(mainTool, e.target.dataset.b); });
 document.addEventListener("click", e => { if (e.target.classList.contains("mainlink")) find(e.target.dataset.m); });
@@ -209,7 +260,7 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   let found;
   let cypher = [];
   let near = [], flat = [];
-  try { ({tools: found, near, flat = [], cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
+  try { ({tools: found, near, flat = [], cypher} = await (await fetch("/api/find?store=" + store + "&task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
   catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
@@ -248,11 +299,14 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   const needed = chainTools.filter(t => req.has(t.name)), missing = needed.filter(t => !flat.includes(t.name));
   const reasonFor = t => { const e = tools.filter(u => req.has(u.name)).flatMap(u => (u.needs || []).map(x => ({...x, by: u.name}))).find(x => x.tool === t.name && x.required !== false && x.kind !== "fix");
     return e ? ` (${esc(short(e.by))} needs it: ${esc(e.reason)})` : ""; };
-  const vs = !main || main.weak_match || chainTools.length < 2 ? "" : `<div class="vs"><div><h3>Search alone: 10 nearest tools</h3>` +
+  const lostSkills = skills.filter(k => !flat.includes(k.name));
+  const vs = !main || main.weak_match || chainTools.length + skills.length < 2 ? "" : `<div class="vs"><div><h3>Search alone: 10 nearest tools</h3>` +
     flat.map(n => `<code class="${needed.some(t => t.name === n) ? "ok" : "off"}">${needed.some(t => t.name === n) ? "✓" : "·"} ${esc(short(n))}</code>`).join("") +
     missing.map(t => `<code class="miss">✗ ${esc(short(t.name))} not found</code>`).join("") + `</div><div><h3>Toolgraph: in run order</h3>` +
+    lostSkills.map(k => `<code class="new">skill ${esc(short(k.name))} ← only here</code>`).join("") +
     chainTools.map(t => `<code class="${missing.includes(t) ? "new" : !req.has(t.name) ? "off" : "ok"}">${t.step}. ${esc(short(t.name))}${missing.includes(t) ? " ← only here" : !req.has(t.name) ? " (optional)" : ""}</code>`).join("") + `</div></div>` +
-    (missing.length ? `<div class="verdict">Search alone leaves out <b>${missing.length} of the ${needed.length}</b> tools this task needs: ` +
+    (lostSkills.length ? `<div class="verdict">Search alone returns no skills: it misses ${lostSkills.map(k => `<b>${esc(short(k.name))}</b>`).join(" and ")} (SKILL.md to read before writing the code)${missing.length ? `, and ${missing.length} required tool${missing.length > 1 ? "s" : ""}: ${missing.map(t => `<b>${esc(short(t.name))}</b>`).join(", ")}` : ""}.</div>` :
+     missing.length ? `<div class="verdict">Search alone leaves out <b>${missing.length} of the ${needed.length}</b> tools this task needs: ` +
       missing.map(t => `<b>${esc(short(t.name))}</b>${reasonFor(t)}`).join("; ") + `.</div>` :
       `<div class="verdict" style="border-color:#7ee787">Search alone finds every required tool here; Toolgraph adds the run order and the reasons.</div>`);
   $("result").innerHTML = vs + (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" + ((near || []).length ? `<div class="why">nearest tools, if one fits: ${near.map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") :
@@ -294,7 +348,7 @@ const ranBox = qs => !qs.length ? "" : `<details class="ran"><summary>Cypher Rel
   `${q.ms} ms${Object.keys(q.params).length ? ` · ${esc(JSON.stringify(q.params).slice(0, 160))}` : ""}<pre>${kw(q.cypher)}</pre></div>`).join("") + "</details>";
 async function showCode(task, chosen) {
   if ($("code").hidden) return;
-  const code = await (await fetch("/api/code?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).text();
+  const code = await (await fetch("/api/code?store=" + store + "&task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).text();
   $("code").innerHTML = esc(code).split("\n").map(l => /^\s*#/.test(l) ? `<span class="c">${l}</span>` : l.replace(/ARG\(&quot;[^)]*\)|problem\(/g, m => `<span class="arg">${m}</span>`)).join("\n");
 }
 $("f").onsubmit = e => { e.preventDefault(); find(); };
@@ -307,6 +361,113 @@ fetch("/scoreboard.json").then(r => r.ok ? r.json() : null).then(b => {
     `</table><p class="why">Per run (means), ${esc(b.models.join(" and "))}, tasks: ${Object.values(b.tasks).map(esc).join(" · ")}</p>`;
   if (b.title) document.querySelector("#board summary").textContent = b.title;
   $("board").hidden = false;
+});
+
+// ---- scenes: Find (43 or 126 tools), Agents (recorded runs), Skills, Learns (live), Drift (live) ----
+const run = t => { $("task").value = t; return find(); };
+async function scene(sc) {
+  SCENE = sc;
+  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.s === sc));
+  for (const x of ["agents", "learn", "drift"]) $("sc-" + x).hidden = x !== sc;
+  $("findui").hidden = sc === "agents";
+  $("agents").hidden = sc !== "agents";
+  closeWhy(); $("code").hidden = true;
+  if (sc === "agents") return agents();
+  const has = id => stores.some(x => x.id === id);
+  const k = sc === "find" ? (store === "large" ? "large" : "main") : sc === "skills" ? "skills" : has(sc === "learn" ? "learned" : "drift") ? (sc === "learn" ? "learned" : "drift") : "main";
+  await loadStore(k);
+  if (sc === "find" || sc === "skills" || k !== "main") run((EX[k] || EXAMPLES)[0]);
+}
+$("tabs").onclick = e => e.target.dataset.s && scene(e.target.dataset.s);
+$("stores").onclick = e => e.target.dataset.k && loadStore(e.target.dataset.k).then(() => run((EX[e.target.dataset.k] || EXAMPLES)[0]));
+$("examples").onclick = e => { if (e.target.tagName === "A") run(e.target.textContent); };
+
+// Learns: learn_demo.py on the real git MCP server, streamed line by line
+const colorLog = t => esc(t.replace(/\n?__done__.*\n?/, "").replace(/^(In Neo4j Browser|On the page):.*\n?/gm, "")).split("\n").map(l =>
+  /FAILED/.test(l) ? `<span class="bad">${l}</span>` : /LEARNED|learned edge in find_tools: True|has it again/.test(l) ? `<span class="good">${l}</span>` :
+  /^run \d|^memory store|^find_tools/.test(l) ? `<span class="hl">${l}</span>` : l).join("\n");
+$("learnbtn").onclick = async () => {
+  const log = $("learnlog"); log.hidden = false; log.textContent = "Starting the git MCP server…";
+  const rd = (await fetch("/api/learn")).body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) { const {value, done} = await rd.read(); if (done) break; buf += dec.decode(value, {stream: true}); log.innerHTML = colorLog(buf); log.scrollTop = log.scrollHeight; }
+  if (!buf.includes("__done__ ok")) return void (log.innerHTML += "\n<span class='bad'>The run failed (is uvx installed?)</span>");
+  stores = await (await fetch("/api/stores")).json();
+  await loadStore("learned"); await run("switch branches");
+};
+
+// Drift: a changed tool definition, toolgraph.drift and the CI gate, on a copy of demo.rl
+$("driftbtn").onclick = async () => {
+  $("driftout").innerHTML = "<p class='why'>Comparing definitions with the stored hashes…</p>";
+  const d = await (await fetch("/api/drift")).json();
+  $("driftout").innerHTML = `<div class="why">upstream change: <b>${esc(d.change)}</b></div>` +
+    `<p class="why">Edges marked stale: ${d.stale.length}</p>` + d.stale.map(([a, b]) => `<div class="why"><code>${esc(short(a))}</code> → <code>${esc(short(b))}</code> <span class="tag stale">stale</span></div>`).join("") +
+    `<p class="why">CI gate: <code>contracts.py check --fail-stale</code> exits ${d.gate.exit}</p><pre class="log">${esc(d.gate.output)}</pre>`;
+  stores = await (await fetch("/api/stores")).json();
+  await loadStore("drift"); await run("commit my changes to git");
+};
+
+// Agents: the recorded runs (eval/large_agent.py), replayed side by side
+let RUNS, timer = [];
+const ARM = {flat: "10 nearest tools (embedding search)", toolgraph: "Toolgraph (find_tools)", all: "All tools in the prompt"};
+const failed = c => c.error === true || c.error === "True" || /^(Error|Database error|unknown server|EISDIR|ENOENT)/i.test(String(c.result));
+async function agents() {
+  if (RUNS) return showTask();
+  RUNS = await (await fetch("/api/runs")).json();
+  $("runset").innerHTML = RUNS.map((r, i) => `<option value="${i}">${esc(r.title)}</option>`).join("");
+  $("runset").onchange = fillTasks; $("runtask").onchange = () => pickRun(); $("runpick").onchange = showTask; $("replay").onclick = showTask;
+  fillTasks();
+}
+function fillTasks() {
+  const set = RUNS[$("runset").value];
+  $("runtask").innerHTML = Object.entries(set.tasks).map(([k, t]) => `<option value="${k}">${esc(t.replace(/\/tmp\/tg-large\//g, ""))}</option>`).join("");
+  pickRun();
+}
+function pickRun() {  // the run menu; first shown: a run where the arms differ, if there is one (the tally counts every run)
+  const set = RUNS[$("runset").value], sc = $("runtask").value;
+  const keys = [...new Set(set.runs.filter(r => r.scenario === sc).map(r => `${r.model}|${r.rep}`))];
+  const differ = keys.find(k => new Set(set.runs.filter(r => r.scenario === sc && `${r.model}|${r.rep}` === k).map(r => r.done)).size > 1);
+  $("runpick").innerHTML = keys.map(k => `<option value="${k}"${k === differ ? " selected" : ""}>${esc(k.split("|")[0])}, run ${+k.split("|")[1] + 1}</option>`).join("");
+  showTask();
+}
+const brief = v => { const t = typeof v === "string" ? v : JSON.stringify(v); return t.length > 170 ? t.slice(0, 170) + "…" : t; };
+function callHtml(c) {
+  if (c.tool === "find_tools") {
+    let names = [];
+    // the logged result is cut at a few hundred characters: read the entries' name, role and step from the text
+    const es = [...String(c.result).matchAll(/"name": "([^"]+)", "role": "(\w+)"(?:, "step": (\d+))?/g)].filter(m => m[3]);
+    names = es.sort((x, y) => x[3] - y[3]).map(m => `${m[3]}. ${short(m[1])}${m[2] === "main" ? " (main)" : ""}`);
+    if (es.length && String(c.result).length >= 200) names.push("…");
+    return `<div class="call ft"><b>find_tools</b><span class="a">${esc(brief(c.arguments))}</span><span class="r">→ ${esc(names.join("  ·  ") || brief(c.result))}</span></div>`;
+  }
+  return `<div class="call ${failed(c) ? "err" : "ok"}"><b>${esc(c.tool)}</b>${failed(c) ? ' <span class="tag stale">error</span>' : ""}<span class="a">${esc(brief(c.arguments))}</span><span class="r">→ ${esc(brief(c.result))}</span></div>`;
+}
+function showTask() {
+  timer.forEach(clearTimeout); timer = [];
+  const set = RUNS[$("runset").value], sc = $("runtask").value, [model, rep] = $("runpick").value.split("|");
+  const arms = ["flat", "toolgraph", "all"].filter(a => set.runs.some(r => r.arm === a && r.scenario === sc));
+  const tally = a => { const rs = set.runs.filter(x => x.arm === a && x.scenario === sc); return [rs.filter(x => x.done).length, rs.length]; };
+  $("runtally").innerHTML = `<p class="why">This task, every recorded run (both models):</p>` + arms.map(a => { const [d, n] = tally(a); return `<div class="tally">${esc(ARM[a])}: <b>${d}/${n}</b> done</div>`; }).join("") +
+    `<p class="why">Whole set: ` + arms.map(a => `${esc(a === "flat" ? "10 nearest" : a)} ${set.runs.filter(x => x.arm === a && x.done).length}/${set.runs.filter(x => x.arm === a).length}`).join(" · ") + `</p>`;
+  $("agents").innerHTML = `<div class="taskq">Task: <q>${esc(set.tasks[sc].replace(/\/tmp\/tg-large\//g, ""))}</q> <span class="tally">${esc(model)}, run ${+rep + 1}</span></div>` +
+    `<div class="arms" style="grid-template-columns:repeat(${arms.length},minmax(0,1fr))">` + arms.map(a => {
+      const r = set.runs.find(x => x.arm === a && x.scenario === sc && x.model === model && x.rep == rep);
+      return `<div class="arm"><h3>${esc(ARM[a])}</h3><div class="meta">${r ? `${r.turns} turns · ${r.errors} tool errors · ${(r.prompt_tokens / 1000).toFixed(1)}k prompt tokens in the run` : "no run recorded (the arm stopped early)"}</div><div class="calls" id="calls-${a}"></div></div>`;
+    }).join("") + "</div>";
+  arms.forEach(a => {
+    const r = set.runs.find(x => x.arm === a && x.scenario === sc && x.model === model && x.rep == rep);
+    if (!r) return;
+    const el = $("calls-" + a), cs = r.calls || [];
+    cs.forEach((c, i) => timer.push(setTimeout(() => el.insertAdjacentHTML("beforeend", callHtml(c)), 380 * i)));
+    timer.push(setTimeout(() => el.insertAdjacentHTML("beforeend", `<div class="verdictbox ${r.done ? "yes" : "no"}">${r.done ? "✓ <b>Done</b>, checked on the servers afterwards" : "✗ <b>Not done</b>, checked on the servers afterwards"}` +
+      (r.reply ? `<div class="why">Agent's final reply: “${esc(brief(r.reply.trim()))}”</div>` : "") + `</div>`), 380 * cs.length + 200));
+  });
+}
+
+fetch("/api/stores").then(r => r.json()).then(async x => {
+  stores = x;
+  const q = new URLSearchParams(location.search);
+  await scene(q.get("scene") || "find");
+  if (q.get("task")) run(q.get("task"));  // ?task=... runs it on load (shareable link)
 });
 
 // a new search starts from the full graph layout

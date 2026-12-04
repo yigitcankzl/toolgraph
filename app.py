@@ -1,8 +1,11 @@
-"""Web page for a Toolgraph store: the dependency graph, and what find_tools and plan_code return for a task.
+"""The Toolgraph page: find the tools for a task, replay the recorded agent runs, skills, learning from runs, drift.
 
-  .venv/bin/python app.py demo.rl      # http://127.0.0.1:8000
+  .venv/bin/python app.py              # demo.rl, plus large.rl and the skill store when present; http://127.0.0.1:8000
+  .venv/bin/python app.py my.rl 8011   # another store and port
 """
 import json
+import shutil
+import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -13,8 +16,12 @@ import relate
 
 import contracts
 import serve
+import toolgraph as tg
 
-PAGE = Path(__file__).resolve().parent / "web/index.html"
+ROOT = Path(__file__).resolve().parent
+PAGE = ROOT / "web/index.html"
+LEARN = Path("/tmp/tg-learn/graph.rl")  # learn_demo.py's copy of demo.rl
+DRIFT = Path("/tmp/tg-drift")
 
 
 class Recorder:
@@ -31,54 +38,149 @@ class Recorder:
         return rows
 
 
-def main(store, port=8000):
-    db = serve.served(relate.connect(store, read_only=True))  # one thread: HTTPServer handles requests one at a time
-    graph = {"nodes": list(db.execute("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description, t.labelled AS labelled "
-                                 "ORDER BY id", {})),
-             "edges": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, "
-                                 "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance, d.stale AS stale", {}))}
+def graph_of(db):
+    g = {"nodes": list(db.execute("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description, t.labelled AS labelled "
+                                  "ORDER BY id", {})),
+         "edges": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, "
+                                  "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance, d.stale AS stale", {}))}
     # skill stores (skills.py): SKILL.md nodes and their USES / REQUIRES / GUIDED_BY edges, drawn next to the tools
-    graph["nodes"] += [dict(r, skill=True) for r in db.execute("MATCH (s:Skill) RETURN s.name AS id, s.description AS description, "
-                                                               "s.path AS path ORDER BY id", {})]
-    graph["edges"] += list(db.execute("MATCH (a)-[r:USES|REQUIRES|GUIDED_BY]->(b) RETURN a.name AS source, b.name AS target, "
-                                      "type(r) AS kind, r.required AS required, r.reason AS reason", {}))
+    g["nodes"] += [dict(r, skill=True) for r in db.execute("MATCH (s:Skill) RETURN s.name AS id, s.description AS description, "
+                                                           "s.path AS path ORDER BY id", {})]
+    g["edges"] += list(db.execute("MATCH (a)-[r:USES|REQUIRES|GUIDED_BY]->(b) RETURN a.name AS source, b.name AS target, "
+                                  "type(r) AS kind, r.required AS required, r.reason AS reason", {}))
+    return g
+
+
+class Stores:
+    """The stores the page switches between, opened read-only once (learned and drift: reopened after each live run)."""
+    def __init__(self, main):
+        self.paths = {"main": Path(main)}
+        for k, p in (("large", ROOT / "large.rl"), ("skills", ROOT / "skills/demo-skills.rl")):
+            if p.exists() and p.resolve() != Path(main).resolve():
+                self.paths[k] = p
+        self.open = {}
+
+    def get(self, k):
+        if k not in self.open:
+            db = serve.served(relate.connect(str(self.paths[k]), read_only=True))
+            self.open[k] = (db, graph_of(db))
+        return self.open[k]
+
+    def put(self, k, path):  # a store a live run just wrote
+        if k in self.open:
+            self.open.pop(k)[0].close()
+        self.paths[k] = path
+
+    def info(self):
+        return [{"id": k, "tools": sum(1 for n in self.get(k)[1]["nodes"] if not n.get("skill")),
+                 "skills": sum(1 for n in self.get(k)[1]["nodes"] if n.get("skill")), "edges": len(self.get(k)[1]["edges"])}
+                for k in self.paths]
+
+
+def runs():
+    """The recorded agent runs on the real MCP servers (eval/large_agent.py logs), for side-by-side replay."""
+    sys.path.insert(0, str(ROOT / "eval"))
+    import large_agent as la
+    sets = [("held-out", "8 held-out tasks, 126 tools (pre-registered)", "v3", la.SCENARIOS_V3),
+            ("first", "first 8 tasks, 126 tools (second run)", "v2", la.SCENARIOS),
+            ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3)]
+    out = []
+    for key, title, tag, tasks in sets:
+        rs = [dict(json.loads(line), set=key) for f in sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl")) for line in open(f)]
+        out.append({"id": key, "title": title, "tasks": tasks,
+                    "runs": [{k: r.get(k) for k in ("model", "arm", "scenario", "rep", "done", "turns", "errors", "prompt_tokens", "calls", "reply")}
+                             for r in rs]})
+    return out
+
+
+def learn(write):
+    """learn_demo.py, live: its output line by line, then the learned copy of demo.rl becomes the "learned" store."""
+    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:
+        write(line)
+    return p.wait() == 0
+
+
+def drift(stores):
+    """A tool definition changes upstream (git_add's 'files' argument renamed): toolgraph.drift on a copy of demo.rl."""
+    shutil.rmtree(DRIFT, ignore_errors=True)
+    DRIFT.mkdir(parents=True)
+    store = DRIFT / "graph.rl"
+    shutil.copy(ROOT / "demo.rl", store)
+    cat = json.load(open(ROOT / "catalog.demo.json"))
+    for t in cat:
+        if t["server"] == "git" and t["name"] == "git_add":
+            props = t["input_schema"]["properties"]
+            props["paths"] = props.pop("files")
+            t["input_schema"]["required"] = ["repo_path", "paths"]
+    json.dump(cat, open(DRIFT / "catalog.json", "w"))
+    got = tg.drift(DRIFT / "catalog.json", store)
+    gate = subprocess.run([sys.executable, str(ROOT / "contracts.py"), "check", str(store), "--fail-stale"], capture_output=True, text=True)
+    stores.put("drift", store)
+    return {"changed": got["changed"], "stale": got["stale"], "change": "git.git_add: argument 'files' renamed to 'paths'",
+            "gate": {"exit": gate.returncode, "output": (gate.stdout + gate.stderr).strip()[-1200:]}}
+
+
+def main(store, port=8000):
+    stores = Stores(store)
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            url = urlparse(self.path)
-            if url.path == "/":
-                body, kind = PAGE.read_bytes(), "text/html"
-            elif url.path == "/cytoscape.min.js":
-                body, kind = (PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript"
-            elif url.path == "/scoreboard.json" and (PAGE.parent.parent / "site/scoreboard.json").exists():
-                body, kind = (PAGE.parent.parent / "site/scoreboard.json").read_bytes(), "application/json"
-            elif url.path == "/api/graph":
-                body, kind = json.dumps(graph).encode(), "application/json"
-            elif url.path == "/api/find":  # the result, and every Cypher statement find_tools ran on Relate for it
-                q = parse_qs(url.query)
-                task, rec = q.get("task", [""])[0][:500], Recorder(db)
-                tools = serve.find_tools(rec, task, q.get("main", [None])[0]) if task.strip() else []
-                near = list(serve.tg.search(db, task))[:5] if task.strip() and not tools else []  # the no-match check can be wrong
-                flat = list(serve.tg.search(db, task, 10)) if tools else []  # what search alone gives an agent (the "10 nearest tools" arm)
-                body, kind = json.dumps({"tools": tools, "near": near, "flat": flat, "cypher": rec.ran}).encode(), "application/json"
-            elif url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
-                q = parse_qs(url.query)
-                rows = list(db.execute(contracts.WHY, {"a": q.get("a", [""])[0], "b": q.get("b", [""])[0]}))
-                body, kind = json.dumps({"query": contracts.WHY, "path": rows[0] if rows else None}).encode(), "application/json"
-            elif url.path == "/api/code":
-                q = parse_qs(url.query)
-                task = q.get("task", [""])[0][:500]
-                body, kind = serve.plan_code(db, task, q.get("main", [None])[0]).encode() if task.strip() else b"", "text/plain; charset=utf-8"
-            else:
-                return self.send_error(404)
+        def send(self, body, kind="application/json"):
             self.send_response(200)
             self.send_header("Content-Type", kind)
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(body if isinstance(body, bytes) else json.dumps(body).encode())
 
-    skills = sum(1 for n in graph["nodes"] if n.get("skill"))
-    print(f"Toolgraph: http://127.0.0.1:{port}  ({len(graph['nodes']) - skills} tools, {skills} skills, {len(graph['edges'])} edges)", flush=True)
-    HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+        def do_GET(self):
+            url = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            k = q.get("store", "main")
+            if url.path == "/":
+                return self.send(PAGE.read_bytes(), "text/html")
+            if url.path == "/cytoscape.min.js":
+                return self.send((PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript")
+            if url.path == "/scoreboard.json" and (ROOT / "site/scoreboard.json").exists():
+                return self.send((ROOT / "site/scoreboard.json").read_bytes())
+            if url.path == "/api/stores":
+                return self.send(stores.info())
+            if url.path == "/api/runs":
+                return self.send(runs())
+            if url.path == "/api/learn":  # streamed: one line of learn_demo.py at a time
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.end_headers()
+                ok = learn(lambda line: (self.wfile.write(line.encode()), self.wfile.flush()))
+                if ok:
+                    stores.put("learned", LEARN)
+                self.wfile.write(f"\n__done__ {'ok' if ok else 'failed'}\n".encode())
+                return
+            if url.path == "/api/drift":
+                return self.send(drift(stores))
+            if k not in stores.paths:
+                return self.send_error(404, f"no store {k}")
+            db, graph = stores.get(k)
+            task = q.get("task", "")[:500]
+            if url.path == "/api/graph":
+                return self.send(graph)
+            if url.path == "/api/find":  # the result, and every Cypher statement find_tools ran on Relate for it
+                rec = Recorder(db)
+                tools = serve.find_tools(rec, task, q.get("main")) if task.strip() else []
+                near = list(tg.search(db, task))[:5] if task.strip() and not tools else []  # the no-match check can be wrong
+                flat = list(tg.search(db, task, 10)) if tools else []  # what search alone gives an agent (the "10 nearest tools" arm)
+                return self.send({"tools": tools, "near": near, "flat": flat, "cypher": rec.ran})
+            if url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
+                rows = list(db.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")}))
+                return self.send({"query": contracts.WHY, "path": rows[0] if rows else None})
+            if url.path == "/api/code":
+                return self.send(serve.plan_code(db, task, q.get("main")).encode() if task.strip() else b"", "text/plain; charset=utf-8")
+            self.send_error(404)
+
+        def log_message(self, *a):
+            pass
+
+    print(f"Toolgraph: http://127.0.0.1:{port}  (" + ", ".join(f"{s['id']}: {s['tools']} tools, {s['edges']} edges"
+                                                             for s in stores.info()) + ")", flush=True)
+    HTTPServer(("127.0.0.1", port), Handler).serve_forever()  # one thread: one request at a time on the stores
 
 
 if __name__ == "__main__":
