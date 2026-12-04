@@ -1,0 +1,56 @@
+{
+  "note": "Fixed before eval/domains_eval.py counted anything. Each recorded real-server task gets one domain from the MCP servers its end-state check depends on: the server whose state the check reads plus the server the checked value has to come from. When that is more than one server, the first in 'priority' wins (filesystem, the generic place a value is written to, comes last); a task whose check needs four servers is multi-server. A breakdown after the fact of the pre-registered runs, no new claim.",
+  "priority": ["multi-server", "time", "git", "memory", "database", "files"],
+  "domains": {
+    "database": {"name": "Database", "servers": ["sqlite"]},
+    "git": {"name": "Software and git", "servers": ["git"]},
+    "files": {"name": "Files and documents", "servers": ["filesystem"]},
+    "memory": {"name": "Knowledge memory", "servers": ["memory"]},
+    "time": {"name": "Time and dates", "servers": ["time"]},
+    "multi-server": {"name": "Long tasks across four servers", "servers": ["sqlite", "filesystem", "git", "memory"]}
+  },
+  "tasks": {
+    "sqlite_insert": {"check": ["sqlite"], "domain": "database"},
+    "memory_obs": {"check": ["memory"], "domain": "memory"},
+    "memory_relation": {"check": ["memory"], "domain": "memory"},
+    "git_branch": {"check": ["git"], "domain": "git"},
+    "fs_nested": {"check": ["filesystem"], "domain": "files"},
+    "fs_move": {"check": ["filesystem"], "domain": "files"},
+    "time_to_db": {"check": ["sqlite", "time"], "domain": "time"},
+    "git_to_file": {"check": ["filesystem", "git"], "domain": "git"},
+    "sqlite_update": {"check": ["sqlite"], "domain": "database"},
+    "sqlite_count": {"check": ["filesystem", "sqlite"], "domain": "database"},
+    "sqlite_stock": {"check": ["sqlite"], "domain": "database"},
+    "memory_from_db": {"check": ["memory", "sqlite"], "domain": "memory"},
+    "git_edit_commit": {"check": ["git"], "domain": "git"},
+    "git_changed": {"check": ["filesystem", "git"], "domain": "git"},
+    "fs_copy_nested": {"check": ["filesystem"], "domain": "files"},
+    "time_to_file": {"check": ["filesystem", "time"], "domain": "time"},
+    "restock": {"check": ["sqlite", "filesystem", "git", "memory"], "domain": "multi-server"},
+    "acme": {"check": ["sqlite", "filesystem", "git", "memory"], "domain": "multi-server"}
+  },
+  "sets": {
+    "pooled": ["v2", "v3", "long"],
+    "pooled_note": "The current product on the 126-tool catalog, every pre-registered set with all three arms: the first 8 tasks (second run), the 8 held-out tasks (all-tools arm a pre-registered addendum) and the two long tasks. The other pre-registered sets are listed per set, not pooled: the first run (v1, an older product on the same tasks as v2) and the two 1,003-tool runs. Post hoc runs (1k-host, 1k-host2) are left out.",
+    "per_set": ["v1", "v2", "v3", "long", "1k", "1k-v3-host"]
+  },
+  "arms": {"flat": "10 nearest tools", "toolgraph": "Toolgraph", "all": "all tools in the prompt"},
+  "min_runs": 6,
+  "verdict": [
+    ["too few runs", "the 10-nearest or the Toolgraph arm has fewer than min_runs recorded runs"],
+    ["search alone is enough", "both the 10-nearest and the Toolgraph arm finish at least 90% of their runs"],
+    ["not solved", "Toolgraph finishes fewer than half of its runs"],
+    ["Toolgraph ahead", "Toolgraph's done rate is at least 25 points above the 10-nearest arm's and at least 75%"],
+    ["mixed", "anything else"]
+  ],
+  "traps": {
+    "note": "Each failed run gets the first pattern in this order that its recorded calls match. Unlike the domains, sets and verdict rule above, the patterns and sentences were written after reading the failed runs and edited after the first count (two sentences made exact); descriptive only.",
+    "order": ["new_table", "guessed_name", "no_checkout", "missing_entity", "absent_tool", "stopped"],
+    "new_table": "created a new table of its own and wrote there; the shop's table stayed unchanged",
+    "guessed_name": "wrote to a table or column it guessed; the database answered that it does not exist",
+    "no_checkout": "created the branch but never checked it out, so the commit went to main",
+    "missing_entity": "added a fact to a memory entity that did not exist, and never created it",
+    "absent_tool": "reached for a tool the host does not run",
+    "stopped": "stopped before the task was done"
+  }
+}
