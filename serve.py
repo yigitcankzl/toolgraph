@@ -131,7 +131,7 @@ def find_tools(db, task):
     found = _find_tools(Once(db), task)
     main = next((t for t in found if t.get("role") == "main"), None)
     if main and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
-        main["weak_match"] = WEAK
+        main["weak_match"] = WEAK + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
     return found
