@@ -528,6 +528,11 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |
+| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge as a line (`contracts.py edges`): the stores' readable diff, checked in CI |
+| `eval/replay_coldopen.py` | The README's cold open replayed on the real sqlite server from the recorded calls, no key (CI) |
+| `eval/relate_mcp.py` | Relate's own MCP server (`relate serve --mcp`) gives the same chain and "why" as the embedded store, refuses a write (needs the Relate CLI) |
+| `eval/keyless_eval.py` | Keyless search on 80 blind-written requests; `pick` / `pick-vector`: with a key |
+| `eval/large_agent.py` | The real-server agent runs on 126 and 1,003 tools; `score v2`, `score 1k`, `score 1k-host2` re-score the committed logs (CI) |
 | `eval/` | Every evaluation and experiment script; run them from the repo root (`.venv/bin/python eval/<script>.py`) |
 | `eval/evalsplit.py`, `eval/ksweep.py`, `eval/fair_eval.py`, `eval/pick_eval.py`, `eval/fewshot_eval.py`, `eval/curve_eval.py`, `eval/vote_rank.py`, `eval/opus_build.py`, `eval/fullcat.py`, `eval/agent_eval.py`, `split.py` | Evaluation |
 | `experiments/` | Dev-split experiments that were rejected (kept for the record) |
