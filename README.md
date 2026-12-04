@@ -311,13 +311,36 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   does A need B?" with a `SHORTEST` path; `contracts.py provenance` counts edges by source (demo.rl: 75 Opus, 4 refine).
 - **Notices when a tool changes.** Each tool's definition hash is stored at index time. `toolgraph.py drift` marks the
   edges of a changed or removed tool `stale`, `find_tools` flags them, `contracts.py check --fail-stale` exits 1 (a CI gate), and
-  `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
+  `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)). Skills imported over
+  MCP get the same treatment through their sha256 digests (below).
 - **Governable.** The graph changes through review, never during use: memory is a separate store and a learned edge
   enters the graph only through `memory.py accept`. `demo.edges.txt` / `large.edges.txt` list every edge as a line,
   and `check.sh` fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
   malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
   MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
 - **Measured.** The results follow a pre-registered protocol; RESULTS.md logs every look at a test split.
+
+## Works with Skills over MCP and mcpfs
+
+- **[Skills over MCP](https://modelcontextprotocol.io/seps/2640-skills-extension)** (SEP-2640) lets a server ship
+  `SKILL.md` files as `skill://` resources, listed by `skills/list` with a sha256 digest per file. It has no field
+  for which tools a skill uses or in what order.
+- **[mcpfs](https://github.com/openai/mcpfs)** mounts MCP servers as a filesystem: each tool is an executable, each
+  skill a directory, and `search` matches a substring, unordered.
+
+Toolgraph adds what neither has: which tool runs first, the run order, a reason on every edge, edges learned from
+runs, and drift. Keyless:
+
+```bash
+.venv/bin/python serve.py servers.json demo.rl                       # also serves skill://toolgraph/SKILL.md (skills/list, skills/get)
+.venv/bin/python skills.py mcp-import servers.json my.rl             # skills your servers serve -> Skill nodes, USES edges with reasons
+.venv/bin/python toolgraph.py drift servers.json my.rl               # a changed digest marks the skill's edges stale (CI: check --fail-stale)
+.venv/bin/python toolgraph.py plan "commit my changes to git" --mcpfs  # the chain in run order as mcpfs commands
+```
+
+Without a key, `mcp-import` links a skill to the tools its SKILL.md names, in the order it names them; with a key an
+LLM reads it against every tool, as for `skills/demo-skills.rl`. The Drift tab's "Change a skill upstream" runs the
+whole loop live. [Details](docs/details.md#skills-over-mcp-and-shell-agents).
 
 ## Experience memory
 

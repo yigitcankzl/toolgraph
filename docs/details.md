@@ -521,7 +521,9 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | File | Role |
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
-| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
+| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl`; serves `skills/toolgraph/SKILL.md` over MCP (SEP-2640) |
+| `skills.py` | Skill graphs: SkillRet / SkillsBench evaluation, `combined` (`skills/demo-skills.rl`), `mcp-import` (skills served over MCP) |
+| `test_skills_mcp.py` | Skills over MCP end to end against `serve.py`: the extension, digests, `mcp-import`, skill drift and the gate (keyless, `check.sh`) |
 | `memory.py`, `eval/memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
 | `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, /tmp/tg-learn) |
 | `eval/skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
@@ -530,7 +532,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `eval/demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
 | `eval/tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
-| `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
+| `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers (`call`), lists and reads skills (SEP-2640) with digest checks |
 | `app.py`, `web/` | The graph page (chain by step, edge sources, skills, "why?" paths, and the `plan_code` program) |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
@@ -544,6 +546,58 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `eval/evalsplit.py`, `eval/ksweep.py`, `eval/fair_eval.py`, `eval/pick_eval.py`, `eval/fewshot_eval.py`, `eval/curve_eval.py`, `eval/vote_rank.py`, `eval/opus_build.py`, `eval/fullcat.py`, `eval/agent_eval.py`, `split.py` | Evaluation |
 | `experiments/` | Dev-split experiments that were rejected (kept for the record) |
 | `eval/bench_adapters.py`, `eval/bench.py`, `decompose.py`, `eval/decomp_eval.py`, `eval/mode_eval.py`, `eval/bench_build.sh`, `eval/bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
+
+## Skills over MCP and shell agents
+
+**Serving a skill (SEP-2640).** `serve.py` declares `capabilities.extensions["io.modelcontextprotocol/skills"]` (and
+`resources`), points to `skill://toolgraph/SKILL.md` in its `instructions`, and answers `skills/list`, `skills/get`,
+`resources/list` and `resources/read` for every `skills/<path>/SKILL.md` in the repo (today one:
+`skills/toolgraph/SKILL.md`, "call `find_tools` first, run the steps in order"). Each entry carries the frontmatter
+as JSON and every file of the skill with `sha256:<hex>` and its size, computed from disk on each request, so an edit
+is a new version at once. An unknown skill or file is error -32602; only listed files are readable.
+`TOOLGRAPH_SKILLS=<dir>` serves `<dir>/<path>/SKILL.md` instead (the tests and the page's drift button use it).
+`directoryRead` is not declared.
+
+**Importing skills.** `skills.py mcp-import <servers.json> <store.rl>` starts each server, calls `skills/list`, then
+`skills/get` and `resources/read` for each `SKILL.md`, and checks the bytes against the digest and size. Each skill
+becomes `(:Skill {name: "skill.<server>.<path>", server, path: <SKILL.md uri>, frontmatter, digest, resources})`
+(the server and uri together identify it, as the spec asks) and gets edges to the store's tools:
+
+- with a key, the same LLM prompt as `skills/demo-skills.rl` (`USES`, `REQUIRES`, `GUIDED_BY`, each with a reason);
+- without a key, `USES` to every tool the SKILL.md names (`server.tool`, or a bare name with an underscore or in
+  backticks that only one server has), numbered `i` in the order it first names them, the naming line as the reason.
+
+Re-importing replaces a skill's edges (clearing `stale`) and deletes skills a reached server no longer serves.
+`find_tools` returns an imported skill like any other, with its `server` and `skill://` path.
+
+**Skill drift.** `toolgraph.py drift <servers.json> <store.rl>` also runs `toolgraph.skill_drift`: for each imported
+skill it compares the server's current `resources` set (from `skills/list`, or `skills/get` for a skill a partial
+listing leaves out) with the one stored at import. A changed set or a skill `skills/get` no longer finds marks its
+`USES` / `REQUIRES` / `GUIDED_BY` edges `stale` with `stale_since`; listed skills not yet imported are reported as new.
+`contracts.py check --fail-stale` counts them with the tool edges, and `find_tools` tags a stale skill edge. A
+catalog.json has no live skills, so only tools are compared then.
+
+**Plans for shell agents.** `toolgraph.py plan "<task>" [store.rl] [--mcpfs[=/tmp/mcp]] [--main=server.tool]` prints
+`find_tools`' chain in run order, one command per tool, each after the reasons it runs there; a step's tools don't
+depend on each other, and a fix tool is commented out with the check it follows. Without `--mcpfs` the commands are
+`mcp_tools.py call servers.<store>.json server.tool '{...}'`; with it, the tool's executable in an
+[mcpfs](https://github.com/openai/mcpfs) mount of the same servers (`--server git ...`): `<mount>/<server>/tools/<tool>
+--arg <value>`, and a skill imported over MCP is read from `<mount>/<server>/skills/<path>/SKILL.md`. Arguments
+are placeholders (`<repo_path>`; `<files: JSON array>` for non-strings). A weak keyless match prints no plan and asks
+which tool, as the page does.
+
+```
+$ .venv/bin/python toolgraph.py plan "commit my changes to git" --mcpfs
+# step 1
+/tmp/mcp/git/tools/git_status --repo_path '<repo_path>'
+# step 2
+# git.git_add needs git.git_status first (parameter): Lists the modified and untracked file paths that go into 'files'
+/tmp/mcp/git/tools/git_add --repo_path '<repo_path>' --files '<files: JSON array>'
+...
+# step 4 (main tool)
+# git.git_commit needs git.git_add first (precondition): changes must be staged before a commit
+/tmp/mcp/git/tools/git_commit --repo_path '<repo_path>' --message '<message>'
+```
 
 ## Edge provenance and schema drift
 
@@ -635,7 +689,7 @@ $ find_tools "commit my changes to git" (keyless), the main tool's needs
   {"tool": "git.git_add", "kind": "precondition", "reason": "changes must be staged before a commit", "source": "opus", "stale": true, "required": true}]}
 
 $ .venv/bin/python contracts.py check /tmp/drift-demo/demo.rl
-/tmp/drift-demo/demo.rl: 0 cycles, 0 edges without a reason, 3 stale edges (a tool's definition changed since index)
+/tmp/drift-demo/demo.rl: 0 cycles, 0 edges without a reason, 3 stale edges (a tool or skill changed since index)
   warning, stale: git.git_commit -> git.git_add (since 2026-12-03)
   warning, stale: git.git_commit -> git.git_diff_staged (since 2026-12-03)
   warning, stale: git.git_commit -> git.git_status (since 2026-12-03)
@@ -650,7 +704,7 @@ $ .venv/bin/python toolgraph.py reindex /tmp/drift-demo/catalog.json /tmp/drift-
 $ .venv/bin/python toolgraph.py drift /tmp/drift-demo/catalog.json /tmp/drift-demo/demo.rl --dry-run
   changed since index: -  ...  would mark 0 edges stale
 $ .venv/bin/python contracts.py check /tmp/drift-demo/demo.rl --fail-stale; echo exit $?
-/tmp/drift-demo/demo.rl: 0 cycles, 0 edges without a reason, 0 stale edges (a tool's definition changed since index)
+/tmp/drift-demo/demo.rl: 0 cycles, 0 edges without a reason, 0 stale edges (a tool or skill changed since index)
 exit 0
 
 $ find_tools "commit my changes to git", the main tool's needs
