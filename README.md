@@ -32,6 +32,15 @@ before it, in run order, with the reason for each.**
 >
 > Agent runs need a key; `./check.sh` re-scores their committed logs, keyless. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
+**Use it with your own agent**, one command (needs [uv](https://docs.astral.sh/uv/)):
+`uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init` (in a clone: `.venv/bin/python init.py`).
+It finds your MCP config (Claude Code `.mcp.json` / `~/.claude.json`, Claude Desktop, Cursor, VS Code; or `--config PATH`),
+asks each server for its tools and builds `~/.toolgraph/<name>.rl`. It is a dry run: it prints the one `toolgraph` entry
+that would replace your servers. `--write` backs the file up first, then writes it; `--undo` restores the backup.
+Keyless: a tool whose definition matches one of the 126 in `large.rl` (git, filesystem, memory, sqlite, fetch, time,
+github, slack, ...) keeps its edges. Other tools are added without edges and found by words; with `OPENAI_API_KEY` set
+the LLM builds their edges (as `toolgraph.py reindex` does). It prints how many tools went each way.
+
 ![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) draws nothing and asks which tool does it, if any](docs/demo.gif)
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
