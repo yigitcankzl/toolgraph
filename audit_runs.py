@@ -56,7 +56,7 @@ def audit_run(db, tools, r, scope, answers):
 def audit(sets=None):
     rows, examples, sizes, broke = [], [], {}, []
     for s in app.runs():
-        if sets and s["id"] not in sets:
+        if sets and s["id"] not in sets or s["id"] not in STORE:  # the sets the audit was registered on
             continue
         db = relate.connect(str(app.ROOT / STORE[s["id"]]), read_only=True)
         tg.HOST_SERVERS = HOST if s["id"] == "1k" else None

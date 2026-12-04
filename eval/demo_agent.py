@@ -32,6 +32,7 @@ CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catal
 MODELS = ("gpt-oss-120b", "qwen3.6-35b-a3b")
 ARMS = ("flat", "all", "toolgraph")
 SYSTEM = "You are an agent that completes the user's request with tools. Do it, don't ask questions. {extra}"
+TURNS = 15  # model turns a run may take (large_agent.py long: 30)
 TOLERANT = False  # True: call_tool resolves names and argument types as serve.py does since the runtime fix (large_agent.py v2)
 TG_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed, "
            "then run each one with call_tool(name, arguments). Call find_tools again for another part of the request.")
@@ -113,7 +114,7 @@ def run_one(model, arm, scenario, db):
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": task}]
     log, turns, prompt_tokens = [], 0, 0
     try:
-        for turns in range(1, 16):
+        for turns in range(1, TURNS + 1):
             r = tg.api("/chat/completions", {"model": model, "temperature": 0, "messages": msgs, "tools": tools})
             prompt_tokens += (r.get("usage") or {}).get("prompt_tokens", 0)
             m = r["choices"][0]["message"]

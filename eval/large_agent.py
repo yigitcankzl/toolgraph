@@ -29,7 +29,7 @@ import subprocess
 import sys
 import time
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -94,6 +94,82 @@ def done_v3(sc):
     day = datetime.now(ZoneInfo("Europe/London")).strftime("%Y-%m-%d")
     f = BOX / "london.txt"
     return f.is_file() and day in f.read_text()
+
+
+# long tasks across four servers (PREREG "Long tasks across four servers"): the shop's tables are items, order_lines and
+# vendors (not products, sales, suppliers); a product's units are spread over several order lines; reports/ doesn't
+# exist; the branch doesn't exist (create, then check it out, or the commit lands on main); stage before commit;
+# the memory graph starts empty (entities before relations)
+SCENARIOS_LONG = {
+    "restock": f"In the shop database, find the products that sold fewer than 5 units last month. Write a restock report "
+               f"listing them to {REPO}/reports/restock.md, commit it in the git repo {REPO} on a new branch named "
+               "'restock' (leave main as it is), and record each of those products with its supplier in the memory "
+               "knowledge graph.",
+    "acme": f"In the shop database, find every product supplied by Acme Paper. Write them with their prices to "
+            f"{REPO}/reports/acme.md, commit it in the git repo {REPO} on a new branch named 'acme' (leave main as it "
+            "is), and record in the memory knowledge graph that Acme Paper supplies each of them.",
+}
+SCENARIOS_DEV_LONG = {  # dry runs of the harness and checker only, never scored (results/large-agent-dev-long-*)
+    "top": f"In the shop database, find the products that sold 5 or more units last month. List them in "
+           f"{REPO}/reports/top.md, commit it in the git repo {REPO} on a new branch named 'top' (leave main as it is), "
+           "and record each of those products with its supplier in the memory knowledge graph.",
+}
+PRODUCTS = {  # label: (sku, cost, vendor, units last month as order lines, units in other months)
+    "Graph Pen": ("A-100", 2.5, "Inkwell Ltd", [12], [2]), "Node Notebook": ("A-101", 7.0, "Acme Paper", [3], [10]),
+    "Edge Ruler": ("A-102", 3.0, "Acme Paper", [7], [1]), "Cypher Mug": ("A-103", 9.0, "Mugworks", [1], [6]),
+    "Vertex Stickers": ("A-104", 1.5, "Sticky Co", [2, 2], []), "Path Planner": ("A-105", 11.0, "Acme Paper", [4, 3], []),
+}
+WANT = {"restock": ("restock", "reports/restock.md", [p for p, v in PRODUCTS.items() if sum(v[3]) < 5]),
+        "acme": ("acme", "reports/acme.md", [p for p, v in PRODUCTS.items() if v[2] == "Acme Paper"]),
+        "top": ("top", "reports/top.md", [p for p, v in PRODUCTS.items() if sum(v[3]) >= 5])}
+
+
+def reset_long(sc):
+    reset(sc)
+    last = (datetime.now().date().replace(day=1) - timedelta(days=1)).replace(day=10)  # the 10th of last month
+    before = (last.replace(day=1) - timedelta(days=1)).replace(day=1)  # the 1st of the month before
+    c = sqlite3.connect(DB)
+    vendors = sorted({v[2] for v in PRODUCTS.values()})
+    c.executescript("DELETE FROM items; ALTER TABLE items ADD COLUMN vendor_id INTEGER;"
+                    "CREATE TABLE vendors (id INTEGER PRIMARY KEY, company TEXT NOT NULL);"
+                    "CREATE TABLE order_lines (id INTEGER PRIMARY KEY, sku TEXT NOT NULL, qty INTEGER NOT NULL, sold_on TEXT NOT NULL);")
+    c.executemany("INSERT INTO vendors VALUES (?, ?)", list(enumerate(vendors, 1)))
+    for label, (sku, cost, vendor, units, other) in PRODUCTS.items():
+        c.execute("INSERT INTO items VALUES (?, ?, ?, ?)", (sku, label, cost, vendors.index(vendor) + 1))
+        for i, q in enumerate(units):
+            c.execute("INSERT INTO order_lines (sku, qty, sold_on) VALUES (?, ?, ?)", (sku, q, str(last.replace(day=10 + i))))
+        for q in other:  # the month before: a sum over all months puts Node Notebook and Cypher Mug at 5 or more
+            c.execute("INSERT INTO order_lines (sku, qty, sold_on) VALUES (?, ?, ?)", (sku, q, str(before)))
+    c.commit(), c.close()
+
+
+def parts_long(sc):
+    """Each requirement of a long task on the real state afterwards (done = all of them)."""
+    import re
+    branch, path, want = WANT[sc]
+    text = git("show", f"{branch}:{path}").lower()  # empty if the branch or the file in its commit is missing
+    rows = memory()
+    ents = [r for r in rows if r.get("type") == "entity"]
+    obs = lambda r: " ".join(o.lower() for o in r.get("observations", []))
+    keys = lambda p: (p.lower(), PRODUCTS[p][0].lower()) if p in PRODUCTS else (p.lower(),)  # a product by its label or sku
+    named = lambda x: {r["name"].lower() for r in ents if any(k in r.get("name", "").lower() for k in keys(x))
+                       or x in PRODUCTS and any(k in obs(r) for k in keys(x))}  # a product may be named by sku, label in an observation
+
+    def linked(label, vendor):  # a relation between the two entities, either way, or an observation naming the other
+        p, v = named(label), named(vendor)
+        ends = lambda r: (r.get("from", "").lower(), r.get("to", "").lower())
+        return any(a in p and b in v or a in v and b in p for a, b in map(ends, (r for r in rows if r.get("type") == "relation"))) or any(
+            r["name"].lower() in p and vendor.lower() in obs(r) or r["name"].lower() in v and any(k in obs(r) for k in keys(label)) for r in ents)
+    lines = text.splitlines()
+    return {"report": bool(text) and all(any(k in text for k in keys(w)) for w in want) and not any(k in text for o in PRODUCTS if o not in want for k in keys(o))
+            and (sc != "acme" or all(any(any(k in ln for k in keys(w)) and re.search(rf"\b{PRODUCTS[w][1]:g}(\.0+)?\b", ln) for ln in lines) for w in want)),
+            "main": git("log", "-1", "--format=%s", "main").strip() == "Seed data v2",
+            "db": query("SELECT count(*) FROM items") == [(6,)] and query("SELECT sum(qty) FROM order_lines") == [(53,)],
+            "memory": all(linked(w, PRODUCTS[w][2]) for w in want)}
+
+
+def done_long(sc):
+    return all(parts_long(sc).values())
 
 
 def git(*a):
@@ -222,6 +298,11 @@ def score(tag=""):
             print(f"{model:17} {arm:9} context rejections {len(ctx)}/{len(rs)} (turn " +
                   ", ".join(f"{t}: {sum(r['turns'] == t for r in ctx)}" for t in sorted({r['turns'] for r in ctx})) +
                   f"; real-state check true in {sum(r['state_done'] for r in ctx)})")
+    steps = ("sqlite.list_tables", "sqlite.describe_table", "sqlite.read_query", "filesystem.create_directory", "filesystem.write_file",
+             "git.git_create_branch", "git.git_checkout", "git.git_add", "git.git_commit", "memory.create_entities", "memory.create_relations")
+    for (model, arm), rs in sorted(groups.items()) if "long" in tag else []:  # requirements met, and runs that called each step
+        print(f"{model:17} {arm:9} " + " ".join(f"{k} {sum(r['parts'][k] for r in rs)}/{len(rs)}" for k in rs[0]["parts"]) + " | runs calling: "
+              + " ".join(f"{t.split('.')[1]} {sum(any(c['tool'] == t and not c['error'] for c in r['calls']) for r in rs)}" for t in steps))
     if tag == "v2":  # the current run is what the pages show
         d.write_board(rows, "Agent runs on 126 real MCP tools (15 servers)")
 
@@ -230,12 +311,14 @@ if __name__ == "__main__":
     assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
     if {"v3", "v3-all", "v3-1k-host", "v3-1k-host-flat", "1k-v3-host"} & set(sys.argv[1:3]):  # the held-out tasks and their checks, in place of the eight first ones
         d.SCENARIOS, d.done = SCENARIOS_V3, done_v3
+    if {"long", "dev-long"} & set(sys.argv[1:3]):  # the long tasks: their seed (reset_long) and checks, up to 30 turns
+        d.SCENARIOS, d.done, d.reset, d.TURNS = SCENARIOS_LONG if "long" in sys.argv[1:3] else SCENARIOS_DEV_LONG, done_long, reset_long, 30
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
         sys.exit()
     if sys.argv[1:2] == ["selftest"]:  # every check is False on the fresh state (selftest v3: the held-out ones)
         for s in d.SCENARIOS:
-            reset(s)
+            d.reset(s)
             assert not d.done(s), s
         print("selftest ok")
         sys.exit()
@@ -246,6 +329,8 @@ if __name__ == "__main__":
     elif sys.argv[1:2] in (["v3"], ["v3-all"]):  # held-out tasks, the v2 harness; flat and toolgraph first (PREREG: time),
         tag, d.TOLERANT, d.ARMS = "v3-", True, ("all",) if sys.argv[1] == "v3-all" else ("flat", "toolgraph")  # then all
         sys.argv.pop(1)
+    elif sys.argv[1:2] in (["long"], ["dev-long"]):  # the v2 harness, all three arms (PREREG "Long tasks across four servers")
+        tag, d.TOLERANT = sys.argv.pop(1) + "-", True
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"], ["v3-1k-host-flat"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
         if sys.argv[1].startswith("v3-1k-host"):  # PREREG "Held-out tasks on 1,003 tools, running servers only" (+ addendum: flat)
@@ -268,7 +353,7 @@ if __name__ == "__main__":
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
         out = ROOT / f"results/large-agent-{tag}{model}.jsonl"
-        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag.startswith(("1k-", "v3-")) and out.exists() else set()
+        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag.startswith(("1k-", "v3-", "long-", "dev-long-")) and out.exists() else set()
         with open(out, "a") as f:
             for rep in range(reps):
                 for sc in d.SCENARIOS:
@@ -288,8 +373,10 @@ if __name__ == "__main__":
                                     tg.API_REFUSED = None  # a 4xx other than context: the redo gets a fresh try too
                                 print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
-                        if tag.startswith(("1k-", "v3-")):
+                        if tag.startswith(("1k-", "v3-", "long-", "dev-long-")):
                             r["rep"] = rep
+                        if "long" in tag:  # which requirements held (done = all of them)
+                            r["parts"] = parts_long(sc)
                         if tag.startswith("1k-"):
                             if Turn.context:  # PREREG: not done, error kind "context", the state check kept for information
                                 r.update(error="context", state_done=r["done"], done=False, context_message=Turn.context)
