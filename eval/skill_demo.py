@@ -80,7 +80,7 @@ def run():
     WORK.mkdir()
     store, servers = WORK / "base.rl", WORK / "servers.json"
     m1.base_store(store)
-    servers.write_text(open(ROOT / "servers.demo.json").read().replace("/tmp/tg-sandbox", str(BOX)))
+    servers.write_text(open(ROOT / "catalogs/servers.demo.json").read().replace("/tmp/tg-sandbox", str(BOX)))
     learn, _ = m1.tasks(BOX)
     done = []
     for fam, task, check in random.Random(1).sample(learn, len(learn)):

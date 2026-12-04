@@ -118,7 +118,7 @@ def run(model):
     tg.V = "v5"
     tag = model.split("-")[0]
     box = Path(f"/tmp/tg-mem2-{tag}")
-    specs = json.loads(open(ROOT / "servers.demo.json").read().replace("/tmp/tg-sandbox", str(box)))["mcpServers"]
+    specs = json.loads(open(ROOT / "catalogs/servers.demo.json").read().replace("/tmp/tg-sandbox", str(box)))["mcpServers"]
     work = Path(f"/tmp/tg-mem2work-{tag}")
     work.mkdir(exist_ok=True)
     m1.base_store(work / "base.rl")

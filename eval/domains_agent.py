@@ -217,8 +217,8 @@ SCENARIOS_CAT = {k: v.replace("/tmp/tg-large", str(CBOX)) for k, v in la.SCENARI
 def catalogs():
     """{target: [tools]}: the 126 tools, then whole third-party servers of catalog.1k.json in a seeded order until the
     count reaches the target; tools keep catalog.1k.json's order."""
-    big = json.load(open(ROOT / "catalog.1k.json"))
-    base = {f"{t['server']}.{t['name']}" for t in json.load(open(ROOT / "catalog.large.json"))}
+    big = json.load(open(ROOT / "catalogs/catalog.1k.json"))
+    base = {f"{t['server']}.{t['name']}" for t in json.load(open(ROOT / "catalogs/catalog.large.json"))}
     extra = sorted({t["server"] for t in big if f"{t['server']}.{t['name']}" not in base})
     random.Random(SEED).shuffle(extra)
     out = {}
@@ -489,7 +489,7 @@ def tokens():
         d.CATALOG = {f"{t['server']}.{t['name']}": t for t in tools}
         servers = sorted({t["server"] for t in tools})
         print(f"{n} tools, {len(servers)} servers, {sum(len(enc.encode(json.dumps(d.fn(k)))) for k in d.CATALOG):,} tokens (o200k_base); "
-              f"added: {', '.join(s for s in servers if s not in RUNNING and not any(t['server'] == s for t in json.load(open(ROOT / 'catalog.large.json'))))}")
+              f"added: {', '.join(s for s in servers if s not in RUNNING and not any(t['server'] == s for t in json.load(open(ROOT / 'catalogs/catalog.large.json'))))}")
 
 
 if __name__ == "__main__":
@@ -506,7 +506,7 @@ if __name__ == "__main__":
         import relate
         setup_new()
         srv = web()
-        db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+        db = relate.connect(str(ROOT / "stores/large.rl"), read_only=True)
         print(f"large.rl retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
         if cmd == "dev":  # one unscored dry run of the harness and the check
             sc, arm, model = sys.argv[2:5]
@@ -525,7 +525,7 @@ if __name__ == "__main__":
     elif cmd in ("catsize", "catsize-dev"):
         import relate
         setup_cat()
-        db = relate.connect(str(ROOT / "large1k.rl"), read_only=True)
+        db = relate.connect(str(ROOT / "stores/large1k.rl"), read_only=True)
         print(f"large1k.rl retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
         cats = catalogs()
         if cmd == "catsize-dev":

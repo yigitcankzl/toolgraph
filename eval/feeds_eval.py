@@ -51,7 +51,7 @@ def run_pairs(db, calls):
 
 
 def main():
-    db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    db = relate.connect(str(ROOT / "stores/large.rl"), read_only=True)
     pairs, unseen, runs = [], 0, 0
     for f in FILES:
         for line in open(ROOT / f):

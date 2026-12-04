@@ -1,17 +1,20 @@
 """The in-browser page (site/find.js on Relate WASM) returns the same tools, roles, steps, flags and other matches as serve.find_tools
 without a key, on the demo tasks below. Needs Node 18+.
 
-The static site (export_static.py): on each store it exports, site/find.js's apiFind / apiWhy / apiTool on Relate WASM give
+The static site (scripts/export_static.py): on each store it exports, site/find.js's apiFind / apiWhy / apiTool on Relate WASM give
 the same answer as app.py's /api/find (find_tools' entries without input_schema and feeds, plain search's 10, the 5 nearest),
 /api/why and /api/tool, keyless, for the tasks in STATIC (the hero's examples, typed tasks, no-match tasks, a chosen main).
 
-  .venv/bin/python test_site.py
+  .venv/bin/python tests/test_site.py
 """
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root), str(_root / "scripts")]  # the modules at the repo root; run from there: .venv/bin/python tests/test_site.py
 import json
 import os
 import subprocess
 import tempfile
-from pathlib import Path
 
 import relate
 
@@ -22,7 +25,7 @@ import toolgraph as tg
 
 os.environ.pop("OPENAI_API_KEY", None)  # after the import (toolgraph reads .env): full-text search, as in the browser
 
-SITE = Path(__file__).resolve().parent / "site"
+SITE = _root / "site"
 TASKS = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add an observation about Alice to the knowledge graph",
          "write a file", "merge a branch", "remember that Ada likes graphs", "fetch a web page", "what time is it in Tokyo",
          "convert 3pm New York time to Tokyo", "read a file", "list the files in a folder", "search for files named notes",
@@ -97,8 +100,8 @@ def app_tool(db, name):
 
 
 def static_parity():
-    paths = {"main": SITE.parent / "demo.rl", "large": SITE.parent / "large.rl", "skills": SITE.parent / "skills/demo-skills.rl",
-             "large1k": SITE.parent / "large1k.rl"}
+    paths = {"main": _root / "stores/demo.rl", "large": _root / "stores/large.rl", "skills": _root / "skills/demo-skills.rl",
+             "large1k": _root / "stores/large1k.rl"}
     job, want, tmp = {}, {}, tempfile.mkdtemp()
     for store, tasks in STATIC.items():
         f = Path(tmp) / f"{store}.json"
@@ -129,7 +132,7 @@ CHOSEN = [["undo the staging of my files", "git.git_reset"], ["forget everything
 
 
 def main():
-    db = relate.connect(str(SITE.parent / "demo.rl"), read_only=True)
+    db = relate.connect(str(_root / "stores/demo.rl"), read_only=True)
     tasks = [[t, None] for t in TASKS] + CHOSEN
     want = [[[x["name"], x["role"], x["step"], bool(x.get("weak_match")), bool(x.get("confirm")), x.get("other_matches")] for x in serve.find_tools(db, t, m)] for t, m in tasks]
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as f:

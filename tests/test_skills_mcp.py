@@ -1,13 +1,15 @@
 """Skills over MCP (SEP-2640), end to end over stdio with serve.py as the server: the extension declared, skills/list,
 skills/get, resources/read with real digests; skills.py mcp-import into a store under /tmp, keyless.
-.venv/bin/python test_skills_mcp.py"""
+.venv/bin/python tests/test_skills_mcp.py"""
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root)]  # the modules at the repo root; run from there: .venv/bin/python tests/test_skills_mcp.py
 import hashlib
 import json
 import os
 import shutil
-import sys
 import tempfile
-from pathlib import Path
 
 import relate
 
@@ -19,7 +21,7 @@ from mcp_tools import SKILLS_EXT, Session
 
 os.environ["OPENAI_API_KEY"] = ""  # keyless, as check.sh runs it
 
-ROOT = Path(__file__).resolve().parent
+ROOT = _root
 
 with tempfile.TemporaryDirectory(dir="/tmp") as d:
     d = Path(d)

@@ -1,6 +1,6 @@
 # catalog.1k.json: sources, licences, filters
 
-`catalog.1k.json` has **1,003 tools from 100 MCP servers**: the 126 tools of `catalog.large.json` (15 official reference
+`catalogs/catalog.1k.json` has **1,003 tools from 100 MCP servers**: the 126 tools of `catalogs/catalog.large.json` (15 official reference
 servers, unchanged, first in the file) and 877 tools from 85 third-party servers, added whole. Built by
 `build_catalog_1k.py` (deterministic: pinned revisions, sha256-checked downloads, seed 20261204). The downloads are
 not in the repo (`data/sources-1k/`, gitignored); the script fetches them again.
@@ -11,7 +11,7 @@ not in the repo (`data/sources-1k/`, gitignored); the script fetches them again.
 |---|---|---|---|
 | [automatelab/mcp-servers-tool-catalog](https://huggingface.co/datasets/automatelab/mcp-servers-tool-catalog) (`data/tools.parquet`, `data/servers.parquet`) | Hugging Face rev `bd2ded9d155a38bf104a0b49949df68af32900af` | CC-BY-4.0 | 71 servers, 762 tools |
 | [LiveMCPTool](https://github.com/icip-cas/LiveMCPBench/tree/main/tools/LiveMCPTool) from LiveMCPBench (`tools/LiveMCPTool/tools.json`) | GitHub commit `36a51a1065dda49c1e503b87edf33a1e0b331a74` | Apache-2.0 | 14 servers, 115 tools |
-| `catalog.large.json` (this repo; live `tools/list` of the 15 official reference servers, 2026-12-03) | | the servers' own licences | 15 servers, 126 tools |
+| `catalogs/catalog.large.json` (this repo; live `tools/list` of the 15 official reference servers, 2026-12-03) | | the servers' own licences | 15 servers, 126 tools |
 
 Tool names, descriptions and input schemas are copied as the sources give them; only the server name is ours (see
 names). Each entry's `source` field names its dataset, revision, licence and package or server. The definitions were

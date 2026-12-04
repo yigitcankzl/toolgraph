@@ -168,7 +168,7 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:2] == ["choose"]:  # decompose.py choose <store.rl> <labelled.json>
         tg.V = "v5"
-        choose(*sys.argv[2:4])
+        choose(*map(tg.locate, sys.argv[2:4]))
         sys.exit()
     out = rank(["a", "b"], lambda s: {"a": [["a1"], ["a2"]], "b": [["b1"]]}[s], ["x", "a", "y"], 6)
     assert out == ["a", "b", "a1", "b1", "a2", "x"], out

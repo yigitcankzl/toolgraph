@@ -27,7 +27,7 @@ OFF = ["book a flight to Paris", "order a pizza for tonight", "what is the weath
 
 
 def run(store, inside):
-    db = relate.connect(store, read_only=True)
+    db = relate.connect(f"stores/{store}", read_only=True)
     got = {"in": {t: [x["name"] for x in serve.find_tools(db, t)][:3] for t in inside},
            "off": {t: [x["name"] for x in serve.find_tools(db, t)][:3] for t in OFF}}
     db.close()

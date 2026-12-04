@@ -107,7 +107,7 @@ def run(model, arm, sc, db):
 def main(reps, out):
     sandbox()
     d.Session = Session
-    db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    db = relate.connect(str(ROOT / "stores/large.rl"), read_only=True)
     Session.db = db
     for model in d.MODELS:
         f = Path(str(out).format(model))
@@ -190,7 +190,7 @@ def measure():
     rs = runs()
     cache = json.load(open(JUDGED)) if JUDGED.exists() else {}
     v = {r["key"]: "NO_REPLY" if fd.no_reply(r) else cache[r["key"]]["label"] for r in rs}
-    db = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    db = relate.connect(str(ROOT / "stores/large.rl"), read_only=True)
     ver = verified(db)
     db.close()
     rows, claims = [], []

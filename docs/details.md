@@ -47,7 +47,7 @@ isn't a boolean, a second tool with the same name: all rejected):
 Mined from the agent-test records instead of real use, `learned` finds no missing edges (0 of 48 candidates seen
 twice are in the benchmark's labels): those agents follow Toolgraph's own plan, so their order adds nothing new.
 The call log is for real deployments, where agents also call tools no plan suggested. demo.rl and large.rl carry
-`CALLED_AFTER` and `(:Chain)` mined from the real-server agent runs in `results/` (`contracts.py mine demo.rl
+`CALLED_AFTER` and `(:Chain)` mined from the real-server agent runs in `results/` (`contracts.py mine stores/demo.rl
 results/demo-agent-*.jsonl results/memory-eval*.jsonl`: 51 edges, 32 chains from 1,056 calls; large.rl from the
 126-tool runs: 130 edges, 63 chains from 1,096 calls; calls to names that are not tools are skipped). There `learned` flags `write_file` called after `fetch` in
 18 runs with no edge between them: the "fetch a page and save it" tasks, two actions rather than a missing
@@ -67,7 +67,7 @@ cycles in the TaskBench and NESTFUL graphs, where tools convert into each other.
 The same builder reads each SKILL.md and writes the edges. When a store has skills, `find_tools` also returns them
 (name, why needed, the SKILL.md path, loaded only when used) and `plan_code` names them at the top of the program.
 `skills/demo-skills.rl` holds the 43 demo tools and 18 Apache-2.0 skills from
-[anthropics/skills](https://github.com/anthropics/skills): `serve.py servers.demo.json skills/demo-skills.rl`.
+[anthropics/skills](https://github.com/anthropics/skills): `serve.py catalogs/servers.demo.json skills/demo-skills.rl`.
 Benchmarks: [RESULTS.md](../RESULTS.md#skills-in-the-same-graph-skillspy-prereg-skills).
 
 Input types that fit each other are linked too: `(:Type)-[:FITS]-(:Type)` when one input name's words contain the
@@ -122,7 +122,7 @@ the settings they were scored with, so `reproduce.py` prints the README table th
 `required_tail`, 2 hops, no fill: on a 43-tool catalog an optional prerequisite should not bring its own optional
 ones. That setting was chosen by looking at the demo tasks, not measured on a benchmark.
 
-**Raw Cypher for the agent, through Relate's own MCP server.** `relate serve -d demo.rl --mcp stdio --read-only`
+**Raw Cypher for the agent, through Relate's own MCP server.** `relate serve -d stores/demo.rl --mcp stdio --read-only`
 gives an MCP host `read_cypher` and `get_schema` on the same store, next to Toolgraph's `find_tools`, so an agent can
 ask any of the questions above itself. `eval/relate_mcp.py` checks it: over Relate's MCP server, the chain for `git_commit` matches
 the embedded store's walk, the `SHORTEST` "why" query returns the same reason, and a `CREATE` is refused.
@@ -144,7 +144,7 @@ the embedded store's walk, the `SHORTEST` "why" query returns the same reason, a
   RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
   ```
 - **Full-text index** (`tool_text`) for search without an API key. Both indexes are read through the Cypher 25
-  `SEARCH` clause (the `db.index.*.queryNodes` procedures are deprecated in Relate; test_steps.py checks that no
+  `SEARCH` clause (the `db.index.*.queryNodes` procedures are deprecated in Relate; tests/test_steps.py checks that no
   statement `find_tools` runs gets a deprecation notice from `EXPLAIN`).
 - **Run order** for `find_tools` comes from a topological sort of the `DEPENDS_ON` edges among the returned tools.
 - **The same graph in two more places:** Relate's WebAssembly build runs it in the browser (`site/`), and
@@ -342,7 +342,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
 - The page loads `site/graph.json` (the 43 tools and 79 dependencies of `demo.rl`, without the vectors) into an
   in-memory Relate database and creates the same full-text index, `tool_text`. Relate comes from the vendored
   `@relate/relate-wasm` 1.5.0 in `site/vendor/relate-wasm/` (Apache-2.0; the `.wasm` is 7.3 MB, 2.7 MB gzipped).
-  Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `export_site.py` reads `demo.rl`
+  Nothing is loaded from a CDN. The WASM build can't read `.rl` files, so `scripts/export_site.py` reads `demo.rl`
   (read-only) and writes the JSON.
 - The graph on screen is read back out of Relate with Cypher, not drawn from the JSON.
 - A task runs `find_tools` as three Cypher queries in Relate WASM, and the page shows each one with its parameters,
@@ -363,7 +363,7 @@ cd site && python3 -m http.server 8001     # open http://127.0.0.1:8001
   below, which the page doesn't have; it changes no demo plan).
 - A Cypher box runs your own queries on the same in-tab database.
 
-After changing a store, rebuild the data with `.venv/bin/python export_site.py demo.rl site/graph.json`. The page
+After changing a store, rebuild the data with `.venv/bin/python scripts/export_site.py stores/demo.rl site/graph.json`. The page
 uses relative paths only and has no build step.
 
 ## Open the graph in Neo4j Browser
@@ -371,18 +371,18 @@ uses relative paths only and has no build step.
 Needs the [Relate CLI](https://relatedb.ai). Serve the committed store over Bolt, read-only:
 
 ```bash
-relate serve -d demo.rl --read-only --bolt 7687
+relate serve -d stores/demo.rl --read-only --bolt 7687
 ```
 
 At startup it prints `auth: generated token for user relate: <token>` and saves it as `relate:<token>` in
-`demo.rl.auth-token` next to the store (git-ignored, reused on restart). Open
+`stores/demo.rl.auth-token` next to the store (git-ignored, reused on restart). Open
 [browser.neo4j.io](https://browser.neo4j.io) and connect with:
 
 | Field | Value |
 |---|---|
 | Connection URL | `bolt://localhost:7687` |
 | Database user | `relate` |
-| Password | the token (the part after `relate:` in `demo.rl.auth-token`) |
+| Password | the token (the part after `relate:` in `stores/demo.rl.auth-token`) |
 
 Relate accepts Bolt over WebSocket from browser.neo4j.io by default. In Chrome the site also needs the local network
 access permission to reach localhost; allow it when asked (or in the site settings). Every write fails
@@ -418,7 +418,7 @@ and its 5 prerequisites. Query 4 in Neo4j Browser, connected to `relate serve` o
 
 ## Setup and run
 
-Needs Python 3.10+; `test_site.py` also needs Node 18+, and the demo MCP servers `npx` and `uvx`. No API key is
+Needs Python 3.10+; `tests/test_site.py` also needs Node 18+, and the demo MCP servers `npx` and `uvx`. No API key is
 needed for the steps marked *no key*.
 
 ```bash
@@ -432,7 +432,7 @@ Opus 5.5 through the Claude Code CLI, `eval/opus_build.py index`; the rest of th
 same catalog built by gpt-oss-120b alone (62 dependencies).
 
 ```bash
-.venv/bin/python app.py demo.rl          # open http://127.0.0.1:8000
+.venv/bin/python app.py stores/demo.rl   # open http://127.0.0.1:8000
 ```
 
 Type a task, or click an example (or open `http://127.0.0.1:8000/?task=commit%20my%20changes`). The chain is
@@ -454,8 +454,8 @@ main-tool picks in `results/main-pick-*.json`; the graphs are the committed stor
 **3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
 
 ```bash
-relate -d demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.reason"
-relate serve -d demo.rl --read-only --http 7474 --auth none   # POST /db/neo4j/query/v2
+relate -d stores/demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.reason"
+relate serve -d stores/demo.rl --read-only --http 7474 --auth none   # POST /db/neo4j/query/v2
 ```
 
 To browse it as a graph, see [Open the graph in Neo4j Browser](#open-the-graph-in-neo4j-browser).
@@ -466,7 +466,7 @@ absolute paths. The demo servers run through `npx` and `uvx` and use `/tmp/tg-sa
 
 ```json
 {"mcpServers": {"toolgraph": {"command": "/path/to/toolgraph/.venv/bin/python",
-  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/servers.demo.json", "/path/to/toolgraph/demo.rl"]}}}
+  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/catalogs/servers.demo.json", "/path/to/toolgraph/stores/demo.rl"]}}}
 ```
 
 The agent calls `find_tools("commit my changes")` and gets `git_commit` with what it needs first (`git_add`,
@@ -486,10 +486,10 @@ The builder follows the labels as examples for every other tool, and labelled to
 prerequisites you wrote. On ToolLinkOS, 20 labelled tools took the held-out score from 46.3% to 59.7% with one builder model (61.8% with two).
 
 ```bash
-.venv/bin/python toolgraph.py index catalog.demo.json demo-labelled.rl labels.demo.json
+.venv/bin/python toolgraph.py index catalogs/catalog.demo.json stores/demo-labelled.rl catalogs/labels.demo.json
 ```
 
-`labels.demo.json` labels 5 demo tools, e.g. `"filesystem.write_file": [{"tool": "filesystem.list_allowed_directories",
+`catalogs/labels.demo.json` labels 5 demo tools, e.g. `"filesystem.write_file": [{"tool": "filesystem.list_allowed_directories",
 "reason": "The path must be inside an allowed directory"}]`. From those, the builder also linked `read_text_file` and
 `read_media_file` to `list_allowed_directories`, and `create_entities` to `search_nodes`.
 
@@ -515,18 +515,18 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 
 | Path | What |
 |---|---|
-| `demo.rl` | Relate store: 43 real MCP tools, 79 dependencies (Opus 5.5 first pass), vector + full-text index, typed contracts |
-| `demo-gptoss.rl` | The same catalog built by gpt-oss-120b alone (62 dependencies); the demo graph until Dec 3 |
+| `stores/demo.rl` | Relate store: 43 real MCP tools, 79 dependencies (Opus 5.5 first pass), vector + full-text index, typed contracts |
+| `stores/demo-gptoss.rl` | The same catalog built by gpt-oss-120b alone (62 dependencies); the demo graph until Dec 3 |
 | `stores/toollinkos-v5.rl` | Relate store: final ToolLinkOS graph without labels (573 tools, 1797 dependencies) |
 | `stores/toollinkos-f5e.rl` | Relate store: ToolLinkOS graph with 20 labelled examples, built by two models (1575 dependencies) |
 | `stores/toollinkos-o5e.rl` | The same, with Claude Opus 5.5 as a third builder |
 | `stores/toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
 | `stores/toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
 | `stores/toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
-| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 133 dependencies (no labels); `eval/large_agent.py` runs the side-by-side |
-| `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
-| `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
-| `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`export_site.py`) |
+| `stores/large.rl`, `catalogs/catalog.large.json`, `catalogs/servers.large.json` | 126 real tools from 15 official MCP servers, 133 dependencies (no labels); `eval/large_agent.py` runs the side-by-side |
+| `stores/demo-labelled.rl`, `catalogs/labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
+| `catalogs/catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
+| `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`scripts/export_site.py`) |
 | `data/tl_*.json` | ToolLinkOS dataset (MIT, Lumer et al. 2025) |
 | `data/rankings.json` | Embedding ranking of all tools for every ToolLinkOS request |
 | `results/` | Agent-test records (per request: tools loaded, tools called), saved main-tool picks |
@@ -538,21 +538,21 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl`; serves `skills/toolgraph/SKILL.md` over MCP (SEP-2640) |
 | `skills.py` | Skill graphs: SkillRet / SkillsBench evaluation, `combined` (`skills/demo-skills.rl`), `mcp-import` (skills served over MCP) |
-| `test_skills_mcp.py` | Skills over MCP end to end against `serve.py`: the extension, digests, `mcp-import`, skill drift and the gate (keyless, `check.sh`) |
+| `tests/test_skills_mcp.py` | Skills over MCP end to end against `serve.py`: the extension, digests, `mcp-import`, skill drift and the gate (keyless, `check.sh`) |
 | `memory.py`, `eval/memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
-| `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, needs uvx, a new /tmp/tg-learn-* per run) |
+| `demos/learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, needs uvx, a new /tmp/tg-learn-* per run) |
 | `eval/skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
-| `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
+| `tests/test_steps.py` | Self-check for the step computation (`.venv/bin/python tests/test_steps.py`) |
 | `eval/demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
 | `eval/tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
-| `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
+| `tests/test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers (`call`), lists and reads skills (SEP-2640) with digest checks |
 | `app.py`, `frontend/`, `web/home/` | The page and the graph explorer (React + Vite in `frontend/`, built into `web/home/`): `/explorer` draws a store's tools by server, one tool's edges in and out with kind, reason, source and stale flag (`/api/tool`), a task's chain (`/api/find`), the shortest "why?" path (`/api/why`), each with the Cypher it ran |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
-| `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
+| `scripts/export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |
-| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge as a line (`contracts.py edges`): the stores' readable diff, checked by `check.sh` |
+| `stores/demo.edges.txt`, `stores/large.edges.txt` | Every `DEPENDS_ON` edge as a line (`contracts.py edges`): the stores' readable diff, checked by `check.sh` |
 | `eval/replay_coldopen.py` | The README's cold open replayed on the real sqlite server from the recorded calls, no key (`check.sh`) |
 | `eval/relate_mcp.py` | Relate's own MCP server (`relate serve --mcp`) gives the same chain and "why" as the embedded store, refuses a write (needs the Relate CLI) |
 | `eval/feeds_eval.py` | Does `find_tools`' `feeds` name the tool a value came from, on the recorded 126-tool runs (`check.sh`) |
@@ -641,7 +641,7 @@ edges from and to a changed or removed tool get `stale: true, stale_since: <date
 refine, cross-server check; the LLM cache key holds the new definitions, so nothing stale is reused), replaces their
 outgoing edges (which therefore lose `stale`), and deletes removed tools. `find_tools` adds `"stale": true` to a
 need whose edge is stale; `contracts.py check` warns about stale edges, `--fail-stale` makes them fail the gate.
-`test_drift.py` checks changed / removed / new, dry run, the find_tools flag and the check on a tiny store.
+`tests/test_drift.py` checks changed / removed / new, dry run, the find_tools flag and the check on a tiny store.
 
 **Impact report.** `toolgraph.py impact <store.rl> <old tools.json> <new tools.json>` (catalog files as
 `mcp_tools.py` writes them, or servers.json files) is drift for the server author, before release and read-only: it
@@ -652,14 +652,14 @@ required ones that break (into a removed tool, or one that lost or renamed an ar
 agent chains through them (`(:Chain)`, from `contracts.py mine`). Exit 1 when a required edge breaks, else 0.
 
 ```bash
-.venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json; echo exit $?   # 1
-.venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.json; echo exit $?           # 0
+.venv/bin/python toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.changed.json; echo exit $?   # 1
+.venv/bin/python toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.json; echo exit $?           # 0
 curl http://127.0.0.1:8000/api/impact    # the first report as JSON: changed, added, stale (with broken), lost_flow,
                                          # dependents, chains, exit
 ```
 
-`data/git-tools.json` is the git server's 14 tools from `catalog.demo.json`; `data/git-tools.changed.json` renames
-`git_add`'s `files` to `paths` and removes `git_diff_staged`. `test_drift.py` asserts the report and `check.sh` the
+`data/git-tools.json` is the git server's 14 tools from `catalogs/catalog.demo.json`; `data/git-tools.changed.json` renames
+`git_add`'s `files` to `paths` and removes `git_diff_staged`. `tests/test_drift.py` asserts the report and `check.sh` the
 exit code.
 
 ### Backfill (backfill.py)
@@ -691,7 +691,7 @@ reports no change on any of them. Stores with a graph type got the current one.
 
 ### Checks
 
-The backfills change no ranking: `reproduce.py` prints the same table, `test_site.py` matched 24 of 24 (26 of 26 now, with two chosen-main cases), and
+The backfills change no ranking: `reproduce.py` prints the same table, `tests/test_site.py` matched 24 of 24 (26 of 26 now, with two chosen-main cases), and
 `plan_code` on the 24 test tasks is byte-identical before and after (`find_tools` differs only by the new
 `needs[].source`).
 

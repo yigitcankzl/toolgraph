@@ -72,7 +72,7 @@ ORDER BY needed_by DESC LIMIT 5</textarea>
     <div id="out"></div>
   </section>
   <p class="meta">Search here uses Relate's full-text index: the main tool is the best full-text hit (no embeddings or LLM in the
-    browser). Data: <code>graph.json</code>, exported from <code>demo.rl</code> by <code>export_site.py</code>.</p>
+    browser). Data: <code>graph.json</code>, exported from <code>stores/demo.rl</code> by <code>scripts/export_site.py</code>.</p>
 </aside>
 <div id="cy"></div>
 <div class="legend">Arrow = "needs this first" · dashed = optional · click a tool for details</div>
@@ -90,7 +90,7 @@ const COLORS = ["#7ee787", "#d2a8ff", "#a0aec0", "#79c0ff", "#ffa657", "#f2cc60"
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const short = n => n.split(".").pop();
-const src = s => s ? `<span class="src" title="edge source">${esc(s.replace(/^llm:/, ""))}</span>` : "";  // where the edge came from (export_site.py exports d.source)
+const src = s => s ? `<span class="src" title="edge source">${esc(s.replace(/^llm:/, ""))}</span>` : "";  // where the edge came from (scripts/export_site.py exports d.source)
 let db, cy, graph;
 
 // one Cypher statement in Relate WASM -> rows (errors come back in the envelope, not as exceptions)

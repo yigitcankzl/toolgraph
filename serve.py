@@ -11,7 +11,7 @@ skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<di
 The host reports the task's outcome with the JSON-RPC request toolgraph/outcome {"done": true|false}: the experience
 memory distils skills only from sessions reported done (memory.py; a session with no report never becomes a skill).
 
-  .venv/bin/python serve.py servers.json demo.rl
+  .venv/bin/python serve.py catalogs/servers.demo.json stores/demo.rl   # bare names are looked up in catalogs/ and stores/
 """
 import ast
 import base64
@@ -135,7 +135,7 @@ def levels(ordered, needs, after):
 def steps(main, needs, level=None):
     """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
     level: {tool: level} from Relate (tool_entries' query, None on a cycle), used as the levels unless two state
-    readers share a level; otherwise graphlib (the same levels on an acyclic chain: test_steps.py compares them).
+    readers share a level; otherwise graphlib (the same levels on an acyclic chain: tests/test_steps.py compares them).
 
     Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
     check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
@@ -929,7 +929,7 @@ if __name__ == "__main__":
     SCOPE = "off"
     assert out_of_scope(plan, "s.x") is None
     SCOPE = saved
-    own = Path(__file__).resolve().parent / "skills"  # Toolgraph's own skill as SEP-2640 serves it (test_skills_mcp.py: over stdio)
+    own = Path(__file__).resolve().parent / "skills"  # Toolgraph's own skill as SEP-2640 serves it (tests/test_skills_mcp.py: over stdio)
     sk = skill_method("skills/get", {"uri": "skill://toolgraph/SKILL.md"}, own)["skill"]
     md = (own / "toolgraph/SKILL.md").read_bytes()
     assert sk["frontmatter"]["name"] == "toolgraph" and sk["resources"] == [
@@ -959,7 +959,7 @@ if __name__ == "__main__":
     plan = [{"name": "s.a", "role": "prerequisite", "step": 1, "needs": [], "description": "", "input_schema": {}},
             {"name": "s.b", "role": "main", "step": 2, "needs": [{"tool": "s.a", "kind": "parameter", "reason": "w"}], "description": "", "input_schema": {}}, v]
     assert with_learned(vdb, None, plan)[-1] is v and steps_not_run(plan, "s.b", {"s.b"}) == ["s.a"] and out_of_scope(plan, "s.read", "plan") is None
-    with relate.connect(str(Path(__file__).resolve().parent / "large.rl"), read_only=True) as ldb:  # the edges in the store
+    with relate.connect(str(Path(__file__).resolve().parent / "stores/large.rl"), read_only=True) as ldb:  # the edges in the store
         task = "Change the price of the Node Notebook to 8.5 in the shop database."
         got = find_tools(ldb, task, "sqlite.write_query")
         assert got[-1]["role"] == "verify" and got[-1]["name"] == "sqlite.read_query" and got[-1]["verifies"] == "sqlite.write_query", got[-1]
@@ -972,4 +972,4 @@ if __name__ == "__main__":
     print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(tg.locate(sys.argv[1]), tg.locate(sys.argv[2]))

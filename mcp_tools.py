@@ -114,6 +114,8 @@ def fetch(specs, timeout=120):
 
 
 if __name__ == "__main__":
+    cat = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalogs")  # a bare servers.<name>.json: catalogs/ (as
+    sys.argv[1:3] = [a if os.path.exists(a) or not os.path.isfile(os.path.join(cat, a)) else os.path.join(cat, a) for a in sys.argv[1:3]]  # toolgraph.locate)
     if len(sys.argv) in (4, 5) and sys.argv[1] == "call":  # call <servers.json> <server.tool> ['{json arguments}']
         server, tool = sys.argv[3].split(".", 1)
         s = Session(server, json.load(open(sys.argv[2]))["mcpServers"][server])

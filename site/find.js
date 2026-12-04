@@ -77,10 +77,10 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     description: rows[n].description, needs: rows[n].needs}))};
 }
 
-// ---- serve.find_tools, keyless, for any store: the static site (export_static.py) ----------------------------------
+// ---- serve.find_tools, keyless, for any store: the static site (scripts/export_static.py) -----------------------
 // The same statements as toolgraph.py / serve.py / skills.py / app.py, run by Relate WASM on a store's export
 // (stores/<id>.json: Tool, Skill and Meta nodes, DEPENDS_ON / USES / REQUIRES / GUIDED_BY edges, the full-text
-// indexes). test_site.py checks the answers against serve.find_tools on each exported store. Left out: input_schema and
+// indexes). tests/test_site.py checks the answers against serve.find_tools on each exported store. Left out: input_schema and
 // feeds (the pages don't show them), the API-key paths (vectors, the LLM's main pick) and TOOLGRAPH_VERIFY (off).
 
 // loadStore(ex, data): builds the store in an empty RelateDb, in the native store's node order (full-text ties)

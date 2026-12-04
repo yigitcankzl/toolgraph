@@ -84,8 +84,8 @@ export default function Relate() {
                 ))}
                 <div className="rl-block">
                   <div className="rl-plain">The check on the 126-tool map</div>
-                  <div><span className="rl-plain">$</span> contracts.py check large.rl</div>
-                  <div className="rl-ok">large.rl: 0 cycles, 0 edges without a reason, 0 stale edges (a tool or skill changed since index)</div>
+                  <div><span className="rl-plain">$</span> contracts.py check stores/large.rl</div>
+                  <div className="rl-ok">stores/large.rl: 0 cycles, 0 edges without a reason, 0 stale edges (a tool or skill changed since index)</div>
                 </div>
               </div>
             </div>

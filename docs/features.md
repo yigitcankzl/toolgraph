@@ -90,11 +90,11 @@ WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t
 RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
 ```
 
-**Why does A need B?** `contracts.py why demo.rl git.git_commit git.git_add` runs
+**Why does A need B?** `contracts.py why stores/demo.rl git.git_commit git.git_add` runs
 `SHORTEST 1 (a)-[:DEPENDS_ON]->+(b)` and answers "changes must be staged before a commit". More questions as
 queries (`contracts.py`, no key): what can consume what this tool returns, what breaks if a tool goes away (blast
 radius), which tools change state, cycles that make the graph unsound (a CI gate), edges a two-hop path already
-implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
+implies. Relate's own MCP server (`relate serve -d stores/demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
 on the same store to ask them itself (`eval/relate_mcp.py`: over it, the same `git_commit` chain as the embedded
 store, the same "why", and a write refused).
 
@@ -147,10 +147,10 @@ Without a key, search matches words:
 
 ## Static site: build and publish
 
-No server, no install for the reader: `.venv/bin/python export_static.py` (Node 18+, `npm ci` in `frontend/` once)
+No server, no install for the reader: `.venv/bin/python scripts/export_static.py` (Node 18+, `npm ci` in `frontend/` once)
 builds `dist-static/`, the landing page and the explorer as plain files; `python3 -m http.server 8066 -d dist-static`,
 open http://localhost:8066. Finding the steps for a task, the explorer's tool panel and *why* run in the tab on Relate
-WebAssembly over an export of each store, keyless (word search; `test_site.py` checks they answer as `app.py` does).
+WebAssembly over an export of each store, keyless (word search; `tests/test_site.py` checks they answer as `app.py` does).
 The recorded runs, the scoreboard and the other data are saved from `app.py` when the site is built; the skill loop and
 the drift demo show a recorded run, labelled, with the command that runs them live. About 12 MB (Relate WASM 7.3 MB;
 the 1,003-tool store loads only when picked). The hosted link will be added at submission. To publish:
@@ -191,7 +191,7 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](drift.png)). Skills imported over
   MCP get the same treatment through their sha256 digests (below).
 - **Governable.** The graph changes through review, never during use: memory is a separate store and a learned edge
-  enters the graph only through `memory.py accept`. `demo.edges.txt` / `large.edges.txt` list every edge as a line,
+  enters the graph only through `memory.py accept`. `stores/demo.edges.txt` / `stores/large.edges.txt` list every edge as a line,
   and `check.sh` fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
   malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
   MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
@@ -206,7 +206,7 @@ definitions against the graph; it exits 1 when a required edge breaks, so it can
 example renames `git_add`'s `files` to `paths` and removes `git_diff_staged` (keyless, read-only):
 
 ```
-$ .venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json
+$ .venv/bin/python toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.changed.json
 changed:
   git.git_diff_staged: tool removed
   git.git_add: argument 'files' renamed to 'paths'
@@ -238,7 +238,7 @@ Two opt-in fences in `serve.py`, both off by default:
   that answer (the chain plus its candidates, 15 tools of 126 or of 1,003) and say how to widen it: call `find_tools`
   again for the new task.
 
-`audit_runs.py` (keyless, pre-registered, in `check.sh`) replays all 365 recorded real-server runs call by call
+`eval/audit_runs.py` (keyless, pre-registered, in `check.sh`) replays all 365 recorded real-server runs call by call
 through the same graph logic ([RESULTS](../RESULTS.md#the-gate-and-the-scope-on-the-recorded-real-server-runs-audit_runspy-prereg-offline-audit-of-the-recorded-real-server-runs)):
 
 - The guard would have stopped 161 of 1,698 calls made before a required prerequisite. Runs it fires on fail 21.2%
@@ -283,7 +283,7 @@ recovery hint, with the runs as provenance; contradicted edges get `invalidated_
 `memory.py asof <store> <run>` reads back what the memory believed at any earlier run.
 `memory.py review` lists them and `memory.py accept` writes one into the authored graph, never automatically.
 
-**See it learn, in a minute, keyless** (needs `uvx` for the git server): `.venv/bin/python learn_demo.py` deletes one true edge from a copy of
+**See it learn, in a minute, keyless** (needs `uvx` for the git server): `.venv/bin/python demos/learn_demo.py` deletes one true edge from a copy of
 demo.rl (`git_checkout` needs `git_create_branch`), makes the calls an agent makes without it on the real git server
 in two sessions (checkout fails, create_branch, checkout works; scripted, no LLM), and prints the promoted `LEARNED`
 edge, `find_tools` returning it with source `learned`, and `memory.py accept` writing it back into the graph copy.
@@ -306,7 +306,7 @@ streams of the second), but neither met its rule for fewer errors on both models
 ## The graph writes its own skills
 
 One agent stumbles once; the graph writes the lesson down as a skill; the next agent gets it right the first time.
-`.venv/bin/python skill_loop_demo.py` does the whole loop on the real git MCP server, keyless, in about 5 seconds
+`.venv/bin/python demos/skill_loop_demo.py` does the whole loop on the real git MCP server, keyless, in about 5 seconds
 (needs `uvx`; the calls are scripted, the server, memory and graph are real; `app.py` streams it at `/api/skillloop`).
 On a copy of demo.rl without `git_checkout -> git_create_branch`:
 

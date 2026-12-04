@@ -1,7 +1,7 @@
 """The Toolgraph page: find the tools for a task, replay the recorded agent runs, skills, learning from runs, drift.
 
-  .venv/bin/python app.py              # demo.rl, plus large.rl, large1k.rl and the skill store when present; http://127.0.0.1:8000
-  .venv/bin/python app.py my.rl 8011   # another store and port
+  .venv/bin/python app.py              # stores/demo.rl, plus large.rl, large1k.rl and the skill store when present; http://127.0.0.1:8000
+  .venv/bin/python app.py my.rl 8011   # another store and port (a bare name is looked up in stores/ too)
 """
 import json
 import shutil
@@ -55,7 +55,7 @@ class Stores:
     """The stores the page switches between, opened read-only once (learned and drift: reopened after each live run)."""
     def __init__(self, main):
         self.paths = {"main": Path(main)}
-        for k, p in (("large", ROOT / "large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "large1k.rl")):
+        for k, p in (("large", ROOT / "stores/large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "stores/large1k.rl")):
             if p.exists() and p.resolve() != Path(main).resolve():
                 self.paths[k] = p
         self.open = {}
@@ -127,7 +127,7 @@ def coldopen(stores):
 
 
 def guard():
-    """audit_runs.py's replay of the recorded runs: calls TOOLGRAPH_GATE=block would have stopped, and how those runs ended."""
+    """eval/audit_runs.py's replay of the recorded runs: calls TOOLGRAPH_GATE=block would have stopped, and how those runs ended."""
     a = json.load(open(ROOT / "results/audit-runs.json"))
     return {"pooled": a["pooled"], "rows": a["rows"], "examples": a["examples"], "stops_by_tool": a["stops_by_tool"],
             "note": "offline replay; the runs never went through the gate (RESULTS: the gate and the scope on the recorded runs)"}
@@ -202,10 +202,10 @@ def scope(db, task):
 
 
 def learn(write, stores):
-    """learn_demo.py, live, in a new directory per run: its output line by line, then its copy of demo.rl becomes the
+    """demos/learn_demo.py, live, in a new directory per run: its output line by line, then its copy of demo.rl becomes the
     "learned" store (the previous run's directory is removed). On failure it prints one plain line, not a traceback."""
     box = Path(tempfile.mkdtemp(prefix="tg-learn-"))
-    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py"), str(box)], stdout=subprocess.PIPE,
+    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "demos/learn_demo.py"), str(box)], stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)
     for line in p.stdout:
         write(line)
@@ -223,10 +223,10 @@ SKILLLOOP = []  # the last /api/skillloop run's directory (kept for Neo4j Browse
 
 
 def skillloop(write):
-    """skill_loop_demo.py, live, in a new directory per run: its lines as they come, then (True, its __result__ JSON)
+    """demos/skill_loop_demo.py, live, in a new directory per run: its lines as they come, then (True, its __result__ JSON)
     or (False, None). The previous run's directory is removed."""
     box = Path(tempfile.mkdtemp(prefix="tg-skillloop-"))
-    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "skill_loop_demo.py"), str(box)], stdout=subprocess.PIPE,
+    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "demos/skill_loop_demo.py"), str(box)], stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)
     result = None
     for line in p.stdout:
@@ -245,8 +245,8 @@ def drift(stores):
     shutil.rmtree(DRIFT, ignore_errors=True)
     DRIFT.mkdir(parents=True)
     store = DRIFT / "graph.rl"
-    shutil.copy(ROOT / "demo.rl", store)
-    cat = json.load(open(ROOT / "catalog.demo.json"))
+    shutil.copy(ROOT / "stores/demo.rl", store)
+    cat = json.load(open(ROOT / "catalogs/catalog.demo.json"))
     for t in cat:
         if t["server"] == "git" and t["name"] == "git_add":
             props = t["input_schema"]["properties"]
@@ -279,7 +279,7 @@ def skill_drift(stores):
     shutil.rmtree(d, ignore_errors=True)
     (d / "skills/commit-changes").mkdir(parents=True)
     store, md = d / "graph.rl", d / "skills/commit-changes/SKILL.md"
-    shutil.copy(ROOT / "demo.rl", store)
+    shutil.copy(ROOT / "stores/demo.rl", store)
     md.write_text(SKILL)
     json.dump({"mcpServers": {}}, open(d / "none.json", "w"))
     relate.connect(str(d / "served.rl")).close()  # the skill server's own tool store: empty
@@ -328,7 +328,7 @@ def main(store, port=8000):
                 return self.send(coldopen(stores))
             if url.path == "/api/runs":
                 return self.send(runs())
-            if url.path == "/api/learn":  # streamed: one line of learn_demo.py at a time
+            if url.path == "/api/learn":  # streamed: one line of demos/learn_demo.py at a time
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
                 self.end_headers()
@@ -359,7 +359,7 @@ def main(store, port=8000):
             if url.path == "/api/skilldrift":
                 return self.send(skill_drift(stores))
             if url.path == "/api/impact":  # toolgraph.py impact: git_add's 'files' renamed to 'paths', git_diff_staged removed
-                return self.send(tg.impact(ROOT / "demo.rl", ROOT / "data/git-tools.json", ROOT / "data/git-tools.changed.json"))
+                return self.send(tg.impact(ROOT / "stores/demo.rl", ROOT / "data/git-tools.json", ROOT / "data/git-tools.changed.json"))
             if k not in stores.paths:
                 return self.send_error(404, f"no store {k}")
             db, graph = stores.get(k)
@@ -399,4 +399,4 @@ def main(store, port=8000):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "demo.rl", int(sys.argv[2]) if len(sys.argv) > 2 else 8000)
+    main(tg.locate(sys.argv[1] if len(sys.argv) > 1 else "demo.rl"), int(sys.argv[2]) if len(sys.argv) > 2 else 8000)

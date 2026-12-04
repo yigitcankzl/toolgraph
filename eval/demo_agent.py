@@ -27,8 +27,8 @@ from mcp_tools import Session
 
 ROOT = Path(__file__).resolve().parents[1]
 BOX = Path("/tmp/tg-sandbox")
-SPECS = json.load(open(ROOT / "servers.demo.json"))["mcpServers"]
-CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.demo.json"))}
+SPECS = json.load(open(ROOT / "catalogs/servers.demo.json"))["mcpServers"]
+CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.demo.json"))}
 MODELS = ("gpt-oss-120b", "qwen3.6-35b-a3b")
 ARMS = ("flat", "all", "toolgraph")
 SYSTEM = "You are an agent that completes the user's request with tools. Do it, don't ask questions. {extra}"
@@ -185,7 +185,7 @@ if __name__ == "__main__":
         sys.exit()
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     tg.V = "v5"
-    db = relate.connect(str(ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(ROOT / "stores/demo.rl"), read_only=True)
     for model in MODELS:
         with open(ROOT / f"results/demo-agent-{model}.jsonl", "a") as f:
             for rep in range(reps):

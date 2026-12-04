@@ -23,7 +23,7 @@ import toolgraph as tg
 part = sys.argv[1]
 qs = json.load(open(tg.ROOT / "data/keyless-requests.demo.json"))
 if part == "pick-vector":  # PREREG addendum: vector search + the LLM's pick (find_tools with the configured key)
-    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
     for name, half in (("dev", slice(0, None, 2)), ("test", slice(1, None, 2))):
         rows = [(q, list(tg.search(db, q["request"]).items())) for q in qs[half]]
         assert tg.SEARCH_NOTE is None, tg.SEARCH_NOTE  # really vector search
@@ -34,7 +34,7 @@ if part == "pick-vector":  # PREREG addendum: vector search + the LLM's pick (fi
 if part == "pick":  # PREREG "Keyless search, then the LLM's pick": full-text hits as without a key, then pick_main
     import os
     key, os.environ["OPENAI_API_KEY"] = os.environ.get("OPENAI_API_KEY"), ""  # search() goes full-text
-    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
     hits = [list(tg.search(db, q["request"]).items()) for q in qs]
     os.environ["OPENAI_API_KEY"] = key or sys.exit("pick needs a key")
     for name, half in (("dev", slice(0, None, 2)), ("test", slice(1, None, 2))):
@@ -48,7 +48,7 @@ if part == "shown":  # PREREG "Keyless: is the right main tool among the five fi
     import os
     import serve
     os.environ["OPENAI_API_KEY"] = ""
-    db = serve.served(relate.connect(str(tg.ROOT / "demo.rl"), read_only=True))
+    db = serve.served(relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True))
     for name, half in (("dev", slice(0, None, 2)), ("test", slice(1, None, 2))):
         mains = [next((t for t in serve.find_tools(db, q["request"]) if t["role"] == "main"), {}) for q in qs[half]]
         top = sum(m.get("name") in q["main"] for q, m in zip(qs[half], mains))
@@ -62,7 +62,7 @@ tmp = Path(tempfile.mkdtemp())
 def store(with_asks):
     """A copy of demo.rl with the full-text index over name words + description (A), plus t.asks (C)."""
     p = tmp / f"demo-{with_asks}.rl"
-    shutil.copy(tg.ROOT / "demo.rl", p)
+    shutil.copy(tg.ROOT / "stores/demo.rl", p)
     db = relate.connect(str(p))
     if not with_asks:  # demo.rl holds t.asks (toolgraph.add_asks wrote them at index time): no key needed for C/D
         db.execute("MATCH (t:Tool) REMOVE t.asks")

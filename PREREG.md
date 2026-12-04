@@ -2,6 +2,8 @@
 
 The ToolLinkOS stores named below (`toollinkos-*.rl`) now live in `stores/`, and the rejected dev scripts (`*_dev.py`, `wg4_rules.py`, `failure_split.py`) in `experiments/` (moved Dec 3; no store changed).
 
+Moved Dec 5 (no file changed; the entries below keep the old paths): the stores `demo*.rl`, `large*.rl`, `neo4j.rl` and their `*.edges.txt` / `*.verified.txt` to `stores/`; `catalog.*.json`, `servers.*.json`, `requests.large.json`, `labels.demo.json` to `catalogs/`; `test_*.py` to `tests/`; `learn_demo.py`, `skill_loop_demo.py` to `demos/`; `audit_runs.py` to `eval/`; `export_site.py`, `export_static.py` to `scripts/`. Commands that take a bare store or catalog name still find it there.
+
 Claim: a tool-dependency graph that an LLM builds automatically from plain tool definitions, stored in Relate,
 lets an agent retrieve the tools it needs (the main tool plus its prerequisites) far more completely than the
 standard embedding top-k retrieval that MCP gateways use.

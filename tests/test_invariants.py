@@ -1,14 +1,17 @@
 """Mutation self-test for contracts.py check --invariants: each bad edge written into a temp copy of large.rl is caught
-by its invariant, and no other count moves (a required cycle adds both of its edges).  .venv/bin/python test_invariants.py"""
+by its invariant, and no other count moves (a required cycle adds both of its edges).  .venv/bin/python tests/test_invariants.py"""
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root)]  # the modules at the repo root; run from there: .venv/bin/python tests/test_invariants.py
 import shutil
 import tempfile
-from pathlib import Path
 
 import relate
 
 import contracts
 
-STORE = Path(__file__).resolve().parent / "large.rl"
+STORE = _root / "stores/large.rl"
 ADD = """MATCH (a:Tool {name: $a}), (b:Tool {name: $b})
 CREATE (a)-[:DEPENDS_ON {kind: $kind, required: $req, reason: $reason, source: $source}]->(b)"""
 OK = {"kind": "parameter", "req": False, "reason": "supplies a value", "source": "opus"}

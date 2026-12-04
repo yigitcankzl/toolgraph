@@ -54,7 +54,7 @@ def base_store(path):
     """demo-gptoss.rl without REMOVED (vectors and every other edge kept)."""
     if path.exists():
         path.unlink()
-    shutil.copy(ROOT / "demo-gptoss.rl", path)
+    shutil.copy(ROOT / "stores/demo-gptoss.rl", path)
     db = relate.connect(str(path))
     for a, b in REMOVED:
         db.execute("MATCH (:Tool {name: $a})-[d:DEPENDS_ON]->(:Tool {name: $b}) DELETE d", {"a": a, "b": b})
@@ -154,7 +154,7 @@ def run_one(model, box, specs, db, mem, task, check, kind):
 def run(model):
     tg.V = "v5"
     box = Path(f"/tmp/tg-mem-{model.split('-')[0]}")
-    specs = json.loads(open(ROOT / "servers.demo.json").read().replace("/tmp/tg-sandbox", str(box)))["mcpServers"]
+    specs = json.loads(open(ROOT / "catalogs/servers.demo.json").read().replace("/tmp/tg-sandbox", str(box)))["mcpServers"]
     work = Path(f"/tmp/tg-memwork-{model.split('-')[0]}")
     work.mkdir(exist_ok=True)
     base_store(work / "base.rl")

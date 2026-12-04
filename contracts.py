@@ -18,7 +18,7 @@ the LLM (once; cached).
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
   contracts.py edges <store.rl>                  # every DEPENDS_ON edge as one sorted line: the store's reviewable diff
-                                                 # (demo.edges.txt, large.edges.txt; check.sh checks they match the stores)
+                                                 # (stores/demo.edges.txt, stores/large.edges.txt; check.sh checks they match)
 
 Call logs: serve.py appends one line per call to <store>.calls.jsonl ({"run", "tool", "error"}); agent-test
 records (results/agent-*.jsonl, a "trace" list per request) work too.
@@ -460,6 +460,8 @@ if __name__ == "__main__":
     assert noun("slack.slack_list_channels") == {"channel"} and noun("git.git_status") == {"statu"}
     if len(sys.argv) < 3:
         sys.exit(__doc__)
+    import toolgraph as tg
+    sys.argv[2:] = map(tg.locate, sys.argv[2:])  # bare store and catalog names: stores/, catalogs/
     cmd, store, *rest = sys.argv[1:]
     if cmd == "enrich":
         enrich(store)

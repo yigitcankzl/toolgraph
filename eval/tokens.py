@@ -25,9 +25,9 @@ except Exception:  # ponytail: rough fallback when tiktoken or its encoding file
 
 
 def main():
-    cat = json.load(open(tg.ROOT / "catalog.demo.json"))
+    cat = json.load(open(tg.ROOT / "catalogs/catalog.demo.json"))
     every = count(json.dumps([{"name": f"{t['server']}.{t['name']}", "description": t["description"], "inputSchema": t["input_schema"]} for t in cat]))
-    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
     got = [count(json.dumps(serve.find_tools(db, t))) for t in TASKS]
     print(f"demo ({how}): all {len(cat)} tool definitions {every} tokens; find_tools on {len(TASKS)} tasks "
           f"{sum(got) / len(got):.0f} on average (max {max(got)}), reasons and steps included")

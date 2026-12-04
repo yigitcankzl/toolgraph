@@ -1,4 +1,8 @@
-"""Self-check for serve.steps:  .venv/bin/python test_steps.py"""
+"""Self-check for serve.steps:  .venv/bin/python tests/test_steps.py"""
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root)]  # the modules at the repo root; run from there: .venv/bin/python tests/test_steps.py
 from serve import steps
 
 # commit: status and log are independent, add needs status, commit needs all three
@@ -29,7 +33,7 @@ assert step == {"get_wifi": 1, "set_airplane": 2, "set_wifi": 3, "m": 4}, step
 
 # a host that runs only some servers: the walk never passes through a tool it can't call (demo.rl: git_log -> time)
 import relate, toolgraph as tg
-db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
 assert "time.get_time_ago" in tg.prereqs(db, "git.git_log", "plain", 4)
 tg.HOST_SERVERS = ["git"]
 assert tg.prereqs(db, "git.git_log", "plain", 4) == [], tg.prereqs(db, "git.git_log", "plain", 4)
@@ -59,7 +63,7 @@ for task in ("commit my changes to git", "merge a branch", "move a file into a n
     assert {t["name"]: t["step"] for t in chain} == serve.steps(main, {main: needs[main], **needs})[0], task
 # main: the caller overrides the search's pick (keyless, the headline request goes to memory.add_observations on
 # large.rl); the chosen tool gets the chain the keyed run got, and an unknown name gets nothing
-big = serve.served(relate.connect("large.rl", read_only=True))
+big = serve.served(relate.connect("stores/large.rl", read_only=True))
 mug = "Add a product called 'Graph Mug' that costs 12.5 to the shop database."
 got = {t["name"]: t["step"] for t in serve.find_tools(big, mug, "sqlite.write_query") if t["step"]}
 assert got == {"sqlite.list_tables": 1, "sqlite.read_query": 1, "sqlite.create_table": 2, "sqlite.write_query": 3}, got
@@ -86,7 +90,7 @@ class FailsOn:  # a connection whose PRODUCES write fails
             raise RuntimeError("halfway")
         return self.c.execute(q, p or {})
 with tempfile.TemporaryDirectory() as d:
-    shutil.copy("demo.rl", f"{d}/c.rl")
+    shutil.copy("stores/demo.rl", f"{d}/c.rl")
     count = lambda: list(relate.connect(f"{d}/c.rl", read_only=True).execute("MATCH ()-[r:PRODUCES]->() RETURN count(r) AS n"))[0]["n"]
     before, real, supplies = count(), contracts.relate.connect, contracts.supplies
     contracts.relate.connect = lambda path, **kw: FailsOn(real(path, **kw))

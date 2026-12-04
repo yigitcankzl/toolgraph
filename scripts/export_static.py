@@ -1,14 +1,14 @@
 """The static site: the landing page and the explorer with no Python server, for any static host (dist-static/).
 
-  .venv/bin/python export_static.py            # npm run build:static, then the data below; serve with
-                                               # python3 -m http.server 8066 -d dist-static -> http://localhost:8066
-  .venv/bin/python export_static.py --data     # the data only (after npm run build:static)
-  .venv/bin/python export_static.py check      # every /api path the pages call is exported (check.sh)
-  .venv/bin/python export_static.py record-skillloop   # re-record results/skill-loop-run.txt (needs uvx; ~10 s)
+  .venv/bin/python scripts/export_static.py            # npm run build:static, then the data below; serve with
+                                                       # python3 -m http.server 8066 -d dist-static -> http://localhost:8066
+  .venv/bin/python scripts/export_static.py --data     # the data only (after npm run build:static)
+  .venv/bin/python scripts/export_static.py check      # every /api path the pages call is exported (check.sh)
+  .venv/bin/python scripts/export_static.py record-skillloop   # re-record results/skill-loop-run.txt (needs uvx; ~10 s)
 
 What runs where:
   live in the browser: /api/find, /api/why, /api/tool (frontend/src/static.js runs site/find.js, the keyless find_tools
-    statements, on Relate WebAssembly over stores/<id>.json; test_site.py checks the answers against serve.find_tools)
+    statements, on Relate WebAssembly over stores/<id>.json; tests/test_site.py checks the answers against serve.find_tools)
   saved from app.py when the site is built: every URL in RECORDED, fetched from app.py started keyless in this process
     (drift into a temp dir), written to api/<name>.<param>-<value>.json (frontend/src/api.js recordedFile)
   recorded once: the skill loop's stream (/api/skillloop), results/skill-loop-run.txt; the page labels it a recorded run
@@ -30,7 +30,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # the product modules (toolgraph, app, serve, ...) at the repo root
 OUT = ROOT / "dist-static"
 SKILLLOOP = ROOT / "results/skill-loop-run.txt"
 
@@ -83,7 +84,7 @@ class Server:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
-        threading.Thread(target=app.main, args=(str(ROOT / "demo.rl"), self.port), daemon=True).start()
+        threading.Thread(target=app.main, args=(str(ROOT / "stores/demo.rl"), self.port), daemon=True).start()
         for _ in range(100):
             try:
                 self.get("stores")
@@ -124,12 +125,12 @@ def answers(srv):
 def export(out=OUT):
     missing = uncovered()
     if missing:
-        sys.exit(f"the pages call /api/{', /api/'.join(missing)}: add each to RECORDED or LIVE in export_static.py")
+        sys.exit(f"the pages call /api/{', /api/'.join(missing)}: add each to RECORDED or LIVE in scripts/export_static.py")
     if not (out / "index.html").exists():
         sys.exit(f"no {out.name}/index.html: run npm run build:static in frontend/ first (or this script without --data)")
     with Server() as srv, contextlib.redirect_stdout(io.StringIO()):  # drift prints its stale edges
         stores, files = answers(srv)
-    paths = {"main": ROOT / "demo.rl", "large": ROOT / "large.rl", "skills": ROOT / "skills/demo-skills.rl", "large1k": ROOT / "large1k.rl"}
+    paths = {"main": ROOT / "stores/demo.rl", "large": ROOT / "stores/large.rl", "skills": ROOT / "skills/demo-skills.rl", "large1k": ROOT / "stores/large1k.rl"}
     for s in stores:  # app.Stores' files
         files[f"stores/{s['id']}.json"] = json.dumps(store_export(paths[s["id"]]), ensure_ascii=False, separators=(",", ":")).encode()
     for name, src in STREAMED.items():
@@ -146,7 +147,7 @@ def check():
     """Cheap, for check.sh: every /api path the pages call is exported, app.py answers each saved URL with JSON, the
     recorded skill loop is a finished run, and a built dist-static/ (if any) still holds those answers."""
     missing = uncovered()
-    assert not missing, "the pages call /api/" + ", /api/".join(missing) + ": add each to RECORDED or LIVE in export_static.py"
+    assert not missing, "the pages call /api/" + ", /api/".join(missing) + ": add each to RECORDED or LIVE in scripts/export_static.py"
     with Server() as srv, contextlib.redirect_stdout(io.StringIO()):
         _, files = answers(srv)
     for body in files.values():

@@ -20,10 +20,10 @@ $P eval/long_learn.py show | grep -q "judged: edges right 4, wrong 0; skills rig
 $P eval/large_agent.py score long-learned2 | grep -E "^all models +(toolgraph +3/18|toolgraph-learned +5/18)" | wc -l | grep -qx 2  # learning from done runs only (RESULTS)
 $P eval/long_learn.py score2 | grep -qF "claim rule (harmful skills 0: no, wrong skills fewer than 38: yes, learned >= large.rl, pooled and for each model: yes, <= 3 of 36 incomplete: yes): not met"
 $P eval/long_learn.py show2 | grep -q "judged: edges right 4, wrong 0; skills right 20, wrong 26 (harmful 1)"
-$P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
-$P toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
+$P tests/test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P tests/test_drift.py > /dev/null
+$P toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
-$P audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
+$P eval/audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
 $P eval/skill_transfer.py score | grep -E "claim \((gpt-oss-120b\): no, failed calls per task 0.50 -> 2.29, done 19 -> 23|qwen3.6-35b-a3b\): yes, failed calls per task 0.67 -> 0.04, done 24 -> 24|gpt-oss-120b, second run\): yes, failed calls per task 0.50 -> 0.00, done 20 -> 21)" | wc -l | grep -qx 3  # skill transfer re-scored from its logs (RESULTS)
 $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through Toolgraph, replayed on the recorded runs (RESULTS)
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
@@ -37,26 +37,26 @@ $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the ch
 $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ecosystem.txt  # what the 1,003 tools depend on: Cypher over large1k-checked.rl and large1k.rl, flagged edges left out, the hand checks (RESULTS)
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
-$P test_skills_mcp.py | grep -q "skills-mcp: ok"
+$P tests/test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
-$P toolgraph.py plan "commit my changes to git" demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
-$P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call servers.demo.json git.git_commit "
+$P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
+$P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
-$P test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
-$P export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
-$P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
-$P contracts.py check --invariants demo.rl large.rl large1k.rl large1k-checked.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
-for n in "demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \
-         "large.rl: invariants required-acyclic 0, cross-server-dataflow 1, reason-and-source 0, one-known-kind 0, reason-direction 1, server-prefix 0" \
-         "large1k.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0" \
-         "large1k-checked.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0"; do
+$P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
+$P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
+$P contracts.py check stores/demo.rl > /dev/null; $P contracts.py check stores/large.rl > /dev/null
+$P contracts.py check --invariants stores/demo.rl stores/large.rl stores/large1k.rl stores/large1k-checked.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
+for n in "stores/demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \
+         "stores/large.rl: invariants required-acyclic 0, cross-server-dataflow 1, reason-and-source 0, one-known-kind 0, reason-direction 1, server-prefix 0" \
+         "stores/large1k.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0" \
+         "stores/large1k-checked.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0"; do
   grep -qxF "$n" /tmp/tg-invariants.txt; done  # pinned per store: a new violation fails
-$P test_invariants.py | grep -q "invariants: ok"  # mutation test: each bad edge in a temp copy is caught by its invariant
-$P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
-$P verify.py 2>&1 | grep -q "verify: ok"; $P verify.py check demo.rl large.rl large1k.rl > /dev/null  # VERIFIED_BY: rule self-check, edge invariants
-for s in demo large large1k; do $P verify.py edges $s.rl | diff -q - $s.verified.txt; done  # the VERIFIED_BY edges as committed
+$P tests/test_invariants.py | grep -q "invariants: ok"  # mutation test: each bad edge in a temp copy is caught by its invariant
+$P contracts.py edges stores/demo.rl | diff -q - stores/demo.edges.txt; $P contracts.py edges stores/large.rl | diff -q - stores/large.edges.txt
+$P verify.py 2>&1 | grep -q "verify: ok"; $P verify.py check stores/demo.rl stores/large.rl stores/large1k.rl > /dev/null  # VERIFIED_BY: rule self-check, edge invariants
+for s in demo large large1k; do $P verify.py edges stores/$s.rl | diff -q - stores/$s.verified.txt; done  # the VERIFIED_BY edges as committed
 $P eval/verify_agent.py score | grep -q "verify-eval: ok"  # the verify-step runs re-scored from their logs and cached verdicts (RESULTS)
-L=$(mktemp -d); $P learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
-L=$(mktemp -d); $P skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
+L=$(mktemp -d); $P demos/learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
+L=$(mktemp -d); $P demos/skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"
 echo "check: ok"

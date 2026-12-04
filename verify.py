@@ -4,7 +4,7 @@
                                        # --llm: a mutating tool the rule leaves without one is asked of the LLM (cached)
   verify.py check <store.rl>...        # each edge: m changes state, r read-only on m's server, a reason, one per m
   verify.py edges <store.rl>           # every VERIFIED_BY edge as one sorted line: the reviewable diff
-                                       # (demo.verified.txt, large.verified.txt, large1k.verified.txt; check.sh compares)
+                                       # (stores/{demo,large,large1k}.verified.txt; check.sh compares)
 
 Rule (keyless, fixed before any agent run with it). m changes state: t.mutates (contracts.py risk), else the name
 rule (contracts.mutates_by_name). The candidates are the read-only tools r of the same server: t.mutates false, or, unset,
@@ -254,6 +254,8 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         print("verify: ok", file=sys.stderr)
         sys.exit(0 if len(sys.argv) == 1 else __doc__)
+    import toolgraph as tg
+    sys.argv[2:] = map(tg.locate, sys.argv[2:])  # bare store names: stores/
     cmd, store = sys.argv[1:3]
     if cmd == "build":
         build(store, "--llm" in sys.argv)

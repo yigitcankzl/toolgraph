@@ -2,23 +2,26 @@
 keyless: which calls TOOLGRAPH_GATE=block would have stopped (serve.needs_first, as serve.checked_call does), and
 which calls TOOLGRAPH_SCOPE=plan would have refused (outside the keyless find_tools answer for the task).
 
-  .venv/bin/python audit_runs.py          # recompute, print, compare with results/audit-runs.json -> "audit: ok"
-  .venv/bin/python audit_runs.py write    # write results/audit-runs.json (read by app.py /api/guard)
+  .venv/bin/python eval/audit_runs.py          # recompute, print, compare with results/audit-runs.json -> "audit: ok"
+  .venv/bin/python eval/audit_runs.py write    # write results/audit-runs.json (read by app.py /api/guard)
 """
 import os
 os.environ["OPENAI_API_KEY"] = ""  # keyless find_tools (toolgraph.py's .env loader never overrides the real env)
 import json  # noqa: E402
 import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 import relate  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the product modules (toolgraph, serve, ...) at the repo root
 
 import app  # noqa: E402
 import serve  # noqa: E402
 import toolgraph as tg  # noqa: E402
 
 OUT = app.ROOT / "results/audit-runs.json"
-STORE = {"first": "large.rl", "held-out": "large.rl", "1k": "large1k.rl"}  # app.runs() set -> the store that run used
-HOST = sorted(json.load(open(app.ROOT / "servers.large.json"))["mcpServers"])  # 1k-v3-host: only the running servers
+STORE = {"first": "large.rl", "held-out": "large.rl", "1k": "large1k.rl"}  # app.runs() set -> the store that run used, in stores/
+HOST = sorted(json.load(open(app.ROOT / "catalogs/servers.large.json"))["mcpServers"])  # 1k-v3-host: only the running servers
 
 
 def scope_of(db, task):
@@ -58,7 +61,7 @@ def audit(sets=None):
     for s in app.runs():
         if sets and s["id"] not in sets or s["id"] not in STORE:  # the sets the audit was registered on
             continue
-        db = relate.connect(str(app.ROOT / STORE[s["id"]]), read_only=True)
+        db = relate.connect(str(app.ROOT / "stores" / STORE[s["id"]]), read_only=True)
         tg.HOST_SERVERS = HOST if s["id"] == "1k" else None
         tools = serve.catalog(db)
         scope = {k: scope_of(db, task) for k, task in s["tasks"].items()}
@@ -134,7 +137,7 @@ if __name__ == "__main__":
     assert [x["tool"] for x in audit_run(stub, cat, calls(("s.b", False), ("s.a", False), ("s.b", False)), {"s.a", "s.b"}, {})[0]] == ["s.b"]
     assert len(audit_run(stub, cat, calls(("s.a", True), ("s.b", False)), {"s.b"}, {})[0]) == 1
     assert audit_run(stub, cat, calls(("s.a", True), ("s.b", False)), {"s.b"}, {})[1] == [{"tool": "s.a", "failed": True}]
-    have = os.path.exists(app.ROOT / STORE["1k"])  # large1k.rl is in git (46 MB); skipped if absent
+    have = os.path.exists(app.ROOT / "stores" / STORE["1k"])  # large1k.rl is in git (46 MB); skipped if absent
     a = audit(None if have else {"first", "held-out"})
     show(a)
     if sys.argv[1:2] == ["write"]:
@@ -142,7 +145,7 @@ if __name__ == "__main__":
         sys.exit()
     old = json.load(open(OUT))
     if have:
-        assert a == old, "results/audit-runs.json differs: run audit_runs.py write and review the diff"
+        assert a == old, "results/audit-runs.json differs: run eval/audit_runs.py write and review the diff"
     else:
         print("large1k.rl not here: the 1,003-tool rows are not recomputed")
         assert a["rows"] == [r for r in old["rows"] if r["set"] != "1k"]

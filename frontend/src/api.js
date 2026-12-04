@@ -1,5 +1,5 @@
 // The Python server (app.py) answers these; in dev, Vite proxies /api to it (port 8000).
-// The static build (npm run build:static, export_static.py) has no server: static.js answers /api/find, /api/why and
+// The static build (npm run build:static, scripts/export_static.py) has no server: static.js answers /api/find, /api/why and
 // /api/tool with Relate WebAssembly in the tab and reads every other /api/... from the JSON exported at build time.
 export const STATIC = import.meta.env.MODE === "static";
 const BASE = import.meta.env.BASE_URL;
@@ -8,7 +8,7 @@ export const getJSON = (url) => (STATIC ? import("./static.js").then((m) => m.ge
   : fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }));
 export const short = (name) => String(name).split(".").pop();
 
-// a recorded answer's file in the static build: /api/graph?store=large -> api/graph.store-large.json (export_static.py
+// a recorded answer's file in the static build: /api/graph?store=large -> api/graph.store-large.json (scripts/export_static.py
 // writes the same names)
 export const recordedFile = (url, ext = "json") => {
   const u = new URL(url, "http://x");

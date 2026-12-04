@@ -790,6 +790,8 @@ if __name__ == "__main__":
     _selfcheck()
     if len(sys.argv) == 1:
         print("memory: ok")
+    import toolgraph as tg
+    sys.argv[2:3] = map(tg.locate, sys.argv[2:3])  # a bare store name: stores/
     cmd = sys.argv[1:2]
     if cmd == ["show"]:
         print(json.dumps(show(relate.connect(str(path_of(sys.argv[2])), read_only=True)), indent=1))

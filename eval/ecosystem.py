@@ -90,14 +90,14 @@ SHOWN = ("need_first", "longest", "blast", "islands", "bridges", "checks")  # th
 
 def flagged(store):
     """The (tool, needs) pairs contracts.py check --invariants flags, by invariant (server-prefix is about tools)."""
-    got = contracts.invariants(ROOT / store)
+    got = contracts.invariants(ROOT / "stores" / store)
     pairs = {(r["tool"], r["needs"]) for k, rows in got.items() if k != "server-prefix" for r in rows}
     return sorted(pairs), {k: len(v) for k, v in got.items()}
 
 
 def run(store):
     pairs, by = flagged(store)
-    db = relate.connect(str(ROOT / store), read_only=True)
+    db = relate.connect(str(ROOT / "stores" / store), read_only=True)
     p = {"flagged": [list(x) for x in pairs], "check": CHECK}
     r = {k: list(db.execute(q, p)) for k, q in Q.items()}
     db.close()
@@ -130,11 +130,11 @@ def demoted():
     """The edges the pass demoted; fails unless large1k-checked.rl is large1k.rl with exactly the edges the rule picks
     (toolgraph.check_edges on large1k.rl) set to required false, source refine-checks, and nothing else changed."""
     def edges(store):
-        db = relate.connect(str(ROOT / store), read_only=True)
+        db = relate.connect(str(ROOT / "stores" / store), read_only=True)
         out = {(r["a"], r["b"]): (r["kind"], r["req"], r["reason"], r["source"]) for r in db.execute(EDGES, {})}
         db.close()
         return out
-    db = relate.connect(str(ROOT / STORES["before"]), read_only=True)
+    db = relate.connect(str(ROOT / "stores" / STORES["before"]), read_only=True)
     rule = toolgraph.check_edges(db)
     db.close()
     old, new = edges(STORES["before"]), edges(STORES["large1k"])
@@ -142,7 +142,7 @@ def demoted():
     want = {e: (v[0], False, v[2], "refine-checks") if e in picked else v for e, v in old.items()}
     if new != want:
         sys.exit(f"ecosystem: {STORES['large1k']} is not {STORES['before']} after toolgraph.py refine-checks")
-    db = relate.connect(str(ROOT / STORES["large"]), read_only=True)
+    db = relate.connect(str(ROOT / "stores" / STORES["large"]), read_only=True)
     small = toolgraph.check_edges(db)
     db.close()
     return rule, small

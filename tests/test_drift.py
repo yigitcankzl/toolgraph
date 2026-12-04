@@ -1,8 +1,11 @@
 """Self-check for toolgraph.drift on a tiny store: changed, removed and new tools, stale edges, --dry-run,
-find_tools' stale flag and contracts.py check.  .venv/bin/python test_drift.py"""
+find_tools' stale flag and contracts.py check.  .venv/bin/python tests/test_drift.py"""
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root)]  # the modules at the repo root; run from there: .venv/bin/python tests/test_drift.py
 import json
 import tempfile
-from pathlib import Path
 
 import relate
 
@@ -55,10 +58,10 @@ with tempfile.TemporaryDirectory() as d:
         except SystemExit as e:
             assert (e.code or 0) == code, (fail, e.code)
 # impact: a server author renames git_add's 'files' to 'paths' and removes git_diff_staged (data/git-tools*.json)
-got = tg.impact("demo.rl", "data/git-tools.json", "data/git-tools.changed.json")
+got = tg.impact("stores/demo.rl", "data/git-tools.json", "data/git-tools.changed.json")
 assert got["changed"] == {"git.git_diff_staged": ["tool removed"], "git.git_add": ["argument 'files' renamed to 'paths'"]}, got["changed"]
 assert [(e["a"], e["b"]) for e in got["stale"] if e["broken"]] == [("git.git_commit", "git.git_add")], got["stale"]
 assert len(got["stale"]) == 7 and got["lost_flow"] == [{"from_tool": "git.git_status", "tool": "git.git_add", "arg": "files"}]
 assert ["git.git_status", "git.git_add", "git.git_commit"] in [c["tools"] for c in got["chains"]]
-assert not tg.impact("demo.rl", "data/git-tools.json", "data/git-tools.json")["stale"]
+assert not tg.impact("stores/demo.rl", "data/git-tools.json", "data/git-tools.json")["stale"]
 print("drift: ok")

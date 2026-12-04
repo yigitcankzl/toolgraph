@@ -290,8 +290,8 @@ class Session(d.Session):
 
 
 d.BOX, d.SCENARIOS, d.reset, d.done, d.Session = BOX, SCENARIOS, reset, done, Session
-d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
-d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
+d.SPECS = json.load(open(ROOT / "catalogs/servers.large.json"))["mcpServers"]
+d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.large.json"))}
 
 
 LEARNED = Path("/tmp/tg-long-learned-work/large-learned.rl")  # eval/long_learn.py
@@ -397,18 +397,18 @@ if __name__ == "__main__":
         elif sys.argv[1] != "1k":  # post hoc (PREREG "1,003 tools, post hoc"): find_tools offers only the running servers' tools
             # (1k-host ran at fb9516d, search only; 1k-host2: the walk too, as toolgraph.walk does now)
             tag, d.ARMS, tg.HOST_SERVERS = sys.argv[1] + "-", ("toolgraph",), sorted(d.SPECS)
-        if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 on the large1k branch (GitHub takes files under 100 MB):
+        if not (ROOT / "stores" / store).exists():  # 208 MB: committed as large1k.rl.part0..4 on the large1k branch (GitHub takes files under 100 MB):
             # git fetch origin large1k && git checkout origin/large1k -- "large1k.rl.part*"
             import hashlib
             blob = b"".join(p.read_bytes() for p in sorted(ROOT.glob("large1k.rl.part*")))
             assert hashlib.sha256(blob).hexdigest() == LARGE1K_SHA256, "large1k.rl parts incomplete"
-            (ROOT / store).write_bytes(blob)
-        d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.1k.json"))}
+            (ROOT / "stores" / store).write_bytes(blob)
+        d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.1k.json"))}
         assert len(d.CATALOG) == 1003 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
         tg.api = api_1k
         sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    db = relate.connect(str(ROOT / store), read_only=True)
+    db = relate.connect(str(ROOT / "stores" / store), read_only=True)
     if tag in ("long-learned-", "long-learned2-"):  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
         ldb = relate.connect(str(LEARNED), read_only=True)
         print(f"{LEARNED} retrieval mode: {tg.store_mode(ldb)}", flush=True)

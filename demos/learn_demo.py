@@ -8,7 +8,7 @@ The calls are scripted (no LLM), the server and the memory are real. Nothing out
 written: a new /tmp/tg-learn-* per run, or the empty directory given (app.py passes one per click), so two runs at
 once never share files. Needs uvx (from uv) for the git server; on failure it prints one "Live run failed" line.
 
-  .venv/bin/python learn_demo.py [dir]
+  .venv/bin/python demos/learn_demo.py [dir]
 """
 import json
 import os
@@ -20,7 +20,8 @@ from pathlib import Path
 
 import relate
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]  # the repo root: serve.py, memory.py, stores/
+sys.path.insert(0, str(ROOT))
 BOX = GRAPH = None  # set by main(): the run's own directory and its copy of demo.rl
 EDGE = ("git.git_checkout", "git.git_create_branch")
 
@@ -31,7 +32,7 @@ def setup():
     git("init", "-q", "-b", "main"), git("config", "user.email", "demo@example.com"), git("config", "user.name", "Demo")
     (BOX / "repo/README.md").write_text("# demo\n")
     git("add", "README.md"), git("commit", "-qm", "Initial commit")
-    shutil.copytree(ROOT / "demo.rl", GRAPH) if (ROOT / "demo.rl").is_dir() else shutil.copy(ROOT / "demo.rl", GRAPH)
+    shutil.copytree(ROOT / "stores/demo.rl", GRAPH) if (ROOT / "stores/demo.rl").is_dir() else shutil.copy(ROOT / "stores/demo.rl", GRAPH)
     db = relate.connect(str(GRAPH))
     n = list(db.execute("MATCH (:Tool {name: $a})-[d:DEPENDS_ON]->(:Tool {name: $b}) DELETE d RETURN count(*) AS n",
                         {"a": EDGE[0], "b": EDGE[1]}))[0]["n"]

@@ -35,7 +35,7 @@ def expand(task):
 def main(part):
     assert part == "dev", "PREREG: test only after the rule passes on dev"
     qs = json.load(open(tg.ROOT / "data/keyless-requests.demo.json"))[0::2]
-    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
     top = lambda q: next(iter(tg.search(db, q)), None)
     base = sum(top(q["request"]) in q["main"] for q in qs)
     exp = sum(top(expand(q["request"])) in q["main"] for q in qs)

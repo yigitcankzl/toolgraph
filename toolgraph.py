@@ -42,6 +42,20 @@ REQUIRED_ONLY = os.environ.get("REQUIRED_ONLY") == "1"
 HOPS = 2
 
 
+def locate(name):
+    """A store or catalog by its bare name (demo.rl, servers.demo.json) or its old path at the repo root: the path as given
+    when it exists, else the file in stores/ or catalogs/ (where they live since 2026-12-05). Anything else comes back
+    unchanged. The CLIs pass their arguments through it, so `app.py demo.rl`, `serve.py servers.demo.json demo.rl` and
+    MCP configs written before the move keep working."""
+    p = Path(name)
+    if p.exists() or (p.parent != Path(".") and p.parent.resolve() != ROOT):
+        return name
+    for q in (ROOT / "stores" / p.name, ROOT / "catalogs" / p.name):
+        if q.exists():
+            return str(q.relative_to(Path.cwd()) if q.is_relative_to(Path.cwd()) else q)
+    return name
+
+
 API_REFUSED = None
 TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
 LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
@@ -913,7 +927,7 @@ def impact(store_path, old_path, new_path):
     return out
 
 
-def plan(task, store="demo.rl", mcpfs=None, main=None):
+def plan(task, store="stores/demo.rl", mcpfs=None, main=None):
     """find_tools for a shell agent: the chain in run order as commands, each after the reasons it runs there.
     Default: mcp_tools.py call on the store's servers.<name>.json; mcpfs: the tool's executable in an mcpfs mount
     (<mount>/<server>/tools/<tool> --arg value), skills read from <mount>/<server>/skills/. main: as in find_tools."""
@@ -928,7 +942,8 @@ def plan(task, store="demo.rl", mcpfs=None, main=None):
     db.close()
     if not tools:
         return "\n".join(out)
-    servers = Path(store).with_name(f"servers.{Path(store).stem}.json")
+    servers = Path(store).with_name(f"servers.{Path(store).stem}.json")  # next to the store, or catalogs/ for the repo's
+    servers = servers if servers.exists() else Path(locate(servers.name))
     for k in (t for t in found if t.get("kind") == "skill"):
         uri = k["path"].split("://", 1)[-1]
         out.append(f"# skill {k['name']}: read it first. " + (f"cat {mcpfs}/{k['server']}/skills/{uri}" if mcpfs and k.get("server")
@@ -1360,6 +1375,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    sys.argv[2:] = map(locate, sys.argv[2:])
     cmd = sys.argv[1]
     if cmd in ("index", "find"):
         V = "v5"  # the final builder and closure
@@ -1377,6 +1393,6 @@ if __name__ == "__main__":
         print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
     elif cmd == "plan":  # plan "<task>" [store.rl] [--mcpfs[=mount]] [--main=server.tool]
         opt = lambda o, empty=None: next((a.partition("=")[2] or empty for a in sys.argv[3:] if a.split("=")[0] == o), None)
-        print(plan(sys.argv[2], next((a for a in sys.argv[3:] if not a.startswith("--")), "demo.rl"), opt("--mcpfs", "/tmp/mcp"), opt("--main")))
+        print(plan(sys.argv[2], next((a for a in sys.argv[3:] if not a.startswith("--")), locate("demo.rl")), opt("--mcpfs", "/tmp/mcp"), opt("--main")))
     else:
         {"build": build, "eval": evaluate}[cmd]()

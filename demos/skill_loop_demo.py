@@ -12,7 +12,7 @@ session follows its steps without a failed call. The calls are scripted (no LLM)
 graph are real. Everything is written to a new /tmp/tg-skillloop-* per run (or the empty directory given).
 Needs uvx (from uv) for the git server. The last line is __result__ and JSON (app.py /api/skillloop).
 
-  .venv/bin/python skill_loop_demo.py [dir]
+  .venv/bin/python demos/skill_loop_demo.py [dir]
 """
 import json
 import os
@@ -25,9 +25,9 @@ from pathlib import Path
 
 import relate
 
-import memory
-
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]  # the repo root: serve.py, memory.py, stores/
+sys.path.insert(0, str(ROOT))
+import memory  # noqa: E402
 EDGE = ("git.git_checkout", "git.git_create_branch")
 # One query from a skill to the runs it was distilled from and the failed call that taught its warning
 PROVENANCE = """MATCH (s:Skill {name: $name})-[:DISTILLED_FROM]->(r:Run)
@@ -90,7 +90,7 @@ def setup(box):
     (box / "repo/README.md").write_text("# demo\n")
     git("add", "README.md"), git("commit", "-qm", "Initial commit")
     graph = box / "graph.rl"
-    shutil.copytree(ROOT / "demo.rl", graph) if (ROOT / "demo.rl").is_dir() else shutil.copy(ROOT / "demo.rl", graph)
+    shutil.copytree(ROOT / "stores/demo.rl", graph) if (ROOT / "stores/demo.rl").is_dir() else shutil.copy(ROOT / "stores/demo.rl", graph)
     db = relate.connect(str(graph))
     db.execute("MATCH (:Tool {name: $a})-[d:DEPENDS_ON]->(:Tool {name: $b}) DELETE d", {"a": EDGE[0], "b": EDGE[1]})
     db.close()

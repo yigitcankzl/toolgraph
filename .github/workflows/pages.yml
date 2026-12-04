@@ -1,4 +1,4 @@
-# The static site (landing page + explorer, no server) on GitHub Pages: export_static.py builds dist-static/ on each
+# The static site (landing page + explorer, no server) on GitHub Pages: scripts/export_static.py builds dist-static/ on each
 # push to main and this deploys it. It does nothing while the repository is private: the build job is skipped until
 # the owner makes the repository public and sets Settings > Pages > Source to "GitHub Actions" (README: Static site).
 name: Static site
@@ -34,7 +34,7 @@ jobs:
       - run: python -m venv .venv && .venv/bin/pip install -r requirements.txt
       - run: npm ci
         working-directory: frontend
-      - run: .venv/bin/python export_static.py   # no key: find runs in the browser, the rest is saved from app.py
+      - run: .venv/bin/python scripts/export_static.py   # no key: find runs in the browser, the rest is saved from app.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-static

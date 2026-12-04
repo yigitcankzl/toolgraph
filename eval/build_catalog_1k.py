@@ -111,7 +111,7 @@ def livemcptool(src):
 def main():
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data/sources-1k"
     fetch(src)
-    base = json.load(open(ROOT / "catalog.large.json"))
+    base = json.load(open(ROOT / "catalogs/catalog.large.json"))
     assert len(base) == 126
     base_sets = {}
     for t in base:
@@ -184,7 +184,7 @@ def main():
     full = [f"{t['server']}.{t['name']}" for t in out]
     assert len(set(full)) == len(full), "names not unique"
     assert all(FN.match(n.replace(".", "__")) for n in full), [n for n in full if not FN.match(n.replace(".", "__"))]
-    json.dump(out, open(ROOT / "catalog.1k.json", "w"), indent=1, ensure_ascii=False)
+    json.dump(out, open(ROOT / "catalogs/catalog.1k.json", "w"), indent=1, ensure_ascii=False)
     by_src = collections.Counter(k["source"] for k in picked)
     print(f"picked {len(picked)} servers ({dict(by_src)}), {total - len(base)} tools; catalog.1k.json: {len(out)} tools, "
           f"{len({t['server'] for t in out})} servers")

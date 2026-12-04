@@ -1,4 +1,4 @@
-// The graph writes its own skills: skill_loop_demo.py, live, streamed by app.py /api/skillloop. Every line of the
+// The graph writes its own skills: demos/skill_loop_demo.py, live, streamed by app.py /api/skillloop. Every line of the
 // diagram and both panels come from that stream; the last line is "__done__ ok {json}" (SKILL.md, Cypher, rows) or
 // "__done__ failed". Before a run the diagram is dim and empty.
 import { useEffect, useRef, useState } from "react";
@@ -166,7 +166,7 @@ export default function SkillLoop() {
                   <Rows rows={result.rows} />
                 </div>
                 <details className="sl-log">
-                  <summary>Full output of <code>skill_loop_demo.py</code>{STATIC ? ", recorded" : ""}</summary>
+                  <summary>Full output of <code>demos/skill_loop_demo.py</code>{STATIC ? ", recorded" : ""}</summary>
                   <pre className="log">{log}</pre>
                 </details>
               </>

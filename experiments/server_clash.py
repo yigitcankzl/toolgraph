@@ -26,7 +26,7 @@ def clash(task, main, names):
 
 def main(part):
     half = slice(0, None, 2) if part == "dev" else slice(1, None, 2)
-    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    db = relate.connect(str(tg.ROOT / "stores/demo.rl"), read_only=True)
     names = {}
     for r in db.execute("MATCH (t:Tool) RETURN t.name AS n"):
         names.setdefault(r["n"].split(".")[0], set()).update(tg.words(r["n"].split(".", 1)[1]))

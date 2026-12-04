@@ -31,7 +31,7 @@ def dump():
 
 def main(model="qwen3.6-35b-a3b", repeats=1):
     OUT.mkdir(exist_ok=True)
-    db = relate.connect(str(L.ROOT / "large.rl"), read_only=True)
+    db = relate.connect(str(L.ROOT / "stores/large.rl"), read_only=True)
     for n in range(int(repeats)):
         for arm in ("flat", "toolgraph"):
             r = d.run_one(model, arm, TASK, db)

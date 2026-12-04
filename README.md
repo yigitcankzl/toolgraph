@@ -34,7 +34,7 @@ missed results are in [RESULTS.md](RESULTS.md), summed up under [Limitations](#l
 ```bash
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py      # open http://127.0.0.1:8000 (another store and port: app.py demo.rl 8011)
+.venv/bin/python app.py      # open http://127.0.0.1:8000 (another store and port: app.py stores/demo.rl 8011)
 ```
 
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
@@ -116,16 +116,16 @@ WHERE d <> t
 RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
 ```
 
-A **graph type** makes Relate reject bad writes; six invariants are one Cypher query each; `contracts.py why demo.rl
+A **graph type** makes Relate reject bad writes; six invariants are one Cypher query each; `contracts.py why stores/demo.rl
 git.git_commit git.git_add` runs `SHORTEST` ("changes must be staged before a commit"). More queries and latency:
 [docs/features.md](docs/features.md#more-on-how-toolgraph-uses-relate), [docs/details.md](docs/details.md#how-it-uses-relate).
 
 **Mode: single file, embedded.** Each graph is one `.rl` file that Relate opens inside the Python process
 (`relate-db`), with no server to start. Why: the tool graph ships beside the MCP server config and changes only through
-review, so one file is one commit (read as text in `demo.edges.txt`) and one thing to copy to a host; the MCP server,
+review, so one file is one commit (read as text in `stores/demo.edges.txt`) and one thing to copy to a host; the MCP server,
 the page and `relate serve` (Bolt, MCP) open the same file read-only. Not in-memory, because the graph behind every
 number must persist and be committed; not a directory, because nothing writes to it during use (experience memory goes
-to a separate `<store>.memory.rl`). `relate serve -d demo.rl --read-only --bolt 7687` ([Relate CLI](https://relatedb.ai))
+to a separate `<store>.memory.rl`). `relate serve -d stores/demo.rl --read-only --bolt 7687` ([Relate CLI](https://relatedb.ai))
 opens it in Neo4j Browser ([how, with a screenshot](docs/details.md#open-the-graph-in-neo4j-browser)).
 
 ## Setup and run
@@ -145,7 +145,7 @@ a key the main tool is right on 35 of 40 held-out requests, up from 25 (36 with 
 
 ### Static site
 
-No server, no install for the reader: `.venv/bin/python export_static.py` (Node 18+, `npm ci` in `frontend/` once)
+No server, no install for the reader: `.venv/bin/python scripts/export_static.py` (Node 18+, `npm ci` in `frontend/` once)
 builds `dist-static/`; `python3 -m http.server 8066 -d dist-static`, open http://localhost:8066. A task's steps, the
 explorer's tool panel and *why* run in the tab on Relate WebAssembly, keyless; the live demos show recorded runs,
 labelled. The hosted link will be added at submission ([publishing](docs/features.md#static-site-build-and-publish)).
@@ -165,7 +165,7 @@ Or by hand, in your MCP host (Claude Desktop, Claude Code, Cursor...) with absol
 
 ```json
 {"mcpServers": {"toolgraph": {"command": "/path/to/toolgraph/.venv/bin/python",
-  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/servers.demo.json", "/path/to/toolgraph/demo.rl"]}}}
+  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/catalogs/servers.demo.json", "/path/to/toolgraph/stores/demo.rl"]}}}
 ```
 
 The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
@@ -176,17 +176,20 @@ serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers).
 
 | Path | What |
 |---|---|
-| `demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
-| `large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
-| `large1k.rl` | The 1,003-tool graph (single file, 46 MB): 1,003 tools, 2,547 nodes, 6,454 relationships |
-| `large1k-checked.rl`, `neo4j.rl` | The 1,003-tool map after the refine-checks pass; `large.rl` plus Neo4j's MCP servers (157 tools, for that experiment) |
-| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; `check.sh` checks they match |
+| `stores/demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
+| `stores/large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
+| `stores/large1k.rl` | The 1,003-tool graph (single file, 46 MB): 1,003 tools, 2,547 nodes, 6,454 relationships |
+| `stores/large1k-checked.rl`, `stores/neo4j.rl` | The 1,003-tool map after the refine-checks pass; `large.rl` plus Neo4j's MCP servers (157 tools, for that experiment) |
+| `stores/demo.edges.txt`, `stores/large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; `check.sh` checks they match (`stores/*.verified.txt`: the same for `VERIFIED_BY`) |
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl`, `<store>.calls.jsonl` | Experience memory (runs, steps, learned edges, skills) and the call log, created by `serve.py` next to the store, git-ignored |
-| `catalog.*.json`, `servers.*.json`, `data/`, `results/` | Tool definitions and how to start the servers; datasets (ToolLinkOS, MIT) and labelled requests; raw agent runs and saved model picks |
+| `catalogs/` (`catalog.*.json`, `servers.*.json`), `data/`, `results/` | Tool definitions and how to start the servers; datasets (ToolLinkOS, MIT) and labelled requests; raw agent runs and saved model picks |
 
-All in single-file mode (above); every store and file: [docs/details.md](docs/details.md#where-the-data-lives).
+All in single-file mode (above); every store and file: [docs/details.md](docs/details.md#where-the-data-lives). The
+commands also take a bare name (`app.py demo.rl`, `serve.py servers.demo.json demo.rl`) and look it up in `stores/` and
+`catalogs/`. Code: the product modules at the root, `eval/` (experiments and their scorers), `tests/`, `demos/` (the
+scripted live demos), `scripts/` (site exports), `frontend/` (the page's source).
 
 ## Results
 
@@ -212,7 +215,7 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 ## The graph writes its own skills
 
 One agent stumbles once, the graph writes the lesson down as a skill, the next agent gets it right the first time.
-`.venv/bin/python skill_loop_demo.py` (keyless, about 5 s, needs `uvx`; scripted calls, real git MCP server, memory
+`.venv/bin/python demos/skill_loop_demo.py` (keyless, about 5 s, needs `uvx`; scripted calls, real git MCP server, memory
 and graph): `git_checkout` fails before `git_create_branch`; the memory writes `(:Skill)-[:USES {i}]->(:Tool)`,
 `DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
 and served over Skills over MCP, it leads the next agent to 0 failed calls

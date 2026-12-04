@@ -34,7 +34,7 @@ REFUSED = "Toolgraph: not called"
 def here():
     """The sets whose store and run logs are on disk: large1k.rl may be absent,
     and a run log may not be committed yet."""
-    return {sid for sid, files, store in SETS if (ROOT / store).exists() and all((ROOT / "results" / f).exists() for f in files)}
+    return {sid for sid, files, store in SETS if (ROOT / "stores" / store).exists() and all((ROOT / "results" / f).exists() for f in files)}
 
 
 def name_of(tools, n):
@@ -158,7 +158,7 @@ def measure():
     for sid, files, store in SETS:
         if sid not in here():
             continue
-        db = relate.connect(str(ROOT / store), read_only=True)
+        db = relate.connect(str(ROOT / "stores" / store), read_only=True)
         rows += count(sid, files, db, serve.catalog(db), ex)
         db.close()
     tg = [r for r in rows if r["arm"] == "toolgraph"]

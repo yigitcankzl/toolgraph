@@ -27,7 +27,7 @@ import relate
 import mcp_tools
 import toolgraph as tg
 
-BASE = tg.ROOT / "large.rl"  # the committed graph: 126 tools of 15 official MCP servers, with their edges
+BASE = tg.ROOT / "stores/large.rl"  # the committed graph: 126 tools of 15 official MCP servers, with their edges
 
 
 def candidates():

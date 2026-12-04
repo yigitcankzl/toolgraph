@@ -40,8 +40,8 @@ BOX = Path("/tmp/tg-neo4j/run")
 GRAPH = BOX / "graph"
 BOLT, MCP = 7697, 8073
 USER, PASSWORD = "neo4j", "password"
-STORE = ROOT / "neo4j.rl"
-NEW_SERVERS = json.load(open(ROOT / "servers.neo4j.json"))["mcpServers"]  # the Neo4j servers and Relate's MCP server
+STORE = ROOT / "stores/neo4j.rl"
+NEW_SERVERS = json.load(open(ROOT / "catalogs/servers.neo4j.json"))["mcpServers"]  # the Neo4j servers and Relate's MCP server
 NEO4J = tuple(NEW_SERVERS)  # neo4j-cypher, neo4j-memory, neo4j-data-modeling, relate
 MODELS = d.MODELS
 TAG = "neo4j"
@@ -437,7 +437,7 @@ def setup():
     dom.sandbox(BOX)
     d.SPECS.update(NEW_SERVERS)
     d.SCENARIOS, d.done, d.reset, d.TURNS, d.TOLERANT, d.Session = SCENARIOS, done, reset, 15, True, session
-    d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.neo4j.json"))}
+    d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.neo4j.json"))}
     assert len(d.CATALOG) == 157 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
 
 
@@ -472,8 +472,8 @@ def catalog():
     finally:
         stop()
     day = time.strftime("%Y-%m-%d")
-    out = json.load(open(ROOT / "catalog.large.json")) + [{**t, "source": f"{source[t['server']]}, listed {day}"} for t in new]
-    json.dump(out, open(ROOT / "catalog.neo4j.json", "w"), indent=1)
+    out = json.load(open(ROOT / "catalogs/catalog.large.json")) + [{**t, "source": f"{source[t['server']]}, listed {day}"} for t in new]
+    json.dump(out, open(ROOT / "catalogs/catalog.neo4j.json", "w"), indent=1)
     print(f"catalog.neo4j.json: {len(out)} tools; " + ", ".join(f"{s} {sum(t['server'] == s for t in new)}" for s in NEO4J))
 
 

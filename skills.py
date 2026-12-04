@@ -414,7 +414,7 @@ def combined():
     """skills/demo-skills.rl: the demo store's 43 tools and their graph, plus the 18 Apache-2.0 skills of anthropics/skills."""
     import shutil
     COMBINED_STORE.parent.mkdir(exist_ok=True)
-    shutil.copy(tg.ROOT / "demo.rl", COMBINED_STORE)
+    shutil.copy(tg.ROOT / "stores/demo.rl", COMBINED_STORE)
     add_skills(COMBINED_STORE, local_skills(), "demo-skills")
 
 
@@ -639,6 +639,7 @@ def patient(api, tries=8):
 
 if __name__ == "__main__":
     tg.api = patient(tg.api)
+    sys.argv[2:] = map(tg.locate, sys.argv[2:])  # bare store and catalog names: stores/, catalogs/
     assert frontmatter("---\nname: a\ndescription: >\n  two\n  lines\nlicense: x\n---\nbody") == ({"name": "a", "description": "two lines"}, "body")
     assert metrics(["a", "x", "b"], ["a", "b"]) == ((1 + 1 / 2) / (1 + 1 / math.log2(3)), 1.0, 1.0)
     {"fetch": fetch, "build": build, "combined": combined, "mcp-import": lambda: mcp_import(*sys.argv[2:4]), "combined-eval": evaluate_combined, "warm": lambda: warm(*sys.argv[2:4]), "sb-eval": lambda: evaluate_sb(*sys.argv[2:3]),

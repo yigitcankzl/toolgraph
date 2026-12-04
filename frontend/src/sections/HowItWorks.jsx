@@ -12,7 +12,7 @@ const SERVERS = [
   ["filesystem", "read_file", "write_file"],
 ];
 
-// Real edges from large.rl (large.edges.txt), reasons verbatim; drawn in run order: the step that runs first on the left.
+// Real edges from large.rl (stores/large.edges.txt), reasons verbatim; drawn in run order: the step that runs first on the left.
 const EDGES = [
   ["slack_list_channels", "slack_get_channel_history", true, "Provides channel IDs needed for the required 'channel_id' parameter"],
   ["git_add", "git_commit", true, "Changes must be staged before a commit can succeed"],
@@ -28,8 +28,8 @@ const STEPS = [
 const CONFIG = `{"mcpServers": {"toolgraph": {
   "command": "/path/to/toolgraph/.venv/bin/python",
   "args": ["/path/to/toolgraph/serve.py",
-           "/path/to/toolgraph/servers.demo.json",
-           "/path/to/toolgraph/demo.rl"]}}}`;
+           "/path/to/toolgraph/catalogs/servers.demo.json",
+           "/path/to/toolgraph/stores/demo.rl"]}}}`;
 
 // each diagram's arrows draw once, in run order, the first time it is on screen; the boxes never wait
 function useDraw() {

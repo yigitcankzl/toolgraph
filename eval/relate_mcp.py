@@ -20,7 +20,7 @@ from mcp_tools import Session  # noqa: E402
 if not shutil.which("relate"):
     sys.exit("needs the Relate CLI on PATH (relate serve)")
 store = Path(tempfile.mkdtemp()) / "demo.rl"
-shutil.copy(tg.ROOT / "demo.rl", store)
+shutil.copy(tg.ROOT / "stores/demo.rl", store)
 db = relate.connect(str(store), read_only=True)
 cfg = tg.config(db)
 embedded = tg.prereqs(db, "git.git_commit", cfg["closure"], cfg["hops"])

@@ -161,7 +161,7 @@ def check(sc, st):
 # ---------------------------------------------------------------- worlds: which tasks, sandbox, store and logs
 def _common():
     na.BOX, na.GRAPH, na.BOLT, na.MCP, na.NEW_SERVERS = BOX, BOX / "graph", BOLT, MCP, SERVERS
-    na.STORE = ROOT / "neo4j.rl"
+    na.STORE = ROOT / "stores/neo4j.rl"
 
 
 OLD = {k: getattr(na, k) for k in ("SCENARIOS", "SHOP", "check", "reset", "seed_cypher", "SEED_LABELS", "SEED_TYPES",
@@ -195,7 +195,7 @@ FIX_REASON = ("get_neo4j_schema runs apoc.meta.schema and fails where APOC is no
               "and the experience memory over the first run's 141 runs all left it out")
 
 
-def fix_store(store=ROOT / "neo4j.rl"):
+def fix_store(store=ROOT / "stores/neo4j.rl"):
     """The fix as store settings and one documented edge, idempotent: (:Meta) optional = 'same-server' (toolgraph.
     OPTIONAL_RULES), actions = 'in-context' (decompose.find), and get_neo4j_schema -[fix]-> relate.get_schema."""
     import relate

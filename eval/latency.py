@@ -34,9 +34,9 @@ def timed(f, xs):
 
 
 for store in ["demo.rl", "large.rl", "large1k.rl"]:
-    if not Path(store).exists():
+    if not Path("stores", store).exists():
         continue
-    db = relate.connect(store, read_only=True)
+    db = relate.connect(f"stores/{store}", read_only=True)
     n = list(db.execute("MATCH (t:Tool) RETURN count(t) AS n", {}))[0]["n"]
     e = list(db.execute("MATCH ()-[d:DEPENDS_ON]->() RETURN count(d) AS n", {}))[0]["n"]
     vecs = [r["e"] for r in db.execute("MATCH (t:Tool) WHERE t.emb IS NOT NULL RETURN t.emb AS e LIMIT 40", {})]

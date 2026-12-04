@@ -41,7 +41,7 @@ function Provenance() {
           refined or fixed it, a hand label, or the agent runs it was learned from. On the 573-tool benchmark four
           builder graphs vote on each step, and the walk takes the steps at least three of them agree on first.</p>
         <p className="tr-small">The <code>source</code> and <code>votes</code> properties of <code>DEPENDS_ON</code>, counted
-          by <code>contracts.py provenance</code>. Every step is also one line in <code>large.edges.txt</code>, so a change
+          by <code>contracts.py provenance</code>. Every step is also one line in <code>stores/large.edges.txt</code>, so a change
           to the map is a diff someone reviews.</p>
       </div>
       <div className="tr-visual">

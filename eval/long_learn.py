@@ -48,7 +48,7 @@ SETS = ("", "v2-", "v3-", "long-")  # first run, second run, held-out tasks, lon
 INPUT = [(s, f"results/large-agent-{s}{m}.jsonl") for s in SETS for m in MODELS]
 OUT = ROOT / "results/long-learned-learning.json"
 SKILLS_OUT = ROOT / "results/long-learned-skills"
-SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
+SPECS = json.load(open(ROOT / "catalogs/servers.large.json"))["mcpServers"]
 
 
 def tasks_of(s):
@@ -80,9 +80,9 @@ def learn_into(store, files, log, outcome=False):
             shutil.rmtree(p)
         elif p.exists():
             p.unlink()
-    shutil.copy(ROOT / "large.rl", store)
+    shutil.copy(ROOT / "stores/large.rl", store)
     mem = memory.open_store(store)
-    hdb = relate.connect(str(ROOT / "large.rl"), read_only=True)
+    hdb = relate.connect(str(ROOT / "stores/large.rl"), read_only=True)
     runs, replays = 0, []
     for s, f in files:
         tasks = tasks_of(s)

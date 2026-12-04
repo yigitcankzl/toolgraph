@@ -1,6 +1,6 @@
 // The static build's /api: no server. find, why and tool run in this tab on Relate WebAssembly, on the store's export
 // (stores/<id>.json, loaded on first use), with the statements serve.find_tools runs without an API key (site/find.js,
-// checked against the Python server by test_site.py). Every other /api/... is the JSON export_static.py saved from
+// checked against the Python server by tests/test_site.py). Every other /api/... is the JSON scripts/export_static.py saved from
 // app.py when the site was built (api/<name>.<param>-<value>.json).
 import init, { RelateDb } from "../../site/vendor/relate-wasm/relate.js";
 import { apiFind, apiTool, apiWhy, loadStore } from "../../site/find.js";

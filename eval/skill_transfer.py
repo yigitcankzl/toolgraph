@@ -75,7 +75,7 @@ def chat(body, salt):
 
 def servers():
     f = WORK / "servers.json"
-    f.write_text(open(ROOT / "servers.demo.json").read().replace("/tmp/tg-sandbox", str(BOX)))
+    f.write_text(open(ROOT / "catalogs/servers.demo.json").read().replace("/tmp/tg-sandbox", str(BOX)))
     return f
 
 

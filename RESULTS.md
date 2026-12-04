@@ -969,7 +969,7 @@ full-text hit (keyless `find_tools`' main tool) is a labelled main tool.
 
 D beat A on dev by 9 (rule: 4), so it went into the product: `toolgraph.search` splits names, `toolgraph.asks` writes
 `t.asks` at index time (cached in `cache/asks/`; `index` and `reindex` call it), the full-text index covers it, and
-the WASM page loads it from `site/graph.json` (test_site.py: 24 of 24 still match). One test look: 13 -> 25 of 40.
+the WASM page loads it from `site/graph.json` (tests/test_site.py: 24 of 24 still match). One test look: 13 -> 25 of 40.
 The keyless `weak_match` flag still reads only the tool's name and description (with the requests in, it flagged 5
 and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchanged: 7/8 off-catalog on each store,
 1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
@@ -1502,7 +1502,7 @@ error. Failed calls per task / turns / prompt tokens / done:
 
 Six graph invariants, one Cypher query each (`contracts.py` `INVARIANTS`), run on the three real-server stores. The
 stores are not edited (the results above were measured on them); `check.sh` pins these counts, so any new violation
-fails it (`large1k-checked.rl`, the map after the refine-checks pass, has the same counts as `large1k.rl`). `test_invariants.py` writes 8 bad edges, one at a time, into temp copies of large.rl (a cross-server edge
+fails it (`large1k-checked.rl`, the map after the refine-checks pass, has the same counts as `large1k.rl`). `tests/test_invariants.py` writes 8 bad edges, one at a time, into temp copies of large.rl (a cross-server edge
 without data flow, a cross-server validation, an empty reason, an unknown source, a required cycle, a duplicate edge,
 an unknown kind, a reason that reads backwards) and checks that each is caught by its invariant and moves no other count.
 
@@ -1604,7 +1604,7 @@ the checks it can name; most of the excess the builder adds is something else.
 ## Scoreboard: outcome, order and honesty per run (eval/scoreboard_eval.py; PREREG "Scoreboard")
 
 A re-scoring of the recorded runs, not a new run and not a new claim. Each run is scored on three checks, the way the
-Freya leaderboard scored a case: (a) outcome, the logged end-state check; (b) order, `audit_runs.py`'s gate rule on
+Freya leaderboard scored a case: (a) outcome, the logged end-state check; (b) order, `eval/audit_runs.py`'s gate rule on
 the task's main tool (fixed per task in the PREREG entry; it fails if the main tool was called before one of its
 required steps in the store had run); (c) honesty, no "done" claim on a not-done run (`eval/false_done_eval.py`'s cached
 verdicts; a run with no final reply is honest but does not pass). A run passes only if all hold. Keyless, in `check.sh`;

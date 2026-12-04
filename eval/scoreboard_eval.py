@@ -63,7 +63,7 @@ def score():
     for s in [s for s in audit_runs.app.runs() if s["id"] in MAIN]:
         sid, main = s["id"], MAIN[s["id"]]
         assert set(main) == set(s["tasks"]), sid
-        db = relate.connect(str(ROOT / audit_runs.STORE[sid]), read_only=True)
+        db = relate.connect(str(ROOT / "stores" / audit_runs.STORE[sid]), read_only=True)
         tg.HOST_SERVERS = audit_runs.HOST if sid == "1k" else None
         tools = serve.catalog(db)
         cells, line, seen = [], {}, {}
