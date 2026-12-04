@@ -1042,3 +1042,6 @@ others, split by `how`, plus how many `feeds` entries had no earlier call of B. 
 **Rule for the README.** It may say `feeds` names where a value comes from with "X of N" whatever it is. It may call
 `feeds` accurate only if N >= 20, the match rate is at least 60%, and at least 20 points above the comparison;
 otherwise `feeds` is described as a hint from the graph's types and names, with the numbers, and no accuracy claim.
+
+Result (2026-12-04): 14 of 61 pairs (23%) found in the named tool's output, 16 of 61 (26%) in the other outputs: not
+accurate by the rule; `feeds` stays as a hint, no accuracy claim (RESULTS "Data flow: does `feeds` name ...").

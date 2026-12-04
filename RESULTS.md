@@ -1022,3 +1022,23 @@ LLM picks among the top 10 hits. Measured, no tuning, gpt-oss-120b as the LLM:
 
 Keyless wrong picks stay a limitation (README): someone has to click, and an agent has to notice; with a key the main
 tool comes from vector search and the LLM's pick.
+
+## Data flow: does `feeds` name the tool a value came from? (eval/feeds_eval.py; PREREG "Data flow")
+
+Keyless, on the recorded 126-tool runs (v1, v2, v3 x both models), Toolgraph arm, done runs: 138 runs, 61 pairs (a
+call passing an argument that `feeds` traces to an earlier tool which had run). Measured once, by the rule written
+before the count:
+
+| `feeds` entries | pairs | value found in the named tool's output | in the run's other tools' outputs |
+|---|---|---|---|
+| `how: "type"` (PRODUCES / FITS from `contracts.py enrich`) | 55 | 8 (15%) | 14 (25%) |
+| `how: "name"` (argument words hold the tool's noun) | 6 | 6 (100%) | 2 (33%) |
+| **all** | **61** | **14 (23%)** | 16 (26%) |
+
+By the rule (N >= 20, at least 60% and 20 points above the comparison), `feeds` is **not** shown to be accurate: it is
+a hint from the graph's types and names, and the README makes no accuracy claim. Where it matched: `describe_table`'s
+`table_name` from `list_tables` (5 of 7), `git_add`'s `files` from `write_file` (6 of 6). Descriptive, post hoc (not
+part of the rule): 38 of the 47 misses are paths the agent built under a directory the named tool returned
+(`write_file`'s `path` = `/tmp/tg-large/...` from `list_allowed_directories`' `/tmp/tg-large`): the value comes from
+that output but is not equal to any part of it; the other 9 are a made-up table name (`products`), file contents and
+paths traced to `get_file_info`, which returns no path.
