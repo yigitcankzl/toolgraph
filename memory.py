@@ -58,7 +58,10 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Skill)-[:DISTILLED_FROM =>]->(:Run),
   (:AntiPattern => {tool :: STRING NOT NULL, before :: LIST<STRING NOT NULL>, error :: STRING}),
   (:Skill)-[:AVOIDS =>]->(:AntiPattern),
-  (:AntiPattern)-[:GROUNDED_IN => {i :: INTEGER}]->(:Run)
+  (:AntiPattern)-[:GROUNDED_IN => {i :: INTEGER}]->(:Run),
+  CONSTRAINT FOR (t:Tool) REQUIRE t.name IS KEY,
+  CONSTRAINT FOR (r:Run) REQUIRE r.id IS KEY,
+  CONSTRAINT FOR (s:Skill) REQUIRE s.name IS KEY
 }"""
 SAFE = set(os.environ.get("TOOLGRAPH_REPLAY_SERVERS", "filesystem,git,memory,time").split(","))  # servers replayed in a sandbox
 MIN_RUNS = 2
@@ -594,6 +597,11 @@ def _selfcheck():
         except RuntimeError:
             pass
         assert not list(mem.execute("MATCH (r:Run {id: 'r7'}) RETURN r")) and mem.autocommit
+        try:  # the graph type's KEY constraint: a second run with the same id is refused by Relate
+            mem.execute("CREATE (:Run {id: 'r6'})")
+            raise AssertionError("duplicate Run id accepted")
+        except relate.Error:
+            pass
         mem.close()
     import threading
     with tempfile.TemporaryDirectory() as d:
