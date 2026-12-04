@@ -1227,3 +1227,44 @@ not done, judged CLAIMS_DONE, sets in the order held-out, first 8, 1k, models in
 qwen3.6-35b-a3b, runs in file order: the first two whose tasks differ from each other and from the cold open's.
 Each shows the task, the reply cut at 200 characters, the run's calls (tool, failed or not) and the end-state check
 that was false (those sets logged the check's result, not the state itself).
+
+## Cross-model skill transfer (2026-12-04 19:30, written before any scored run)
+
+Question: does a skill distilled from one model's runs on the real servers make a different model fail less on
+held-out tasks of the same kind? Script `eval/skill_transfer.py` (committed with this section; the harness was
+checked with a scripted fake model only, no API run of any task below). The two memory trials above were not
+claimed; this one is held to the same standard.
+
+- **Setup.** The real demo servers (`servers.demo.json`, sandbox `/tmp/tg-skilltransfer`, reset before every task)
+  and memory_eval's base graph (demo-gptoss.rl without `add_observations -> create_entities` and
+  `write_file -> create_directory`; it never had `git_checkout -> git_create_branch`). The agent drives `serve.py`
+  over stdio and sees only `find_tools` and `call_tool`, with memory_eval's system prompt, temperature 0, 15 turns at
+  most. `find_tools`' own LLM pick is gpt-oss-120b in every arm (the shipped setting).
+- **Families**, chosen from the recorded memory-off runs of memory_eval and memory_eval2 where agents stumble:
+  `fs`, write a file into a directory that does not exist yet (gpt-oss 1.25-1.75 failed calls per task and done 5 of
+  8; qwen 1.25), and `git`, switch to a new branch (qwen 1.0; gpt-oss 0-0.25).
+- **Learning.** The teacher runs memory_eval's 4 fs and 4 git learning tasks in that order with the memory on (each
+  `serve.py` session one run; sandbox replays on, as shipped). Then `memory.distil` without a key (the template
+  description: no LLM writes any of the skill). Fixed rule per family: of the candidates whose last step is the
+  family's main tool (`filesystem.write_file`, `git.git_checkout`), the one with the most source runs, then the most
+  anti-patterns, then the name. A family with none gets 4 more learning tasks of the same template (new names), and
+  the distil and the rule again, once; still none: no skill for that family, reported, and that family is left out
+  of the claim. The picked skills go into a copy of the base graph with `memory.accept_skill`; no hand edits. They
+  reach the student only through `find_tools` (the skill entry with its steps and its Don't lines as `avoid`, as
+  shipped in e534cae).
+- **Test.** The student runs 8 held-out tasks (4 per family, `HELD` in the script: new paths, branch names and
+  wordings, fixed now), 3 reps, in two arms, memory off in both: `skill` (the graph copy with the teacher's skills)
+  and `none` (the base graph). Primary direction: qwen3.6-35b-a3b teaches, gpt-oss-120b tests. Secondary, the
+  reverse: gpt-oss-120b teaches, qwen3.6-35b-a3b tests. 24 runs per arm per direction.
+- **Metrics per run.** Failed calls (every tool call whose result is an error: the MCP server's `isError`, a
+  Toolgraph refusal, an unknown function or unparseable arguments), turns, prompt tokens, done (the sandbox
+  afterwards: the file holds the text; HEAD is the new branch), and whether a `find_tools` answer carried the skill.
+- **API.** `tg.api`'s retries, then up to 4 tries of the run from a fresh reset, 120 s apart; still failing: the run is
+  marked incomplete and left out of the means. Over 10% incomplete in a direction: no claim for that direction.
+- **Rule, per direction.** Claimed if, pooled over the families with a skill, failed calls per task are lower in
+  `skill` than in `none`, not higher in either family, and `skill` finishes at least as many tasks. Turns, tokens and
+  the per-family numbers are descriptive. The README and the site may then say, e.g., "With the skill learned from
+  qwen's runs, gpt-oss made X fewer failed calls per task on 8 held-out tasks (a -> b, 24 runs per arm) and finished
+  N of 24 vs M of 24". Not met: RESULTS says no effect is claimed, the README says so in one line, and the live loop
+  (`skill_loop_demo.py`) stays a feature, not a result. Whatever comes out goes to RESULTS; the rule, tasks and code
+  do not change between runs (a harness crash fixed mid-run would be reported there).
