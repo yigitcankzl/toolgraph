@@ -47,6 +47,7 @@
   #board { margin:0 0 14px; font-size:12px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
   .why.weak { color:#ffb000; }
+  .unsure { border:1px solid #ffb000; border-radius:6px; padding:8px 10px; margin:6px 0 10px; font-size:13px; }
 </style>
 </head>
 <body>
@@ -182,11 +183,16 @@ function search(chosen) {
     t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}${src(x.source)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);
-  $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : steps.map(s => {
+  // a weak match: ask for the tool first, the chain of the top hit stays folded
+  const top = tools.find(t => t.role === "main");
+  const unsure = html => top && top.weak_match ? `<div class="unsure"><b>No confident match</b> (word search only). Which tool does it? ` +
+    [top.name, ...(top.other_matches || [])].map(m => `<a class="mainlink" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") +
+    `</div><details><summary>chain of the top search hit, ${esc(short(top.name))} (unconfirmed)</summary>${html}</details>` : html;
+  $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : unsure(steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p><ol>${group.map(item).join("")}</ol>`;
-  }).join("");
+  }).join(""));
   const hl = s => esc(s).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|LIMIT|CALL|YIELD|AND|IN|DESC|CASE|WHEN|THEN|ELSE|END|NULL|all|none|collect|min|max|count|coalesce|length|nodes|relationships)\b/g, '<span class="kw">$1</span>');
   $("queries").innerHTML = ran.map((q, i) => `<p class="meta">${i + 1}. ${esc(q.name)} · ${q.rows.length} row${q.rows.length === 1 ? "" : "s"} · ${q.ms.toFixed(1)} ms · ` +
     `params ${esc(JSON.stringify(q.params))}</p><pre>${hl(q.cypher)}</pre>`).join("");

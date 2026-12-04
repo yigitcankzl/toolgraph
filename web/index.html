@@ -57,6 +57,7 @@
   #board { margin:0 0 14px; font-size:13px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
   .why.weak { color:var(--main); }
+  .unsure { border:1px solid var(--main); border-radius:6px; padding:8px 10px; margin:6px 0 10px; font-size:13px; }
   details.ran { margin:14px 0 0; font-size:12.5px; color:var(--dim); } details.ran summary { cursor:pointer; color:var(--pre); }
   details.ran .q { margin-top:8px; } details.ran pre { margin:3px 0 0; padding:6px 8px; background:var(--panel); border-radius:6px; white-space:pre-wrap;
     font:11.5px/1.4 ui-monospace, monospace; color:var(--text); } details.ran pre b { color:var(--main); font-weight:500; }
@@ -76,7 +77,7 @@
   <!-- hard-coded from README.md "Results" (RESULTS.md has the tables): keep the two identical -->
   <div id="numbers">
     <div><div class="n"><s>5.0%</s><i>→</i><b>80.0%</b></div>
-      <div class="c">requests whose 15 tools hold every tool they need (573 tools, 786 held-out requests): embedding search → Toolgraph (20 labelled tools, Claude Opus as a third builder; no labels: 59%)</div></div>
+      <div class="c">requests whose 15 tools hold every tool they need (573 tools, 786 test requests): embedding search → Toolgraph (20 labelled tools, Claude Opus as a third builder; no labels: 59%)</div></div>
     <div><div class="n"><s>5%</s><i>→</i><b>67% / 63%</b></div>
       <div class="c">chains an agent completes (200 held-out requests, two models): 10 nearest tools → Toolgraph</div></div>
     <div><div class="n"><s>19/48</s><i>→</i><b>45/48</b></div>
@@ -222,15 +223,19 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
     ((k.needed_by || []).length ? k.needed_by.map(x => `<div class="why">${esc(x)}</div>`).join("") : `<div class="why desc">${esc(k.description)}</div>`) +
     ((k.uses || []).length ? `<div class="why">uses ${k.uses.map(esc).join("; ")}</div>` : "") +
     (k.path ? `<div class="path">read first: <code>${esc(k.path)}</code></div>` : "") + "</div>";
+  // a weak keyless match: ask for the tool first, the chain of the top hit stays folded
+  const unsure = html => main && main.weak_match ? `<div class="unsure"><b>No confident match</b> (without a key, search matches words). Which tool does it? ` +
+    [main.name, ...(main.other_matches || [])].map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") +
+    `</div><details class="cands"><summary>chain of the top search hit, ${esc(short(main.name))} (unconfirmed)</summary>${html}</details>` : html;
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
   $("result").innerHTML = (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" + ((near || []).length ? `<div class="why">nearest tools, if one fits: ${near.map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") :
-    (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
+    (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + unsure(steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
-  }).join("") + (extra.length ? `<details class="cands"${main && main.weak_match ? " open" : ""}><summary>Other candidates (${extra.length}): further search hits, not part of the chain; wrong main tool? pick one here</summary>${extra.map(item).join("")}</details>` : "") +
+  }).join("")) + (extra.length ? `<details class="cands"${main && main.weak_match ? " open" : ""}><summary>Other candidates (${extra.length}): further search hits, not part of the chain; wrong main tool? pick one here</summary>${extra.map(item).join("")}</details>` : "") +
     (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "")) + ranBox(cypher);
   if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task, chosen); };
   showCode(task, chosen);
