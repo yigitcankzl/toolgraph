@@ -19,11 +19,13 @@ export function useMedia(query) {
 
 export const NARROW = "(max-width: 760px)";
 
-// a <details> that starts open on a wide screen and closed on a narrow one; the reader can open or close it either way
-export function Fold({ summary, children, className = "" }) {
+// a <details> that starts open on a wide screen and closed on a narrow one; the reader can open or close it either way.
+// bare: on a wide screen no <details> at all, the children as they were (the fold exists for phones only)
+export function Fold({ summary, children, className = "", bare = false }) {
   const narrow = useMedia(NARROW);
   const [open, setOpen] = useState(!narrow);
   useEffect(() => setOpen(!narrow), [narrow]);
+  if (bare && !narrow) return children;
   return (
     <details className={`fold ${className}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{summary}</summary>

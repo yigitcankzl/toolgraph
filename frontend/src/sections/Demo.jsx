@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJSON, short } from "../api.js";
+import { Fold, NARROW, useMedia } from "../layout.jsx";
 import "./Demo.css";
 
 // Recorded agent runs, replayed: search alone first, then the same agent with Toolgraph.
@@ -134,6 +135,8 @@ export default function Demo() {
   const [t, setT] = useState(0); // opens unresolved: Play reveals what each agent did and what the database holds
   const [playing, setPlaying] = useState(false);
   const [mark, setMark] = useState(null); // the step last clicked, to scroll the log to it
+  const narrow = useMedia(NARROW); // a phone: the two panels become two tabs
+  const [pane, setPane] = useState("log");
   const logRef = useRef(null);
   const runsRef = useRef(null); // /api/runs, for runs the scoreboard opens
 
@@ -156,11 +159,11 @@ export default function Demo() {
 
   useEffect(() => {
     if (!playing) return;
-    if (now >= end) return setPlaying(false);
+    if (now >= end) { if (narrow) setPane("time"); return setPlaying(false); } // a phone: the end shows the outcome tab
     const ms = now === 0 ? 300 : now === nf ? 900 : now === nf + 1 ? 3400 : 650;
     const id = setTimeout(() => setT(now + 1), ms);
     return () => clearTimeout(id);
-  }, [playing, now, end, nf]);
+  }, [playing, now, end, nf, narrow]);
 
   // keep the newest line in view while playing; after a step click, show that step's lines
   useEffect(() => {
@@ -173,7 +176,7 @@ export default function Demo() {
   }, [now, playing, mark]);
 
   const play = () => { if (now >= end) setT(0); setPlaying(!playing || now >= end); };
-  const restart = () => { setT(0); setPlaying(true); setMark(null); };
+  const restart = () => { setT(0); setPlaying(true); setMark(null); setPane("log"); };
   const choose = (k) => { setKey(k); restart(); };
   const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
 
@@ -191,7 +194,7 @@ export default function Demo() {
       const item = { key: "sb", label: d.label, from, request: tidy(entry.tasks[x.scenario]), flat: a, tg: b, model: x.model,
                      run: `run ${d.rep + 1}`, tally: `Opened from ${from}, next to the same model's run ${d.rep + 1} ${x.arm === "toolgraph" ? "with search alone" : "with Toolgraph"}.` };
       setList((l) => [...l.filter((i) => i.key !== "sb"), item]);
-      setKey("sb"); setMark(null);
+      setKey("sb"); setMark(null); setPane("log");
       setT(x.arm === "toolgraph" ? a.calls.length + 2 : 0); setPlaying(true);
       selectRef.current?.focus({ preventScroll: true });
     };
@@ -256,14 +259,21 @@ export default function Demo() {
 
               <div className="demo-caption"><p aria-live="polite">{caption(s, step, now >= end)}</p></div>
 
+              {narrow && (
+                <div className="demo-tabs" role="group" aria-label="Show">
+                  {[["log", "What the agent did"], ["time", "Timeline and outcome"]].map(([k, name]) => (
+                    <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)}>{name}</button>
+                  ))}
+                </div>
+              )}
               <div className="demo-body">
-                <div className="panel demo-panel">
+                <div className="panel demo-panel" hidden={narrow && pane !== "log"}>
                   <div className="panel-head">What the agent did</div>
                   <div className={`log demo-log${step === 1 ? " is-review" : ""}`} ref={logRef}>
                     <Lines s={s} now={now} nf={nf} end={end} />
                   </div>
                 </div>
-                <div className="panel demo-panel">
+                <div className="panel demo-panel" hidden={narrow && pane !== "time"}>
                   <div className="panel-head">Timeline</div>
                   <div className="demo-time">
                     <Track name={sideA(s)} calls={s.flat.calls} shown={Math.min(now, nf)} odd={(c) => offTable(s, c)}
@@ -322,6 +332,7 @@ function SaidDone() {
           {v.toolgraph.verify.claims_done}), so it is {v.default} by default. <a href={BLOB + v.link}>Verify before done</a>
         </p>
       )}
+      <Fold bare className="sd-fold" summary={<span>Two of those replies, and what the servers showed</span>}>
       <ul className="sd-list">
         {examples.map((e) => (
           <li key={e.key}>
@@ -335,6 +346,7 @@ function SaidDone() {
           </li>
         ))}
       </ul>
+      </Fold>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getJSON, short } from "../api.js";
 import { Count, useProgress, useSeenOnce } from "../motion.jsx";
+import { NARROW, useMedia } from "../layout.jsx";
 import "./Scoreboard.css";
 
 // /api/scoreboard (eval/scoreboard_eval.py): every recorded run scored as the Freya leaderboard scored a case, passing
@@ -46,6 +47,8 @@ export default function Scoreboard() {
   const [failed, setFailed] = useState(false);
   const [sid, setSid] = useState("held-out");
   const [focus, setFocus] = useState(null);
+  const narrow = useMedia(NARROW); // a phone: one arm at a time, picked with a switch that shows every arm's total
+  const [one, setOne] = useState("toolgraph");
   // the first time the board is on screen (and on each set change) its runs fill in row by row, in all arms at once,
   // and each total counts the passing runs drawn so far; under a second, final at once with reduced motion
   const board = useRef(null);
@@ -114,6 +117,18 @@ export default function Scoreboard() {
           )}
         </div>
 
+        {narrow && (
+          <div className="sb-pick" role="group" aria-label="Arm">
+            {s.arms.map((arm) => {
+              const a = s.by_arm.find((b) => b.arm === arm);
+              return (
+                <button key={arm} type="button" aria-pressed={arm === (s.arms.includes(one) ? one : s.arms[0])} onClick={() => setOne(arm)}>
+                  {ARMS[arm]}<span><b><Count value={a.passes} now={filling ? sofar(arm) : null} /></b> of {a.runs} pass</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div ref={board} className={`sb-board${filling ? " is-filling" : ""}`} style={{ "--arms": s.arms.length }}>
           <div className="sb-labels" aria-hidden="true">
             {tasks.map((t, i) => <div key={t} className="sb-label" style={{ gridRow: i + 3 }} title={s.tasks[t]}>{LABELS[t] ?? t}</div>)}
@@ -121,7 +136,8 @@ export default function Scoreboard() {
           {s.arms.map((arm, j) => {
             const a = s.by_arm.find((b) => b.arm === arm);
             return (
-              <div key={arm} className={`sb-arm${arm === "toolgraph" ? " is-tg" : ""}`} role="group" aria-label={ARMS[arm]} style={{ "--col": j + 2 }}>
+              <div key={arm} hidden={narrow && arm !== (s.arms.includes(one) ? one : s.arms[0])}
+                   className={`sb-arm${arm === "toolgraph" ? " is-tg" : ""}`} role="group" aria-label={ARMS[arm]} style={{ "--col": j + 2 }}>
                 <div className="sb-arm-head">
                   <h3>{ARMS[arm]}</h3>
                   <p className="sb-total"><b><Count value={a.passes} now={filling ? sofar(arm) : null} /></b> of {a.runs} runs pass</p>

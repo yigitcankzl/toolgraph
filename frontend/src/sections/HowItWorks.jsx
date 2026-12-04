@@ -1,6 +1,7 @@
 // How it works: three real steps, each a text column and a thin-lined box diagram (see frontend/DESIGN.md).
 import { useRef } from "react";
 import { useSeenOnce } from "../motion.jsx";
+import { Fold } from "../layout.jsx";
 import "./HowItWorks.css";
 
 const SERVERS = [
@@ -140,7 +141,9 @@ export default function HowItWorks() {
             <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason.</p>
             <p className="hw-small">Connect it once: one entry in your MCP config. The agent gets <code>find_tools</code>,
               and <code>call_tool</code>, which forwards each call to the real server.</p>
-            <pre className="log hw-config">{CONFIG}</pre>
+            <Fold bare className="hw-fold" summary={<span>The MCP config entry</span>}>
+              <pre className="log hw-config">{CONFIG}</pre>
+            </Fold>
           </div>
           <CallDiagram />
         </div>

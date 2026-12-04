@@ -1,4 +1,5 @@
 // Built on Neo4j Relate: what Relate does for Toolgraph, plain words first, the feature second (see frontend/DESIGN.md).
+import { Fold } from "../layout.jsx";
 import "./Relate.css";
 
 const ITEMS = [
@@ -62,6 +63,7 @@ export default function Relate() {
             </div>
           ))}
         </div>
+        <Fold bare className="rl-fold" summary={<span>The Cypher Relate ran, and what it refuses</span>}>
         <div className="rl-pair">
           <div className="panel">
             <div className="panel-head">Search, then walk: the first two statements for the Slack example above, as Relate ran them</div>
@@ -89,6 +91,7 @@ export default function Relate() {
             </div>
           </div>
         </div>
+        </Fold>
       </div>
     </section>
   );

@@ -30,7 +30,10 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   No fade-in-on-scroll per section, no hover bounce, no count-up for its own sake.
 - Left-align body text; headings may center only in the hero and the demo intro.
 - Accessible: buttons are <button>, visible focus, alt text on images/SVG (role="img" + aria-label), contrast >= 4.5.
-- Responsive down to 375 px wide.
+- Responsive down to 375 px wide. On a phone (<= 760 px, src/layout.jsx NARROW) keep each section short without
+  hiding its message or numbers: secondary detail folds (Fold: open on a wide screen, folded on a phone; `bare` leaves
+  the wide layout untouched), the demo's log and timeline are two tabs (the end of a run opens the outcome), the
+  scoreboard shows one arm at a time behind a switch that carries every arm's total.
 - Every number must be one of the verified facts below. Never invent data; the demo plays recorded runs as they are.
 
 ## Verified facts (from README.md / RESULTS.md)

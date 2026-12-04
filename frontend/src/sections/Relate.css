@@ -18,3 +18,14 @@
 .rl-kw { color: var(--violet); }
 @media (max-width: 960px) { .rl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rl-pair { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .rl-grid { grid-template-columns: 1fr; } .rl-cell { padding: 20px 18px; } }
+
+/* a phone: tighter cells; the Cypher and Relate's answers folded (Relate.jsx) */
+.rl-fold { margin-top: 24px; }
+.rl-fold > summary { font-size: 15px; color: var(--text); }
+.rl-fold .rl-pair { margin-top: 14px; }
+@media (max-width: 760px) {
+  .rl-lead { margin: 14px 0 24px; }
+  .rl-cell { padding: 14px 16px 13px; }
+  .rl-cell h3 { font-size: 17px; margin-bottom: 4px; }
+  .rl-cell p { font-size: 14px; line-height: 1.5; }
+}

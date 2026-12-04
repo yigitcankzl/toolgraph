@@ -71,3 +71,27 @@
 .dg-draw .dg-down { clip-path: inset(-2px -6px calc(100% + 8px) -6px); }
 @media (max-width: 560px) { .dg-draw.dg-flow > .dg-arrow { clip-path: inset(-2px -6px calc(100% + 8px) -6px); } }
 .dg-draw.dg-seen .dg-arrow, .dg-draw.dg-seen.dg-flow > .dg-arrow { clip-path: inset(-6px -8px -8px -6px); }
+
+/* a phone: tighter steps, the servers as names only, the config folded (HowItWorks.jsx) */
+.hw-fold > summary { font-size: var(--small); color: var(--text); }
+.hw-fold .hw-config { margin-top: 10px; }
+@media (max-width: 760px) {
+  .hw-intro { margin-bottom: 24px; }
+  .hw-step + .hw-step { margin-top: 44px; }
+  .hw-step.row { gap: 20px; }
+  .hw-num { margin-bottom: 12px; width: 26px; height: 26px; font-size: 13px; }
+  .hw-title { margin-bottom: 12px; }
+  .hw-step p { margin-bottom: 10px; }
+  .dg-flow > .dg-frame { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 10px; }
+  .dg-flow > .dg-frame > .dg-label { flex: 1 0 100%; }
+  .dg-flow .dg-server { padding: 4px 8px; }
+  .dg-flow .dg-server b { flex: none; font-weight: 400; }
+  .dg-flow .dg-server span { display: none; }
+  .dg-edge + .dg-edge { margin-top: 6px; }
+  .dg-why { padding: 6px 10px; }
+}
+@media (max-width: 760px) {
+  .hw-title { font-size: 25px; }
+  .dg-steps li { padding: 5px 0; }
+  .dg-tg { gap: 6px; }
+}
