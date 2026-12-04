@@ -6,6 +6,9 @@
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
                                                         # (servers.json: also of skills served over MCP, SEP-2640)
   .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
+  .venv/bin/python toolgraph.py refine-checks <store.rl> [--dry-run]   # after index / reindex: required check and sign-in
+                                                        # steps that feed the tool nothing become optional (PREREG)
+  .venv/bin/python toolgraph.py refine-checks --selftest  # the rule on a tiny store
   .venv/bin/python toolgraph.py impact <store.rl> <old tools.json> <new tools.json>  # a server author's change: stale and
                                                         # broken edges, lost data flow, dependents, chains; exit 1 if one breaks
   .venv/bin/python toolgraph.py plan "<task>" [store.rl] [--mcpfs[=/tmp/mcp]] [--main=server.tool]   # the chain in run
@@ -1012,6 +1015,82 @@ def reindex(catalog_path, store_path):
           + "".join(f"\n    {r['a']} -> {r['b']}" for r in left))
 
 
+# refine-checks (PREREG "Check steps marked required"): the builder marks "check first" steps as required; a hand
+# check of large1k.rl found most of them not needed (the call itself reports a stopped service or a missing login).
+# Keyless and deterministic: a required precondition / state_read edge whose prerequisite feeds the tool nothing
+# (no PRODUCES -> CONSUMES type) and is a check or sign-in tool by its name's words becomes optional. Never deleted;
+# parameter, fix, label and learned edges are never touched.
+CHECK_WORDS = {"health", "status", "ping", "check", "connection", "whoami", "self", "info", "user", "exists",  # checks
+               "auth", "login", "connect"}  # sign-in
+CHECK_EDGES = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)
+WHERE d.required AND d.kind IN ['precondition', 'state_read']
+  AND NOT EXISTS { (b)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(:Type)<-[:CONSUMES]-(a) }
+RETURN a.name AS tool, b.name AS needs, d.kind AS kind, d.source AS source, b.server AS server ORDER BY tool, needs"""
+
+
+def name_words(name, server=None):
+    """A tool's name without its server prefix, as lower-case words: 'API-get-self' -> {api, get, self}."""
+    short = name[len(server) + 1:] if server and name.startswith(server + ".") else name.split(".", 1)[-1]
+    return set(re.split(r"[^a-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", short).lower())) - {""}
+
+
+def check_edges(db):
+    """The edges refine-checks demotes: [{tool, needs, kind, source, server}]."""
+    return [r for r in db.execute(CHECK_EDGES, {}) if name_words(r["needs"], r["server"]) & CHECK_WORDS]
+
+
+def refine_checks(store, dry_run=False):
+    """Demote the check edges of a store (required -> false, source -> refine-checks) in one transaction."""
+    db = relate.connect(str(store), read_only=dry_run)
+    rows = check_edges(db)
+    if rows and not dry_run:
+        db.execute("UNWIND $e AS e MATCH (:Tool {name: e[0]})-[d:DEPENDS_ON]->(:Tool {name: e[1]}) "
+                   "SET d.required = false, d.source = 'refine-checks'", {"e": [[r["tool"], r["needs"]] for r in rows]})
+    db.close()
+    by = {}
+    for r in rows:
+        by[r["needs"]] = by.get(r["needs"], 0) + 1
+    print(f"{store}: {'would demote' if dry_run else 'demoted'} {len(rows)} required check edges to optional"
+          + "".join(f"\n    {n} {b}" for b, n in sorted(by.items(), key=lambda x: (-x[1], x[0]))))
+    return rows
+
+
+def refine_checks_selftest():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        store = Path(d) / "t.rl"
+        load([{"name": f"s.{n}", "description": n, "parameters": []} for n in
+              ("run", "health-check", "getStatus", "login", "list_items", "get_info", "whoami", "checkout")], {
+            ("s.run", "s.health-check"): {"kind": "precondition", "reason": "up", "source": "llm:m"},       # demoted
+            ("s.run", "s.getStatus"): {"kind": "state_read", "reason": "state", "source": "refine"},        # demoted
+            ("s.run", "s.login"): {"kind": "precondition", "reason": "signed in", "source": "llm:m"},     # demoted
+            ("s.run", "s.list_items"): {"kind": "precondition", "reason": "exists", "source": "llm:m"},   # not a check name
+            ("s.run", "s.get_info"): {"kind": "parameter", "reason": "an id", "source": "llm:m"},          # parameter
+            ("s.run", "s.whoami"): {"kind": "precondition", "reason": "user id", "source": "llm:m"},      # feeds a type
+            ("s.run", "s.checkout"): {"kind": "precondition", "reason": "branch", "source": "llm:m"},     # 'checkout'
+            ("s.getStatus", "s.login"): {"kind": "precondition", "reason": "x", "required": False, "source": "llm:m"},
+            ("s.whoami", "s.login"): {"kind": "fix", "reason": "log in again", "source": "fix"}}, store)
+        db = relate.connect(str(store))
+        db.execute("MATCH (w:Tool {name: 's.whoami'}), (r:Tool {name: 's.run'}) CREATE (w)-[:PRODUCES]->(:Type {name: 'user_id'})"
+                   "<-[:CONSUMES]-(r)", {})
+        db.execute("MATCH (t:Tool) SET t.server = 's'", {})
+        db.close()
+        got = refine_checks(store, dry_run=True)
+        assert [r["needs"] for r in got] == ["s.getStatus", "s.health-check", "s.login"], got
+        rows = lambda: {(r["a"], r["b"]): (r["req"], r["src"]) for r in relate.connect(str(store), read_only=True).execute(
+            "MATCH (a)-[d:DEPENDS_ON]->(b) RETURN a.name AS a, b.name AS b, d.required AS req, d.source AS src", {})}
+        before = rows()
+        assert before[("s.run", "s.login")] == (True, "llm:m")  # the dry run wrote nothing
+        refine_checks(store)
+        after = rows()
+        changed = {e for e in before if before[e] != after[e]}
+        assert changed == {("s.run", "s.getStatus"), ("s.run", "s.health-check"), ("s.run", "s.login")}, changed
+        assert all(after[e] == (False, "refine-checks") for e in changed) and len(after) == len(before) == 9
+        assert refine_checks(store) == []  # a second run finds nothing
+        assert name_words("x.API-get-self", "x") == {"api", "get", "self"} and name_words("x.getSimulatorStatus") == {"get", "simulator", "status"}
+    print("refine-checks: ok")
+
+
 TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description, t.asks]"
 ASKS = """A user talks to an AI agent that has this tool. Write 8 short requests (2-10 words) the user might type when
 they want what this tool does. Vary the wording: everyday words, terse commands, synonyms of the tool's own words; no
@@ -1276,6 +1355,8 @@ if __name__ == "__main__":
         sys.exit(impact(*sys.argv[2:5])["exit"])
     elif cmd == "reindex":  # reindex <catalog.json|servers.json> <store.rl>
         reindex(sys.argv[2], sys.argv[3])
+    elif cmd == "refine-checks":  # refine-checks <store.rl> [--dry-run] | --selftest
+        refine_checks_selftest() if sys.argv[2] == "--selftest" else refine_checks(sys.argv[2], "--dry-run" in sys.argv)
     elif cmd == "find":
         print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
     elif cmd == "plan":  # plan "<task>" [store.rl] [--mcpfs[=mount]] [--main=server.tool]

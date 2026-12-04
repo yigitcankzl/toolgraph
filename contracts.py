@@ -304,7 +304,7 @@ def check(stores, fail_stale=False):
 
 
 # Graph invariants (check --invariants): one Cypher query each, whose rows are the violations.
-SOURCES = ["opus", "refine", "fix", "label", "learned"]  # and llm:<model>
+SOURCES = ["opus", "refine", "refine-checks", "fix", "label", "learned"]  # and llm:<model>
 INVARIANTS = [
     ("required-acyclic", "a required prerequisite never depends back on its tool through required edges (any length, fix edges aside)",
      """MATCH (a:Tool)-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix']->(b:Tool)
@@ -314,7 +314,7 @@ RETURN a.name AS tool, b.name AS needs, r.kind AS kind, r.reason AS reason ORDER
      """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.server <> b.server
   AND (d.kind <> 'parameter' OR NOT EXISTS { (b)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(:Type)<-[:CONSUMES]-(a) })
 RETURN a.name AS tool, b.name AS needs, d.kind AS kind, d.reason AS reason ORDER BY tool, needs"""),
-    ("reason-and-source", "every edge has a non-empty reason and a source: opus, refine, fix, label, learned or llm:<model>",
+    ("reason-and-source", "every edge has a non-empty reason and a source: opus, refine, refine-checks, fix, label, learned or llm:<model>",
      """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)
 WHERE coalesce(trim(d.reason), '') = '' OR NOT (coalesce(d.source, '') IN $sources OR coalesce(d.source, '') =~ 'llm:.+')
 RETURN a.name AS tool, b.name AS needs, d.reason AS reason, d.source AS source ORDER BY tool, needs"""),
