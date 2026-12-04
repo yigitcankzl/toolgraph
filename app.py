@@ -85,10 +85,13 @@ def runs():
     sets = [("held-out", "8 held-out tasks, 126 tools (pre-registered)", "v3", la.SCENARIOS_V3),
             ("first", "first 8 tasks, 126 tools (second run)", "v2", la.SCENARIOS),
             ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3),
-            ("long", "2 long tasks across 4 servers, 126 tools (pre-registered)", "long", la.SCENARIOS_LONG)]
+            ("long", "2 long tasks across 4 servers, 126 tools (pre-registered)", "long", la.SCENARIOS_LONG),
+            ("long-learned", "3 new long tasks, large.rl vs the graph learned from 466 runs (pre-registered)", "long-learned",
+             la.SCENARIOS_LONG_NEW)]
     out = []
-    for key, title, tag, tasks in sets:
-        rs = [dict(json.loads(line), set=key) for f in sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl")) for line in open(f)]
+    for key, title, tag, tasks in sets:  # one file per model (a glob on long-* would also take long-learned-*)
+        files = [ROOT / "results" / f"large-agent-{tag}-{m}.jsonl" for m in ("gpt-oss-120b", "qwen3.6-35b-a3b")]
+        rs = [dict(json.loads(line), set=key) for f in files if f.exists() for line in open(f)]
         out.append({"id": key, "title": title, "tasks": tasks,
                     "runs": [{k: r.get(k) for k in ("model", "arm", "scenario", "rep", "done", "turns", "errors", "prompt_tokens", "calls", "reply", "parts")}
                              for r in rs]})

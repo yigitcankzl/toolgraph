@@ -1192,6 +1192,96 @@ were redone from a fresh reset (all three again not done, at the turn cap). No o
 `results/large-agent-long-<model>.jsonl` (34 runs, each with `parts`); `.venv/bin/python eval/large_agent.py score
 long` (no key). The 6 unscored dev runs are in `results/large-agent-dev-long-<model>.jsonl`.
 
+## Long tasks: does the graph learn the missing step? (eval/long_learn.py, large_agent.py long-learned; PREREG "Long tasks: does the graph learn the missing step?")
+
+The long tasks above failed mostly on git (the branch created, the commit on main), because large.rl has no edge to
+`git_checkout`. Pre-registered question: fed the recorded runs, does the experience memory (memory.py unchanged)
+learn the missing step by itself, and do the next agents then finish new variants of the task? **No.** The graph
+learned the right edge (`git_checkout -> git_create_branch`) and the right skill (create_branch, checkout, add,
+commit), but it also learned the bug itself as a skill, from two runs that had committed on main, and find_tools put
+that one first. With the learned graph Toolgraph finished **1 of 18** new long tasks; with the original graph **3 of 18**.
+
+**Learning step** (`eval/long_learn.py learn`, before any scored run; everything in `results/long-learned-learning.json`
+and `results/long-learned-skills/`). Input as pre-registered: the recorded runs on the 126-tool catalog, first run,
+second run, held-out and long tasks, all arms, both models: 466 runs, of which 465 had a call that reached a running
+server (one flat run called only tools of servers that don't run) and were recorded. 87 replays in throwaway
+sandboxes: 13 verified, 7 refuted, 67 not checkable (sqlite is not replayed; the first two runs logged no arguments).
+- **Edges (path a):** 20 LEARNED edges, 4 promoted and accepted by the rule. 3 were already in large.rl
+  (`move_file -> create_directory`, 24 runs; `write_file -> create_directory`, verified by replay;
+  `add_observations -> create_entities`, 6 runs), so `memory.accept` wrote nothing for them. **One new edge:
+  `git.git_checkout -> git.git_create_branch`** (support 2.5 from 3 runs, all qwen long-task runs that called
+  checkout before the branch existed; verified by replay). All 4 are right (`eval/long_learn.py show` gives the reason
+  for each). As written in the PREREG, committing on main raises no error, so `git_commit -> git_checkout` was not
+  and could not be learned this way.
+- **Skills (path b):** 61 distilled candidates, all 61 accepted by the rule (each from 2-25 runs). Judged by the
+  pre-registered rule (a step not needed for the main tool, or an order that would break it): **23 right, 38 wrong,
+  8 of them harmful.** The 30 wrong-but-harmless ones carry exploration calls the agents happened to make
+  (`list_allowed_directories`, `git_status`, `search_nodes`, ...). The 8 harmful ones: 4 use `sqlite.query`, a tool
+  the sqlite server doesn't have (it answers "Unknown tool" without an error flag, so the memory saw a success);
+  `git-checkout-then-git-create-branch` (checkout first); and 3 that create the branch and commit with no checkout
+  before the commit, i.e. the very bug: `git-create-branch-then-git-add-then-git-commit` (6 runs),
+  `git-status-then-git-create-branch-then-git-add-then-git-commit-then-git-checkout` (7 runs), and a 12-step skill
+  for the whole long task (list_allowed_directories, git_status, list_tables, describe_table, read_query,
+  create_directory, write_file, git_create_branch, git_add, git_commit, create_entities, create_relations) distilled
+  from two qwen restock runs that both committed on main and were not done. The right git skill,
+  `git-create-branch-then-git-checkout-then-git-add-then-git-commit` (5 runs), was learned too.
+- Why the bad ones got in: `memory.chains` counts a run when its main tool (the last state-changing call) succeeded,
+  not when the task was done; neither serve.py nor the memory knows the task's end state. A run that committed on the
+  wrong branch and then stored the memory entities looks like a success to it.
+- The 34 long runs alone (descriptive, not used): the same two edges (`write_file -> create_directory`, the new
+  `git_checkout -> git_create_branch`) and 4 skills, among them the same harmful 12-step one; no skill with the full
+  create, checkout, add, commit order.
+
+**Scored runs** (`results/large-agent-long-learned-<model>.jsonl`; 3 new variants, 2 models x 3 repeats x 2 arms =
+36 runs, none incomplete; their own sandbox /tmp/tg-long-learned). **reorder**: products that sold fewer than 4 units
+last month, to `orders/reorder.md` on branch 'reorder'; **northwind**: Northwind Paper's products with prices, to
+`suppliers/northwind.md` on 'northwind-list'; **bestsellers**: 8 or more units last month, to `review/bestsellers.md`
+on 'bestsellers'; each with its supplier in memory.
+
+| | Toolgraph, large.rl | Toolgraph, learned graph |
+|---|---|---|
+| **done, all models** | **3/18** | **1/18** |
+| gpt-oss-120b | 1/9 | 0/9 |
+| qwen3.6-35b-a3b | 2/9 | 1/9 |
+| reorder / northwind / bestsellers | 3/6 / 0/6 / 0/6 | 0/6 / 0/6 / 1/6 |
+| report on the branch / main untouched / db unchanged / memory | 3 / 14 / 18 / 12 of 18 | 1 / 9 / 18 / 7 of 18 |
+| runs calling `git_checkout` (ok) / checkout before the last commit | 9 / 7 | 5 / 4 |
+| runs that called a skill's name as a tool | 0 | 8 (gpt-oss, 44 calls) |
+| failed calls per run | 3.39 | 6.50 |
+| turns / prompt tokens per run | 26.4 / 162.9k | 25.1 / 149.3k |
+
+**Pre-registered rule: not met.** It needed the learned graph to finish at least 4 more runs (it finished 2 fewer),
+not fewer for either model (fewer for both), and an accepted edge or skill to put `git_checkout` into find_tools'
+answers. Replaying the learned arm's 83 logged find_tools requests on the learned graph (with the key; the LLM pick may
+differ slightly from the run; `results/long-learned-findtools.json`): 76 answers led with skills, but the first skill
+held `git_checkout` in 1 of 83; a skill with `git_checkout` was among the skills in 18, and `git_checkout` itself was a
+tool of the answer in 5 (with a step in 1). The first skill was the harmful 12-step one in 20 answers.
+
+What happened, from the logs:
+- **qwen with the learned graph** called find_tools once for the whole task in most runs and followed the first skill
+  step by step: in all 3 reorder runs `git_create_branch`, `git_add`, `git_commit` with no checkout, so the report
+  landed on main (main untouched 4 of 9, against 8 of 9 with large.rl). It used fewer turns and half the tokens (92.5k
+  vs 174.5k): it did what the skill said. With large.rl qwen called `git_checkout` before the branch existed, got
+  git's error, created the branch and checked it out (5 of 9 runs), which is how its 2 runs finished.
+- **gpt-oss with the learned graph** sent the skill names to call_tool as if they were tools (44 calls in 8 of 9 runs,
+  all "not called"), then ran out of turns in 6 of 9; it linked the products to their suppliers in memory in 2 of 9
+  (6 of 9 with large.rl).
+- Neither arm ever wrote the northwind report with all three products and their prices on the branch.
+
+So the honest version of the story is the opposite one: the graph learned the missing step as an edge, but the
+skills it learned from unchecked runs taught the agents the mistake the runs had made. Learning from runs needs the
+task's real outcome (the end-state check the evaluation has and serve.py doesn't) before a chain becomes a skill.
+No change to memory.py was made after this result.
+
+**Harness fix during the runs (reported, no rule changed):** after the first 3 runs the endpoint went down and tg.api
+raised its 60 s cool-down error (a RuntimeError, which the long harness did not count as an API error), which stopped
+the process mid-run (gpt-oss, northwind, learned, repeat 1); that run was not written. `large_agent.py` now treats that
+error like the other API errors (redo from a fresh reset after 120 s); the run was redone from a fresh reset when the
+set resumed. No completed run was redone.
+
+`.venv/bin/python eval/long_learn.py show` (what was learned and accepted, with the judgement per item),
+`eval/long_learn.py score` and `eval/large_agent.py score long-learned` (the tables; all keyless).
+
 ## Said done, was not: final replies of the recorded real-server runs (eval/false_done_eval.py; PREREG "Said done, was not")
 
 Of the recorded runs on the real servers that ended **not done** (the existing end-state check), how many final

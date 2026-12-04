@@ -15,6 +15,7 @@ runs alone (key "long_only" in the JSON).
   .venv/bin/python eval/long_learn.py learn     # -> /tmp/tg-long-learned-work/large-learned.rl (+ .memory.rl)
   .venv/bin/python eval/large_agent.py long-learned [repeats]   # then the scored runs on the held-out variants
   .venv/bin/python eval/long_learn.py show      # keyless: what was learned and accepted, from the committed JSON
+  .venv/bin/python eval/long_learn.py score     # keyless: the scored runs, the claim rule
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -126,6 +127,37 @@ def learn():
     show(out)
 
 
+# Hand judgement (PREREG: a skill is wrong if a step is not needed for its main tool or its order would break it),
+# written as rules after reading every accepted skill, then checked line by line (RESULTS lists them). Exploration
+# calls that neither make a state nor supply a value the later steps use are not needed.
+EXPLORE = {"list_allowed_directories", "list_directory", "list_directory_with_sizes", "get_file_info", "git_status", "git_branch",
+           "open_nodes", "search_nodes", "read_graph"}
+EDGES_RIGHT = {  # every accepted edge, judged by hand
+    ("filesystem.move_file", "filesystem.create_directory"): "moving into a folder that doesn't exist fails",
+    ("filesystem.write_file", "filesystem.create_directory"): "writing into a folder that doesn't exist fails",
+    ("git.git_checkout", "git.git_create_branch"): "checking out a branch that doesn't exist fails (git's error)",
+    ("memory.add_observations", "memory.create_entities"): "observations on an entity that doesn't exist fail",
+}
+
+
+def judge(steps):
+    """(verdict, why) for a skill's steps: right, or wrong (harmful when following it would break a task)."""
+    st = [t.split(".")[1] for t in steps]
+    why = []
+    if "query" in st:
+        why.append("harmful: sqlite.query is not a tool of the server (it answers 'Unknown tool' without an error flag)")
+    if "git_commit" in st and "git_create_branch" in st and ("git_checkout" not in st or st.index("git_checkout") > st.index("git_commit")):
+        why.append("harmful: creates the branch but commits before any checkout (the commit lands on the current branch)")
+    if "git_checkout" in st and "git_create_branch" in st and st.index("git_checkout") < st.index("git_create_branch"):
+        why.append("harmful: checkout before the branch exists")
+    if st == ["git_show", "git_add"]:
+        why.append("extra: git_show is not needed to stage a file")
+    ex = [t for t in st[:-1] if t in EXPLORE]
+    if ex:
+        why.append("extra: " + ", ".join(ex) + " not needed for " + st[-1])
+    return ("wrong" if why else "right"), "; ".join(why) or "each step makes a state or supplies a value a later step uses"
+
+
 def show(out=None):
     out = out or json.load(open(OUT))
     rv = out["learned"]
@@ -137,8 +169,13 @@ def show(out=None):
         print(f"  accepted edge {e['tool']} -> {e['needs']}  support {e['support']} contra {e['contra']} runs {len(e['runs'])}"
               f"{' verified' if e['verified'] else ''} (written {e['written']})")
     print(f"skills distilled and accepted: {len(out['accepted_skills'])}")
-    for s in out["accepted_skills"]:
-        print(f"  skill {s['name']}: {' -> '.join(s['steps'])} ({len(s['runs'])} runs, {s['anti_patterns']} anti-patterns)")
+    verdicts = [judge(s["steps"]) for s in out["accepted_skills"]]
+    for s, (v, why) in zip(out["accepted_skills"], verdicts):
+        print(f"  skill {s['name']}: {' -> '.join(s['steps'])} ({len(s['runs'])} runs, {s['anti_patterns']} anti-patterns) {v.upper()}: {why}")
+    wrong_edges = [e for e in out["accepted_edges"] if (e["tool"], e["needs"]) not in EDGES_RIGHT]
+    print(f"judged: edges right {len(out['accepted_edges']) - len(wrong_edges)}, wrong {len(wrong_edges)}; skills right "
+          f"{sum(v == 'right' for v, _ in verdicts)}, wrong {sum(v == 'wrong' for v, _ in verdicts)} "
+          f"(harmful {sum('harmful' in w for _, w in verdicts)})")
     lo = out["long_only"]
     print(f"long runs alone (descriptive): {lo['runs']} runs, promoted edges "
           + (", ".join(f"{e['tool']} -> {e['needs']}" for e in lo["learned"]["learned prerequisites"] if e["promoted"]) or "none")
@@ -146,5 +183,34 @@ def show(out=None):
     print("long-learn: ok")
 
 
+def score():
+    """Keyless, from the scored logs: done per arm, model and task, the requirements, the git steps, calls that named a
+    skill as if it were a tool, and the pre-registered claim rule."""
+    rows = [json.loads(line) for m in MODELS if (f := ROOT / f"results/large-agent-long-learned-{m}.jsonl").exists() for line in open(f)]
+    arms, tasks = ("toolgraph", "toolgraph-learned"), ("reorder", "northwind", "bestsellers")
+    ok = lambda r, t: [i for i, c in enumerate(r["calls"]) if c["tool"] == t and not c["error"]]
+    skillcall = lambda c: "-then-" in c["tool"] or c["tool"].startswith("skill.")
+    print("arm                model            done   " + " ".join(f"{t:11}" for t in tasks) + " report main db memory | checkout  checkout<commit  skill-as-tool  failed  turns  prompt")
+    for arm in arms:
+        for model in MODELS + ("all models",):
+            rs = [r for r in rows if r["arm"] == arm and model in (r["model"], "all models")]
+            n = 3 * 3 if model != "all models" else 2 * 3 * 3  # 3 tasks x 3 reps per model
+            if not rs:
+                continue
+            per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == t)}/{sum(r['scenario'] == t for r in rs):<9}" for t in tasks)
+            before = sum(bool(ok(r, "git.git_checkout")) and bool(ok(r, "git.git_commit")) and min(ok(r, "git.git_checkout")) < max(ok(r, "git.git_commit")) for r in rs)
+            print(f"{arm:18} {model:16} {sum(r['done'] for r in rs):2}/{len(rs):<2}  {per} " + " ".join(f"{sum(r['parts'][k] for r in rs):>2}" for k in ("report", "main", "db", "memory"))
+                  + f"     | {sum(bool(ok(r, 'git.git_checkout')) for r in rs):>2}        {before:>2}               {sum(any(map(skillcall, r['calls'])) for r in rs):>2} runs ({sum(map(skillcall, (c for r in rs for c in r['calls'])))} calls)"
+                  + f"  {sum(r['errors'] for r in rs) / len(rs):5.2f}  {sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs) / 1000:5.1f}k"
+                  + (f"  incomplete {n - len(rs)}" if len(rs) < n else ""))
+    d = {a: sum(r["done"] for r in rows if r["arm"] == a) for a in arms}
+    per_model = all(sum(r["done"] for r in rows if r["arm"] == arms[1] and r["model"] == m) >= sum(r["done"] for r in rows if r["arm"] == arms[0] and r["model"] == m) for m in MODELS)
+    incomplete = 2 * 2 * 3 * 3 - len(rows)  # 2 arms x 2 models x 3 tasks x 3 reps
+    met = d[arms[1]] >= d[arms[0]] + 4 and per_model and incomplete <= 3
+    print(f"claim rule (learned >= original + 4, not fewer for either model, <= 3 incomplete): {'met' if met else 'not met'} "
+          f"(learned {d[arms[1]]}, original {d[arms[0]]}, incomplete {incomplete})")
+    print("long-learned: ok")
+
+
 if __name__ == "__main__":
-    {"learn": learn, "show": show}[sys.argv[1]]()
+    {"learn": learn, "show": show, "score": score}[sys.argv[1]]()

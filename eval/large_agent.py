@@ -419,7 +419,9 @@ if __name__ == "__main__":
                                 r = d.run_one(model, "toolgraph", sc, ldb) if arm == "toolgraph-learned" else d.run_one(model, arm, sc, db)
                                 r["arm"] = arm
                                 break
-                            except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
+                            except (OSError, RuntimeError) as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
+                                if isinstance(e, RuntimeError) and "endpoint unreachable" not in str(e):  # long-learned: tg.api's
+                                    raise  # 60 s cool-down after an unreachable endpoint is an API error too (added after its first stop)
                                 if attempt == 3 and "long" in tag:  # PREREG: a run the API stops for good is incomplete
                                     r, tg.API_DOWN_UNTIL = None, 0  # the next run gets its own tries
                                     break
