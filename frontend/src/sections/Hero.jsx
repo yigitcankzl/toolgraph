@@ -107,9 +107,15 @@ function HeroGraph() {
   const [stage, setStage] = useState(Infinity);
   const [status, setStatus] = useState("idle");
   const [active, setActive] = useState(null);
-  const timers = useRef([]), runId = useRef(0), played = useRef(false), fig = useRef(null);
+  const timers = useRef([]), runId = useRef(0), played = useRef(false), fig = useRef(null), first = useRef(null);
   const [seen, setSeen] = useState(false);
+  useEffect(() => {  // the first example's answer is asked at once, while the graph loads
+    first.current = find(EXAMPLES[0]);
+    first.current.catch(() => {});
+  }, []);
   useEffect(() => {
+    const top = fig.current.getBoundingClientRect().top;  // on screen at load (the usual case): no wait for the observer
+    if (top >= 0 && top < window.innerHeight * 0.75) { setSeen(true); return; }
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.25 });
     io.observe(fig.current);
     return () => io.disconnect();
@@ -151,7 +157,7 @@ function HeroGraph() {
     if (!graph || graph.error || !seen || played.current) return;
     played.current = true;
     const ex = EXAMPLES[0];
-    const pending = find(ex); // asked while the words appear
+    const pending = first.current || find(ex); // asked at mount; the words appear meanwhile
     pending.catch(() => {});
     if (reduced()) { setTask(ex); run(ex, pending); return; }
     for (let i = 1; i <= ex.length; i++) later(() => setTask(ex.slice(0, i)), 300 + i * 22);
