@@ -9,19 +9,16 @@ before it, in run order, with the reason for each.**
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py demo.rl` and open http://127.0.0.1:8000 (another port: `app.py demo.rl 8077`). Try
->    "commit my changes to git", "merge a branch" or "add an observation about Alice to the knowledge graph"; click an
->    arrow in the graph to see why that tool is needed.
+> 2. `.venv/bin/python app.py demo.rl` (or `app.py demo.rl 8077`), open http://127.0.0.1:8000, try "commit my changes
+>    to git" or "merge a branch", click an arrow in the graph to see why that tool is needed.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
 >
-> Without a key, search matches words: the main tool is right about 25 of 40 times on our own wordings, and the right
-> one is among the five shown 34 of 40 (click it under "other search matches"). The agent runs need a key to re-run;
-> their committed logs are re-scored keyless in CI (`eval/large_agent.py score v3`, `score v2`). The graph and every
-> query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+> Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
+> among the five shown 34 of 40 (one click), and an unsure match asks you to pick. Agent runs need a key; CI re-scores
+> their committed logs (`eval/large_agent.py score v3`). [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
-shop database."* ([both runs, verbatim](results/coldopen/); with a key; `eval/replay_coldopen.py` replays their calls
-on the real sqlite server without one and checks the database)
+shop database."* ([both runs, verbatim](results/coldopen/); CI replays their calls on the real sqlite server)
 
 | Given the 10 nearest tools (embedding search) | Given Toolgraph's `find_tools` |
 |---|---|
