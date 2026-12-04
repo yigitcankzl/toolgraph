@@ -38,6 +38,7 @@ API_REFUSED = None
 TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
 LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
 SEARCH_NOTE = None  # why the last search() used the full-text index although a key is set (None: vector search or no key)
+HOST_SERVERS = None  # the servers this host runs (serve.py sets it from servers.json): search offers only their tools; None: all
 
 
 def api(path, body):
@@ -917,13 +918,15 @@ def search(db, task, n=20):
               "(re-index the store with this embedder for vector search)", file=sys.stderr)
         SEARCH_NOTE = f"full-text: the embedder returns {len(q)} dimensions, the store holds {dims[0]['n']}"
     if q and len(q) == dims[0]["n"]:
-        rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
-                          "node.description AS d", {"q": q, "k": n})
+        rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node "
+                          "WITH node WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d LIMIT $n",
+                          {"q": q, "k": n if HOST_SERVERS is None else 10 * n, "n": n, "s": HOST_SERVERS})
     else:  # no key, or vectors from another embedder: full-text index
         # lower case: AND/OR/NOT are not operators; _ splits words, so "git_commit" matches the indexed name words
         words = " ".join(re.findall(r"[^\W_]+", task.lower())) or "tool"
-        rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n, "
-                          "node.description AS d LIMIT $k", {"q": words, "k": n})
+        rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node "
+                          "WITH node WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d LIMIT $k",
+                          {"q": words, "k": n, "s": HOST_SERVERS})
     return {r["n"]: r["d"] or "" for r in rows}
 
 

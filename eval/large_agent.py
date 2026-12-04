@@ -150,7 +150,8 @@ def api_1k(path, body, _api=tg.api):
 
 
 def score(tag=""):
-    files = [ROOT / f"results/large-agent-{m}.jsonl" for m in d.MODELS] if not tag else sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl"))
+    files = [ROOT / f"results/large-agent-{tag + '-' if tag else ''}{m}.jsonl" for m in d.MODELS]
+    files = [f for f in files if f.exists()]  # (1k and 1k-host are separate runs: no glob)
     rows = [json.loads(line) for f in files for line in open(f)]
     groups = {}
     for r in rows:
@@ -193,8 +194,10 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
         tag, d.TOLERANT = "v2-", True
         sys.argv.pop(1)
-    elif sys.argv[1:2] == ["1k"]:  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
+    elif sys.argv[1:2] in (["1k"], ["1k-host"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
+        if sys.argv[1] == "1k-host":  # post hoc (PREREG "1,003 tools, post hoc"): find_tools offers only the running servers' tools
+            tag, d.ARMS, tg.HOST_SERVERS = "1k-host-", ("toolgraph",), sorted(d.SPECS)
         if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 on the large1k branch (GitHub takes files under 100 MB):
             # git fetch origin large1k && git checkout origin/large1k -- "large1k.rl.part*"
             import hashlib
@@ -210,7 +213,7 @@ if __name__ == "__main__":
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
         out = ROOT / f"results/large-agent-{tag}{model}.jsonl"
-        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag == "1k-" and out.exists() else set()
+        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag.startswith("1k-") and out.exists() else set()
         with open(out, "a") as f:
             for rep in range(reps):
                 for sc in SCENARIOS:
@@ -226,11 +229,11 @@ if __name__ == "__main__":
                             except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
                                 if attempt == 3:
                                     raise
-                                if tag == "1k-":
+                                if tag.startswith("1k-"):
                                     tg.API_REFUSED = None  # a 4xx other than context: the redo gets a fresh try too
                                 print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
-                        if tag == "1k-":
+                        if tag.startswith("1k-"):
                             r["rep"] = rep
                             if Turn.context:  # PREREG: not done, error kind "context", the state check kept for information
                                 r.update(error="context", state_done=r["done"], done=False, context_message=Turn.context)

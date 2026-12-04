@@ -862,3 +862,16 @@ commands ("git commit") or everyday wording ("remember that ...") got the wrong 
   cached), stored as `t.asks` and added to the full-text index; (D) B + C.
 - **Rule**: chosen on dev only. A variant is adopted if it beats A on dev by at least 4 requests (10 points); the best
   one on dev goes to the product (demo.rl, large.rl, the WASM page) and its test score is reported once, whatever it is.
+
+## 1,003 tools, post hoc: find_tools offers only the servers the host runs (2026-12-04, written before the run)
+
+Not a test of the pre-registered rule above (38/48 stays the result of that run). After it, every lost toolgraph run
+had called a look-alike server that was in the graph but not running. Product change made after seeing that:
+`toolgraph.HOST_SERVERS` (serve.py sets it from servers.json) restricts the main-tool search to tools of servers the
+host runs, inside the Relate query (`WHERE node.server IN $servers`); the graph keeps all 1,003 tools.
+
+- **Run**: `eval/large_agent.py 1k-host`: the third run's harness, store, tasks, models, 3 repeats, toolgraph arm only
+  (48 runs) -> `results/large-agent-1k-host-<model>.jsonl`.
+- **Reported** next to the pre-registered 38/48, labelled post hoc, with what it can't show: with the filter the
+  host offers 66 tools, few enough that loading all 66 would also fit; it shows where the 10 losses came from, not a
+  win over everything-in-the-prompt. Whatever comes out is reported.

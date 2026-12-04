@@ -581,6 +581,7 @@ def run_code(code, call_tool):
 def main(servers_path, store):
     db = relate.connect(store, read_only=True)
     specs = json.load(open(servers_path))["mcpServers"]
+    tg.HOST_SERVERS = sorted(specs)  # the graph may describe more servers than this host runs: offer only callable tools
     tools = catalog(db)  # call_tool resolves names and argument types against the store's tools
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
