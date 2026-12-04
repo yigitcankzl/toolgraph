@@ -805,26 +805,42 @@ def reindex(catalog_path, store_path):
     had = {r["n"]: r["h"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h", {})}
     todo = [t for t in ts if t["name"] not in had or (had[t["name"]] and had[t["name"]] != def_hash(t))]
     gone = sorted(set(had) - {t["name"] for t in ts})
-    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": gone})
     names = {t["name"] for t in todo}
-    if todo:
+    if todo:  # the model calls first, so the writes below are one transaction with nothing slow inside
         tag = hashlib.sha1(" ".join(sorted(def_hash(t) for t in todo)).encode()).hexdigest()[:8]
         embs = embed([f"{t['name']}: {t['description']}" for t in todo], f"idx-{store.stem}-{tag}")
-        db.execute("UNWIND $t AS t MERGE (x:Tool {name: t.name}) SET x.description = t.d, x.parameters = t.p, x.server = t.server, "
-                   "x.schema = t.schema, x.def_hash = t.h, x.emb = t.emb",
-                   {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]), "server": t["server"],
-                           "schema": json.dumps(t.get("input_schema") or {}), "h": def_hash(t), "emb": e} for t, e in zip(todo, embs)]})
-        db.execute(WORDS, {})
-        db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.n}) SET x.asks = t.a",  # the changed tools' doc2query requests
-                   {"t": [{"n": t["name"], "a": " ; ".join(asks(t["name"], t["description"]))} for t in todo]})
+        their_asks = [" ; ".join(asks(t["name"], t["description"])) for t in todo]  # the changed tools' doc2query requests
         edges = infer_edges(ts, BUILD_MCP, f"idxr3-{tag}-{store.stem}", only=names)
+
+    def replace_edges(edges):
         db.execute("MATCH (t:Tool)-[d:DEPENDS_ON]->() WHERE t.name IN $n DELETE d", {"n": list(names)})
         write_edges(db, edges)
+
+    db.autocommit = False  # a failure halfway leaves the store as it was (Relate transaction)
+    try:
+        db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": gone})
+        if todo:
+            db.execute("UNWIND $t AS t MERGE (x:Tool {name: t.name}) SET x.description = t.d, x.parameters = t.p, x.server = t.server, "
+                       "x.schema = t.schema, x.def_hash = t.h, x.emb = t.emb, x.asks = t.a",
+                       {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]), "server": t["server"],
+                               "schema": json.dumps(t.get("input_schema") or {}), "h": def_hash(t), "emb": e, "a": a}
+                              for t, e, a in zip(todo, embs, their_asks)]})
+            db.execute(WORDS, {})
+            replace_edges(edges)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    finally:
+        db.autocommit = True
+    if todo:
         db.close()  # refine reads the store through its own connection
         edges = cross_server_check(ts, refine(todo, edges, store, f"idxr4-{tag}-{store.stem}", REFINE_MCP), f"idxrx-{tag}-{store.stem}")
         db = relate.connect(str(store))
-        db.execute("MATCH (t:Tool)-[d:DEPENDS_ON]->() WHERE t.name IN $n DELETE d", {"n": list(names)})
-        write_edges(db, edges)
+        db.autocommit = False
+        replace_edges(edges)  # the refined edges replace the first pass's in one transaction
+        db.commit()
+        db.autocommit = True
     left = list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b ORDER BY a, b", {}))
     db.close()
     print(f"{store}: rebuilt {', '.join(sorted(names)) or 'no tools'}" + (f", {len(edges)} edges" if todo else "")

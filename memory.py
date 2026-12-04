@@ -91,6 +91,26 @@ class Owned:
         self.pool.shutdown()
 
 
+def atomic(mem, fn):
+    """fn(db) as one Relate transaction (autocommit off, then commit, or rollback on any error): a run and the edges
+    relearned from it land together or not at all. On an Owned connection fn runs on its owner thread, so another
+    thread's statements can't land in the middle."""
+    def run(db):
+        if not db.autocommit:  # already inside one
+            return fn(db)
+        db.autocommit = False
+        try:
+            out = fn(db)
+            db.commit()
+            return out
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.autocommit = True
+    return mem.pool.submit(run, mem.db).result() if isinstance(mem, Owned) else run(mem)
+
+
 def alternatives(steps):
     """steps: [{"tool", "ok", "hint"}]. {(T, S)}: T failed and never succeeded later in the run, and S, a tool its error
     pointed to (step["hint"], serve.error_producers), ran without error after it: S got done what T was asked for."""
@@ -119,7 +139,12 @@ def evidence(steps):
 
 
 def record(mem, run_id, task, steps):
-    """steps: [{"tool", "ok", "error"}]. Writes the run (replacing an earlier write of the same run id), then relearns."""
+    """steps: [{"tool", "ok", "error"}]. Writes the run (replacing an earlier write of the same run id), then relearns,
+    in one transaction."""
+    atomic(mem, lambda db: _record(db, run_id, task, steps))
+
+
+def _record(mem, run_id, task, steps):
     sup, first = evidence([(s["tool"], s["ok"]) for s in steps])
     alt = alternatives(steps)
     old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s, r.checked AS c", {"id": run_id})), {})
@@ -138,7 +163,11 @@ def record(mem, run_id, task, steps):
 
 
 def add_check(mem, run_id, t, x, verdict):
-    """A replay result for (t needs x) in run run_id: True verified, False refuted, None could not tell."""
+    """A replay result for (t needs x) in run run_id: True verified, False refuted, None could not tell. One transaction."""
+    atomic(mem, lambda db: _add_check(db, run_id, t, x, verdict))
+
+
+def _add_check(mem, run_id, t, x, verdict):
     r = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.checked AS c", {"id": run_id})), None)
     if r is None:
         return
@@ -557,6 +586,14 @@ def _selfcheck():
         record(mem, "r6", "t", fail_fix)  # new evidence after the invalidation: a new edge
         assert [p for p, _, _ in promoted(mem, "a")] == ["x"] and len(show(mem)) == 2
         assert [asof(mem, n) for n in (1, 2, 3, 4, 5, 6)] == [[], [("a", "x", 2)], [("a", "x", 2)], [], [], [("a", "x", 2)]]
+        def broken(db):  # a write that fails halfway leaves nothing behind
+            _record(db, "r7", "t", fail_fix)
+            raise RuntimeError("halfway")
+        try:
+            atomic(mem, broken)
+        except RuntimeError:
+            pass
+        assert not list(mem.execute("MATCH (r:Run {id: 'r7'}) RETURN r")) and mem.autocommit
         mem.close()
     import threading
     with tempfile.TemporaryDirectory() as d:
