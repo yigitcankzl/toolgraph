@@ -345,11 +345,10 @@ host that runs only some servers gets chains made only of tools it can call.
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
   sets the threshold was set on); the chain is still returned. Keyless misses on demo.rl: "undo my last commit"
-  gets the commit chain, "delete a file" a memory tool (the filesystem server has no delete tool), "git commit"
-  `git_branch`; a request with two actions ("create a branch and switch to it") gets only the first one's chain
-  (splitting a request into actions needs the LLM). A keyless miss can be a tool that changes state ("save a note that Alice prefers dark mode" ->
-  `memory.delete_observations`); a weak match on such a tool tells the agent to ask the user before calling it, but
-  `call_tool` doesn't block it: without a key, treat the main tool as a suggestion (any key fixes most of these: 35 of 40 right with the LLM's pick). Three dev trials to fix this without a key (a local embedder, a stricter flag, contrastive doc2query) were rejected
+  gets the commit chain, "git commit" `git_branch`, "save a note that Alice prefers dark mode"
+  `memory.delete_observations` (a weak match on a tool that changes state tells the agent to ask the user first;
+  `call_tool` doesn't block it), and a request with two actions gets only the first one's chain. Any key fixes most:
+  the LLM's pick is right on 35 of 40 held-out requests. Three dev trials to do better without a key were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
