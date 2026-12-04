@@ -2,20 +2,20 @@
 .tg { position: relative; width: 100%; min-height: 120px; }
 .tg svg { display: block; max-width: none; font-family: var(--sans); }
 
-.tg-region { fill: rgb(255 255 255 / .012); stroke: #24242b; stroke-width: 1; }
-.tg-server { font-size: 12px; fill: #8b8b96; transition: fill .4s; }
-.tg-edges line { stroke: #3a3a44; stroke-width: 1; transition: stroke .4s; }
-.tg-node { fill: #6b6b76; transition: fill .4s, opacity .4s; }
+.tg-region { fill: color-mix(in srgb, var(--text) 1.2%, transparent); stroke: var(--region); stroke-width: 1; }
+.tg-server { font-size: 12px; fill: var(--label); transition: fill .4s; }
+.tg-edges line { stroke: var(--edge); stroke-width: 1; transition: stroke .4s; }
+.tg-node { fill: var(--node); transition: fill .4s, opacity .4s; }
 .tg-node:hover { fill: var(--text); }
 
 /* something is lit: everything else steps back */
-.tg-on .tg-edges line { stroke: #2a2a31; }
-.tg-on .tg-node { fill: #4a4a54; }
-.tg-on .tg-server { fill: #7c7c87; }
-.tg-on .tg-node.tg-near { fill: #8b8b96; }
+.tg-on .tg-edges line { stroke: var(--edge-dim); }
+.tg-on .tg-node { fill: var(--node-dim); }
+.tg-on .tg-server { fill: var(--label); }
+.tg-on .tg-node.tg-near { fill: var(--node); }
 
 /* plain search's picks: a grey ring, no number */
-.tg-ring { fill: none; stroke: #a0a0ab; stroke-width: 1.25; stroke-dasharray: 2.5 2.5; animation: tg-fade .5s ease-out both; }
+.tg-ring { fill: none; stroke: var(--mute); stroke-width: 1.25; stroke-dasharray: 2.5 2.5; animation: tg-fade .5s ease-out both; }
 
 /* the route */
 .tg-link .tg-hit { stroke: transparent; stroke-width: 14; }
@@ -23,15 +23,15 @@
                     animation: tg-draw .55s ease-out both; }
 .tg-link .tg-head { fill: none; stroke: var(--violet); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; animation: tg-fade .3s ease-out .45s both; }
 .tg-link.opt .tg-line { stroke-dasharray: 4 4; animation: tg-fade .5s ease-out both; }
-.tg-link.active .tg-line, .tg-link.active .tg-head { stroke: #c9bfff; stroke-width: 2.5; }
+.tg-link.active .tg-line, .tg-link.active .tg-head { stroke: var(--violet-hi); stroke-width: 2.5; }
 .tg-step { animation: tg-fade .35s ease-out both; }
 .tg-step .tg-dot { fill: var(--violet); stroke: var(--ink); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: tg-pop .4s ease-out both; }
 .tg-step.main .tg-dot { stroke: var(--violet); stroke-width: 1.5; stroke-opacity: .5; paint-order: stroke; }
-.tg-num { font: 600 10px var(--sans); fill: #141414; pointer-events: none; }
+.tg-num { font: 600 10px var(--sans); fill: var(--ink); pointer-events: none; }
 .tg-name { font: 12px var(--mono); fill: var(--text); paint-order: stroke; stroke: var(--sunk); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 
 .tg-tip { position: absolute; z-index: 2; transform: translateX(-50%); width: max-content; max-width: 260px; padding: 8px 10px; pointer-events: none;
-          background: #0b0b0d; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; line-height: 1.45; color: var(--mute); }
+          background: var(--tip); border: 1px solid var(--line); border-radius: 4px; font-size: 13px; line-height: 1.45; color: var(--mute); }
 .tg-tip code { display: block; color: var(--text); font-size: 12px; margin-bottom: 2px; word-break: break-all; }
 .tg-err { font-size: var(--small); color: var(--mute); padding: 24px; }
 
@@ -43,5 +43,5 @@
 .tg-zoom { position: absolute; top: 0; right: 0; background: var(--sunk); color: var(--mute); border: 1px solid var(--line); border-radius: 3px;
            padding: 5px 10px; font: 400 13px var(--sans); cursor: pointer; }
 .tg-zoom:hover { color: var(--text); border-color: var(--mute); }
-.tg-alt { font: 11px var(--mono); fill: #a0a0ab; paint-order: stroke; stroke: var(--sunk); stroke-width: 4px; stroke-linejoin: round; pointer-events: none;
+.tg-alt { font: 11px var(--mono); fill: var(--mute); paint-order: stroke; stroke: var(--sunk); stroke-width: 4px; stroke-linejoin: round; pointer-events: none;
           animation: tg-fade .5s ease-out .5s both; }

@@ -2,7 +2,7 @@
 .ti .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ti .lead { margin-top: 20px; }
 .ti code { font-family: var(--mono); font-size: 0.86em; }
-.ti-faint { color: var(--faint); font-size: var(--small); }
+.ti-faint { color: var(--label); font-size: var(--small); }
 
 .ti-console { margin-top: 48px; }
 
@@ -19,7 +19,7 @@
 .ti-form { display: flex; gap: 10px; padding: 24px 20px 0; }
 .ti-form input { flex: 1; min-width: 0; height: 56px; padding: 0 18px; font: 400 19px var(--sans); color: var(--text);
   background: var(--sunk); border: 1px solid var(--line); border-radius: 3px; }
-.ti-form input::placeholder { color: var(--faint); }
+.ti-form input::placeholder { color: var(--label); }
 .ti-form input:focus-visible { outline: none; border-color: var(--violet); }
 .ti-form .btn { height: 56px; padding: 0 28px; }
 .ti-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 20px 24px; }
@@ -57,7 +57,7 @@
 .ti-stop.opt .ti-dot { border-style: dashed; color: var(--mute); border-color: var(--faint); }
 .ti-stop.last .ti-dot { background: var(--violet); border-color: var(--violet); color: var(--ink); }
 
-.ti-par { margin: 10px 0 0; font-size: 13px; color: var(--faint); }
+.ti-par { margin: 10px 0 0; font-size: 13px; color: var(--label); }
 .ti-platforms { display: grid; gap: 14px; }
 /* parallel stations: side by side, split by a thin rule */
 .par .ti-platforms { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px 0; }
@@ -67,10 +67,10 @@
 .ti-station { min-width: 0; }
 .ti-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-top: 2px; }
 .ti-name { font-size: 15px; color: var(--text); overflow-wrap: break-word; }
-.ti-srv { color: var(--faint); white-space: nowrap; }
+.ti-srv { color: var(--label); white-space: nowrap; }
 .main .ti-name { color: var(--violet); }
 .opt .ti-name { color: var(--mute); }
-.ti-note { font-size: 13px; color: var(--faint); }
+.ti-note { font-size: 13px; color: var(--label); }
 .ti-note.miss { color: var(--bad); }
 .ti-note.main { color: var(--violet); }
 .ti-desc { margin: 2px 0 0; font-size: var(--small); color: var(--mute); display: -webkit-box; -webkit-line-clamp: 2;
@@ -79,16 +79,16 @@
 .ti-needs li { padding: 3px 0; color: var(--text); }
 .ti-verb { color: var(--mute); }
 .ti-why { color: var(--mute); }
-.ti-needs li.soft { color: var(--faint); }
+.ti-needs li.soft { color: var(--label); }
 .ti-needs code { color: inherit; }
 .ti-stale { color: var(--bad); }
 
 /* search alone */
 .ti-compare { font-size: var(--small); }
 .ti-head { display: flex; justify-content: space-between; gap: 12px; color: var(--text); }
-.ti-head > span { color: var(--faint); }
+.ti-head > span { color: var(--label); }
 .ti-flat { list-style: none; margin: 0; padding: 8px 0; }
-.ti-flat li { display: flex; gap: 10px; padding: 3px 14px; color: var(--faint); }
+.ti-flat li { display: flex; gap: 10px; padding: 3px 14px; color: var(--label); }
 .ti-flat li code { overflow-wrap: anywhere; }
 .ti-flat li.hit { color: var(--text); }
 .ti-tick { width: 12px; flex: none; color: var(--ok); }
@@ -102,7 +102,7 @@
 
 /* weak match, no match, errors */
 .ti-msg p { margin: 0 0 14px; color: var(--text); }
-.ti-msg p.ti-faint { color: var(--faint); }
+.ti-msg p.ti-faint { color: var(--label); }
 .ti-msg strong { font-weight: 500; }
 .ti-msg.warn { margin-bottom: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .ti-msg.bad p:first-child { color: var(--text); }
@@ -115,9 +115,9 @@
 .ti-foot { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); font-size: var(--small); }
 .ti-cypher { margin-bottom: 16px; }
 .ti-cypher summary { cursor: pointer; color: var(--text); width: fit-content; }
-.ti-cypher summary span { color: var(--faint); margin-left: 8px; white-space: nowrap; }
+.ti-cypher summary span { color: var(--label); margin-left: 8px; white-space: nowrap; }
 .ti-q { margin-top: 14px; }
-.ti-qhead { color: var(--faint); margin-bottom: 6px; }
+.ti-qhead { color: var(--label); margin-bottom: 6px; }
 .ti-q .log b { font-weight: 400; color: var(--violet); }
 .ti-q .log { margin: 0; border: 1px solid var(--line); border-radius: 3px; white-space: pre-wrap; word-break: break-word; max-height: 320px; }
 

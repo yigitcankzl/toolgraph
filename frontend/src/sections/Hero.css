@@ -1,4 +1,4 @@
-.hero { --dim: #8b8b96; position: relative; overflow: hidden; padding: 64px 0 80px; border-bottom: 1px solid var(--line); }
+.hero { position: relative; overflow: hidden; padding: 64px 0 80px; border-bottom: 1px solid var(--line); }
 .hero-inner { position: relative; text-align: center; }
 .hero h1 { max-width: 15em; margin: 0 auto; text-wrap: balance; }
 .hero-sub { margin: 24px auto 0; max-width: 40em; font-size: 19px; line-height: 1.55; text-wrap: balance; }
@@ -6,17 +6,17 @@
 
 /* backdrop: one soft violet glow and a faint grid floor, both fading into the page */
 .hero-bg { position: absolute; inset: 0; pointer-events: none;
-           background: radial-gradient(60% 55% at 50% 0%, rgb(109 92 232 / .22), transparent 70%); }
+           background: radial-gradient(60% 55% at 50% 0%, var(--glow), transparent 70%); }
 .hero-bg::before, .hero-bg::after { content: ""; position: absolute; left: -25%; right: -25%; }
 .hero-bg::before { top: 0; height: 60%;
-  background-image: linear-gradient(rgb(157 140 255 / .09) 1px, transparent 1px),
-                    linear-gradient(90deg, rgb(157 140 255 / .09) 1px, transparent 1px);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 64px 64px; background-position: center top;
   -webkit-mask-image: radial-gradient(50% 80% at 50% 0%, #000, transparent);
           mask-image: radial-gradient(50% 80% at 50% 0%, #000, transparent); }
 .hero-bg::after { bottom: -10%; height: 70%; transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
-  background-image: linear-gradient(rgb(157 140 255 / .14) 1px, transparent 1px),
-                    linear-gradient(90deg, rgb(157 140 255 / .14) 1px, transparent 1px);
+  background-image: linear-gradient(var(--grid-floor) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid-floor) 1px, transparent 1px);
   background-size: 72px 72px; background-position: center bottom;
   -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 75%);
           mask-image: linear-gradient(to top, #000 10%, transparent 75%); }
@@ -38,8 +38,8 @@
 .tgh-graph { min-width: 0; padding-top: 8px; }
 .tgh-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute); }
 .tgh-legend li { display: inline-flex; align-items: center; gap: 8px; }
-.tgh-legend .k-step { width: 16px; height: 16px; border-radius: 50%; background: var(--violet); color: #141414; font: 600 10px/16px var(--sans); text-align: center; }
-.tgh-legend .k-ring { width: 14px; height: 14px; border-radius: 50%; border: 1.25px dashed #a0a0ab; }
+.tgh-legend .k-step { width: 16px; height: 16px; border-radius: 50%; background: var(--violet); color: var(--ink); font: 600 10px/16px var(--sans); text-align: center; }
+.tgh-legend .k-ring { width: 14px; height: 14px; border-radius: 50%; border: 1.25px dashed var(--mute); }
 .tgh-legend .k-line { width: 18px; height: 0; border-top: 1.75px solid var(--violet); }
 .tgh-legend .k-line.opt { border-top-style: dashed; }
 
@@ -48,10 +48,10 @@
 .tgh-note { font-size: var(--small); color: var(--mute); }
 .tgh-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .tgh-steps > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; animation: tgh-in .35s ease-out both; }
-.tgh-num { width: 22px; height: 22px; border-radius: 50%; background: var(--violet); color: #141414; font: 600 12px/22px var(--sans); text-align: center; }
+.tgh-num { width: 22px; height: 22px; border-radius: 50%; background: var(--violet); color: var(--ink); font: 600 12px/22px var(--sans); text-align: center; }
 .tgh-tool { color: var(--text); font-size: 13px; word-break: break-all; }
 .tgh-srv { margin-left: 8px; color: var(--mute); font-size: 13px; }
-.tgh-miss { display: block; color: #ffb4ae; font-size: 13px; }
+.tgh-miss { display: block; color: var(--bad-hi); font-size: 13px; }
 .tgh-why { list-style: none; margin: 4px 0 0; padding: 0; color: var(--mute); font-size: 13px; line-height: 1.45; }
 .tgh-why li { padding: 3px 0 3px 10px; border-left: 1px solid var(--line); }
 .tgh-why li.opt { color: var(--mute); }

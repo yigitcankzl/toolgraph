@@ -9,7 +9,7 @@
 /* bar: scenario, stepper, controls */
 .demo-bar { display: grid; grid-template-columns: minmax(0, 250px) 1fr auto; align-items: center; gap: 20px; padding: 14px 18px; }
 .demo-select select {
-  width: 100%; appearance: none; background: var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a0a0ab' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+  width: 100%; appearance: none; background: var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b8b96' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
   color: var(--text); font: 400 15px var(--sans); padding: 9px 32px 9px 12px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer;
 }
 .demo-select select:hover { border-color: var(--mute); }
@@ -65,7 +65,7 @@
 .log-line.is-bad .log-tool, .log-line.is-bad .log-detail { color: var(--bad); }
 .log-line.is-odd { box-shadow: inset 2px 0 var(--bad); }
 .demo-log.is-review .log-line:not(.is-bad):not(.is-odd) { opacity: .4; }
-.demo-log.is-review .log-line.is-bad, .demo-log.is-review .log-line.is-odd { background: rgba(240, 113, 103, .09); }
+.demo-log.is-review .log-line.is-bad, .demo-log.is-review .log-line.is-odd { background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .log-verdict { margin-top: 12px; font: 14px/1.55 var(--sans); }
 .log-verdict blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--line); color: var(--text); }
 .log-verdict blockquote span { display: block; color: var(--mute); font-size: 13px; }
@@ -114,8 +114,8 @@
 .shop-table caption .mono { color: var(--text); margin-right: 4px; }
 .shop-table td { padding: 5px; border-bottom: 1px solid var(--line); color: var(--mute); white-space: nowrap; }
 .shop-table tr:last-child td { border-bottom: 0; }
-.shop-table tr.mug td { color: var(--ok); background: rgba(94, 211, 155, .1); }
-.shop-table tr.mug.bad td { color: var(--bad); background: rgba(240, 113, 103, .1); }
+.shop-table tr.mug td { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.shop-table tr.mug.bad td { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 
 @media (prefers-reduced-motion: reduce) { .demo-log { scroll-behavior: auto; } }
 @media (max-width: 1060px) {

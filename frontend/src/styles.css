@@ -3,18 +3,33 @@
 @font-face { font-family: "Geist Mono"; src: url("/fonts/geist-mono.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
 
 :root {
-  /* color */
+  /* color: dark is the default; [data-theme="light"] below swaps the same tokens */
+  color-scheme: dark;
   --ink: #141414;        /* page */
   --raise: #1b1b1f;      /* panels */
   --sunk: #101012;       /* code and logs inside panels */
   --line: #2c2c33;       /* borders, rules */
   --text: #f2f2f4;
   --mute: #a0a0ab;
+  --label: #8b8b96;      /* small text labels; --faint is under 4.5:1, so it is for marks, not text */
   --faint: #6b6b76;
   --violet: #9d8cff;     /* Toolgraph: the route, primary actions */
   --violet-deep: #6d5ce8;
+  --violet-hi: #c9bfff;  /* the route line under the pointer */
   --ok: #5ed39b;         /* a step that worked, a task done */
   --bad: #f07167;        /* a failed call, a task not done */
+  --bad-hi: #ffb4ae;     /* small text in --bad's family */
+
+  /* graph and backdrop */
+  --node: #6b6b76;
+  --node-dim: #4a4a54;
+  --edge: #3a3a44;
+  --edge-dim: #2a2a31;
+  --region: #24242b;
+  --tip: #0b0b0d;
+  --glow: rgb(109 92 232 / .22);
+  --grid: rgb(157 140 255 / .09);
+  --grid-floor: rgb(157 140 255 / .14);
 
   /* type */
   --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -29,6 +44,33 @@
   --wrap: 1120px;
   --gap: 24px;
   --radius: 6px;         /* panels; buttons are square-ish like the reference */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --ink: #f8f8f9;
+  --raise: #ffffff;
+  --sunk: #f4f4f6;
+  --line: #e1e1e7;
+  --text: #16161a;
+  --mute: #53535d;
+  --label: #62626c;
+  --faint: #8c8c96;
+  --violet: #5a45dc;
+  --violet-deep: #5240d6;
+  --violet-hi: #3a28a8;
+  --ok: #05734f;
+  --bad: #b42318;
+  --bad-hi: #a51f16;
+  --node: #9696a1;
+  --node-dim: #c6c6cf;
+  --edge: #cbcbd4;
+  --edge-dim: #e0e0e6;
+  --region: #dcdce3;
+  --tip: #ffffff;
+  --glow: rgb(90 69 220 / .12);
+  --grid: rgb(90 69 220 / .06);
+  --grid-floor: rgb(90 69 220 / .09);
 }
 
 * { box-sizing: border-box; }
@@ -55,7 +97,7 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 3px; font: 500 15px var(--sans);
        border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s; }
 .btn:hover { text-decoration: none; }
-.btn-primary { background: var(--violet-deep); color: #fff; } .btn-primary:hover { background: #7d6cf0; }
+.btn-primary { background: var(--violet-deep); color: #fff; } .btn-primary:hover { background: color-mix(in srgb, var(--violet-deep) 88%, var(--text)); }
 .btn-ghost { background: none; color: var(--text); border-color: var(--line); } .btn-ghost:hover { border-color: var(--mute); }
 .btn[disabled] { opacity: .5; cursor: default; }
 

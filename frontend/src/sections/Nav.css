@@ -1,4 +1,4 @@
-.nav { position: sticky; top: 0; z-index: 50; background: rgb(20 20 20 / .78); border-bottom: 1px solid var(--line);
+.nav { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--ink) 78%, transparent); border-bottom: 1px solid var(--line);
        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .nav-bar { display: flex; align-items: center; gap: 40px; height: 60px; }
 .nav-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 17px; letter-spacing: -0.01em; }
@@ -11,8 +11,12 @@
 .nav-cta { padding: 8px 14px; font-size: 14px; }
 .nav-toggle { display: none; margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 3px;
               color: var(--text); font: 500 14px var(--sans); padding: 6px 12px; cursor: pointer; }
+.nav-theme { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -24px; padding: 0; background: none; color: var(--mute);
+             border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+.nav-theme:hover { color: var(--text); border-color: var(--mute); }
 
 @media (max-width: 860px) {
+  .nav-theme { margin-left: -28px; }
   .nav-toggle { display: block; }
   .nav-menu { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; align-items: stretch;
               gap: 20px; padding: 16px 28px 28px; background: var(--ink); border-bottom: 1px solid var(--line); }

@@ -1,5 +1,4 @@
 /* How it works. The .dg-* diagram primitives are shared with SelfCorrect.jsx. */
-.hw, .sc { --label: #8a8a95; }  /* --faint is under 4.5:1 on --ink; text labels use this */
 .hw-intro { margin-bottom: 72px; }
 .hw-step + .hw-step { margin-top: 128px; }
 .hw-num { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-bottom: 20px;
