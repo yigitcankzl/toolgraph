@@ -17,6 +17,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py v3-all        # then the all-tools arm on them (PREREG addendum), same files
   .venv/bin/python eval/large_agent.py v3-1k-host    # the held-out tasks on 1,003 tools, running servers only -> results/large-agent-1k-v3-host-<model>.jsonl
   .venv/bin/python eval/large_agent.py v3-1k-host-flat   # then the 10-nearest arm on them (PREREG addendum), same files
+  .venv/bin/python eval/large_agent.py long [repeats]   # two long tasks across four servers (PREREG "Long tasks across
+  .venv/bin/python eval/large_agent.py score long        # four servers"), 30 turns -> results/large-agent-long-<model>.jsonl
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -367,12 +369,18 @@ if __name__ == "__main__":
                                 r = d.run_one(model, arm, sc, db)
                                 break
                             except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
+                                if attempt == 3 and "long" in tag:  # PREREG: a run the API stops for good is incomplete
+                                    r, tg.API_DOWN_UNTIL = None, 0  # the next run gets its own tries
+                                    break
                                 if attempt == 3:
                                     raise
                                 if tag.startswith("1k-"):
                                     tg.API_REFUSED = None  # a 4xx other than context: the redo gets a fresh try too
                                 print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
+                        if r is None:
+                            print(f"{model} {sc} {arm} rep{rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+                            continue
                         if tag.startswith(("1k-", "v3-", "long-", "dev-long-")):
                             r["rep"] = rep
                         if "long" in tag:  # which requirements held (done = all of them)
