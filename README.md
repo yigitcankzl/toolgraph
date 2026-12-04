@@ -153,7 +153,7 @@ is git-ignored). The models: `LLM_MODEL`, gpt-oss-120b in our runs (qwen3.6-35b-
 the main tool, answers "no tool in this catalog can do this task", splits requests into actions and builds graphs;
 `EMBED_MODEL`, qwen3-embedding-8b, embeds the request for vector search (the committed stores hold its 4096-dim
 vectors; with another embedder `find_tools` uses full-text and says so until you re-index). With any provider's key the
-LLM picks the main tool among the full-text hits: right on 35 of the 40 held-out requests, up from 25 without a key
+LLM picks the main tool among the full-text hits: right on 35 of the 40 held-out requests, up from 25 without a key (36 with vector search)
 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 Everything above works without a key.
 

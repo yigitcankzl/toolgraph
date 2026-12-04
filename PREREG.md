@@ -894,3 +894,5 @@ LLM picks the main tool among the top 10 hits (`toolgraph.find`). Measured, no t
 LLM's pick (gpt-oss-120b, `pick_main`, temperature 0) is a labelled main tool, against (c) the top full-text hit
 (25/40 on test). Script: `eval/keyless_eval.py pick`. Reported whatever comes out; no rule, it describes what a judge
 with another provider's key gets.
+Addendum, written before its run: the same two halves with the store's own embedder (vector search, then the LLM's
+pick, what `find_tools` does with the configured key): `eval/keyless_eval.py pick-vector`. Descriptive, no rule.

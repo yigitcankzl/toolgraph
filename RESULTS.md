@@ -931,5 +931,7 @@ LLM picks among the top 10 hits. Measured, no tuning, gpt-oss-120b as the LLM:
 | top full-text hit (no key) | 27 | 25 |
 | a labelled main tool among the top 10 hits | 37 | 37 |
 | **the LLM's pick among the top 10** | **37** | **35** |
+| with the store's embedder (the configured key): top vector hit | 28 | 27 |
+| with the store's embedder: the LLM's pick among the top 10 vector hits (`pick-vector`, PREREG addendum) | 40 | 36 |
 
 Keyless wrong picks stay a limitation (README); with a key the main tool comes from vector search and the LLM's pick.
