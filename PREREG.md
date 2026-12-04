@@ -961,3 +961,17 @@ at. Script: `experiments/server_clash.py`.
 
 Result (2026-12-04): dev near-off flagged 10 of 15 with or without the clash; 2 more false flags on right keyless
 picks (27 right: 6 -> 8 flagged). Rejected; test not looked at.
+
+## Held-out tasks on 1,003 tools, running servers only (2026-12-04 07:20, written before the run)
+
+The 1,003-tool run missed its bar (38/48) and the host filter that fixed its failure mode (44/48) was chosen post hoc
+on the same eight tasks. This run measures the current product on tasks it has not seen at that size: the eight
+held-out tasks (`SCENARIOS_V3`, "Large real catalog, held-out tasks") on `large1k.rl` (1,003 tools, 100 servers),
+with `find_tools` searching and walking only the servers the host runs (`toolgraph.HOST_SERVERS`, as in 1k-host2),
+the v2 harness (tolerant `call_tool`), gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 48 runs, Toolgraph arm only
+(the all-tools arm can't run: 290k tokens of definitions, the API refused it 48 of 48 times; the 10-nearest arm is
+left out for time). Same checks as v3 (`done_v3`), product and graph at the commit of this section.
+
+**Bar: Toolgraph finishes at least 40 of 48** (the 1,003-tool bar). Reported whatever it is, with tokens, turns and
+errors; compared descriptively with the 126-tool held-out run (45/48). If the API stops the run before 48, the
+completed runs are reported as incomplete, not as a result. Mode: `eval/large_agent.py v3-1k-host`.
