@@ -5,6 +5,7 @@
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the product modules (toolgraph, serve, ...) at the repo root
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "tests"))  # test_site.TASKS
 import json
 import os
 

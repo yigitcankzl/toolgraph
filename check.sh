@@ -22,6 +22,7 @@ $P eval/long_learn.py score2 | grep -qF "claim rule (harmful skills 0: no, wrong
 $P eval/long_learn.py show2 | grep -q "judged: edges right 4, wrong 0; skills right 20, wrong 26 (harmful 1)"
 $P tests/test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P tests/test_drift.py > /dev/null
 $P toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
+$P eval/tokens.py | grep -qF "all 573 tool definitions 60554 tokens; the 15 tools returned for the 786 test requests 942 on average"  # README Use case
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
 $P eval/audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
 $P eval/skill_transfer.py score | grep -E "claim \((gpt-oss-120b\): no, failed calls per task 0.50 -> 2.29, done 19 -> 23|qwen3.6-35b-a3b\): yes, failed calls per task 0.67 -> 0.04, done 24 -> 24|gpt-oss-120b, second run\): yes, failed calls per task 0.50 -> 0.00, done 20 -> 21)" | wc -l | grep -qx 3  # skill transfer re-scored from its logs (RESULTS)
