@@ -1,0 +1,36 @@
+[
+  {"request": "Make deploy.sh executable so I can run it.", "server": "filesystem", "why_off": "no tool changes file permissions; file info only reads them"},
+  {"request": "Zip up the whole reports folder into one archive I can email to my boss.", "server": "filesystem", "why_off": "no compression or archive creation; writes are text only"},
+  {"request": "Create a symbolic link called latest that points to the build-2024 folder.", "server": "filesystem", "why_off": "no symlink creation; move and copy cannot make links"},
+  {"request": "How much free space is left on this drive?", "server": "filesystem", "why_off": "no disk usage or free-space query; sizes are per directory entry only"},
+  {"request": "Set the modified date on invoice.pdf back to March 1st.", "server": "filesystem", "why_off": "no tool sets file timestamps; metadata is read-only"},
+  {"request": "Unpack photos.tar.gz into a new folder next to it.", "server": "filesystem", "why_off": "no archive extraction or decompression"},
+
+  {"request": "Pull the latest changes from origin into main.", "server": "git", "why_off": "no pull or fetch from a remote; remotes can only be listed"},
+  {"request": "Clone https://github.com/acme/widgets into my projects folder.", "server": "git", "why_off": "no clone; the git tools only work on an existing local repo"},
+  {"request": "The feature/login branch is merged already, get rid of it.", "server": "git", "why_off": "no branch deletion; branches can only be created, listed and switched"},
+  {"request": "Rebase my feature branch onto the latest main.", "server": "git", "why_off": "no rebase; merge is the only way to combine branches"},
+  {"request": "Tag the current commit as v2.1.0.", "server": "git", "why_off": "no tag creation"},
+  {"request": "Stash my uncommitted work so I can hop over to another branch for a minute.", "server": "git", "why_off": "no stash; reset only unstages and leaves working changes in place"},
+
+  {"request": "I deleted the Project Apollo entity by mistake this morning, can you bring it back?", "server": "memory", "why_off": "entity deletion cannot be undone and the graph keeps no history"},
+  {"request": "When did I first save the fact that Maria prefers email?", "server": "memory", "why_off": "observations carry no timestamps"},
+  {"request": "Show me every change made to my knowledge graph this week.", "server": "memory", "why_off": "no change log or audit history of the graph"},
+  {"request": "Make the notes about my landlord expire automatically after 30 days.", "server": "memory", "why_off": "no expiry or scheduled removal of observations"},
+  {"request": "Which people in my memory have I looked up the most?", "server": "memory", "why_off": "no access counts or usage statistics are recorded"},
+  {"request": "Lock the customer entries so nobody can edit or delete them.", "server": "memory", "why_off": "no access control or locking on entities"},
+
+  {"request": "Set an alarm for 6:30 tomorrow morning.", "server": "time", "why_off": "no alarms; time tools only report and convert times"},
+  {"request": "Start a 25-minute countdown and ping me when it's done.", "server": "time", "why_off": "no timers or notifications"},
+  {"request": "Change my laptop's time zone to Tokyo time.", "server": "time", "why_off": "no tool changes the system time zone"},
+  {"request": "My system clock is running two minutes fast, resync it.", "server": "time", "why_off": "no clock setting or time synchronization"},
+  {"request": "Let me know as soon as it hits 9 am in New York.", "server": "time", "why_off": "no scheduled triggers or alerts at a future time"},
+  {"request": "Switch my clock display to 24-hour format.", "server": "time", "why_off": "no display or system clock settings"},
+
+  {"request": "Fill out the contact form on example-shop.com with my name and email and submit it.", "server": "fetch", "why_off": "fetch only does GET; no form submission or POST"},
+  {"request": "Log into my account on forum.example.org and read my private messages.", "server": "fetch", "why_off": "no login, credentials, cookies or custom headers"},
+  {"request": "Take a screenshot of the nytimes.com homepage.", "server": "fetch", "why_off": "no page rendering or screenshots; only text or raw HTML"},
+  {"request": "Download the installer at https://example.com/setup.exe and save it to my Downloads folder.", "server": "fetch", "why_off": "fetch returns text and files can only be written as text, so a binary download cannot be saved"},
+  {"request": "Watch this product page and tell me when the price drops below $50.", "server": "fetch", "why_off": "no recurring checks, monitoring or notifications"},
+  {"request": "Post this JSON payload to my webhook at https://hooks.example.com/abc.", "server": "fetch", "why_off": "no POST or request body; fetch is GET only"}
+]

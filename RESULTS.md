@@ -939,7 +939,7 @@ and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchange
 1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
 says "git"), "remember that Ada likes graphs" -> `fetch` (flagged weak). With a key, vector search is used instead.
 
-Four dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), all
+Five dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), all
 rejected, no test look:
 
 - **A local embedder for keyless vector search** (fastembed: bge-small-en-v1.5, snowflake-arctic-embed-xs; each
@@ -958,6 +958,12 @@ rejected, no test look:
   `experiments/verb_expansion.py`): 26 everyday verbs mapped to the words tool names use (remember -> create add
   store, forget -> delete remove, undo -> reset, ...), appended before the full-text search. Dev top-1: 28/40 against
   27; the rule asked for 30.
+- **Weak flag on a server clash** (PREREG "Keyless weak flag: a request word that names another server's objects";
+  `experiments/server_clash.py`, 30 near-catalog requests no tool does, written blind,
+  `data/near-off-requests.demo.json`): also flag the main tool when a request word is in another server's tool names
+  and not its own. Dev: the current flag already catches 10 of 15 near-catalog requests and the clash adds none; it
+  adds 2 false flags on right picks ("just the last 20 lines of server.log", "add a line 'buy milk' to the end of
+  todo.txt"). The 5 it misses get an unrelated tool ("Tag the current commit as v2.1.0" -> `time.get_current_time`).
 
 **With a key but without the store's embedder** (PREREG "Keyless search, then the LLM's pick"; `eval/keyless_eval.py
 pick`): another provider's key gives `find_tools` an LLM but not qwen3-embedding-8b, so it searches full-text and the

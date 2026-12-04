@@ -958,3 +958,6 @@ catches at least 4 more near-off requests than the old one and adds at most 2 fa
 Then test is measured once and reported as it comes out, and the flag changes in `toolgraph.weak_match`, `serve.py`
 and `site/find.js` together (test_site parity). Otherwise rejected, listed with the keyless trials, test not looked
 at. Script: `experiments/server_clash.py`.
+
+Result (2026-12-04): dev near-off flagged 10 of 15 with or without the clash; 2 more false flags on right keyless
+picks (27 right: 6 -> 8 flagged). Rejected; test not looked at.
