@@ -150,9 +150,11 @@ def coldopen_graph(db, runs):
                                "d.source AS source ORDER BY tool, needs", {"n": called}))
     servers = sorted({t.split(".")[0] for t in called})
     total = next(iter(db.db.execute("MATCH (t:Tool) WHERE t.server IN $s RETURN count(t) AS n", {"s": servers})))["n"]
-    walk = next((s for s in db.ran if s["params"].get("ns") == ["sqlite.write_query"]), None)
-    if walk:
-        walk = dict(walk, answer=list(db.db.execute(walk["cypher"], walk["params"])))
+    walk = next((s for s in db.ran if "sqlite.write_query" in (s["params"].get("ns") or [])), None)
+    if walk:  # find_tools walks its first hits in one statement: the same statement, re-run for the main tool alone
+        params, t = dict(walk["params"], ns=["sqlite.write_query"]), time.perf_counter()
+        answer = list(db.db.execute(walk["cypher"], params))
+        walk = dict(walk, params=params, rows=len(answer), ms=round((time.perf_counter() - t) * 1000, 2), answer=answer)
     return {"tools": called, "server_tools": total, "edges": edges, "walk": walk}
 
 
