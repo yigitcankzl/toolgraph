@@ -23,7 +23,7 @@ before it, in run order, with the reason for each.**
 >
 > Agent runs need a key; CI re-scores their committed logs. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
-![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
+![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) asks which tool does it](docs/demo.gif)
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* ([both runs, verbatim](results/coldopen/); CI replays their calls on the real sqlite server)
@@ -75,6 +75,8 @@ Who has this problem:
    says what the graph says should have run first. It also accepts the names and argument types models actually send (host prefixes,
    a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
+
+![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
 ## The idea: tools as graphs
 
