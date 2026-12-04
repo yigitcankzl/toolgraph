@@ -126,7 +126,7 @@ a key, the embedding and the LLM's pick over the network take far longer.
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
 (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
 (:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory,
-                                                          credit per run from the STEP edges by Cypher, promotion in Python
+                                                          derived from the STEP edges by one Cypher query
 ```
 
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge

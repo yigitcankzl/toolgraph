@@ -117,13 +117,14 @@ def atomic(mem, fn):
 
 # Evidence, from the runs' STEP edges: T fails at step i, next succeeds at step k; the distinct tools that ran ok in
 # between share one unit of credit (per run: the largest share over T's failures)
-EVIDENCE = """MATCH (r:Run)-[f:STEP {ok: false}]->(t:Tool)
+_CREDIT = """MATCH (r:Run)-[f:STEP {ok: false}]->(t:Tool)
 MATCH (r)-[s:STEP {ok: true}]->(t) WHERE s.i > f.i
 WITH r, t, f, min(s.i) AS k
-MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE f.i < x.i < k AND p <> t
+MATCH (r)-[y:STEP {ok: true}]->(p:Tool) WHERE f.i < y.i < k AND p <> t
 WITH r, t, f, collect(DISTINCT p) AS ps
 UNWIND ps AS p
-RETURN r.id AS run, t.name AS t, p.name AS x, max(1.0 / size(ps)) AS credit"""
+"""
+EVIDENCE = _CREDIT + "RETURN r.id AS run, t.name AS t, p.name AS x, max(1.0 / size(ps)) AS credit"
 # for each tool's first success in a run, the tools that ran ok before it (a later run contradicts T needs X when T
 # succeeds without X among these)
 FIRST = """MATCH (r:Run)-[s:STEP {ok: true}]->(t:Tool)
@@ -140,6 +141,40 @@ MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE x.i > f.i AND p.name IN coalesce(f
 WITH r, t, f, max(x.i) AS last
 MATCH (r)-[:STEP {i: last}]->(s:Tool)
 RETURN DISTINCT r.id AS run, t.name AS t, s.name AS s"""
+
+
+# Every learned edge's numbers in one query: per (T, X), the runs since its current edge started (or since the last one
+# was invalidated) with credit (the run's evidence, else 1 for a verified replay), contradictions (a later run where T's
+# first success had no X before it and no evidence for X; a replay that refuted it), whether a replay verified it
+RELEARN = """CALL () {
+""" + _CREDIT + """RETURN r, t, p AS x, 1.0 / size(ps) AS ev
+UNION ALL
+MATCH (r:Run)-[c:REPLAYED {verdict: true}]->(t:Tool) MATCH (x:Tool {name: c.needs})
+RETURN r, t, x, null AS ev
+}
+WITH r, t, x, max(ev) AS ev
+WITH collect({r: r, t: t, x: x, ev: ev}) AS rows
+WITH rows, [w IN rows WHERE w.ev IS NOT NULL | [w.r.id, w.t.name, w.x.name]] AS evs
+UNWIND rows AS w
+WITH evs, w.r AS r, w.t AS t, w.x AS x, coalesce(w.ev, 1.0) AS c
+OPTIONAL MATCH (t)-[e:LEARNED]->(x)
+WITH evs, r, t, x, c, max(e.invalidated_at) AS ended, max(CASE WHEN e.invalidated_at IS NULL THEN e.valid_from END) AS cur
+WHERE r.seq >= CASE WHEN cur IS NULL THEN coalesce(ended, 0) + 1 ELSE cur END
+WITH evs, t, x, cur, r, c ORDER BY r.seq
+WITH evs, t, x, cur, collect(r.id) AS runs, sum(c) AS support, min(r.seq) AS start
+CALL (evs, t, x, start) {
+  MATCH (r:Run)-[s:STEP {ok: true}]->(t) WHERE r.seq > start
+  WITH r, min(s.i) AS i
+  WHERE NOT EXISTS { MATCH (r)-[y:STEP {ok: true}]->(x) WHERE y.i < i AND x <> t } AND NOT [r.id, t.name, x.name] IN evs
+  RETURN count(r) AS later
+}
+MATCH (last:Run)
+WITH t, x, cur, runs, support, start, later, max(last.seq) AS now
+WITH t, x, cur, runs, support, start, now,
+     later + COUNT { MATCH (r:Run)-[c:REPLAYED {verdict: false}]->(t) WHERE c.needs = x.name AND r.seq >= start } AS contra,
+     EXISTS { MATCH (r:Run)-[c:REPLAYED {verdict: true}]->(t) WHERE c.needs = x.name AND r.seq >= start } AS verified
+RETURN t.name AS t, x.name AS x, cur, runs, support, start, contra, verified,
+       CASE WHEN contra >= support THEN now END AS ended"""
 
 
 def evidence(mem):
@@ -194,44 +229,19 @@ def checked_pairs(mem, run_id):
 
 
 def relearn(mem):
-    sups, firsts = evidence(mem)
-    checks, alt = {}, {}
-    for r in mem.execute("MATCH (r:Run)-[c:REPLAYED]->(t:Tool) RETURN r.id AS run, t.name AS t, c.needs AS x, c.verdict AS v"):
-        checks.setdefault(r["run"], {})[(r["t"], r["x"])] = r["v"]
-    for r in mem.execute(ALTERNATIVES):
-        alt.setdefault(r["run"], []).append((r["t"], r["s"]))
-    runs = [(r["seq"], r["id"], sups.get(r["id"], {}), firsts.get(r["id"], {}), checks.get(r["id"], {}), sorted(alt.get(r["id"], [])))
-            for r in mem.execute("MATCH (r:Run) RETURN r.seq AS seq, r.id AS id ORDER BY seq")]
-    pairs = sorted({p for _, _, sup, _, chk, _ in runs for p in list(sup) + [k for k, v in chk.items() if v is True]})
-    for t, x in pairs:
-        old = list(mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED]->(:Tool {name: $x}) RETURN max(e.invalidated_at) AS end, "
-                               "max(CASE WHEN e.invalidated_at IS NULL THEN e.valid_from END) AS cur", {"t": t, "x": x}))[0]
-        since = (old["end"] or 0) + 1 if old["cur"] is None else old["cur"]
-        # credit: the run's own evidence, or 1 for a verified replay of an error-hint candidate
-        sup = [(seq, rid, s.get((t, x)) or 1.0) for seq, rid, s, _, chk, _ in runs
-               if seq >= since and ((t, x) in s or chk.get((t, x)) is True)]
-        if not sup:
-            continue
-        start = sup[0][0]
-        support = sum(c for _, _, c in sup)
-        contra = sum(1 for seq, _, s, first, _, _ in runs if seq > start and t in first and x not in first[t] and (t, x) not in s)
-        contra += sum(1 for seq, _, _, _, chk, _ in runs if seq >= start and chk.get((t, x)) is False)
-        verified = any(chk.get((t, x)) is True for seq, _, _, _, chk, _ in runs if seq >= start)
-        end = runs[-1][0] if contra >= support else None
-        props = {"support": round(support, 3), "contra": contra, "runs": [rid for _, rid, _ in sup], "valid_from": start,
-                 "invalidated_at": end, "verified": verified}
-        if old["cur"] is None:
-            mem.execute("MATCH (a:Tool {name: $t}), (b:Tool {name: $x}) CREATE (a)-[:LEARNED $p]->(b)", {"t": t, "x": x, "p": props})
-        else:
-            mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED {valid_from: $v}]->(:Tool {name: $x}) WHERE e.invalidated_at IS NULL SET e += $p",
-                        {"t": t, "x": x, "v": old["cur"], "p": props})
-    alts = {}  # derived from the runs each time (a run stops being an alternative once T succeeds later in it)
-    for _, rid, _, _, _, alt in runs:
-        for p in alt:
-            alts.setdefault(p, []).append(rid)
+    """Rewrites the learned and alternative edges from the runs: RELEARN's numbers, then two writes."""
+    rows = [{"t": r["t"], "x": r["x"], "v": r["cur"], "p": {
+        "support": round(r["support"], 3), "contra": r["contra"], "runs": r["runs"], "valid_from": r["start"],
+        "invalidated_at": r["ended"], "verified": r["verified"]}} for r in mem.execute(RELEARN)]
+    mem.execute("UNWIND $rows AS w MATCH (a:Tool {name: w.t}), (b:Tool {name: w.x}) CREATE (a)-[e:LEARNED]->(b) SET e = w.p",
+                {"rows": [w for w in rows if w["v"] is None]})
+    mem.execute("UNWIND $rows AS w MATCH (:Tool {name: w.t})-[e:LEARNED {valid_from: w.v}]->(:Tool {name: w.x}) "
+                "WHERE e.invalidated_at IS NULL SET e += w.p", {"rows": [w for w in rows if w["v"] is not None]})
+    # alternatives are derived from the runs each time (a run stops being one once T succeeds later in it)
     mem.execute("MATCH (:Tool)-[e:ALTERNATIVE]->(:Tool) DELETE e")
-    mem.execute("UNWIND $a AS a MERGE (x:Tool {name: a.t}) MERGE (y:Tool {name: a.s}) CREATE (x)-[:ALTERNATIVE {support: a.n, runs: a.r}]->(y)",
-                {"a": [{"t": t, "s": x, "n": len(r), "r": r} for (t, x), r in alts.items()]})
+    mem.execute("CALL () { " + ALTERNATIVES.replace("RETURN DISTINCT r.id AS run, t.name AS t, s.name AS s", "RETURN DISTINCT r, t, s")
+                + " } WITH r, t, s ORDER BY r.seq WITH t, s, collect(r.id) AS runs "
+                "CREATE (t)-[:ALTERNATIVE {support: size(runs), runs: runs}]->(s)")
 
 
 def promoted(mem, tool):

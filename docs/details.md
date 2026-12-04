@@ -162,12 +162,13 @@ never changes in use). Every session is a run:
 (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 ```
 
-Everything learned is derived from the runs by Cypher (`memory.EVIDENCE`, `FIRST`, `ALTERNATIVES`) and rewritten in
-the same transaction as the run; the graph type keys `Tool.name`, `Run.id` and `Skill.name`.
+Everything learned is derived from the runs by Cypher and rewritten in the same transaction as the run: one query
+(`memory.RELEARN`) returns every learned edge's support, contradictions, runs, start, end and replay verdict, two
+`UNWIND` writes apply them, and one more query rebuilds the alternatives; the graph type keys `Tool.name`, `Run.id` and `Skill.name`.
 
 **Evidence.** Within a run, tool T fails, other tools run, and T then succeeds: the tools that ran without error in
 between share one unit of credit for "T needs X first" (one Cypher query over the runs' `STEP {i, ok}` edges,
-`memory.EVIDENCE`; `relearn` then totals support and contradictions per pair in Python). **Contradiction:** a later run where T succeeds although X had
+inside `memory.RELEARN`). **Contradiction:** a later run where T succeeds although X had
 not run. A learned edge is **promoted** once it has credit from 2 runs and more support than contradictions. Promoted
 edges join the authored ones: `find_tools` adds the prerequisite (marked `"source": "learned"`, with the run ids as
 provenance) and recomputes the steps; the precondition gate warns before the call; the recovery hint cites them
