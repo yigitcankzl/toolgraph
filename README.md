@@ -230,6 +230,19 @@ e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://re
 `relate serve -d demo.rl --read-only --bolt 7687` opens the graph in Neo4j Browser
 ([how](docs/details.md#open-the-graph-in-neo4j-browser)).
 
+### Static site
+
+No server, no install for the reader: `.venv/bin/python export_static.py` (Node 18+, `npm ci` in `frontend/` once)
+builds `dist-static/`, the landing page and the explorer as plain files; `python3 -m http.server 8066 -d dist-static`,
+open http://localhost:8066. Finding the steps for a task, the explorer's tool panel and *why* run in the tab on Relate
+WebAssembly over an export of each store, keyless (word search; `test_site.py` checks they answer as `app.py` does).
+The recorded runs, the scoreboard and the other data are saved from `app.py` when the site is built; the skill loop and
+the drift demo show a recorded run, labelled, with the command that runs them live. About 12 MB (Relate WASM 7.3 MB;
+the 1,003-tool store loads only when picked). The hosted link will be added at submission. To publish:
+`.github/workflows/pages.yml` builds and deploys it to GitHub Pages on each push to `main` once the repository is public
+and Settings > Pages > Source is "GitHub Actions" (until then the job is skipped); or put `dist-static/` on any static
+host, e.g. `npx wrangler pages deploy dist-static` (Cloudflare Pages) or drag the folder onto Netlify Drop.
+
 ### With a key (optional)
 
 `cp .env.example .env` and put your key in `OPENAI_API_KEY` there (`.env` is git-ignored). Provider: we used

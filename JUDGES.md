@@ -25,6 +25,11 @@ Top to bottom, the page is:
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
 http://127.0.0.1:8000/explorer.
 
+No install: a static build of the same page runs `find_tools` in the browser on Relate WebAssembly and shows the live
+demos as labelled recorded runs (`.venv/bin/python export_static.py`, then `python3 -m http.server 8066 -d dist-static`
+and open http://localhost:8066; [README: Static site](README.md#static-site)). The hosted link will be added at
+submission.
+
 ## One command for everything
 
 ```bash
