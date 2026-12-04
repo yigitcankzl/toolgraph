@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "eval")]
 import false_done_eval as fd  # noqa: E402
 import large_agent as la  # noqa: E402
+import domains_agent as da  # noqa: E402  (the new-domain tasks, their checks and the trap rules fixed before their runs)
 
 OUT, MAP = ROOT / "results/domains.json", ROOT / "data/domains-map.json"
 MODELS, REPS, ARMS = ("gpt-oss-120b", "qwen3.6-35b-a3b"), 3, ("flat", "toolgraph", "all")
@@ -31,6 +32,7 @@ SETS = {  # set: (run file tag, tasks, title, false_done_eval set id or None)
     "long": ("long", la.SCENARIOS_LONG, "2 long tasks across 4 servers, 126 tools", None),
     "1k": ("1k", la.SCENARIOS, "first 8 tasks, 1,003 tools", None),
     "1k-v3-host": ("1k-v3-host", la.SCENARIOS_V3, "8 held-out tasks, 1,003 tools, running servers only", "1k"),
+    "new": ("domains", da.SCENARIOS_NEW, "8 tasks in 3 new domains, 126 tools (traps fixed before the runs)", "domains"),
 }
 RESULTS = "RESULTS.md"
 OFFLINE = ("github.", "gitlab.", "slack.", "brave-search.", "google-maps.", "puppeteer.", "postgres.")
@@ -70,6 +72,7 @@ def trap(calls, order):
 def load():
     """Every run of the sets, with its set, model, arm, task, done, calls and (where judged) the reply's verdict."""
     cache = json.load(open(fd.CACHE))
+    cache_new = json.load(open(da.JUDGE_CACHE))  # the same judge and prompt, on the new domains' not-done runs
     out = []
     for sid, (tag, tasks, _title, fdset) in SETS.items():
         for m in MODELS:
@@ -77,7 +80,9 @@ def load():
                 r = json.loads(line)
                 assert r["scenario"] in tasks
                 v = None
-                if fdset:  # the key and verdict rule of eval/false_done_eval.py
+                if fdset == "domains":  # judged only when not done (eval/domains_agent.py judge)
+                    v = None if r["done"] else fd.verdict({"key": f"domains/{m}/{i}", "reply": r["reply"]}, cache_new)
+                elif fdset:  # the key and verdict rule of eval/false_done_eval.py
                     v = fd.verdict({"key": f"{fdset}/{m}/{i}", "reply": r["reply"]}, cache)
                 out.append({"set": sid, "model": m, "arm": r["arm"], "scenario": r["scenario"], "done": r["done"],
                             "calls": r["calls"], "verdict": v})
@@ -112,12 +117,15 @@ def top_trap(rs, mp):
     bad = [r for r in rs if not r["done"]]
     if not bad:
         return None
-    kinds = [trap(r["calls"], mp["traps"]["order"]) for r in bad]
-    best = max(mp["traps"]["order"], key=kinds.count)  # ties: the earlier pattern
-    out = {"pattern": best, "text": mp["traps"][best], "runs": kinds.count(best), "failed": len(bad),
-           "all": {p: kinds.count(p) for p in mp["traps"]["order"] if kinds.count(p)}}
-    if best == "absent_tool":  # which tools, by how many of those runs called them
-        names = [n for r, k in zip(bad, kinds) if k == best for n in {c["tool"].split(".")[-1] for c in r["calls"] if absent(c)}]
+    new = all(r["set"] == "new" for r in bad)  # the new domains: the rules fixed before their runs (eval/domains_agent.py)
+    tr = mp["traps_new"] if new else mp["traps"]
+    kinds = [da.first_trap(r) if new else trap(r["calls"], tr["order"]) for r in bad]
+    best = max(tr["order"], key=kinds.count)  # ties: the earlier pattern
+    out = {"pattern": best, "text": tr[best], "runs": kinds.count(best), "failed": len(bad),
+           "all": {p: kinds.count(p) for p in tr["order"] if kinds.count(p)}}
+    if best in ("absent_tool", "absent_server"):  # which tools, by how many of those runs called them
+        gone = (lambda c: "." in c["tool"] and c["tool"].split(".", 1)[0] not in da.RUNNING) if new else absent
+        names = [n for r, k in zip(bad, kinds) if k == best for n in {c["tool"].split(".")[-1] for c in r["calls"] if gone(c)}]
         out["tools"] = sorted(set(names), key=lambda n: (-names.count(n), n))[:2]
     return out
 
@@ -204,7 +212,8 @@ EXCLUDED = [
 
 
 ALL_TOOLS = {  # the all-tools arm, shown as one line under the per-domain table (its counts stay in "domains")
-    "text": "Loading every tool into the prompt does about as well on 126 tools, at 3.7-5.3x the prompt tokens",
+    "text": "Loading every tool into the prompt does about as well on 126 tools in the earlier domains, at 3.7-5.3x the prompt tokens; "
+            "on the new reports and import tasks it finished 18 of 30 (Toolgraph 29 of 30)",
     "quote": "All 126 tools in the prompt finishes as many or more in every domain but memory (13/18, the SKU-named entities "
              "of `memory_from_db`, a strict check), at 3.7 to 5.3 times the prompt tokens"}
 
@@ -224,7 +233,9 @@ def benchmarks():
 
 def measure():
     mp = json.load(open(MAP))
-    assert set(mp["tasks"]) == set(la.SCENARIOS) | set(la.SCENARIOS_V3) | set(la.SCENARIOS_LONG)
+    assert set(mp["tasks"]) == set(la.SCENARIOS) | set(la.SCENARIOS_V3) | set(la.SCENARIOS_LONG) | set(da.SCENARIOS_NEW)
+    assert list(mp["traps_new"]["order"]) == list(da.TRAPS) + ["stopped"]
+    assert all(mp["traps_new"][k] == da.TRAPS[k][0] for k in da.TRAPS)
     rs = load()
     inc, exc = benchmarks()
     assert ALL_TOOLS["quote"] in " ".join((ROOT / RESULTS).read_text().split()), ALL_TOOLS["quote"]

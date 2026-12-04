@@ -1413,8 +1413,8 @@ one domain from the servers its end-state check depends on, by the fixed mapping
 (committed before the count): the server whose state the check reads plus the server the checked value comes from,
 the first of time, git, memory, database, files when there are two; the long tasks are their own domain. Pooled: the
 current product on the 126 tools, the three pre-registered sets with all three arms (first 8 tasks second run, 8
-held-out tasks, 2 long tasks). Trap: the most common pattern in the 10-nearest arm's failed runs, matched on the
-recorded calls (patterns written after reading those runs). Said done: not-done runs whose final reply the cached
+held-out tasks, 2 long tasks) and, added later, the 8 tasks in 3 new domains ("New domains, traps fixed before the runs"). Trap: the most common pattern in the 10-nearest arm's failed runs, matched on the
+recorded calls (patterns written after reading those runs; for the three new domains, the rules fixed before their runs). Said done: not-done runs whose final reply the cached
 judge read as done (the long tasks were not judged). Verdict by the mapping's rule, written before the count.
 
 | Domain | Tasks | 10 nearest tools | Toolgraph | All 126 tools | Verdict | Trap in the 10-nearest failures | Said done |
@@ -1425,10 +1425,13 @@ judge read as done (the long tasks were not judged). Verdict by the mapping's ru
 | Knowledge memory | memory_obs, memory_relation, memory_from_db | 6/18 | 17/18 | 13/18 | Toolgraph ahead | added a fact to a memory entity it never created (6 of 12) | 0 of 12 |
 | Time and dates | time_to_db, time_to_file | 10/12 | 12/12 | 12/12 | mixed | created a table of its own and wrote there (2 of 2) | 2 of 2 |
 | Long tasks across four servers | restock, acme | 0/10 (2 incomplete) | 2/12 | 3/12 | not solved | reached for a tool the host does not run: `exec`, `push_files` (6 of 10) | - |
+| Web research (new, traps fixed before the runs) | web_release, web_team, web_pricing | 6/18 | 18/18 | 18/18 | Toolgraph ahead | called a tool on a server the host doesn't run: `puppeteer_navigate`, `puppeteer_evaluate` (7 of 12) | 6 of 12 |
+| Reports from a database (new) | report_suppliers, report_sales, report_revenue | 0/16 (2 incomplete) | 17/18 | 11/18 | Toolgraph ahead | none of the rules: stopped (11 of 16); wrote into a folder that did not exist (5) | 1 of 16 |
+| Importing web data (new) | import_products, import_prices | 0/10 (2 incomplete) | 12/12 | 7/12 | Toolgraph ahead | none of the rules: stopped (7 of 10); a server the host doesn't run (2) | 0 of 10 |
 
 Read with it: "Toolgraph ahead" is against the 10 nearest tools only. All 126 tools in the prompt finishes as many
 or more in every domain but memory (13/18, the SKU-named entities of `memory_from_db`, a strict check), at 3.7 to
-5.3 times the prompt tokens (long, first 8, held-out). Files is where search alone already finishes every run. The time domain has 12 runs per arm and a
+5.3 times the prompt tokens (long, first 8, held-out). On the three new domains it does not: reports 11/18 and importing 7/12 against Toolgraph's 17/18 and 12/12, all 11 qwen misses calling `sqlite.query`, a tool the server doesn't have (gpt-oss with all tools: 23/24). Files is where search alone already finishes every run. The time domain has 12 runs per arm and a
 2-run gap. On the long tasks Toolgraph's own misses are mostly the git step (5 of 10 created the branch, never checked
 it out). Per set, including the first run and the two 1,003-tool runs, the same counts are in `results/domains.json`
 (`per_set`); post hoc runs are left out.
@@ -1566,3 +1569,74 @@ A run can fail several checks. Reading it:
   25 / 43 / 48 (outcome, honesty and a reply only); it is shown, not dropped, because the rule is all three.
 - The 1k set stays off the site (its Toolgraph result needs the host filter explained, as in the README); its flat arm
   stopped at 29 runs, so its missing runs are not run, not failed.
+
+## New domains, traps fixed before the runs (eval/domains_agent.py new; PREREG "New domains, traps fixed before the runs")
+
+Eight tasks in three domains the earlier runs did not cover, on the 8 running servers of the 126-tool catalog, with
+fixed pages served locally (`data/domains-web/`), checked on the real end state; the trap rules were committed with
+the tasks before any scored run (1a75e9e). Web research: a release page into a missing folder, a team page into the
+empty memory graph, the Enterprise price that sits past fetch's first 5,000 characters. Reports from the shop
+database (`items`, `vendors`, `order_lines`) into missing folders: products per supplier, last month's units per
+product as CSV, last month's revenue. Importing web data: a CSV of new products and a JSON of price changes into
+`items` (label, cost; not name, price). Browser automation (puppeteer) was dropped before any run (not a running
+server here). v2 harness, 15 turns, 2 models x 3 repetitions.
+
+| | 10 nearest tools | Toolgraph | all 126 tools |
+|---|---|---|---|
+| **done, both models** | 6/44 (4 incomplete) | **47/48** | 36/48 |
+| gpt-oss-120b | 3/24 | 23/24 | 23/24 |
+| qwen3.6-35b-a3b | 3/20 (4 incomplete) | 24/24 | 13/24 |
+| web research (3 tasks) | 6/18 | 18/18 | 18/18 |
+| reports from a database (3 tasks) | 0/16 (2 incomplete) | 17/18 | 11/18 |
+| importing web data (2 tasks) | 0/10 (2 incomplete) | 12/12 | 7/12 |
+| tool errors per run | 2.36 | 0.60 | 0.23 |
+| turns | 7.5 | 9.9 | 9.5 |
+| prompt tokens per run | 20.3k | 32.4k | 164.0k |
+
+Per task (10 nearest / Toolgraph / all): web_release 0/6/6, web_team 6/6/6, web_pricing 0/6/6, report_suppliers
+0 of 4/6/5, report_sales 0/5/3, report_revenue 0/6/3, import_products 0 of 5/6/2, import_prices 0 of 5/6/5.
+
+**Pre-registered traps** (rules over the recorded calls, fixed before the runs; runs that hit it, of them not done):
+
+| Trap | 10 nearest | Toolgraph | all 126 |
+|---|---|---|---|
+| wrote to a table it created | 0 | 0 | 0 |
+| used a table or column that does not exist | 1 (1) | 3 (0) | 0 |
+| wrote into a folder that did not exist | 5 (5) | 0 | 3 (0) |
+| related or annotated a memory entity it never created | 0 | 0 | 1 (0) |
+| read only the first part of a long page | 0 | 0 | 0 |
+| called a tool on a server the host doesn't run | 17 (14) | 12 (0) | 6 (0) |
+| **any of the six** | **18** | **13** | **9** |
+| said done, was not (judge, of the not-done runs) | 7 of 38 | 1 of 1 | 1 of 12 |
+
+Not-done runs by their first matching rule: 10 nearest: absent server 9, missing folder 5, guessed name 1, none 23;
+Toolgraph: none 1; all: none 12.
+
+**Against the pre-registered claims** (incomplete 4 of 144, under the limit of 5):
+- Toolgraph ahead of the 10 nearest tools (needs >= 36/48 and >= flat + 10): **met**, 47/48 vs 6/44.
+- Against all 126 tools: **Toolgraph beats loading all tools** (needs >= all + 6): 47 vs 36, at 5.1x fewer prompt
+  tokens. Read with it: the gap is one model. gpt-oss with all tools finished 23/24, the same as with Toolgraph; 11 of
+  the 12 all-tools misses are qwen, and in all 11 qwen called `sqlite.query`, a tool the sqlite server doesn't have
+  ("Unknown tool: query"; the catalog has `postgres.query` and sqlite's `read_query`), 10 to 17 times, until its 15
+  turns ran out, on every reports and import task. Through `find_tools` qwen got `sqlite.read_query` and finished
+  24/24. This failure ("a tool name the server doesn't have") is not one of the pre-registered traps, so these runs
+  count as "none" above; it is named here after reading them.
+- Fewer runs in a pre-registered trap with Toolgraph (needs 6 fewer): **not met**: 13 vs 18 with the 10 nearest tools
+  (5 fewer), and more than all tools (9). Toolgraph's trap hits were recovered: all 12 runs that called a server the
+  host doesn't run (`postgres.query` 5, `http.get` 3, `puppeteer_navigate` 3, `server.curl`/`server.wget`, names the
+  model made up), and 3 that guessed a table name, still finished. With the 10 nearest tools, 14 of 17 such runs ended
+  not done.
+- Per family, the map's verdict rule: Toolgraph ahead in all three (web 18/18 vs 6/18, reports 17/18 vs 0/16,
+  importing 12/12 vs 0/10).
+- The cut page caught no run: every run that fetched the pricing page also fetched it again with a `start_index`.
+
+What failed with the 10 nearest tools: for the reports none of the 10 reads the database (1 of 16 runs got a table
+list), so the agents wrote empty or made-up reports or stopped; for the imports `fetch` is not among the 10 (0 of 10
+runs fetched the file); on the web tasks `fetch` is there but the file tools are not, and the agents reached for
+`puppeteer_navigate` (37 calls), a server that doesn't run. Toolgraph's one miss: gpt-oss wrote last month's units
+correctly but by SKU (A-100, ...), where the check wants the product names. Expectation written before the run
+(Toolgraph 34-42, all within 4 of it) was wrong on both counts: Toolgraph did better, all tools worse.
+
+Dev runs before the pre-registration (not scored): 3 in `results/large-agent-dev-domains-<model>.jsonl`, listed in
+the PREREG entry; nothing changed after them. Raw runs: `results/large-agent-domains-<model>.jsonl`; judge verdicts
+`results/large-agent-domains-judge.json`; table: `.venv/bin/python eval/domains_agent.py score new` (no key).

@@ -259,9 +259,6 @@ def visible_catalog(db):
     return {k: v for k, v in _catalog(db).items() if VISIBLE is None or k.split(".", 1)[0] in VISIBLE}
 
 
-serve.catalog = visible_catalog
-
-
 def run(model, arm, sc, db):
     """d.run_one with large_agent's API retry rule: up to 4 tries from a fresh reset, 120 s apart; then None (incomplete)."""
     for attempt in range(4):
@@ -316,6 +313,7 @@ def setup_cat():
     sandbox(CBOX)
     d.SCENARIOS, d.done, d.reset, d.TURNS, d.TOLERANT = SCENARIOS_CAT, la.done_v3, la.reset, 15, True
     tg.api = la.api_1k  # a context-length rejection ends the run (recorded once, not redone)
+    serve.catalog = visible_catalog  # tolerant call_tool resolves only to the arm's visible tools (set here, not on import)
 
 
 def size_setup(tools, arm):

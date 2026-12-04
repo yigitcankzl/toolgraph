@@ -7,8 +7,12 @@
     "files": {"name": "Files and documents", "servers": ["filesystem"]},
     "memory": {"name": "Knowledge memory", "servers": ["memory"]},
     "time": {"name": "Time and dates", "servers": ["time"]},
-    "multi-server": {"name": "Long tasks across four servers", "servers": ["sqlite", "filesystem", "git", "memory"]}
+    "multi-server": {"name": "Long tasks across four servers", "servers": ["sqlite", "filesystem", "git", "memory"]},
+    "web": {"name": "Web research", "servers": ["fetch"]},
+    "reports": {"name": "Reports from a database", "servers": ["sqlite", "filesystem"]},
+    "import": {"name": "Importing web data", "servers": ["fetch", "sqlite"]}
   },
+  "new_note": "The 8 tasks of PREREG 'New domains, traps fixed before the runs' (eval/domains_agent.py) take their family's domain, as written there before their runs: web research, reports from a database, importing web data. Their set ('new', all three arms) is pooled; their trap column uses the rules fixed before the runs (traps_new), not the patterns below.",
   "tasks": {
     "sqlite_insert": {"check": ["sqlite"], "domain": "database"},
     "memory_obs": {"check": ["memory"], "domain": "memory"},
@@ -27,12 +31,20 @@
     "fs_copy_nested": {"check": ["filesystem"], "domain": "files"},
     "time_to_file": {"check": ["filesystem", "time"], "domain": "time"},
     "restock": {"check": ["sqlite", "filesystem", "git", "memory"], "domain": "multi-server"},
-    "acme": {"check": ["sqlite", "filesystem", "git", "memory"], "domain": "multi-server"}
+    "acme": {"check": ["sqlite", "filesystem", "git", "memory"], "domain": "multi-server"},
+    "web_release": {"check": ["filesystem", "fetch"], "domain": "web"},
+    "web_team": {"check": ["memory", "fetch"], "domain": "web"},
+    "web_pricing": {"check": ["filesystem", "fetch"], "domain": "web"},
+    "report_suppliers": {"check": ["filesystem", "sqlite"], "domain": "reports"},
+    "report_sales": {"check": ["filesystem", "sqlite"], "domain": "reports"},
+    "report_revenue": {"check": ["filesystem", "sqlite"], "domain": "reports"},
+    "import_products": {"check": ["sqlite", "fetch"], "domain": "import"},
+    "import_prices": {"check": ["sqlite", "fetch"], "domain": "import"}
   },
   "sets": {
-    "pooled": ["v2", "v3", "long"],
-    "pooled_note": "The current product on the 126-tool catalog, every pre-registered set with all three arms: the first 8 tasks (second run), the 8 held-out tasks (all-tools arm a pre-registered addendum) and the two long tasks. The other pre-registered sets are listed per set, not pooled: the first run (v1, an older product on the same tasks as v2) and the two 1,003-tool runs. Post hoc runs (1k-host, 1k-host2) are left out.",
-    "per_set": ["v1", "v2", "v3", "long", "1k", "1k-v3-host"]
+    "pooled": ["v2", "v3", "long", "new"],
+    "pooled_note": "The current product on the 126-tool catalog, every pre-registered set with all three arms: the first 8 tasks (second run), the 8 held-out tasks (all-tools arm a pre-registered addendum), the two long tasks and the 8 tasks in 3 new domains (added with them). The other pre-registered sets are listed per set, not pooled: the first run (v1, an older product on the same tasks as v2) and the two 1,003-tool runs. Post hoc runs (1k-host, 1k-host2) are left out.",
+    "per_set": ["v1", "v2", "v3", "long", "1k", "1k-v3-host", "new"]
   },
   "arms": {"flat": "10 nearest tools", "toolgraph": "Toolgraph", "all": "all tools in the prompt"},
   "min_runs": 6,
@@ -51,6 +63,17 @@
     "no_checkout": "created the branch, never checked it out: the commit went to main",
     "missing_entity": "added a fact to a memory entity it never created",
     "absent_tool": "reached for a tool the host does not run",
+    "stopped": "stopped before the task was done"
+  },
+  "traps_new": {
+    "note": "Fixed before the runs (PREREG 'New domains, traps fixed before the runs'; eval/domains_agent.py TRAPS). A not-done run gets the first rule in this order that its recorded calls match.",
+    "order": ["own_table", "guessed_name", "missing_dir", "orphan_entity", "cut_page", "absent_server", "stopped"],
+    "own_table": "wrote to a table it created",
+    "guessed_name": "used a table or column that does not exist",
+    "missing_dir": "wrote into a folder that did not exist",
+    "orphan_entity": "related or annotated a memory entity it never created",
+    "cut_page": "read only the first part of a long page",
+    "absent_server": "called a tool on a server the host doesn't run",
     "stopped": "stopped before the task was done"
   }
 }

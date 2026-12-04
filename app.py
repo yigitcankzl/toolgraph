@@ -81,6 +81,7 @@ def runs():
     """The recorded agent runs on the real MCP servers (eval/large_agent.py logs), for side-by-side replay."""
     sys.path.insert(0, str(ROOT / "eval"))
     import large_agent as la
+    import domains_agent as da
     sets = [("held-out", "8 held-out tasks, 126 tools (pre-registered)", "v3", la.SCENARIOS_V3),
             ("first", "first 8 tasks, 126 tools (second run)", "v2", la.SCENARIOS),
             ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3),
@@ -89,6 +90,11 @@ def runs():
              la.SCENARIOS_LONG_NEW),
             ("long-learned2", "the same 3 long tasks, large.rl vs the graph learned from done runs only (pre-registered)",
              "long-learned2", la.SCENARIOS_LONG_NEW2)]
+    sets += [("domains", "8 tasks in 3 new domains, 126 tools (pre-registered, traps fixed before the runs)", "domains", da.SCENARIOS_NEW)]
+    sets += [(f"catsize-{n}", f"8 held-out tasks, {n} tools: all tools vs Toolgraph, no host filter (pre-registered)", f"catsize-{n}",
+              da.SCENARIOS_CAT) for n in da.SIZES]
+    sets += [("catsize-host", "8 held-out tasks, Toolgraph with the host's running-servers filter (pre-registered)", "catsize-host",
+              da.SCENARIOS_CAT)]
     out = []
     for key, title, tag, tasks in sets:  # one file per model (a glob on long-* would also take long-learned-*)
         files = [ROOT / "results" / f"large-agent-{tag}-{m}.jsonl" for m in ("gpt-oss-120b", "qwen3.6-35b-a3b")]
