@@ -162,7 +162,7 @@ def steps(main, needs, level=None):
 SKILL_WHY = """MATCH (s:Skill) WHERE s.name IN $s
 OPTIONAL MATCH (x)-[r:REQUIRES|GUIDED_BY]->(s) WHERE x.name IN $all
 OPTIONAL MATCH (s)-[u:USES|REQUIRES]->(y) WHERE y.name IN $all
-RETURN s.name AS name, s.description AS description, s.path AS path, s.server AS server,
+RETURN s.name AS name, s.description AS description, s.path AS path, s.server AS server, s.body AS body, s.steps AS steps,
        collect(DISTINCT CASE WHEN x IS NULL THEN NULL ELSE x.name + ' needs it: ' + r.reason END) AS needed_by,
        collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason
                              + CASE WHEN u.stale THEN ' [stale: the skill changed since it was linked]' ELSE '' END END) AS uses"""
@@ -175,11 +175,18 @@ def skill_entries(db, skills, found):
         return []
     rows = {r["name"]: r for r in db.execute(SKILL_WHY, {"s": skills, "all": skills + found})}
     return [{"name": n, "kind": "skill", "path": rows[n]["path"], **({"server": rows[n]["server"]} if rows[n]["server"] else {}),
-             "description": (rows[n]["description"] or "")[:300], "needed_by": rows[n]["needed_by"], "uses": rows[n]["uses"]}
+             "description": (rows[n]["description"] or "")[:300], "needed_by": rows[n]["needed_by"], "uses": rows[n]["uses"],
+             **({"steps": rows[n]["steps"]} if rows[n]["steps"] else {}), **({"avoid": dont} if (dont := learned_dont(rows[n]["body"])) else {})}
             for i, n in enumerate(skills) if n in rows]
 
 
-LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE last(s.steps) = $m RETURN s.name AS n ORDER BY n"
+def learned_dont(body):
+    """The Don't lines of a skill distilled from runs (memory.skill_md): each failed call and its real error."""
+    return [line[2:] for line in (body or "").splitlines() if line.startswith("- Don't call `")]
+
+
+LEARNED_SKILLS = ("MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE $m IN s.steps "
+                  "RETURN s.name AS n ORDER BY last(s.steps) <> $m, n")  # its own main tool first
 
 
 WEAK = ("few of the request's words match this tool (no API key: word match only); it may not be able to do this task. "
@@ -242,7 +249,7 @@ def _find_tools(db, task, main=None):
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
-        # plus accepted skills distilled from runs (memory.py accept-skill) whose chain ends with this task's main tool
+        # plus accepted skills distilled from runs (memory.py accept-skill) whose chain has this task's main tool
         found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
         return skill_entries(db, found, names) + tool_entries(db, names, mains)
     return tool_entries(db, names, mains)
@@ -505,9 +512,9 @@ def ran_first_note(ran):
 
 def steps_not_run(plan, name, done):
     """After the plan's main tool ran: its prerequisite steps that never ran (conditional checks left out)."""
-    if not any(t["role"] == "main" and t["name"] == name for t in plan):
+    if not any(t.get("role") == "main" and t["name"] == name for t in plan):
         return []
-    return [t["name"] for t in plan if t["role"] == "prerequisite" and "only_if" not in t and t["name"] not in done]
+    return [t["name"] for t in plan if t.get("role") == "prerequisite" and "only_if" not in t and t["name"] not in done]
 
 
 def preflight_covered(db, warn, code):
@@ -528,7 +535,7 @@ def with_notes(out, ran, plan, name, done):
 
 def after_run(ran, plan, called, done):
     """run_code reply fields: what the server ran first, and plan steps never run once the plan's main tool ran."""
-    main = next((t["name"] for t in plan if t["role"] == "main"), None)
+    main = next((t["name"] for t in plan if t.get("role") == "main"), None)
     left = steps_not_run(plan, main, done) if main in done and main in called else []
     return {**({"toolgraph_ran_first": [{"tool": p, "result": t[:300], **({"failed": True} if bad else {})} for p, t, bad in ran]} if ran else {}),
             **({"plan_steps_not_run": left} if left else {})}

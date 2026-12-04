@@ -174,6 +174,27 @@ def learn(write, stores):
     return True
 
 
+SKILLLOOP = []  # the last /api/skillloop run's directory (kept for Neo4j Browser until the next run)
+
+
+def skillloop(write):
+    """skill_loop_demo.py, live, in a new directory per run: its lines as they come, then (True, its __result__ JSON)
+    or (False, None). The previous run's directory is removed."""
+    box = Path(tempfile.mkdtemp(prefix="tg-skillloop-"))
+    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "skill_loop_demo.py"), str(box)], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
+    result = None
+    for line in p.stdout:
+        if line.startswith("__result__ "):
+            result = json.loads(line[len("__result__ "):])
+        else:
+            write(line)
+    for old in SKILLLOOP:
+        shutil.rmtree(old, ignore_errors=True)
+    SKILLLOOP[:] = [box]
+    return p.wait() == 0 and result is not None, result
+
+
 def drift(stores):
     """A tool definition changes upstream (git_add's 'files' argument renamed): toolgraph.drift on a copy of demo.rl."""
     shutil.rmtree(DRIFT, ignore_errors=True)
@@ -270,6 +291,13 @@ def main(store, port=8000):
                 self.end_headers()
                 ok = learn(lambda line: (self.wfile.write(line.encode()), self.wfile.flush()), stores)
                 self.wfile.write(f"\n__done__ {'ok' if ok else 'failed'}\n".encode())
+                return
+            if url.path == "/api/skillloop":  # streamed like /api/learn; the last line: __done__ ok {SKILL.md, Cypher, rows}
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.end_headers()
+                ok, result = skillloop(lambda line: (self.wfile.write(line.encode()), self.wfile.flush()))
+                self.wfile.write(f"\n__done__ {'ok ' + json.dumps(result) if ok else 'failed'}\n".encode())
                 return
             if url.path == "/api/guard":
                 return self.send(guard())

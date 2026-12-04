@@ -232,7 +232,8 @@ before the main tool in every source run". The description is one LLM sentence, 
 `memory.py export-skill <store> <name> <dir>` writes a SKILL.md (front matter, steps with reasons, a Don't section from
 the anti-patterns, the source runs); `memory.py accept-skill <store> <name> [dir]` writes it into the authored graph
 as a `Skill` with `USES` edges, the same shape `skills.py` builds, so `find_tools` returns it; accepted learned skills
-are also returned when their chain ends at the request's main tool. Only by that command, never automatically. On
+are also returned when their chain has the request's main tool, with their Don't lines as `avoid` (the failed call
+and its real error). Only by that command, never automatically. On
 the real servers, 12 agent runs gave 4 candidates, e.g. `list_allowed_directories -> create_directory -> write_file`
 with "Don't call `list_directory` before `create_directory`" (ENOENT); the SKILL.md files are in
 [results/learned-skills/](../results/learned-skills/), the run in [RESULTS.md](../RESULTS.md#successful-chains-become-skills-skill_demopy-prereg-successful-chains-become-skills-descriptive).
