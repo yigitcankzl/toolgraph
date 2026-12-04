@@ -20,7 +20,7 @@ before it, in run order, with the reason for each.**
 > Without a key, search matches words:
 > - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);
 > - "No confident match" means few words matched: pick the tool; a pick that deletes or overwrites data asks you to confirm;
-> - known miss: "undo my last commit" gets the commit chain. With a key an LLM picks (35 of 40).
+> - known miss: "undo my last commit" gets the commit chain. With a key an LLM picks (35-36 of 40, test split).
 >
 > Agent runs need a key; CI re-scores their committed logs. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
