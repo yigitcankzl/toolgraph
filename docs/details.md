@@ -80,7 +80,7 @@ among ToolLinkOS's 279 input names.
 | Command | What it answers | On `demo.rl` / ToolLinkOS (o5e) |
 |---|---|---|
 | `audit` | edges another two-hop path already implies; calls saved because branches of a plan share prerequisites (diamonds); tools that change the same state put in one parallel step | demo: 33 implied edges; 12 demo plans would make 75 calls if each branch ran its own prerequisites, sharing saves 31. ToolLinkOS: 9 of 200 dev plans ran `set_airplane_mode_status` and `set_wifi_status` in the same step, now fixed (below) |
-| `risk [servers.json]` | which tools change state: MCP annotations (`readOnlyHint`, `destructiveHint`) from the live servers, else a name rule | demo: 18 of 43 change state, 6 destructive; the name rule agrees with the annotations on 29 of 29. ToolLinkOS: 152 of 573 |
+| `risk [servers.json]` | which tools change state: MCP annotations (`readOnlyHint`, `destructiveHint`) from the live servers, else a name rule | demo: 18 of 43 change state, 6 destructive; the name rule agrees with the annotations on 29 of 29. ToolLinkOS: 152 of 573 by the name rule (its stores have no server property, so the graph type stops `risk` writing marks there) |
 | `blast <tool>` | what depends on a tool, i.e. what breaks if it fails or is removed | `list_allowed_directories`: 15 tools; ToolLinkOS `get_wifi_status`: 516 |
 | `hot [min]` | chains that recur in the call log (stored as `(:Chain)` by `mine`): candidates to fuse into one tool | from your call log |
 | `author [log]` | hubs, tools nothing needs (with a log, also never called), tools with only optional prerequisites, cross-server edges | demo hubs: `list_allowed_directories` (15), `list_directory` (10), `search_files` (10) |
@@ -158,7 +158,7 @@ never changes in use). Every session is a run:
 ```
 (:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool)      hint: tools a failed call's error points to
 (:Run)-[:REPLAYED]->(:Replay {verdict})-[:OF]->(t:Tool), (:Replay)-[:NEEDS]->(x:Tool)   a sandbox replay of "t needs x"
-(dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified}]->(pre:Tool)
+(dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
 (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 ```
 
@@ -431,7 +431,7 @@ main-tool picks in `results/main-pick-*.json`; the graphs are the committed stor
 .venv/bin/python reproduce.py                            # the README table, through the MCP server's own ranking code
 .venv/bin/python eval/ksweep.py test                          # complete@K for K = 5..30
 .venv/bin/python eval/fair_eval.py                            # the benchmark paper's metrics (recall@10, mAP@10)
-.venv/bin/python eval/vote_rank.py eval4 test                 # the vote-ordered four-graph store (o5v4), with recall and mAP
+.venv/bin/python eval/vote_rank.py eval4 test                 # the vote-ordered four-graph store (o5v4): complete@10/15 per mode at 4 hops (the 5-hop row: reproduce.py)
 .venv/bin/python eval/curve_eval.py                           # 10 / 20 / 40 labelled tools
 .venv/bin/python eval/evalsplit.py test                       # earlier builders v1..v5, without the main-tool pick
 ```
@@ -508,7 +508,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `stores/toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
 | `stores/toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
 | `stores/toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
-| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 134 dependencies (no labels); `eval/large_agent.py` runs the side-by-side |
+| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 133 dependencies (no labels); `eval/large_agent.py` runs the side-by-side |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
 | `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`export_site.py`) |
@@ -546,7 +546,6 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `eval/bench_adapters.py`, `eval/bench.py`, `decompose.py`, `eval/decomp_eval.py`, `eval/mode_eval.py`, `eval/bench_build.sh`, `eval/bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
 
 ## Edge provenance and schema drift
-## What it adds
 
 **Provenance.** Every `DEPENDS_ON` edge carries `source`, written when the edge is written:
 
@@ -594,7 +593,7 @@ is toolgraph's default `LLM` (no `LLM_MODEL` in `.env`) and what docs/details.md
 The other ToolLinkOS stores (v1-v6, f*, o5, o5b, o5e, f5e, ...) are left without a source: their builds could be
 replayed the same way, but each is a 573-tool rebuild per store and the unions (f5e, o5e) would need their parts
 first; not cheap, so not done. `contracts.py provenance` shows them as `(not recorded)`. `large.rl` was backfilled the
-same way (llm:gpt-oss-120b 118, refine 14, fix 2).
+same way (llm:gpt-oss-120b 117, refine 14, fix 2).
 
 `eval/backfill.py def_hash`: all 43 tools of the four demo stores hold exactly the definitions of `catalog.demo.json`
 (description, parameters, input schema), so each gets the catalog entry's hash; `drift catalog.demo.json <store>`
