@@ -57,6 +57,7 @@
   #board { margin:0 0 14px; font-size:13px; color:var(--dim); } #board summary { cursor:pointer; }
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
   .why.weak { color:var(--main); }
+  li.opt { opacity:.6; }
   .unsure { border:1px solid var(--main); border-radius:6px; padding:8px 10px; margin:6px 0 10px; font-size:13px; }
   details.ran { margin:14px 0 0; font-size:12.5px; color:var(--dim); } details.ran summary { cursor:pointer; color:var(--pre); }
   details.ran .q { margin-top:8px; } details.ran pre { margin:3px 0 0; padding:6px 8px; background:var(--panel); border-radius:6px; white-space:pre-wrap;
@@ -210,7 +211,7 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
     `${esc(x.reason)}${src(x, x.source)}${stale(x)}</div>`;
   // a prerequisite only optional edges lead to: the chain works without it (dashed in the graph)
   const optional = new Set(tools.filter(t => t.step != null && t.role === "prerequisite" && !tools.some(u => (u.needs || []).some(x => x.tool === t.name && x.required !== false))).map(t => t.name));
-  const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
+  const item = t => `<li${optional.has(t.name) ? ' class="opt" title="only optional edges lead here: the chain works without it"' : ""}><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (optional.has(t.name) ? `<span class="tag cond">optional</span>` : "") +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
     (t.weak_match ? `<div class="why weak">⚠ ${esc(t.weak_match)}</div>` : "") +
