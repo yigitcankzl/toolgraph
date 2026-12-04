@@ -48,28 +48,28 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --ink: #f8f8f9;
-  --raise: #ffffff;
-  --sunk: #f4f4f6;
-  --line: #e1e1e7;
-  --text: #16161a;
-  --mute: #53535d;
-  --label: #62626c;
+  --ink: #ffffff;
+  --raise: #fbfbfc;
+  --sunk: #f3f3f6;
+  --line: #dcdce4;
+  --text: #0e0e11;
+  --mute: #4a4a53;
+  --label: #5c5c66;
   --faint: #8c8c96;
   --violet: #5a45dc;
   --violet-deep: #5240d6;
   --violet-hi: #3a28a8;
-  --ok: #05734f;
+  --ok: #0b7a52;
   --bad: #b42318;
   --bad-hi: #a51f16;
-  --node: #9696a1;
-  --node-dim: #c6c6cf;
-  --edge: #cbcbd4;
-  --edge-dim: #e0e0e6;
-  --region: #dcdce3;
+  --node: #70707c;
+  --node-dim: #b6b6c0;
+  --edge: #aeaeba;
+  --edge-dim: #d6d6de;
+  --region: #cfcfd8;
   --tip: #ffffff;
   --glow: rgb(90 69 220 / .12);
-  --grid: rgb(90 69 220 / .06);
+  --grid: rgb(90 69 220 / .07);
   --grid-floor: rgb(90 69 220 / .09);
 }
 
