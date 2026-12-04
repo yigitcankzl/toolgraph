@@ -10,11 +10,11 @@ An agent needs a chain of tools, not a collection of similar ones. On a 573-tool
 every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from
 plain tool definitions, hold them 59.2% of the time with no labels, 70.5% with 20 hand-labelled example tools, and
 80.0% when Claude Opus also builds the graph. Agents given the graph's plan complete the chain 63-67% of the time
-instead of 5%. Connected context makes the agent more reliable.
+instead of 5% (simulated tool results). Connected context makes the agent more reliable.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
-> **For judges, 2 minutes, no key:** `git clone https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
+> **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
 > `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, try "commit my changes to git", click an arrow) and
 > `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
@@ -122,8 +122,9 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 - **On 1,003 real tools, more than any model's context** (the 126 plus 85 third-party servers, 290k tokens of
   definitions; pre-registered before the graph was built): with every tool in the prompt the API refuses all 48 runs;
   with the 10 nearest tools the agent finishes 25 of 48; with Toolgraph, 38 of 48 (qwen 23/24, gpt-oss 15/24). That
-  misses the pre-registered bar of 40 by 2. Only 8 of the 100 servers run in the test, and each of the 10 lost runs
-  called a look-alike that isn't running (`postgres-mcp-server` for the sqlite shop, `git-mcp` for `git`)
+  misses the pre-registered bar of 40 by 2, at 2.2x flat's prompt tokens (28.6k vs 12.8k per run, 8.3 vs 4.4 turns).
+  Only 8 of the 100 servers run in the test, and each of the 10 lost runs called a look-alike that isn't running
+  (`postgres-mcp-server` for the sqlite shop, `git-mcp` for `git`); the 208 MB graph is on the `large1k` branch
   ([RESULTS.md](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run)).
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
@@ -131,7 +132,7 @@ Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 ## Try it in two minutes, no key
 
 ```bash
-git clone https://github.com/yigitcankzl/toolgraph && cd toolgraph
+git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py demo.rl     # the graph page: http://127.0.0.1:8000
 .venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 10 s)
@@ -262,7 +263,7 @@ recovery hint, with the runs as provenance; contradicted edges get `invalidated_
 `memory.py asof <store> <run>` reads back what the memory believed at any earlier run.
 `memory.py review` lists them and `memory.py accept` writes one into the authored graph, never automatically.
 
-**See it learn, in a minute, keyless:** `.venv/bin/python learn_demo.py` deletes one true edge from a copy of
+**See it learn, in a minute, keyless** (needs `uvx` for the git server): `.venv/bin/python learn_demo.py` deletes one true edge from a copy of
 demo.rl (`git_checkout` needs `git_create_branch`), makes the calls an agent makes without it on the real git server
 in two sessions (checkout fails, create_branch, checkout works; scripted, no LLM), and prints the promoted `LEARNED`
 edge, `find_tools` returning it with source `learned`, and `memory.py accept` writing it back into the graph copy.
@@ -289,8 +290,10 @@ streams of the second), but neither met its rule for fewer errors on both models
   request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
-  sets the threshold was set on); the chain is still returned. Two keyless misses on demo.rl: "undo my last commit"
-  gets the commit chain, and "delete a file" a memory tool (the filesystem server has no delete tool).
+  sets the threshold was set on); the chain is still returned. Keyless misses on demo.rl: "undo my last commit"
+  gets the commit chain, "delete a file" a memory tool (the filesystem server has no delete tool), "git commit"
+  `git_branch`; a request with two actions ("create a branch and switch to it") gets only the first one's chain
+  (splitting a request into actions needs the LLM).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before

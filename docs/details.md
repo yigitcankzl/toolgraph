@@ -43,8 +43,8 @@ Mined from the agent-test records instead of real use, `learned` finds no missin
 twice are in the benchmark's labels): those agents follow Toolgraph's own plan, so their order adds nothing new.
 The call log is for real deployments, where agents also call tools no plan suggested. demo.rl and large.rl carry
 `CALLED_AFTER` and `(:Chain)` mined from the real-server agent runs in `results/` (`contracts.py mine demo.rl
-results/demo-agent-*.jsonl results/memory-eval*.jsonl`: 57 edges, 32 chains from 1,056 calls; large.rl from the
-126-tool runs: 169 edges, 63 chains from 1,096 calls). There `learned` flags `write_file` called after `fetch` in
+results/demo-agent-*.jsonl results/memory-eval*.jsonl`: 51 edges, 32 chains from 1,056 calls; large.rl from the
+126-tool runs: 130 edges, 63 chains from 1,096 calls; calls to names that are not tools are skipped). There `learned` flags `write_file` called after `fetch` in
 18 runs with no edge between them: the "fetch a page and save it" tasks, two actions rather than a missing
 prerequisite, which is the kind of judgement the review step is for. `check` does catch real
 problems in other committed graphs: two-tool loops such as `get_user_settings <-> get_user_profile` (o5v4) and many

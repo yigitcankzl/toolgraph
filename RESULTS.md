@@ -138,7 +138,7 @@ refine and check -> fix passes; the closure follows 4 hops. Edges vs labels: pre
 \* requests whose needed tools include none of the 20 example tools.
 Rejected on dev before this (see PREREG): a column-wise hub pass (0.17 added directly, 0.40 after an LLM check) and
 support-count filters (0.29-0.37); extra low-precision edges push needed tools out of the top 10.
-Reproduce: `fewshot_eval.py test toollinkos-v5.rl toollinkos-f5.rl`, `evalsplit.py test`.
+Reproduce: `eval/fewshot_eval.py test stores/toollinkos-v5.rl stores/toollinkos-f5.rl`, `eval/evalsplit.py test`.
 
 ## Agent test, second run: plan from the final graph (same 200 test queries)
 

@@ -214,12 +214,13 @@ def mine(store, logs):
             ok.update(k for k, v in pairs.items() if v)
     db = relate.connect(str(store))
     db.execute("MATCH (:Tool)-[c:CALLED_AFTER]->(:Tool) DELETE c")
-    db.execute("UNWIND $p AS p MATCH (a:Tool {name: p.a}), (b:Tool {name: p.b}) CREATE (a)-[:CALLED_AFTER {n: p.n, ok: p.ok}]->(b)",
-               {"p": [{"a": a, "b": b, "n": c, "ok": ok[(a, b)]} for (a, b), c in n.items()]})
+    made = list(db.execute("UNWIND $p AS p MATCH (a:Tool {name: p.a}), (b:Tool {name: p.b}) "
+                           "CREATE (a)-[:CALLED_AFTER {n: p.n, ok: p.ok}]->(b) RETURN count(*) AS k",  # pairs of tools in this store
+                           {"p": [{"a": a, "b": b, "n": c, "ok": ok[(a, b)]} for (a, b), c in n.items()]}))[0]["k"]
     db.execute("MATCH (c:Chain) DETACH DELETE c")
     db.execute("UNWIND $c AS c CREATE (:Chain {tools: c.t, n: c.n})", {"c": [{"t": list(t), "n": k} for t, k in chains.items() if len(t) > 1]})
     db.close()
-    print(f"{store}: {len(n)} CALLED_AFTER edges, {sum(len(t) > 1 for t in chains)} chains "
+    print(f"{store}: {made} CALLED_AFTER edges ({len(n) - made} pairs name tools not in the store), {sum(len(t) > 1 for t in chains)} chains "
           f"from {sum(len(r) for p in logs for r in runs(p))} calls")
 
 
