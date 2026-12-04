@@ -9,11 +9,11 @@ before it, in run order, with the reason for each.**
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py demo.rl`, open http://127.0.0.1:8000, try "commit my changes to git": four steps,
->    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason (git_add is required, the dashed
->    ones optional). Click an arrow to see why.
+> 2. `.venv/bin/python app.py demo.rl`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`), try "commit my changes to git": four steps,
+>    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason (solid arrows are required, e.g.
+>    git_commit needs git_add; dashed ones optional). Click an arrow to see why.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
-> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge
+> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (under a minute) watches the graph learn a missing edge
 >    from failed calls on the real git server; then `.venv/bin/python app.py /tmp/tg-learn/graph.rl` and "switch
 >    branches" show it tagged `learned`.
 >
@@ -42,10 +42,10 @@ shop database."* ([both runs, verbatim](results/coldopen/); CI replays their cal
 | 8 held-out tasks, 126 real MCP tools, real servers, written after the graph was built (pre-registered); 48 runs | 10 nearest tools 19/48; all 126 tools in the prompt 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens |
 | The first 8 tasks (the request above is one; second run, after fixes partly chosen on them) | 10 nearest tools 25/48; all tools 48/48 at 5.3x the tokens | **48/48** |
 | The first 8 tasks on 1,003 real MCP tools (290k tokens of definitions; pre-registered bar 40/48) | all tools: the API refuses the prompt; 10 nearest tools 25/48 | **38/48** (bar missed); 44/48 post hoc, searching only the servers the host runs |
-| The 8 held-out tasks on 1,003 tools, searching only the servers the host runs (pre-registered, bar 40/48) | all tools: refused, as above; 10 nearest tools 12/24 on gpt-oss (the arm stopped on API timeouts, 29 of 48 runs) | **46/48** at 17.4k tokens (gpt-oss 24/24) |
+| The 8 held-out tasks on 1,003 tools, searching only the servers the host runs (pre-registered, bar 40/48) | all tools: refused, as above; 10 nearest tools incomplete (API timeouts after 29 of 48 runs); on gpt-oss, where complete, 12/24 vs Toolgraph 24/24 | **46/48** at 17.4k tokens (gpt-oss 24/24) |
 | 573-tool benchmark, 786 test requests (the test split was scored at 14 points during the work, each look logged): the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** (77-78% before the last look) |
 
-Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
+Where the catalog fits in the prompt, Toolgraph matches loading everything at a third (43 tools) to a fifth (126 tools) of the tokens; where it
 doesn't, loading everything is not an option and the graph decides what to load ([Results](#results)).
 
 ## Use case
@@ -148,7 +148,7 @@ edges between one pair). The product stores and the memory store carry one (`dem
 at once (re-indexing a tool, the typed inputs, mined edges, a memory run and the edges relearned from it) run as one
 **transaction**: a failure halfway leaves the store as it was (tested).
 
-<img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: three statements (SEARCH, the walk, the details), each with rows and ms">
+<img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: three statements on a repeat request (SEARCH, the walk, the details), each with rows and ms">
 
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, both read with the
 Cypher 25 `SEARCH` clause, in `demo.rl` and `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal below is the one the benchmark
@@ -193,7 +193,7 @@ hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 
 No key: the steps in the judges box at the top. Type a task on the page to see the chain drawn in run order, with
 the reason for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time
-(three after the first request: the search, one walk for the chain, the tools' details; a few ms on demo.rl). Without
+(the first request also reads the store's settings; three after it: the search, one walk for the chain, the tools' details; a few ms on demo.rl). Without
 a key, search uses Relate's full-text index over each tool's name, description and 8 requests an LLM wrote for it at
 index time (doc2query); when it's wrong, the next hits are listed (`other_matches`): one click on the page, or
 `find_tools(task, main=...)` for an agent ("undo the staging of my files" picks `git_add`; `git_reset` is one click
@@ -239,7 +239,7 @@ cp .env.example .env
 .venv/bin/python app.py my.rl                                       # or point serve.py at it
 ```
 
-Optionally pass a few hand-labelled tools as a third argument (on ToolLinkOS, 20 labels took 46.3% to 61.8%), and
+Optionally pass a few hand-labelled tools as a third argument (on ToolLinkOS, 20 labels took 46.3% to 59.7%, 61.8% with a second builder model), and
 let 20 real requests choose the retrieval mode (`decompose.py choose`). [Full setup](docs/details.md#setup-and-run).
 
 ## Where the data lives
@@ -365,7 +365,7 @@ streams of the second), but neither met its rule for fewer errors on both models
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
   booking a table, today's date when a request says "tomorrow").
 - On real catalogs that still fit in the prompt (43 and 126 tools), loading every tool finishes as many tasks as
-  Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens, and over search, more finished tasks. Failed
+  Toolgraph; Toolgraph's advantage there is about 3x (43 tools) to 5x (126 tools) fewer prompt tokens, and over search, more finished tasks. Failed
   calls go both ways: fewer than all tools on the first eight tasks (9 vs 16), more on the held-out ones (20 vs 3,
   in 7.4 turns a run vs 5.5). On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
   pre-registered 40: in a big catalog, servers that do almost the same thing compete. `find_tools` now searches
