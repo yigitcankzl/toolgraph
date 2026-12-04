@@ -1843,3 +1843,55 @@ and model_csv; the schema). Toolgraph's chains depend on the model's find_tools 
 tools), and its schema edge points at the tool that fails on Relate, so Toolgraph may well not beat all tools here;
 all tools finish most tasks on gpt-oss at 5x the tokens. Guess: flat 10-18, Toolgraph 26-36, all 28-38; the
 "ahead of flat" bar likely met, against all a "matches" or "all finish more".
+
+## Check steps marked required: the refine-checks pass (2026-12-04 23:30, written before the pass ran on any judged sample)
+
+Why: the ecosystem audit (RESULTS "What 1,003 real tools depend on") hand-checked 30 random required steps of
+`large1k.rl`: 7 always needed, 10 sometimes, 13 not needed, 8 of the 13 status, health or sign-in checks. The builder
+marks "check first" steps as required. The fix is a deterministic, keyless pass over a built store; this entry fixes
+the rule and how it is measured.
+
+**The rule** (`toolgraph.py refine-checks <store.rl> [--dry-run]`). An edge `(a)-[:DEPENDS_ON]->(b)` is demoted
+(`required` true -> false, `source` -> `refine-checks`; kind and reason kept; nothing deleted) when all three hold:
+1. it is required and its kind is `precondition` or `state_read` (parameter, fix, label and learned edges, and mixed
+   kinds, are never touched);
+2. b's output does not feed a: no `(b)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(:Type)<-[:CONSUMES]-(a)` (the data-flow test
+   of the cross-server-dataflow invariant);
+3. b is a check or a sign-in step: b's name without its server prefix, split into words (at anything not a letter or
+   digit, and where a lower-case letter meets an upper-case one), has one of the words health, status, ping, check,
+   connection, whoami, self, info, user, exists (status, health, identity, existence) or auth, login, connect
+   (sign-in).
+The word list was set from the 30-step sample above (the design sample) and from the names of the tools that
+precondition / state_read steps of large1k.rl point to, before the fresh sample below was drawn. On the design
+sample the rule demotes 8 of the 13 not-needed steps, 0 of the 7 always-needed ones: reported, labelled as the sample
+the rule was designed on, not as evidence.
+
+**Stores.** The pass runs on a `relate clone` of `large1k.rl`, written compacted to a new committed store
+`large1k-checked.rl`. `large1k.rl` is not changed: the 1k agent runs, `audit_runs.py`, the scoreboard, the call path,
+`verify.py` and the site's tests read it. `large.rl`: the pass runs with `--dry-run` and the count it would demote is
+reported; the store is not changed (its measured runs used it). The builder prompt is not changed (the Neo4j
+experiment builds with `BUILD_MCP`, and the builder's cache keys do not hash the prompt, so a change would mix old
+and new answers); `refine-checks` is the step to run after `index` / `reindex`.
+
+**Fresh sample** (`data/checks-handcheck.json`, committed with this entry, before the pass ran on large1k.rl): the
+required steps as `eval/ecosystem.py` lists them (required, not a fix, not flagged by an invariant; 691), sorted by
+tool and prerequisite, the 30 design-sample steps removed (661), 40 drawn with `random.Random(2027).sample`. Each
+judged from the two tools' descriptions and input schemas in large1k.rl, by the design sample's criteria (one judge,
+who knew the rule): **9 always, 17 sometimes, 14 not needed**. Required-step precision before the pass (always /
+required) = 9/40 = 22.5%.
+
+**Claim rule (fixed now).** "The pass removes most of the excess check steps without dropping needed ones" only if
+all three hold on the fresh sample:
+- (a) it demotes at least 60% of the not-needed steps (at least 9 of 14);
+- (b) it demotes at most 1 of the 9 always-needed steps;
+- (c) required-step precision (always / steps still required) rises from 9/40 = 22.5% to at least 27.5%.
+Otherwise "not met", with the three numbers. Also reported, not part of the claim: the sometimes-steps it demotes
+(the builder's own prompt marks a step required "only if the tool usually cannot work without it", so a demoted
+sometimes-step is not counted as a loss), the edges demoted on large1k.rl by prerequisite, and `eval/ecosystem.py`'s
+facts recomputed on large1k-checked.rl, next to the numbers before the pass. No agent re-run is part of this entry; if
+one is done, it gets its own entry first.
+
+**Expectation, written now.** From reading the 14 not-needed steps: 6 are status, sign-in or identity checks whose
+name says so; 2 are `ue-mcp.project` status checks through a tool whose name does not (its `get_status` action); the
+other 6 are validations or steps that are not checks at all (a relative time, an alternative tool, an unneeded
+read). So (a) may well miss: a pass on names catches the checks it can name, not every excess step.

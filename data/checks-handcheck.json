@@ -1,0 +1,247 @@
+{
+ "rule": "Judged by hand from the two tools' descriptions and input schemas in large1k.rl (no runs). always: the tool needs the other's output or effect in the normal case (a required id it cannot get otherwise, a session or trace that must exist); sometimes: only in some cases (first use, no tab open yet, more than one tab, an optional argument); no: the call does not need it (a health, status or token check the call itself would report, or a value the other tool cannot supply).",
+ "sample_note": "A fresh sample for the refine-checks pass (PREREG \"Check steps marked required\"): 40 of the required steps of large1k.rl (eval/ecosystem.py's REQ: required, not a fix, not flagged by an invariant), sorted by tool, needs, with the 30 steps of data/ecosystem-handcheck.json (the sample the rule was designed on) removed, drawn with random.Random(2027).sample. Judged by the same criteria before the pass was run on any of them; the judge knew the rule.",
+ "seed": 2027,
+ "sample": [
+  {
+   "tool": "datadog-analytics.get_monitor_details",
+   "needs": "datadog-analytics.get_monitors",
+   "verdict": "always",
+   "note": "monitorId is required and comes from get_monitors; the user does not know it"
+  },
+  {
+   "tool": "puppeteer.puppeteer_hover",
+   "needs": "puppeteer.puppeteer_navigate",
+   "verdict": "always",
+   "note": "puppeteer starts with a blank page; navigate is the only tool here that loads one to hover in"
+  },
+  {
+   "tool": "chrome-devtools.performance_analyze_insight",
+   "needs": "chrome-devtools.new_page",
+   "verdict": "sometimes",
+   "note": "only when no tab is open; the browser starts with one (and the insight set comes from a trace, not from new_page)"
+  },
+  {
+   "tool": "agentschat-mcp.load_global_skill",
+   "needs": "agentschat-mcp.list_global_skills",
+   "verdict": "sometimes",
+   "note": "skill_id is optional (default workspace-driven-eng); the list helps only to pick another skill"
+  },
+  {
+   "tool": "mistflow-ai-mcp.mist_config",
+   "needs": "mistflow-ai-mcp.mist_init",
+   "verdict": "sometimes",
+   "note": "only when the project does not exist yet; mist_config works on an existing project (projectPath, default cwd)"
+  },
+  {
+   "tool": "notebooklm-mcp.list_notebooks",
+   "needs": "notebooklm-mcp.get_health",
+   "verdict": "no",
+   "note": "a sign-in status check; list_notebooks reads the local library"
+  },
+  {
+   "tool": "uk-business-intelligence-mcp.check_company_health",
+   "needs": "uk-business-intelligence-mcp.search_companies",
+   "verdict": "always",
+   "note": "company_number is required (8-digit Companies House number); search_companies returns it"
+  },
+  {
+   "tool": "git-mcp.git_add",
+   "needs": "git-mcp.git_set_working_dir",
+   "verdict": "sometimes",
+   "note": "git_add takes path (default '.'); the session directory matters only when path is omitted"
+  },
+  {
+   "tool": "notebooklm-mcp.download_audio",
+   "needs": "notebooklm-mcp.generate_audio",
+   "verdict": "sometimes",
+   "note": "only when the notebook has no Audio Overview yet (generate_audio reports an existing one as ready)"
+  },
+  {
+   "tool": "gemini-mcp-tool.fetch-chunk",
+   "needs": "gemini-mcp-tool.ask-gemini",
+   "verdict": "always",
+   "note": "cacheKey is required and comes from ask-gemini's changeMode response"
+  },
+  {
+   "tool": "model-graph-tools-mcp-server.find_by_stability",
+   "needs": "model-graph-tools-mcp-server.start_source",
+   "verdict": "always",
+   "note": "the model graph for the identifier must be started before it can be queried"
+  },
+  {
+   "tool": "touchdesigner-mcp-server.get_td_node_parameters",
+   "needs": "touchdesigner-mcp-server.get_td_info",
+   "verdict": "no",
+   "note": "get_td_info returns server information; nothing the call needs"
+  },
+  {
+   "tool": "fiori-mcp-server.list_functionality",
+   "needs": "fiori-mcp-server.list_fiori_apps",
+   "verdict": "sometimes",
+   "note": "appPath is required, but list_fiori_apps says use it only when the app's path is not known"
+  },
+  {
+   "tool": "linear.linear_resolve_comment",
+   "needs": "linear.linear_auth_callback",
+   "verdict": "no",
+   "note": "auth_callback takes the OAuth code from a browser redirect; it is not a step an agent runs before each call"
+  },
+  {
+   "tool": "mapbox-mcp-server.isochrone_tool",
+   "needs": "mapbox-mcp-server.search_and_geocode_tool",
+   "verdict": "sometimes",
+   "note": "coordinates are required; geocoding is needed only when the start is given as a place, not coordinates"
+  },
+  {
+   "tool": "ue-mcp.foliage",
+   "needs": "ue-mcp.project",
+   "verdict": "no",
+   "note": "a status check (get_status: server mode, editor connection); foliage reports a missing editor itself"
+  },
+  {
+   "tool": "chrome-devtools.list_network_requests",
+   "needs": "chrome-devtools.new_page",
+   "verdict": "sometimes",
+   "note": "only when no tab is open; the browser starts with one"
+  },
+  {
+   "tool": "word-document-server.customize_footnote_style",
+   "needs": "word-document-server.get_document_info",
+   "verdict": "no",
+   "note": "a validation; customize_footnote_style takes the filename and reports a bad file itself"
+  },
+  {
+   "tool": "model-graph-tools-mcp-server.browse_resource",
+   "needs": "model-graph-tools-mcp-server.start_source",
+   "verdict": "always",
+   "note": "the model graph for the identifier must be started before a resource can be browsed"
+  },
+  {
+   "tool": "mastra-mcp-docs-server.mastraDocs",
+   "needs": "mastra-mcp-docs-server.listMastraPackages",
+   "verdict": "no",
+   "note": "mastraDocs reads the remote docs by path; the installed local packages are not an input"
+  },
+  {
+   "tool": "chrome-devtools.fill_form",
+   "needs": "chrome-devtools.navigate_page",
+   "verdict": "sometimes",
+   "note": "only when the form's page is not already open in the selected tab (new_page can open it too)"
+  },
+  {
+   "tool": "linear.linear_create_customer_need_from_attachment",
+   "needs": "linear.linear_auth_callback",
+   "verdict": "no",
+   "note": "auth_callback takes the OAuth code from a browser redirect; it is not a step an agent runs before each call"
+  },
+  {
+   "tool": "linear.linear_create_customer_need_from_attachment",
+   "needs": "linear.linear_get_user",
+   "verdict": "no",
+   "note": "an identity check (current user); the call reports a bad token itself"
+  },
+  {
+   "tool": "notion-mcp-server.API-patch-page",
+   "needs": "notion-mcp-server.API-retrieve-a-page",
+   "verdict": "sometimes",
+   "note": "only when the page's property names are not known; patch takes page_id and the properties"
+  },
+  {
+   "tool": "slack-mcp.slack_get_thread",
+   "needs": "slack.slack_get_channel_history",
+   "verdict": "always",
+   "note": "thread_ts is required (a message timestamp the user does not know); channel history returns it"
+  },
+  {
+   "tool": "jpisnice-shadcn-ui-mcp-server.get_component",
+   "needs": "jpisnice-shadcn-ui-mcp-server.list_components",
+   "verdict": "sometimes",
+   "note": "only when the component's name is not known (names like 'button' usually are)"
+  },
+  {
+   "tool": "fetch-server.fetch_json",
+   "needs": "brave-search.brave_web_search",
+   "verdict": "sometimes",
+   "note": "only when the user gives no URL"
+  },
+  {
+   "tool": "mistflow-ai-mcp.mist_project",
+   "needs": "mistflow-ai-mcp.mist_plan",
+   "verdict": "sometimes",
+   "note": "only when no Mistflow project exists yet; mist_project reads an existing project's state"
+  },
+  {
+   "tool": "model-graph-tools-mcp-server.find_attribute_groups",
+   "needs": "model-graph-tools-mcp-server.list_sources",
+   "verdict": "sometimes",
+   "note": "identifier is a WildFly version the user usually names; list_sources only when it is not known"
+  },
+  {
+   "tool": "gitlab.push_files",
+   "needs": "gitlab.create_or_update_file",
+   "verdict": "no",
+   "note": "push_files writes and commits the files itself; create_or_update_file is an alternative, not a step before it"
+  },
+  {
+   "tool": "notebooklm-mcp.cleanup_data",
+   "needs": "notebooklm-mcp.list_sessions",
+   "verdict": "no",
+   "note": "list_sessions only lists sessions; cleanup_data asks for closed Chrome windows and previews before deleting"
+  },
+  {
+   "tool": "painter.drawing_getCanvasPng",
+   "needs": "painter.drawing_generateCanvas",
+   "verdict": "always",
+   "note": "getCanvasPng reads the current canvas, which exists only after generateCanvas"
+  },
+  {
+   "tool": "next-ai-drawio-mcp-server.export_diagram",
+   "needs": "next-ai-drawio-mcp-server.get_diagram",
+   "verdict": "no",
+   "note": "export_diagram exports the current diagram; get_diagram is asked for before edit_diagram, not before export"
+  },
+  {
+   "tool": "filesystem.create_directory",
+   "needs": "filesystem.list_allowed_directories",
+   "verdict": "no",
+   "note": "a path validation; create_directory reports a path outside the allowed directories itself"
+  },
+  {
+   "tool": "screenpipe-mcp.activity-summary",
+   "needs": "time.get_current_time",
+   "verdict": "no",
+   "note": "start_time and end_time accept relative values ('3h ago', 'now')"
+  },
+  {
+   "tool": "n8n.execution_replay",
+   "needs": "n8n.workflow_get",
+   "verdict": "sometimes",
+   "note": "the workflow JSON is required; workflow_get only when it is on a live instance rather than given"
+  },
+  {
+   "tool": "memory.add_observations",
+   "needs": "memory.create_entities",
+   "verdict": "sometimes",
+   "note": "only when the entity does not exist yet"
+  },
+  {
+   "tool": "ue-mcp.gas",
+   "needs": "ue-mcp.project",
+   "verdict": "no",
+   "note": "a status check (get_status: server mode, editor connection); gas reports a missing editor itself"
+  },
+  {
+   "tool": "excalidraw-mcp.delete_element",
+   "needs": "excalidraw-mcp.query_elements",
+   "verdict": "always",
+   "note": "id is required and the user does not know element ids; query_elements returns them"
+  },
+  {
+   "tool": "git-mcp.git_commit",
+   "needs": "git-mcp.git_set_working_dir",
+   "verdict": "sometimes",
+   "note": "git_commit takes path (default '.'); the session directory matters only when path is omitted"
+  }
+ ]
+}
