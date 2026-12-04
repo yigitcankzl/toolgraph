@@ -39,7 +39,7 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   per-action fixes: 10 nearest tools 25/48 done, Toolgraph 48/48 (0.19 tool errors per run, 13.6k prompt tokens),
   all 126 tools 48/48 (0.33, 71.2k). First run: 24 / 45 / 48. [Details](#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run).
 - **126 real tools, eight held-out tasks** (`large_agent.py v3`, written before the run, graph untouched): 10 nearest
-  tools 19/48, Toolgraph 45/48 (17.9k tokens a run), all 126 tools 43/48 (87.8k). [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
+  tools 19/48, Toolgraph 45/48 (17.9k tokens a run), all 126 tools 43/48 (87.8k; addendum, pre-registered after the other two arms' results). [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
 - **1,003 real tools** (`large_agent.py 1k`, pre-registered bar 40/48): all tools refused by the API, 10 nearest
   25/48, Toolgraph 38/48 (bar missed); post hoc, walking only the servers the host runs: 44/48. That setting on the
   eight held-out tasks, pre-registered: 46/48 (bar 40 met), 17.4k tokens a run.
@@ -935,7 +935,7 @@ measured on tasks it was not chosen on), Toolgraph arm only, 2 models x 3. Bar: 
 |---|---|---|---|---|
 | **Toolgraph, 1,003 tools, running servers only** | **46/48** (bar 40: met) | 0.38 | 7.4 | 17.4k |
 | for comparison: Toolgraph, same tasks, 126 tools (v3) | 45/48 | 0.42 | 7.4 | 17.9k |
-| for comparison: all 126 tools in the prompt (v3) | 43/48 | 0.06 | 5.5 | 87.8k |
+| for comparison: all 126 tools in the prompt (v3, addendum) | 43/48 | 0.06 | 5.5 | 87.8k |
 
 gpt-oss-120b 24/24, qwen3.6-35b-a3b 22/24. Per task (of 6): 6 everywhere except products into the memory graph, 4:
 both misses are qwen naming the entities by SKU (`A-100`, the label as an observation), the same miss as in v3. With
