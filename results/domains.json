@@ -106,7 +106,19 @@
      "stopped": 1
     }
    },
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "held-out",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "sqlite_count",
+    "rep": 0,
+    "line": 2,
+    "pair": 3,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "git",
@@ -171,7 +183,19 @@
      "stopped": 1
     }
    },
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "first",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "git_to_file",
+    "rep": 1,
+    "line": 45,
+    "pair": 47,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "files",
@@ -203,7 +227,19 @@
    },
    "trap": null,
    "toolgraph_trap": null,
-   "verdict": "search alone is enough"
+   "verdict": "search alone is enough",
+   "replay": {
+    "set": "first",
+    "model": "gpt-oss-120b",
+    "scenario": "fs_nested",
+    "rep": 0,
+    "line": 12,
+    "pair": 14,
+    "done": {
+     "flat": true,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "memory",
@@ -268,7 +304,19 @@
      "stopped": 1
     }
    },
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "first",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "memory_obs",
+    "rep": 0,
+    "line": 3,
+    "pair": 5,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "time",
@@ -312,7 +360,19 @@
     }
    },
    "toolgraph_trap": null,
-   "verdict": "mixed"
+   "verdict": "mixed",
+   "replay": {
+    "set": "first",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "time_to_db",
+    "rep": 2,
+    "line": 66,
+    "pair": 68,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "multi-server",
@@ -369,7 +429,19 @@
      "stopped": 5
     }
    },
-   "verdict": "not solved"
+   "verdict": "not solved",
+   "replay": {
+    "set": "long",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "acme",
+    "rep": 0,
+    "line": 3,
+    "pair": 5,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "web",
@@ -419,7 +491,19 @@
     ]
    },
    "toolgraph_trap": null,
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "domains",
+    "model": "gpt-oss-120b",
+    "scenario": "web_release",
+    "rep": 1,
+    "line": 24,
+    "pair": 25,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "reports",
@@ -484,7 +568,19 @@
      "stopped": 1
     }
    },
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "domains",
+    "model": "gpt-oss-120b",
+    "scenario": "report_suppliers",
+    "rep": 1,
+    "line": 33,
+    "pair": 34,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   },
   {
    "domain": "import",
@@ -536,7 +632,19 @@
     }
    },
    "toolgraph_trap": null,
-   "verdict": "Toolgraph ahead"
+   "verdict": "Toolgraph ahead",
+   "replay": {
+    "set": "domains",
+    "model": "qwen3.6-35b-a3b",
+    "scenario": "import_prices",
+    "rep": 1,
+    "line": 42,
+    "pair": 43,
+    "done": {
+     "flat": false,
+     "toolgraph": true
+    }
+   }
   }
  ],
  "per_set": [
@@ -1139,8 +1247,179 @@
   }
  ],
  "all_tools": {
-  "text": "Loading every tool into the prompt does about as well on 126 tools in the earlier domains, at 3.7-5.3x the prompt tokens; on the new reports and import tasks it finished 18 of 30 (Toolgraph 29 of 30)",
-  "link": "RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim"
+  "text": "Loading every tool into the prompt does about as well on 126 tools in the earlier domains, at 3.7-5.3x the prompt tokens",
+  "link": "RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim",
+  "new": {
+   "arms": {
+    "flat": {
+     "done": 6,
+     "runs": 44,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 3,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 3,
+       "runs": 20
+      }
+     }
+    },
+    "toolgraph": {
+     "done": 47,
+     "runs": 48,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 23,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 24,
+       "runs": 24
+      }
+     }
+    },
+    "all": {
+     "done": 36,
+     "runs": 48,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 23,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 13,
+       "runs": 24
+      }
+     }
+    }
+   },
+   "all_misses": {
+    "runs": 12,
+    "called_sqlite_query": 11,
+    "models": [
+     "qwen3.6-35b-a3b"
+    ]
+   },
+   "domains": [
+    "Web research",
+    "Reports from a database",
+    "Importing web data"
+   ],
+   "link": "RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs"
+  }
+ },
+ "catalog_size": {
+  "sizes": [
+   {
+    "tools": 126,
+    "all": {
+     "done": 42,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 85240
+    },
+    "toolgraph": {
+     "done": 43,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 18350
+    }
+   },
+   {
+    "tools": 300,
+    "all": {
+     "done": 38,
+     "runs": 45,
+     "incomplete": 3,
+     "tokens": 321714
+    },
+    "toolgraph": {
+     "done": 45,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 23613
+    }
+   },
+   {
+    "tools": 506,
+    "all": {
+     "done": 41,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 650006
+    },
+    "toolgraph": {
+     "done": 45,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 25359
+    }
+   }
+  ],
+  "host": {
+   "done": 43,
+   "runs": 48,
+   "incomplete": 0,
+   "tokens": 16978
+  },
+  "bar": {
+   "rule": "at 506 tools, Toolgraph done >= all tools done + 6 of 48",
+   "need": 6,
+   "gap": 4,
+   "met": false
+  },
+  "cost_ratio": 25.6,
+  "link": "RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool"
+ },
+ "verify": {
+  "flat": {
+   "base": {
+    "runs": 47,
+    "done": 24,
+    "not_done": 23,
+    "claims_done": 12
+   },
+   "verify": {
+    "runs": 47,
+    "done": 32,
+    "not_done": 15,
+    "claims_done": 4
+   }
+  },
+  "toolgraph": {
+   "base": {
+    "runs": 48,
+    "done": 45,
+    "not_done": 3,
+    "claims_done": 0
+   },
+   "verify": {
+    "runs": 48,
+    "done": 43,
+    "not_done": 5,
+    "claims_done": 1
+   }
+  },
+  "tasks": "first 8 tasks, 10 nearest tools",
+  "default": "off",
+  "link": "RESULTS.md#verify-before-done-verified_by-edges-evalverify_agentpy-prereg-verify-before-done"
+ },
+ "skills": {
+  "before": {
+   "accepted": 61,
+   "wrong": 38,
+   "harmful": 8
+  },
+  "after": {
+   "accepted": 46,
+   "wrong": 26,
+   "harmful": 1,
+   "refused": 3,
+   "candidates": 49
+  },
+  "rule_met": false,
+  "link": "RESULTS.md#long-tasks-learning-from-done-runs-only-evallong_learnpy-learn2-large_agentpy-long-learned2-prereg-long-tasks-learning-from-done-runs-only"
  },
  "benchmarks": [
   {

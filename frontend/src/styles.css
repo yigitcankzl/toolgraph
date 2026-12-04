@@ -121,3 +121,13 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 details { interpolate-size: allow-keywords; }
 details::details-content { block-size: 0; overflow: clip; transition: block-size .22s ease-out, content-visibility .22s allow-discrete; }
 details[open]::details-content { block-size: auto; }
+
+/* .fold (src/layout.jsx Fold): secondary detail, open on a wide screen, folded on a phone; the summary is a heading
+   with a small chevron */
+.fold > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary > * { margin: 0; }
+.fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--label); border-width: 0 1.5px 1.5px 0;
+                         transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+.fold[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.fold > summary:hover::after { border-color: var(--text); }

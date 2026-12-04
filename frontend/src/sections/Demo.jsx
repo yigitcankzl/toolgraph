@@ -177,7 +177,7 @@ export default function Demo() {
   const choose = (k) => { setKey(k); restart(); };
   const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
 
-  // Scoreboard.jsx: a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
+  // Scoreboard.jsx and Domains.jsx (detail.source names it): a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
   // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
   const selectRef = useRef(null);
   useEffect(() => {
@@ -187,8 +187,9 @@ export default function Demo() {
       const x = mine[d.line], p = d.pair == null ? null : mine[d.pair];
       if (!x || !p) return;
       const [a, b] = x.arm === "toolgraph" ? [p, x] : [x, p];
-      const item = { key: "sb", label: d.label, request: tidy(entry.tasks[x.scenario]), flat: a, tg: b, model: x.model,
-                     run: `run ${d.rep + 1}`, tally: `Opened from the scoreboard, next to the same model's run ${d.rep + 1} ${x.arm === "toolgraph" ? "with search alone" : "with Toolgraph"}.` };
+      const from = d.source ?? "the scoreboard";
+      const item = { key: "sb", label: d.label, from, request: tidy(entry.tasks[x.scenario]), flat: a, tg: b, model: x.model,
+                     run: `run ${d.rep + 1}`, tally: `Opened from ${from}, next to the same model's run ${d.rep + 1} ${x.arm === "toolgraph" ? "with search alone" : "with Toolgraph"}.` };
       setList((l) => [...l.filter((i) => i.key !== "sb"), item]);
       setKey("sb"); setMark(null);
       setT(x.arm === "toolgraph" ? a.calls.length + 2 : 0); setPlaying(true);
@@ -223,7 +224,7 @@ export default function Demo() {
                       {list.filter((x) => x.key !== "cold" && x.key !== "sb").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                     </optgroup>
                     {list.some((x) => x.key === "sb") && (
-                      <optgroup label="From the scoreboard"><option value="sb">{list.find((x) => x.key === "sb").label}</option></optgroup>
+                      <optgroup label={`From ${list.find((x) => x.key === "sb").from}`}><option value="sb">{list.find((x) => x.key === "sb").label}</option></optgroup>
                     )}
                   </select>
                 </label>

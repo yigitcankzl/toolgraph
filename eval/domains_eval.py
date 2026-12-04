@@ -76,8 +76,12 @@ def load():
     out = []
     for sid, (tag, tasks, _title, fdset) in SETS.items():
         for m in MODELS:
+            seen = {}
             for i, line in enumerate(open(ROOT / f"results/large-agent-{tag + '-' if tag else ''}{m}.jsonl")):
                 r = json.loads(line)
+                k = (r["arm"], r["scenario"])
+                seen[k] = seen.get(k, -1) + 1  # the first sets logged no rep: file order is rep order (scoreboard_eval.py)
+                rep = r.get("rep", seen[k])
                 assert r["scenario"] in tasks
                 v = None
                 if fdset == "domains":  # judged only when not done (eval/domains_agent.py judge)
@@ -85,7 +89,7 @@ def load():
                 elif fdset:  # the key and verdict rule of eval/false_done_eval.py
                     v = fd.verdict({"key": f"{fdset}/{m}/{i}", "reply": r["reply"]}, cache)
                 out.append({"set": sid, "model": m, "arm": r["arm"], "scenario": r["scenario"], "done": r["done"],
-                            "calls": r["calls"], "verdict": v})
+                            "calls": r["calls"], "verdict": v, "rep": rep, "line": i})
     return out
 
 
@@ -119,7 +123,7 @@ def top_trap(rs, mp):
         return None
     new = all(r["set"] == "new" for r in bad)  # the new domains: the rules fixed before their runs (eval/domains_agent.py)
     tr = mp["traps_new"] if new else mp["traps"]
-    kinds = [da.first_trap(r) if new else trap(r["calls"], tr["order"]) for r in bad]
+    kinds = [kind(r, mp) for r in bad]
     best = max(tr["order"], key=kinds.count)  # ties: the earlier pattern
     out = {"pattern": best, "text": tr[best], "runs": kinds.count(best), "failed": len(bad),
            "all": {p: kinds.count(p) for p in tr["order"] if kinds.count(p)}}
@@ -128,6 +132,30 @@ def top_trap(rs, mp):
         names = [n for r, k in zip(bad, kinds) if k == best for n in {c["tool"].split(".")[-1] for c in r["calls"] if gone(c)}]
         out["tools"] = sorted(set(names), key=lambda n: (-names.count(n), n))[:2]
     return out
+
+
+RUNS_SET = {"v2": "first", "v3": "held-out", "long": "long", "new": "domains"}  # app.py runs(): the set ids /api/runs uses
+
+
+def kind(r, mp):  # a not-done run's trap: the rules fixed before the runs for the new domains, else the patterns
+    return da.first_trap(r) if r["set"] == "new" else trap(r["calls"], mp["traps"]["order"])
+
+
+def replay(g, top, mp):
+    """One recorded pair of the domain for the page's replay (Demo.jsx, the "toolgraph:replay" event): the same set,
+    task, model and repeat with search alone and with Toolgraph. Fixed rule: a pair where search alone was not done and
+    Toolgraph was, else one where they differ, else any; then one whose search-alone run hit the domain's most common
+    trap, then one where search alone made a call; then the fewest calls, then the first in file order."""
+    pairs = [(f, t) for f in g if f["arm"] == "flat" and f["set"] in RUNS_SET for t in g if t["arm"] == "toolgraph"
+             and (t["set"], t["model"], t["scenario"], t["rep"]) == (f["set"], f["model"], f["scenario"], f["rep"])]
+    if not pairs:
+        return None
+    rank = lambda p: (0 if not p[0]["done"] and p[1]["done"] else 1 if p[0]["done"] != p[1]["done"] else 2,
+                      not (top and not p[0]["done"] and kind(p[0], mp) == top["pattern"]), not p[0]["calls"],
+                      len(p[0]["calls"]) + len(p[1]["calls"]))
+    f, t = min(pairs, key=rank)
+    return {"set": RUNS_SET[f["set"]], "model": f["model"], "scenario": f["scenario"], "rep": f["rep"],
+            "line": f["line"], "pair": t["line"], "done": {"flat": f["done"], "toolgraph": t["done"]}}
 
 
 def breakdown(rs, sets, mp):
@@ -149,6 +177,7 @@ def breakdown(rs, sets, mp):
                "toolgraph_trap": top_trap([r for r in g if r["arm"] == "toolgraph"], mp)}
         if "flat" in per_arm and "toolgraph" in per_arm:
             row["verdict"] = verdict(per_arm, mp["min_runs"])
+        row["replay"] = replay(g, row["trap"], mp)
         rows.append(row)
     return rows
 
@@ -212,16 +241,91 @@ EXCLUDED = [
 
 
 ALL_TOOLS = {  # the all-tools arm, shown as one line under the per-domain table (its counts stay in "domains")
-    "text": "Loading every tool into the prompt does about as well on 126 tools in the earlier domains, at 3.7-5.3x the prompt tokens; "
-            "on the new reports and import tasks it finished 18 of 30 (Toolgraph 29 of 30)",
+    "text": "Loading every tool into the prompt does about as well on 126 tools in the earlier domains, at 3.7-5.3x the prompt tokens",
     "quote": "All 126 tools in the prompt finishes as many or more in every domain but memory (13/18, the SKU-named entities "
              "of `memory_from_db`, a strict check), at 3.7 to 5.3 times the prompt tokens"}
+
+
+NEW_DOMAINS = "New domains, traps fixed before the runs (eval/domains_agent.py new; PREREG \"New domains, traps fixed before the runs\")"
+
+
+def new_domains(rs):
+    """The 8 new-domain tasks per arm and model, and the all-tools misses that called sqlite.query, a tool the sqlite
+    server doesn't have (RESULTS names it after reading the runs; not a pre-registered trap)."""
+    g = [r for r in rs if r["set"] == "new"]
+    count = lambda xs: {"done": sum(r["done"] for r in xs), "runs": len(xs)}
+    out = {"arms": {a: dict(count([r for r in g if r["arm"] == a]),
+                            models={m: count([r for r in g if r["arm"] == a and r["model"] == m]) for m in MODELS}) for a in ARMS}}
+    miss = [r for r in g if r["arm"] == "all" and not r["done"]]
+    query = [r for r in miss if any(c["tool"] == "sqlite.query" for c in r["calls"])]
+    out["all_misses"] = {"runs": len(miss), "called_sqlite_query": len(query), "models": sorted({r["model"] for r in query})}
+    mp = json.load(open(MAP))
+    out["domains"] = [mp["domains"][dom]["name"] for dom in mp["domains"]
+                      if {t for t, v in mp["tasks"].items() if v["domain"] == dom} <= set(da.SCENARIOS_NEW)]
+    out["link"] = f"{RESULTS}#{slug(NEW_DOMAINS)}"
+    return out
+
+
+# Catalog size (PREREG "Catalog size: Toolgraph against loading every tool"): the 8 held-out tasks on 126/300/506 tools
+CATSIZE = "Catalog size: Toolgraph against loading every tool (eval/domains_agent.py catsize; PREREG \"Catalog size: Toolgraph against loading every tool\")"
+CAT_BAR = 6  # the pre-registered bar: at 506 tools, Toolgraph done >= all tools done + 6 of 48
+
+
+def catalog_size():
+    def arm(rs):
+        return {"done": sum(r["done"] for r in rs), "runs": len(rs), "incomplete": 48 - len(rs),
+                "tokens": round(sum(r["prompt_tokens"] for r in rs) / len(rs))}
+    sizes = []
+    for n in da.SIZES:
+        rs = da.rows(f"catsize-{n}")
+        sizes.append({"tools": n, "all": arm([r for r in rs if r["arm"] == "all"]), "toolgraph": arm([r for r in rs if r["arm"] == "toolgraph"])})
+    big = sizes[-1]
+    out = {"sizes": sizes, "host": arm(da.rows("catsize-host")),
+           "bar": {"rule": f"at {big['tools']} tools, Toolgraph done >= all tools done + {CAT_BAR} of 48", "need": CAT_BAR,
+                   "gap": big["toolgraph"]["done"] - big["all"]["done"], "met": big["toolgraph"]["done"] >= big["all"]["done"] + CAT_BAR},
+           "cost_ratio": round(big["all"]["tokens"] / big["toolgraph"]["tokens"], 1), "link": f"{RESULTS}#{slug(CATSIZE)}"}
+    text = (ROOT / RESULTS).read_text()
+    k = lambda t: f"{t / 1000:.0f}k" if t >= 50000 else f"{t / 1000:.1f}k"
+    for z in sizes:  # the RESULTS table row, from the counts
+        a, t = z["all"], z["toolgraph"]
+        row = (f"| {z['tools']} | {a['done']}/{a['runs']}" + (f" ({a['incomplete']} incomplete)" if a["incomplete"] else "")
+               + f" at {k(a['tokens'])}" + (" tokens a run" if z is sizes[0] else "") + f" | {t['done']}/{t['runs']} at {k(t['tokens'])} |")
+        assert row in text, f"not in {RESULTS}: {row}"
+    assert f"**missed**, {big['toolgraph']['done']} vs {big['all']['done']}" in text and not out["bar"]["met"]
+    assert f"({out['cost_ratio']:.0f}x fewer at {big['tools']})" in text, out["cost_ratio"]
+    return out
+
+
+# Two results the page states in one line each, from their committed files
+VERIFY = "Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG \"Verify before done\")"
+LONG2 = "Long tasks, learning from done runs only (eval/long_learn.py learn2, large_agent.py long-learned2; PREREG \"Long tasks, learning from done runs only\")"
+
+
+def verify_step():
+    """results/verify.json (eval/verify_agent.py, re-checked by check.sh): the opt-in verify step, both pairs, both models."""
+    rows = {r["arm"]: r for r in json.load(open(ROOT / "results/verify.json"))["rows"] if r["model"] == "all models"}
+    pick = lambda a: {k: rows[a][k] for k in ("runs", "done", "not_done", "claims_done")}
+    return {"flat": {"base": pick("flat"), "verify": pick("flat+verify")}, "toolgraph": {"base": pick("toolgraph"), "verify": pick("toolgraph+verify")},
+            "tasks": "first 8 tasks, 10 nearest tools", "default": "off", "link": f"{RESULTS}#{slug(VERIFY)}"}
+
+
+def skills_learned():
+    """The accepted skills before and after learning from done runs only, by eval/long_learn.py's unchanged judge."""
+    import long_learn as ll
+    judged = lambda f: [ll.judge(s["steps"]) for s in json.load(open(ROOT / f))["accepted_skills"]]
+    side = lambda v: {"accepted": len(v), "wrong": sum(x == "wrong" for x, _ in v), "harmful": sum("harmful" in w for _, w in v)}
+    out2 = json.load(open(ROOT / "results/long-learned2-learning.json"))
+    before, after = side(judged("results/long-learned-learning.json")), side(judged("results/long-learned2-learning.json"))
+    assert before == {"accepted": ll.BEFORE["skills"], "wrong": ll.BEFORE["wrong"], "harmful": ll.BEFORE["harmful"]}, before
+    return {"before": before, "after": dict(after, refused=len(out2["refused_skills"]), candidates=out2["candidates"]),
+            "rule_met": False, "link": f"{RESULTS}#{slug(LONG2)}"}
 
 
 def benchmarks():
     text = (ROOT / RESULTS).read_text()
     heads = {h.strip() for h in re.findall(r"^#+ (.+)$", text, re.M)}
-    assert HERE in heads, HERE
+    for h in (HERE, NEW_DOMAINS, CATSIZE, VERIFY, LONG2):
+        assert h in heads, h
     for b in BENCHMARKS + EXCLUDED:
         assert b["section"] in heads, b["section"]
         for q in b["quotes"]:
@@ -247,7 +351,8 @@ def measure():
             "per_set": [{"set": s, "title": SETS[s][2], "domains": [
                 {"domain": d["domain"], "arms": {a: {k: v for k, v in c.items() if k != "said_done"} for a, c in d["arms"].items()}}
                 for d in breakdown(rs, [s], mp)]} for s in mp["sets"]["per_set"]],
-            "all_tools": {"text": ALL_TOOLS["text"], "link": f"{RESULTS}#{slug(HERE)}"},
+            "all_tools": {"text": ALL_TOOLS["text"], "link": f"{RESULTS}#{slug(HERE)}", "new": new_domains(rs)},
+            "catalog_size": catalog_size(), "verify": verify_step(), "skills": skills_learned(),
             "benchmarks": inc, "benchmarks_excluded": exc,
             "results": f"{RESULTS}#{slug(HERE)}"}
 

@@ -1,7 +1,9 @@
-// Where it works: the recorded real-server runs by domain, and the public benchmarks where the graph is what helps.
-// Every number comes from /api/domains (eval/domains_eval.py, results/domains.json). See frontend/DESIGN.md.
+// Where it works: the recorded real-server runs by kind of work, catalog size against loading every tool, and the
+// public benchmarks where the graph is what helps. Every number comes from /api/domains (eval/domains_eval.py,
+// results/domains.json); the headline is counted from its per-domain verdicts. See frontend/DESIGN.md.
 import { useEffect, useState } from "react";
 import { getJSON } from "../api.js";
+import { Fold } from "../layout.jsx";
 import "./Domains.css";
 
 const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
@@ -14,28 +16,114 @@ const VERDICT = {
   mixed: "No clear difference",
   "too few runs": "Too few runs to say",
 };
-const SEARCH = "Embedding search (10 nearest)"; // the flat arm: the 10 tools nearest the task
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const of = (c) => (c ? `${c.done} of ${c.runs}` : "-");
+const rate = (c) => (c && c.runs ? c.done / c.runs : 0);
 const share = (v) => (/^0\.\d+$/.test(v) ? `${Math.round(Number(v) * 100)}%` : v); // complete@10 0.633 -> 63%
+const MODEL = (m) => m.replace(/-\d+b\b.*$/, ""); // gpt-oss-120b -> gpt-oss, qwen3.6-35b-a3b -> qwen3.6
+const num = (n) => (n === 0 ? "none" : String(n));
+const kinds = (n) => ["no", "one", "two", "three", "four", "five"][n] ?? String(n);
+const tokens = (t) => (t >= 50000 ? `${Math.round(t / 1000)}k` : `${(t / 1000).toFixed(1)}k`);
 
 function trapText(t) {
   if (!t) return "Search alone finished every run.";
   return `${cap(t.text)}${t.tools ? ` (${t.tools.join(", ")})` : ""}.`;
 }
 
-function trapMeta(t, flat) {
-  if (!t) return null;
-  const sd = flat.said_done;
-  return `${t.runs} of ${t.failed} failed runs${sd && sd.claims_done ? `, said done in ${sd.claims_done}` : ""}`;
+function trapMeta(r) {
+  const t = r.trap, sd = r.arms.flat.said_done, inc = r.arms.flat.incomplete;
+  const out = [];
+  if (t) out.push(`${t.runs} of ${t.failed} failed runs${sd && sd.claims_done ? `, said done in ${sd.claims_done}` : ""}`);
+  if (inc) out.push(`${inc} search runs incomplete`);
+  return out.join("; ");
 }
 
-function Count({ c, label, strong }) {
+// two thin bars on one scale (runs done of runs recorded): search alone, then Toolgraph
+function Bars({ r }) {
+  const f = r.arms.flat, t = r.arms.toolgraph;
+  const bar = (name, c, cls) => (
+    <div className={`dm-bar ${cls}`}>
+      <span className="dm-bar-k">{name}</span>
+      <span className="dm-track"><i style={{ width: `${rate(c) * 100}%` }} /></span>
+      <span className="dm-bar-n"><b>{c.done}</b> of {c.runs}</span>
+    </div>
+  );
   return (
-    <td className={`dm-n${strong ? " dm-strong" : ""}`} data-label={label}>
-      {of(c)}
-      {c && c.incomplete > 0 && <span className="dm-inc">{c.incomplete} more incomplete</span>}
+    <div className="dm-bars" role="img" aria-label={`Runs done: search alone ${f.done} of ${f.runs}, Toolgraph ${t.done} of ${t.runs}`}>
+      {bar("Search", f, "is-flat")}
+      {bar("Toolgraph", t, "is-tg")}
+    </div>
+  );
+}
+
+// a domain's recorded pair, replayed in the demo above (Demo.jsx listens for "toolgraph:replay", as for the scoreboard)
+function replay(r) {
+  const p = r.replay;
+  window.dispatchEvent(new CustomEvent("toolgraph:replay", { detail: {
+    set: p.set, model: p.model, line: p.line, pair: p.pair, rep: p.rep, arm: "flat", source: "where it works",
+    label: `${r.name}, ${MODEL(p.model)}, run ${p.rep + 1}`,
+  } }));
+  const frame = document.querySelector("#demo .demo-frame") ?? document.getElementById("demo");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (frame) window.scrollTo({ top: frame.getBoundingClientRect().top + window.scrollY - 76, behavior: reduce ? "auto" : "smooth" });
+}
+
+// the all-tools arm in one muted line: the earlier domains as RESULTS says it, the new ones counted
+function AllTools({ a }) {
+  const n = a.new, all = n.arms.all, tg = n.arms.toolgraph, m = n.all_misses;
+  const same = Object.keys(all.models).filter((k) => all.models[k].done === tg.models[k].done && all.models[k].runs === tg.models[k].runs);
+  return (
+    <p className="dm-left dm-all">
+      {a.text}. On the {kinds(n.domains.length)} new kinds ({n.domains.map((x) => x.toLowerCase()).join(", ")}) all tools
+      finished {all.done} of {all.runs}, Toolgraph {tg.done} of {tg.runs}
+      {same.map((k) => `; ${MODEL(k)} ${all.models[k].done} of ${all.models[k].runs} both ways`).join("")}.{" "}
+      {m.called_sqlite_query > 0 && <>{m.called_sqlite_query} of the {m.runs} all-tools misses were {m.models.map(MODEL).join(" and ")} calling{" "}
+        <code>sqlite.query</code>, a tool the server doesn't have.{" "}</>}
+      <a href={BLOB + n.link}>New domains in RESULTS</a>
+    </p>
+  );
+}
+
+// catalog size: done and prompt tokens a run, all tools in the prompt against Toolgraph, bars on one token scale
+function CatalogSize({ c }) {
+  const max = Math.max(...c.sizes.map((z) => z.all.tokens));
+  const big = c.sizes.at(-1);
+  const cell = (x, cls) => (
+    <td className={cls}>
+      <span className="dm-cs-done"><b>{x.done}</b> of {x.runs}{x.incomplete ? <span className="dm-inc"> ({x.incomplete} incomplete)</span> : null}</span>
+      <span className="dm-cs-tok">{tokens(x.tokens)} tokens</span>
+      <span className="dm-track" aria-hidden="true"><i style={{ width: `${Math.max(0.6, (x.tokens / max) * 100)}%` }} /></span>
     </td>
+  );
+  const tg = c.sizes.map((z) => z.toolgraph.tokens);
+  return (
+    <div className="dm-cs">
+      <h3>Against loading every tool, as the catalog grows</h3>
+      <p className="dm-cs-msg">
+        Loading every tool did not fail as the catalog grew; it got {Math.round(c.cost_ratio)}x more expensive than
+        Toolgraph at {big.tools} tools. Toolgraph stayed at {tokens(Math.min(...tg))} to {tokens(Math.max(...tg))} prompt
+        tokens a run.
+      </p>
+      <table className="dm-cs-table">
+        <caption className="sr-only">Runs done and prompt tokens a run, by the number of tools in the catalog</caption>
+        <thead>
+          <tr><th scope="col">Tools</th><th scope="col">All tools in the prompt</th><th scope="col">Toolgraph</th></tr>
+        </thead>
+        <tbody>
+          {c.sizes.map((z) => (
+            <tr key={z.tools}>
+              <th scope="row">{z.tools}</th>
+              {cell(z.all, "is-all")}
+              {cell(z.toolgraph, "is-tg")}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="dm-left">
+        The bar set before the run, Toolgraph at least {c.bar.need} runs ahead at {big.tools} tools, was missed:{" "}
+        {big.toolgraph.done} against {big.all.done}. The 8 held-out tasks, two models, three runs each.{" "}
+        <a href={BLOB + c.link}>Catalog size in RESULTS</a>
+      </p>
+    </div>
   );
 }
 
@@ -43,7 +131,10 @@ export default function Domains() {
   const [d, setD] = useState(null);
   useEffect(() => { getJSON("/api/domains").then(setD).catch(() => {}); }, []);
   if (!d) return null;
-  const arms = d.arms;
+  const rows = d.domains.filter((r) => r.arms.flat && r.arms.toolgraph);
+  const ahead = rows.filter((r) => r.verdict === "Toolgraph ahead").length;
+  const behind = rows.filter((r) => rate(r.arms.toolgraph) < rate(r.arms.flat)).length;
+  const tasks = rows.reduce((n, r) => n + r.tasks.length, 0);
   const lt = d.benchmarks.find((b) => b.benchmark === "ToolLinkOS");
   const others = d.benchmarks.filter((b) => !b.benchmark.startsWith("ToolLinkOS"));
   const left = d.benchmarks_excluded.map((b) => b.benchmark);
@@ -52,49 +143,46 @@ export default function Domains() {
     <section id="domains" className="section domains" aria-labelledby="domains-title">
       <div className="wrap">
         <div className="dm-head">
-          <h2 id="domains-title">Where it works</h2>
-          <p>The same recorded runs, split by the servers each task needs. Counted after the fact, no new runs.{" "}
-            <a href={BLOB + d.results}>How the split was made</a></p>
+          <h2 id="domains-title">Ahead of search in {ahead} of {rows.length} kinds of work, behind in {num(behind)}</h2>
+          <p>{tasks} tasks on real MCP servers, split by the servers each task needs; two models, three runs each, checked
+            on the servers afterwards. Counted after the fact, no new runs. <a href={BLOB + d.results}>How the split was made</a></p>
         </div>
 
-        <table className="dm-table">
-          <thead>
-            <tr>
-              <th scope="col">Kind of task</th>
-              <th scope="col">What goes wrong with search alone</th>
-              <th scope="col" className="dm-n">{SEARCH}</th>
-              <th scope="col" className="dm-n">{arms.toolgraph}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.domains.map((r) => {
-              const tg = r.toolgraph_trap && r.toolgraph_trap.failed >= 3 ? r.toolgraph_trap : null;
-              return (
-                <tr key={r.domain}>
-                  <th scope="row">
-                    <span className="dm-name">{r.name}</span>
-                    <span className={`dm-verdict dm-v-${r.verdict.replace(/\W+/g, "-")}`}>{VERDICT[r.verdict] || r.verdict}</span>
-                  </th>
-                  <td className="dm-trap">
-                    {trapText(r.trap)}
-                    {r.trap && <span className="dm-meta"> {trapMeta(r.trap, r.arms.flat)}</span>}
-                    {tg && <span className="dm-meta">Toolgraph's own misses: {tg.text} ({tg.runs} of {tg.failed})</span>}
-                  </td>
-                  <Count c={r.arms.flat} label={SEARCH} />
-                  <Count c={r.arms.toolgraph} label={arms.toolgraph} strong />
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {d.all_tools && (
-          <p className="dm-left">
-            {d.all_tools.text}; see <a href="#numbers">Numbers</a> and <a href={BLOB + d.all_tools.link}>RESULTS</a>.
-          </p>
-        )}
+        <ul className="dm-rows" aria-label="Kinds of work">
+          <li className="dm-row dm-row-head" aria-hidden="true">
+            <span>Kind of work</span><span>Runs done</span><span>What goes wrong with search alone</span><span />
+          </li>
+          {rows.map((r) => {
+            const tg = r.toolgraph_trap && r.toolgraph_trap.failed >= 3 ? r.toolgraph_trap : null;
+            const meta = trapMeta(r);
+            return (
+              <li key={r.domain} className="dm-row">
+                <div className="dm-kind">
+                  <span className="dm-name">{r.name}</span>
+                  <span className={`dm-verdict dm-v-${r.verdict.replace(/\W+/g, "-")}`}>{VERDICT[r.verdict] || r.verdict}</span>
+                </div>
+                <Bars r={r} />
+                <p className="dm-trap">
+                  {trapText(r.trap)}
+                  {meta && <span className="dm-meta"> {meta}.</span>}
+                  {tg && <span className="dm-meta"> Toolgraph's own misses: {tg.text} ({tg.runs} of {tg.failed}).</span>}
+                </p>
+                {r.replay && (
+                  <button type="button" className="dm-play" onClick={() => replay(r)}
+                          aria-label={`Replay a ${r.name.toLowerCase()} run in the demo: search alone, then Toolgraph`}>
+                    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>
+                    Replay
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {d.all_tools?.new && <AllTools a={d.all_tools} />}
 
-        <div className="dm-bench">
-          <h3>On public benchmarks, where the graph is what helps</h3>
+        {d.catalog_size && <CatalogSize c={d.catalog_size} />}
+
+        <Fold className="dm-bench" summary={<h3>On public benchmarks, where the graph is what helps</h3>}>
           <table className="dm-table dm-table-b">
             <thead>
               <tr>
@@ -129,7 +217,7 @@ export default function Domains() {
             Left out: {left.join(", ")}. There the gain came from splitting the request into its actions, not from the
             graph, or the graph made results worse. <a href={BLOB + d.results}>Why each was left out</a>
           </p>
-        </div>
+        </Fold>
       </div>
     </section>
   );

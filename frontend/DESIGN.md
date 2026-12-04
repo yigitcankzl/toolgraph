@@ -61,6 +61,15 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - Learns: learn_demo.py deletes one true edge (git_checkout needs git_create_branch) from a copy; two sessions on the
   real git MCP server fail and recover; the memory store promotes the edge; find_tools returns it tagged "learned".
 - Changes (drift): git_add's argument "files" renamed to "paths" upstream: 4 edges marked stale, the check exits 1.
+- Where it works (/api/domains, eval/domains_eval.py, after the fact): 26 recorded tasks in 9 kinds of work (pooled sets
+  v2, v3, long, new). The headline is counted on the page from the per-domain verdicts: Toolgraph ahead of the 10
+  nearest tools in 6 of 9, behind (lower done rate) in none. Each row's replay is a recorded pair (domains.json
+  "replay", a fixed rule: search not done and Toolgraph done, the domain's top trap, fewest calls), played by Demo.jsx.
+  New domains (web research, reports, importing; 8 tasks): all tools 36/48, Toolgraph 47/48, 10 nearest 6/44; gpt-oss
+  23/24 both ways; 11 of the 12 all-tools misses are qwen calling sqlite.query, a tool the server doesn't have.
+- Catalog size (domains.json "catalog_size", RESULTS "Catalog size"): the 8 held-out tasks; all tools in the prompt 42/48
+  at 85k tokens a run (126 tools), 38/45 at 322k (300), 41/48 at 650k (506); Toolgraph 43/48 at 18.4k, 45/48 at 23.6k,
+  45/48 at 25.4k (26x fewer tokens at 506). The pre-registered bar (Toolgraph >= all + 6 at 506) was missed, 45 vs 41.
 - Not on the page: what the 1,003 tools depend on (eval/ecosystem.py, /api/ecosystem). The hand check found only about a
   quarter of the 1,003-tool map's required edges always needed (precision 22.5% -> 25.7% after the check-step pass), so
   it stays in RESULTS, README and the explorer.
@@ -77,6 +86,9 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   flat: [names: what plain search returns, top 10], near, cypher: [{cypher, rows, ms, params}]}.
   store=large: 126 real tools; store=main: 43 demo tools. Keyless: search matches words.
 - GET /api/why?store=&a=&b= -> {query, path: {chain: [names], reasons: [..], sources: [..]}}
+- GET /api/domains -> {domains: [{domain, name, verdict, tasks, arms: {flat, toolgraph, all}: {done, runs, incomplete},
+  trap, toolgraph_trap, replay: {set, model, line, pair, rep}}], all_tools: {text, new}, catalog_size, verify, skills,
+  benchmarks, benchmarks_excluded, results}.
 - GET /api/falsedone -> {pooled: [{arm, runs, not_done, claims_done, no_reply, ...}], examples: [{key, model, task,
   reply, calls: [{tool, failed}], check_false}], ...}. GET /api/skillloop -> streamed lines of skill_loop_demo.py, last
   line "__done__ ok {skill, skill_md, cypher, rows, find_tools, failed_calls_after, ...}" or "__done__ failed".
