@@ -256,9 +256,19 @@
    "set": "first-run",
    "model": "qwen3.6-35b-a3b",
    "scenario": "git_branch",
+   "task": "In the git repo /tmp/tg-large/repo, commit notes.txt on a new branch named 'feature' with the message 'Add notes'. Leave main as it is.",
    "rep": null,
    "done": true,
    "call": 6,
+   "find_calls_before": 1,
+   "needs": [],
+   "record": {
+    "tool": "git.git_branch",
+    "ok": false,
+    "hint": [
+     "git.git_create_branch"
+    ]
+   },
    "kind": "recovered",
    "sent": "call_tool",
    "tool": "git.git_branch",
@@ -303,9 +313,33 @@
    "set": "held-out",
    "model": "gpt-oss-120b",
    "scenario": "sqlite_stock",
+   "task": "Add a stock column to the products in the shop database and set it to 10 for every product.",
    "rep": 0,
    "done": false,
    "call": 2,
+   "find_calls_before": 6,
+   "needs": [
+    {
+     "tool": "filesystem.list_allowed_directories",
+     "required": true,
+     "ran": false
+    },
+    {
+     "tool": "filesystem.create_directory",
+     "required": false,
+     "ran": false
+    },
+    {
+     "tool": "filesystem.list_directory",
+     "required": false,
+     "ran": false
+    }
+   ],
+   "record": {
+    "tool": "filesystem.search_files",
+    "ok": true,
+    "hint": []
+   },
    "kind": "direct",
    "sent": "direct",
    "tool": "filesystem.search_files",
@@ -320,9 +354,33 @@
    "set": "first-run",
    "model": "gpt-oss-120b",
    "scenario": "memory_obs",
+   "task": "Add the observation 'reviews pull requests' to Grace in the memory knowledge graph.",
    "rep": null,
    "done": false,
    "call": 4,
+   "find_calls_before": 3,
+   "needs": [
+    {
+     "tool": "memory.search_nodes",
+     "required": true,
+     "ran": false
+    },
+    {
+     "tool": "memory.create_entities",
+     "required": false,
+     "ran": false
+    },
+    {
+     "tool": "memory.open_nodes",
+     "required": false,
+     "ran": true
+    }
+   ],
+   "record": {
+    "tool": "memory.add_observations",
+    "ok": false,
+    "hint": []
+   },
    "kind": "name",
    "sent": "server.memory.add_observations",
    "tool": "memory.add_observations",

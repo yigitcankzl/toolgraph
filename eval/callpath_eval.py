@@ -14,7 +14,7 @@ import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "eval")]
 import relate  # noqa: E402
 
 import serve  # noqa: E402
@@ -112,16 +112,16 @@ def count(sid, files, db, tools, ex):
                     if fix:
                         x["recovered_note_names_fix"] += 1
                         if "recovered" not in ex:
-                            ex["recovered"] = {**where(sid, r, i), "kind": "recovered", "sent": sent(c), "tool": n,
+                            ex["recovered"] = {**where(sid, r, i, c, n, db, done), "kind": "recovered", "sent": sent(c), "tool": n,
                                                "arguments": c.get("arguments"), "answer": c["result"], "note": note,
                                                "then": [{"tool": names[k] or calls[k]["tool"], "error": calls[k]["error"],
                                                          "answer": calls[k]["result"][:120]} for k in range(i + 1, j + 1)],
                                                "fix": fix}
             elif c.get("direct") and "direct" not in ex:
-                ex["direct"] = {**where(sid, r, i), "kind": "direct", "sent": sent(c), "tool": n, "arguments": c.get("arguments"),
+                ex["direct"] = {**where(sid, r, i, c, n, db, done), "kind": "direct", "sent": sent(c), "tool": n, "arguments": c.get("arguments"),
                                 "answer": c["result"], "note": replay_note(db, n, c, done)}
             if sid == "first-run" and n != c["tool"] and names[i] and "name" not in ex:
-                ex["name"] = {**where(sid, r, i), "kind": "name", "sent": c["tool"], "tool": n, "answer": c["result"],
+                ex["name"] = {**where(sid, r, i, c, n, db, done), "kind": "name", "sent": c["tool"], "tool": n, "answer": c["result"],
                               "next": next(({"tool": d["tool"], "error": d["error"], "answer": d["result"][:160]}
                                             for d in calls[i + 1:] if d["tool"] == n), None)}
             if not c["error"]:
@@ -129,8 +129,16 @@ def count(sid, files, db, tools, ex):
     return list(rows.values())
 
 
-def where(sid, r, i):
-    return {"set": sid, "model": r["model"], "scenario": r["scenario"], "rep": r.get("rep"), "done": r["done"], "call": i + 1}
+def where(sid, r, i, c, n, db, done):
+    """Where the call sits in its run, and what serve.py does around it: the graph's prerequisites (needs_first, with
+    what had run), the find_tools calls before it, and the step serve.main records in the experience memory."""
+    import large_agent as la  # the task texts
+    task = {**la.SCENARIOS, **la.SCENARIOS_V3, **la.SCENARIOS_LONG}[r["scenario"]]
+    return {"set": sid, "model": r["model"], "scenario": r["scenario"], "task": task, "rep": r.get("rep"), "done": r["done"],
+            "call": i + 1, "find_calls_before": sum(x["tool"] == "find_tools" for x in r["calls"][:r["calls"].index(c)]),
+            "needs": [{"tool": p, "required": req, "ran": ran} for p, _, req, ran in serve.needs_first(db, n, done)],
+            "record": {"tool": n, "ok": not c["error"],
+                       "hint": [t for t, _ in serve.error_producers(db, n, c["result"])] if c["error"] else []}}
 
 
 def sent(c):

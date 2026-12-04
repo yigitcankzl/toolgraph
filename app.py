@@ -116,6 +116,13 @@ def guard():
             "note": "offline replay; the runs never went through the gate (RESULTS: the gate and the scope on the recorded runs)"}
 
 
+def callpath():
+    """eval/callpath_eval.py's replay: how each recorded tool call got from the agent to the real MCP server, with three
+    real calls, stage by stage (the notes are replayed: the eval harness never added them)."""
+    a = json.load(open(ROOT / "results/callpath.json"))
+    return {"summary": a["summary"], "examples": a["examples"], "logs": a["logs"]}
+
+
 def scope(db, task):
     """TOOLGRAPH_SCOPE=plan for a task: the tools find_tools allows, the catalog, and what a call would be refused for."""
     plan = serve.find_tools(db, task) if task.strip() else []
@@ -237,6 +244,8 @@ def main(store, port=8000):
                 return
             if url.path == "/api/guard":
                 return self.send(guard())
+            if url.path == "/api/callpath":
+                return self.send(callpath())
             if url.path == "/api/drift":
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":
