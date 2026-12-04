@@ -857,6 +857,26 @@ Where toolgraph lost:
 Raw runs: `results/large-agent-1k-<model>.jsonl`. Table: `.venv/bin/python large_agent.py score 1k` (needs the store
 parts from the `large1k` branch only to rerun, not to score).
 
+### Post hoc: `find_tools` offers only the servers the host runs (large_agent.py 1k-host; PREREG "1,003 tools, post hoc")
+
+Not a test of the rule above; 38/48 stays that run's result. After it, `toolgraph.HOST_SERVERS` (set by serve.py from
+servers.json) restricts the main-tool search to tools of running servers, inside the Relate query; the graph keeps
+all 1,003 tools and the prerequisite walk is unchanged. Same harness, store, tasks, models, 3 repeats, toolgraph only:
+
+| toolgraph, 1,003 tools | done | errors | turns | prompt tokens |
+|---|---|---|---|---|
+| pre-registered run (all servers searchable) | 38/48 | 2.00 | 8.3 | 28,647 |
+| post hoc, running servers only | **42/48** (gpt-oss 21/24, qwen 21/24) | 0.96 | 7.5 | 20,662 |
+
+Calls to servers not running: 54 -> 9, all to `git-mcp`, reached through the prerequisite walk, which the filter does
+not touch (the 1k graph has `git.git_checkout -> git-mcp.git_branch`). The 6 lost runs: gpt-oss on the shop
+insert 0/3 (in the 1k graph `sqlite.write_query` has no prerequisites at all, so `find_tools` returned it alone and
+the model wrote into a new table; large.rl, built from the 126 tools, has `list_tables`, `read_query`, `create_table`
+for it), and qwen on the branch task 0/3 (the `git-mcp` prerequisites, a missing `branch_name`, `bash` calls).
+What this can't show: with the filter the host offers 66 tools, few enough that loading all 66 would also fit, so it
+locates the losses (look-alike servers, then a builder miss at 1,003 tools); it is not a win over everything in the
+prompt. Raw runs: `results/large-agent-1k-host-<model>.jsonl`; table: `.venv/bin/python eval/large_agent.py score 1k-host`.
+
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
 
 80 requests for demo.rl's 43 tools (`data/keyless-requests.demo.json`), written by a separate agent that read only
