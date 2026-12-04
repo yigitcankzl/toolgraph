@@ -24,8 +24,8 @@ db.execute(tg.TEXT_INDEX)
 
 
 def fulltext(q, n=50):
-    return [r["n"] for r in db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n "
-                                       "LIMIT $k", {"q": " ".join(re.findall(r"\w+", q.lower())) or "tool", "k": n})]
+    return [r["n"] for r in db.execute("MATCH (t:Tool) SEARCH t IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k) SCORE AS s "
+                                       "RETURN t.name AS n ORDER BY s DESC", {"q": " ".join(re.findall(r"\w+", q.lower())) or "tool", "k": n})]
 
 
 def rrf(a, b, wa, wb, k=60):

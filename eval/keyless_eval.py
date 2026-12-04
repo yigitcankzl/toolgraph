@@ -64,7 +64,7 @@ def top(db, q, split_names):
     if split_names:
         q = re.sub(r"[_.\-]", " ", q)
     words = " ".join(re.findall(r"\w+", q.lower())) or "tool"
-    rows = list(db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n LIMIT 1", {"q": words}))
+    rows = list(db.execute("MATCH (t:Tool) SEARCH t IN (FULLTEXT INDEX tool_text FOR $q LIMIT 1) SCORE AS s RETURN t.name AS n", {"q": words}))
     return rows[0]["n"] if rows else None
 
 
