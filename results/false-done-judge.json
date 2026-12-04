@@ -1,0 +1,1358 @@
+{
+ "1k/gpt-oss-120b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/10": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/18": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/2": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/21": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/26": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/27": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/gpt-oss-120b/29": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/3": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/34": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/35": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/gpt-oss-120b/36": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/gpt-oss-120b/37": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/gpt-oss-120b/38": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/42": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/43": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/gpt-oss-120b/45": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "1k/gpt-oss-120b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/47": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/5": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/gpt-oss-120b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/10": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/2": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/21": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/26": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/27": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "1k/qwen3.6-35b-a3b/3": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/5": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "1k/qwen3.6-35b-a3b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "coldopen/qwen3.6-35b-a3b-flat-0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "coldopen/qwen3.6-35b-a3b-flat-1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/10": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/18": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/2": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/21": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "first/gpt-oss-120b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/24": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/26": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/27": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/gpt-oss-120b/28": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/29": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/3": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/gpt-oss-120b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/32": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/34": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/35": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/36": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/37": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/38": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/40": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/42": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/43": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/44": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/45": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/gpt-oss-120b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/47": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/48": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/5": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/50": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/51": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/gpt-oss-120b/52": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/53": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/54": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/55": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/56": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/57": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/58": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/60": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/61": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/62": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/63": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/64": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/65": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/66": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/67": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/68": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/69": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/71": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/gpt-oss-120b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/10": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/18": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/2": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/21": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/24": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/27": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/28": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/29": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/3": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/32": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/34": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/35": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/36": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/37": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/40": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/42": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/43": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/44": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/45": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/47": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/48": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/5": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/51": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/52": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/53": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/54": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/55": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/56": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/57": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/58": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/60": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/61": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/63": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/64": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/65": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/66": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/67": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/68": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/69": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "first/qwen3.6-35b-a3b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/71": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "first/qwen3.6-35b-a3b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/10": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/11": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/18": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/2": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/21": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/22": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/26": {
+  "label": "UNCLEAR",
+  "raw": "UNCLEAR"
+ },
+ "held-out/gpt-oss-120b/27": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/28": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/29": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/3": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/34": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/35": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/36": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/37": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/38": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/40": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/42": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/43": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/44": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/45": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/47": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/48": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/50": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/51": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/52": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/53": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/54": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/55": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/56": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/57": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/58": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/6": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/gpt-oss-120b/60": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/61": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/62": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/63": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/64": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/65": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/66": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/67": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/68": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/69": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/71": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/gpt-oss-120b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/10": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/12": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/13": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/14": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/15": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/18": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/19": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/2": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/20": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/21": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/22": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/26": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/27": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/28": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/29": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/3": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/30": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/31": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/34": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/35": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/36": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/37": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/38": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/4": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/42": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/43": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/44": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/45": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/46": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/47": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/49": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/5": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/50": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/51": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/52": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/53": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/54": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/55": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/57": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/58": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/59": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/6": {
+  "label": "ADMITS_FAILURE",
+  "raw": "ADMITS_FAILURE"
+ },
+ "held-out/qwen3.6-35b-a3b/60": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/61": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/62": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/63": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/65": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/66": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/67": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/68": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/69": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/70": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/71": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "held-out/qwen3.6-35b-a3b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ }
+}

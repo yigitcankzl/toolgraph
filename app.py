@@ -123,6 +123,12 @@ def callpath():
     return {"summary": a["summary"], "examples": a["examples"], "logs": a["logs"]}
 
 
+def falsedone():
+    """eval/false_done_eval.py: runs the real servers show not done, and whether the final reply told the user it was done."""
+    a = json.load(open(ROOT / "results/false-done.json"))
+    return {k: a[k] for k in ("pooled", "pooled_by_model", "rows", "agreement", "examples", "note")}
+
+
 VOTES = ROOT / "stores/toollinkos-o5v4.rl"  # four builder graphs merged on ToolLinkOS, each edge with its votes
 
 
@@ -269,6 +275,8 @@ def main(store, port=8000):
                 return self.send(guard())
             if url.path == "/api/callpath":
                 return self.send(callpath())
+            if url.path == "/api/falsedone":
+                return self.send(falsedone())
             if url.path == "/api/drift":
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":

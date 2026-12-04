@@ -331,6 +331,8 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 | Five more benchmarks: ToolSandbox, three TaskBench catalogs, NESTFUL | embedding search | removes 30-67% of its misses | the graph helps where preconditions are hidden (ToolSandbox 40% to 60%); where requests spell out their steps the gain is per-action search, chosen per catalog by 20 labelled requests |
 | Skills in the same graph: SkillRet, 6,006 skills, 600-request sample | Completeness@10 54.5 | **67.5** (the request split into actions) | above the best retriever the paper reports; the skill-to-skill edges the LLM wrote hurt (38.8) |
 
+**Said done, was not** ([RESULTS](RESULTS.md#said-done-was-not-final-replies-of-the-recorded-real-server-runs-evalfalse_done_evalpy-prereg-said-done-was-not)): on these real-server runs, given the 10 nearest tools, the agent told the user the task was done in 17 of 67 runs the servers show were not done (16 of the 67 ended with no reply); Toolgraph 3 of 5, all tools 5 of 5, those 8 all on one task where the entities were named by SKU. An LLM judge read the final reply; it agrees with a blind check of 30 replies on 30.
+
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
 ## Explainable and governable
