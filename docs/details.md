@@ -41,7 +41,7 @@ isn't a boolean, a second tool with the same name: all rejected):
 |---|---|---|
 | What can use what this tool returns? | `next memory.search_nodes`: `(:Tool {name})-[:PRODUCES]->(v:Type)<-[:CONSUMES]-(t)` | `open_nodes` (names), `create_relations`, `delete_relations` (relations), `delete_entities` (entityNames), `delete_observations` (deletions) |
 | Why does A need B? | `why git.git_commit git.git_add`: `SHORTEST 1 (a)-[:DEPENDS_ON]->+(b)` | "changes must be staged before a commit" |
-| Is the graph sound? (CI gate, exit 1 on failure) | `check`: cycles that don't go through a `fix` edge, edges without a reason | 0 and 0 (also on the ToolLinkOS graphs v5, f5e, o5e) |
+| Is the graph sound? (CI gate, exit 1 on failure) | `check`: cycles that don't go through a `fix` edge, edges without a reason, a kind outside the known ones or two edges between the same pair (what the graph type can't say) | 0 of each (also on the ToolLinkOS graphs v5, f5e, o5e) |
 | What did real use teach? | `learned`: tools called before a tool but not linked to it (not siblings in one plan), prerequisites never called first | from your own call log |
 
 Mined from the agent-test records instead of real use, `learned` finds no missing edges (0 of 48 candidates seen

@@ -3,7 +3,7 @@ the LLM (once; cached).
 
   contracts.py enrich <store.rl>                 # graph type + (:Type) nodes, (Tool)-[:CONSUMES|PRODUCES]->(Type)
   contracts.py mine <store.rl> <log.jsonl>...    # (later)-[:CALLED_AFTER {n, ok}]->(earlier) from call logs
-  contracts.py check <store.rl>... [--fail-stale]  # CI gate: cycles without fix edges, edges without a reason;
+  contracts.py check <store.rl>... [--fail-stale]  # CI gate: cycles without fix edges, edges without a reason, unknown kinds, duplicate edges;
                                                  # stale edges (toolgraph.py drift) warn, or fail with --fail-stale
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
@@ -50,6 +50,10 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
 CYCLES = """MATCH p = (t:Tool) (()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->()){1,6} (t)
 RETURN [n IN nodes(p) | n.name] AS cycle LIMIT 20"""
 NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reason), '') = '' RETURN a.name AS a, b.name AS b"
+KINDS = ["parameter", "precondition", "state_read", "fix", "label", "learned"]  # builder kinds, hand labels, memory.py accept
+# what the graph type can't say: a kind outside the list, two DEPENDS_ON edges between the same pair of tools
+ODD = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WITH a, b, collect(d.kind) AS kinds
+WHERE size(kinds) > 1 OR NOT kinds[0] IN $kinds RETURN a.name AS a, b.name AS b, kinds ORDER BY a, b"""
 STALE = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
 NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
@@ -236,14 +240,17 @@ def check(stores, fail_stale=False):
     for store in stores:
         db = relate.connect(str(store), read_only=True)
         cyc, nor, stale = list(db.execute(CYCLES)), list(db.execute(NO_REASON)), list(db.execute(STALE))
+        odd = list(db.execute(ODD, {"kinds": KINDS}))
         db.close()
         print(f"{store}: {len(cyc)}{'+' if len(cyc) == 20 else ''} cycles, {len(nor)} edges without a reason, "
               f"{len(stale)} stale edges (a tool's definition changed since index)")
         for r in cyc[:3]:
             print("  cycle:", " -> ".join(r["cycle"]))
+        for r in odd[:5]:
+            print(f"  {r['a']} -> {r['b']}: {'duplicate edges' if len(r['kinds']) > 1 else 'unknown kind'} {r['kinds']}")
         for r in stale[:5]:
             print(f"  {'stale' if fail_stale else 'warning, stale'}: {r['a']} -> {r['b']} (since {r['since']})")
-        bad += bool(cyc or nor or (fail_stale and stale))
+        bad += bool(cyc or nor or odd or (fail_stale and stale))
     sys.exit(bad and 1)
 
 
