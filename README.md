@@ -65,6 +65,32 @@ Who has this problem:
    a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
 
+## The idea: tools as graphs
+
+Toolgraph builds Michael Hunger's
+[Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md) idea for Relate: "with
+tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries".
+
+| The idea asks for | In Toolgraph |
+|---|---|
+| Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
+| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`, its longest path of prerequisites inside the chain, computed by the query that returns the tools (server and WASM page alike); the main tool is last |
+| Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
+| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
+| The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
+| Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
+| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |
+| An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS and five more benchmarks |
+
+The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM reading the definitions,
+because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
+types; the typed contracts and the call log sit next to them.
+
+What Toolgraph adds that the idea doesn't ask for: several builder models vote on each edge and the walk follows the
+edges most of them agree on first (the best test row); a failed call followed by a fix becomes a learned edge, kept
+apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails CI; and a
+host that runs only some servers gets chains made only of tools it can call.
+
 ## How it uses Relate
 
 | Relate feature | Where | What for |
@@ -308,32 +334,6 @@ Two pre-registered trials on the real servers learned true edges (`add_observati
 streams of the second), but neither met its rule for fewer errors on both models, so no effect is claimed.
 [How it works](docs/details.md#experience-memory-the-graph-learns-from-failed-calls),
 [the trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py).
-
-## The idea: tools as graphs
-
-Toolgraph builds Michael Hunger's
-[Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md) idea for Relate: "with
-tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries".
-
-| The idea asks for | In Toolgraph |
-|---|---|
-| Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
-| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`, its longest path of prerequisites inside the chain, computed by the query that returns the tools (server and WASM page alike); the main tool is last |
-| Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
-| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
-| The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
-| Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
-| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |
-| An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS and five more benchmarks |
-
-The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM reading the definitions,
-because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
-types; the typed contracts and the call log sit next to them.
-
-What Toolgraph adds that the idea doesn't ask for: several builder models vote on each edge and the walk follows the
-edges most of them agree on first (the best test row); a failed call followed by a fix becomes a learned edge, kept
-apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails CI; and a
-host that runs only some servers gets chains made only of tools it can call.
 
 ## Limitations
 
