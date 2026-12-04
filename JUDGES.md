@@ -48,7 +48,7 @@ demos on real MCP servers. Each line of `check.sh` greps for one number; the tab
 | Functionality and completeness (25) | `./check.sh`; the MCP server `serve.py` (`find_tools`, `call_tool`, skills over MCP); `toolgraph init` wraps the servers you already use |
 | Usefulness (20) | README [Results](README.md#results); [RESULTS.md](RESULTS.md) for every run, failed ones included |
 | Documentation and reproducibility (15) | This file, the README, [PREREG.md](PREREG.md) (each rule written before its run), `reproduce.py` (about 20 s) |
-| Creativity (10) | The idea is in the judges' own list ("tools as graphs"); README [The graph writes its own skills](README.md#the-graph-writes-its-own-skills) and its prior-work paragraph ([The idea](README.md#the-idea-tools-as-graphs)) say what is new |
+| Creativity (10) | The idea is in the judges' own list ("tools as graphs"); README [The graph writes its own skills](README.md#the-graph-writes-its-own-skills) and its [Prior work](README.md#prior-work) section say what is new |
 
 ## Receipts
 
