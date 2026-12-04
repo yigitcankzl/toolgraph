@@ -197,10 +197,10 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">Agents pick the right tool, then skip the steps it needs first.</h1>
+        <h1 id="hero-title">One MCP server between your agent and every tool.</h1>
         <p className="hero-sub">
-          Toolgraph keeps a map of what every tool needs first in Neo4j Relate, so the agent asks once and gets
-          every step, in order, with the reason.
+          Every call runs through it: it finds the tools a task needs, runs them in the right order, fixes the calls
+          models get wrong, and learns from every run. Stored as a graph in Neo4j Relate.
         </p>
         <div className="hero-actions">
           <a className="btn btn-primary" href="#demo">Watch an agent get it wrong</a>

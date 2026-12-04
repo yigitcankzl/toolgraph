@@ -1,6 +1,7 @@
 import Nav from "./sections/Nav.jsx";
 import Hero from "./sections/Hero.jsx";
 import Demo from "./sections/Demo.jsx";
+import CallPath from "./sections/CallPath.jsx";
 import Numbers from "./sections/Numbers.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import AgentGets from "./sections/AgentGets.jsx";
@@ -17,6 +18,7 @@ export default function App() {
       <main>
         <Hero />
         <Demo />
+        <CallPath />
         <Numbers />
         <HowItWorks />
         <AgentGets />
