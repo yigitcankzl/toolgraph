@@ -35,7 +35,7 @@ OUT = ROOT / "dist-static"
 SKILLLOOP = ROOT / "results/skill-loop-run.txt"
 
 # what the pages GET from app.py, saved as it answers keyless (one place: add a new endpoint here)
-RECORDED = ["stores", "coldopen", "runs", "falsedone", "scoreboard", "domains", "provenance?store=large", "drift"]
+RECORDED = ["stores", "coldopen", "runs", "falsedone", "scoreboard", "domains", "provenance?store=large", "drift", "ecosystem"]
 GRAPHS = True  # /api/graph?store=<id> for each store /api/stores lists
 LIVE = {"find", "why", "tool"}  # answered in the browser (frontend/src/static.js)
 STREAMED = {"skillloop": SKILLLOOP}  # streamed by app.py; the static site plays the recording

@@ -1,13 +1,13 @@
 // What the 1,003 real tools depend on: graph analytics in Cypher over large1k.rl, each fact with its query and the hand
 // check. Every number comes from /api/ecosystem (eval/ecosystem.py, results/ecosystem.json). See frontend/DESIGN.md.
 import { useEffect, useState } from "react";
-import { getJSON } from "../api.js";
+import { getJSON, page } from "../api.js";
 import "./Ecosystem.css";
 
 const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
 const n = (x) => Number(x).toLocaleString("en-US");
 const pct = (x) => `${Math.round(x * 100)}%`;
-const graph = (tool) => `/explorer?store=large1k${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`;
+const graph = (tool) => page(`/explorer?store=large1k${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`);
 const short = (name) => name.slice(name.indexOf(".") + 1);
 const server = (name) => name.slice(0, name.indexOf("."));
 const VERDICT = { always: "Always needed", sometimes: "Only sometimes", no: "Not needed" };
