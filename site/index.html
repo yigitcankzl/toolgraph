@@ -108,7 +108,7 @@ for (const q of LOAD) ex(q, data);
 graph = {nodes: ex("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description ORDER BY id"),
          edges: ex("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS provenance")};
 $("status").textContent = `@relate/relate-wasm 1.5.0 · graph built in this tab in ${Math.round(performance.now() - t0)} ms · ` +
-  `${graph.nodes.length} tools, ${graph.edges.length} dependencies, full-text index tool_text`;
+  `${graph.nodes.length} tools, ${graph.edges.length} dependencies, graph type with a key on the name, full-text index tool_text`;
 $("go").disabled = $("run").disabled = false;
 
 const servers = [...new Set(graph.nodes.map(n => n.server))];

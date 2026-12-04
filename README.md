@@ -126,7 +126,7 @@ implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-on
 on the same store to ask them itself (`eval/relate_mcp.py`: over it, the same `git_commit` chain as the embedded
 store, the same "why", and a write refused).
 
-**The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
+**The same graph in two more places:** Relate's WebAssembly build loads it under the same graph type and runs `find_tools` as three Cypher queries in the
 browser (`site/`, checked to return the same tools, steps and other matches as the Python server on 26 tasks, 2 with a main tool picked from the other matches), and `relate serve`
 hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 

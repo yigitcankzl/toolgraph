@@ -2,6 +2,11 @@
 // ex(cypher, params) runs one statement and returns its rows.
 
 export const LOAD = [
+  // the product stores' graph type (contracts.GRAPH_TYPE), the part this page loads: Relate refuses a malformed graph.json
+  "ALTER CURRENT GRAPH TYPE SET {\n" +
+  "  (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, words :: STRING, asks :: STRING}),\n" +
+  "  (:Tool)-[:DEPENDS_ON => {kind :: STRING NOT NULL, required :: BOOLEAN NOT NULL, reason :: STRING NOT NULL, source :: STRING}]->(:Tool),\n" +
+  "  CONSTRAINT FOR (t:Tool) REQUIRE t.name IS KEY\n}",
   "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words, asks: t.asks})",
   "UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b})\n" +
   "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
