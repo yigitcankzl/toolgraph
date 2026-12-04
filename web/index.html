@@ -199,7 +199,8 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   relayout();
   let found;
   let cypher = [];
-  try { ({tools: found, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
+  let near = [];
+  try { ({tools: found, near, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
   catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
@@ -221,7 +222,7 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  $("result").innerHTML = (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" :
+  $("result").innerHTML = (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" + ((near || []).length ? `<div class="why">nearest tools, if one fits: ${near.map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") :
     (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";

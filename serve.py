@@ -32,6 +32,12 @@ tg.TRIES, tg.TIMEOUT, tg.LIVE = 2, 30, True  # a live request falls back to full
 RUN_TIMEOUT = 60  # seconds for run_code
 NO_MATCH = "No tool in this catalog can do this task."
 
+
+def no_match(db, task):
+    """NO_MATCH plus the nearest search hits: the LLM's no-match check can be wrong, and main=... gets a hit's chain."""
+    near = list(tg.search(db, task))[:5]
+    return NO_MATCH + (f" Nearest tools, if one fits: {', '.join(near)} (call find_tools again with main set to it)." if near else "")
+
 TASK = {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}}, "required": ["task"]}
 FIND = {"name": "find_tools", "description": (
     "Find the tools needed for a task. Returns them in the order to run them: prerequisites (lookups, checks, "
@@ -673,7 +679,7 @@ def main(servers_path, store):
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
                     plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main")))
-                    result = text(json.dumps(plan[0], indent=1) if plan[0] else NO_MATCH)
+                    result = text(json.dumps(plan[0], indent=1) if plan[0] else no_match(db, a["task"]))
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":

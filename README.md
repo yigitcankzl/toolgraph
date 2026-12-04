@@ -328,7 +328,8 @@ host that runs only some servers gets chains made only of tools it can call.
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
 - With a key, `find_tools` answers "no tool in this catalog can do this task" when the LLM's main-tool pick finds
   none among the search hits: 7 of 8 off-catalog requests on each of demo.rl and large.rl, and wrongly on 1 of 24 and
-  2 of 32 in-catalog ones (`eval/nomatch.py`, results/no-match.json). Without a key search matches words, so an off-catalog
+  2 of 32 in-catalog ones (`eval/nomatch.py`, results/no-match.json; on the held-out tasks it wrongly answered so twice).
+  The answer names the five nearest tools, so an agent can still ask for one with `main=...`. Without a key search matches words, so an off-catalog
   request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
