@@ -99,7 +99,7 @@ ORDER BY needed_by DESC, tool LIMIT 5"""
 LEAVES = "MATCH (t:Tool) WHERE NOT ()-[:DEPENDS_ON]->(t) RETURN t.name AS tool ORDER BY tool"
 ALL_OPTIONAL = """MATCH (t:Tool)-[d:DEPENDS_ON]->() WITH t, collect(coalesce(d.required, true)) AS req
 WHERE none(x IN req WHERE x) RETURN t.name AS tool, size(req) AS edges ORDER BY tool"""
-CROSS = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name CONTAINS '.' AND split(a.name, '.')[0] <> split(b.name, '.')[0]
+CROSS = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.server <> b.server  // benchmark stores have no server: none
 RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool"""
 UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_AFTER]->() } AND NOT (a)-[:CALLED_AFTER]->(b)
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
