@@ -2,7 +2,9 @@
 
   .venv/bin/python app.py              # stores/demo.rl, plus large.rl, large1k.rl and the skill store when present; http://127.0.0.1:8000
   .venv/bin/python app.py my.rl 8011   # another store and port (a bare name is looked up in stores/ too)
+  .venv/bin/python app.py 8011         # demo.rl on another port
 """
+import atexit
 import json
 import shutil
 import subprocess
@@ -21,7 +23,18 @@ import toolgraph as tg
 
 ROOT = Path(__file__).resolve().parent
 HOME = ROOT / "web/home"  # the landing page and the graph explorer, built from frontend/ (npm run build)
-DRIFT = Path("/tmp/tg-drift")
+DRIFT = None  # the drift demos' temp dir, one per process (made on first use; scripts/export_static.py sets its own)
+
+
+def drift_dir(name):
+    global DRIFT
+    if DRIFT is None:
+        DRIFT = Path(tempfile.mkdtemp(prefix="tg-drift-"))
+        atexit.register(shutil.rmtree, DRIFT, True)
+    d = DRIFT / name
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    return d
 
 
 class Recorder:
@@ -242,9 +255,8 @@ def skillloop(write):
 
 def drift(stores):
     """A tool definition changes upstream (git_add's 'files' argument renamed): toolgraph.drift on a copy of demo.rl."""
-    shutil.rmtree(DRIFT, ignore_errors=True)
-    DRIFT.mkdir(parents=True)
-    store = DRIFT / "graph.rl"
+    d = drift_dir("tool")
+    store = d / "graph.rl"
     shutil.copy(ROOT / "stores/demo.rl", store)
     cat = json.load(open(ROOT / "catalogs/catalog.demo.json"))
     for t in cat:
@@ -252,8 +264,8 @@ def drift(stores):
             props = t["input_schema"]["properties"]
             props["paths"] = props.pop("files")
             t["input_schema"]["required"] = ["repo_path", "paths"]
-    json.dump(cat, open(DRIFT / "catalog.json", "w"))
-    got = tg.drift(DRIFT / "catalog.json", store)
+    json.dump(cat, open(d / "catalog.json", "w"))
+    got = tg.drift(d / "catalog.json", store)
     gate = subprocess.run([sys.executable, str(ROOT / "contracts.py"), "check", str(store), "--fail-stale"], capture_output=True, text=True)
     stores.put("drift", store)
     return {"changed": got["changed"], "stale": got["stale"], "change": "git.git_add: argument 'files' renamed to 'paths'",
@@ -275,8 +287,7 @@ def skill_drift(stores):
     """A skill served over MCP changes upstream: serve.py serves it (SEP-2640), skills.py mcp-import links it into a
     copy of demo.rl, the SKILL.md is edited, toolgraph.skill_drift sees the new digest and marks its edges stale."""
     import skills
-    d = DRIFT.with_name("tg-drift-skill")
-    shutil.rmtree(d, ignore_errors=True)
+    d = drift_dir("skill")
     (d / "skills/commit-changes").mkdir(parents=True)
     store, md = d / "graph.rl", d / "skills/commit-changes/SKILL.md"
     shutil.copy(ROOT / "stores/demo.rl", store)
@@ -399,4 +410,7 @@ def main(store, port=8000):
 
 
 if __name__ == "__main__":
-    main(tg.locate(sys.argv[1] if len(sys.argv) > 1 else "demo.rl"), int(sys.argv[2]) if len(sys.argv) > 2 else 8000)
+    args = sys.argv[1:]
+    if len(args) == 1 and args[0].isdigit():  # app.py 8011: the default store on another port
+        args = ["demo.rl"] + args
+    main(tg.locate(args[0] if args else "demo.rl"), int(args[1]) if len(args) > 1 else 8000)

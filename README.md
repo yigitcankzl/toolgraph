@@ -34,7 +34,7 @@ missed results are in [RESULTS.md](RESULTS.md), summed up under [Limitations](#l
 ```bash
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py      # open http://127.0.0.1:8000 (another store and port: app.py stores/demo.rl 8011)
+.venv/bin/python app.py      # open http://127.0.0.1:8000 (another port: app.py 8011; a store too: app.py stores/demo.rl 8011)
 ```
 
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
