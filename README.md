@@ -347,6 +347,11 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 
 **Said done, was not** ([RESULTS](RESULTS.md#said-done-was-not-final-replies-of-the-recorded-real-server-runs-evalfalse_done_evalpy-prereg-said-done-was-not)): on these real-server runs, given the 10 nearest tools, the agent told the user the task was done in 17 of 67 runs the servers show were not done (16 of the 67 ended with no reply); Toolgraph 3 of 5, all tools 5 of 5, those 8 all on one task where the entities were named by SKU. An LLM judge read the final reply; it agrees with a blind check of 30 replies on 30.
 
+**What 1,003 real tools depend on** ([eval/ecosystem.py](eval/ecosystem.py), Cypher over `large1k.rl`; LLM-built edges, the 27 the invariants flag left out; [RESULTS](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive)):
+- 469 of 1,003 tools need another tool first by the builder's map (126 official-server tools: 36); the longest required run is 6 tools (`chrome-devtools` list_pages to performance_analyze_insight).
+- `chrome-devtools.list_pages` has the biggest blast radius (24 tools' required chains); 60 of 100 servers have no edge to another server, and the 89 that cross carry data (coordinates, a time, a file's text, a URL).
+- Hand check of 30 random required steps: 7 always needed, 10 sometimes, 13 not needed (8 of them status or sign-in checks): the builder asks for more steps than the servers need.
+
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
 ## Explainable and governable

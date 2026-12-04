@@ -1538,6 +1538,37 @@ an unknown kind, a reason that reads backwards) and checks that each is caught b
   benchmark stores have no servers, keyless_eval.py runs on demo.rl (no violation), and the agent scores are re-scored
   from recorded runs. Its real test would be new agent runs (needs a key); not run.
 
+## What 1,003 real tools depend on (eval/ecosystem.py; after the fact, descriptive)
+
+Graph analytics in Cypher over `large1k.rl` (1,003 tools, 100 servers, 1,622 `DEPENDS_ON` edges: 1,477 from
+gpt-oss-120b's first pass, 108 from the refine pass, 37 fix edges), with `large.rl` (126 tools, 15 official servers)
+for comparison. No new run and no claim: it describes the graph the builder made, not the servers. Every query leaves
+out the 27 edges `contracts.py check --invariants` flags (section above; passed in as `$flagged`) and fix edges (a
+tool to run after a failed check, not before). `results/ecosystem.json` holds each number with its query; `check.sh`
+recomputes it. The landing page shows it (`/api/ecosystem`).
+
+| | large1k.rl | large.rl |
+|---|---|---|
+| tools with a required step first | 469 of 1,003 (47%) | 36 of 126 (29%) |
+| ... by the longest run of required steps before them: 1 / 2 / 3 / 4 / 5 | 310 / 121 / 33 / 3 / 2 | 32 / 4 / - |
+| longest required run | 6 tools, two of them: `chrome-devtools` list_pages, select_page, navigate_page, performance_start_trace, performance_stop_trace, performance_analyze_insight; `notebooklm-mcp` get_health, setup_auth, list_notebooks, select_notebook, get_audio_status, download_audio | 3 tools (`google-maps` search_places, place_details, elevation) |
+| biggest blast radius (tools with a required chain to it, up to 6 hops: `contracts.BLAST`'s required rows) | `chrome-devtools.list_pages` 24, `select_page` 23, `linear.linear_auth_callback` 22, `strava-mcp-server.connect-strava` 21, `screenpipe-mcp.health-check` 19 | `filesystem.list_allowed_directories` 6 |
+| servers with no edge to another server | 60 of 100 (89 cross-server edges left) | 13 of 15 |
+| tools other servers use most (edges, servers) | `google-maps.maps_geocode` 13, 2; `time.get_current_time` 12, 6; `osm-mcp-server.geocode_address` 12, 2; `filesystem.read_text_file` 9, 9; `brave-search.brave_web_search` 4, 3 | |
+| required steps whose reason is a status or sign-in check (keywords) | 197 of 691 | |
+
+**Hand check.** 30 required steps drawn at random (`random.Random(2026)`, the steps sorted by tool and prerequisite),
+each judged from the two tools' descriptions and schemas, without running them (one judge;
+`data/ecosystem-handcheck.json`, with a note per step): **7 always needed** (an id the tool cannot get otherwise, a
+session that must exist), **10 only sometimes** (first use, no tab open, more than one tab, an optional argument),
+**13 not needed**. 8 of the 13 are status or sign-in checks (health-check, get_health, get_td_info, check-strava-connection,
+API-get-self, linear_auth_callback), and all 8 sampled steps whose reason reads as such a check were judged not needed:
+the call itself would report the stopped service or the missing login. The 10 steps of the two longest runs, judged
+the same way: 6 always, 4 only sometimes (e.g. `navigate_page` needs `select_page` only with more than one tab;
+`performance_analyze_insight` needs `performance_stop_trace` only when autoStop is off). So the counts above are the
+builder's map; by this small sample it asks for more steps than the servers need, and status checks are the most
+common excess. Not acted on: the stores are not edited (the results above were measured on them).
+
 ## Scoreboard: outcome, order and honesty per run (eval/scoreboard_eval.py; PREREG "Scoreboard")
 
 A re-scoring of the recorded runs, not a new run and not a new claim. Each run is scored on three checks, the way the
