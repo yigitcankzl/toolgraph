@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getJSON, short } from "../api.js";
+import { getJSON, page, short, STATIC } from "../api.js";
 import { Glyph, ThemeToggle } from "../sections/Nav.jsx";
 import { litFromFind } from "../sections/Graph.jsx";
 import Footer from "../sections/Footer.jsx";
@@ -7,11 +7,12 @@ import Canvas from "./Canvas.jsx";
 import "./Explorer.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
-const LINKS = [["Overview", "/"], ["Real runs", "/#demo"], ["How it works", "/#how-it-works"], ["Relate", "/#relate"], ["GitHub", REPO]];
+const LINKS = [["Overview", page("/")], ["Real runs", page("/#demo")], ["How it works", page("/#how-it-works")], ["Relate", page("/#relate")], ["GitHub", REPO]];
 const ORDER = ["large", "main", "skills", "large1k"];
 const ALIAS = { demo: "main", "1k": "large1k" };
 const KIND = { parameter: "gives it a value", precondition: "must hold first", state_read: "reads the state it changes", fix: "runs when a check fails" };
 const api = (path, store, args) => getJSON(`/api/${path}?store=${store}&` + new URLSearchParams(args).toString());
+const NO_WASM = "Relate WebAssembly could not answer in this browser.";
 const fmt = (n) => n.toLocaleString("en-US");
 
 // reasons written by the graph builder quote argument names in backticks
@@ -22,12 +23,12 @@ function Nav() {
   return (
     <header className="nav">
       <div className="wrap ex-wrap nav-bar">
-        <a className="nav-logo" href="/" aria-label="Toolgraph, the overview page"><Glyph /><span>Toolgraph</span></a>
+        <a className="nav-logo" href={page("/")} aria-label="Toolgraph, the overview page"><Glyph /><span>Toolgraph</span></a>
         <button className="nav-toggle" aria-expanded={open} aria-controls="nav-menu" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
         <nav id="nav-menu" className={open ? "nav-menu open" : "nav-menu"} aria-label="Main">
           <ul>
             {LINKS.map(([label, href]) => <li key={href}><a href={href}>{label}</a></li>)}
-            <li><a href="/explorer" aria-current="page" className="ex-here">Explorer</a></li>
+            <li><a href={page("/explorer")} aria-current="page" className="ex-here">Explorer</a></li>
           </ul>
           <a className="btn btn-ghost nav-cta" href={`${REPO}#readme`}>Run it locally</a>
         </nav>
@@ -124,7 +125,7 @@ function ToolPanel({ data, onPick, active, setActive }) {
 
 function TaskPanel({ res, onPick, onMain, active, setActive }) {
   if (!res) return <p className="ex-note" aria-live="polite">Finding the steps in the graph</p>;
-  if (res.error) return <p className="ex-note">The search needs the local server (app.py).</p>;
+  if (res.error) return <p className="ex-note">{STATIC ? NO_WASM : "The search needs the local server (app.py)."}</p>;
   const { data, lit } = res;
   const main = data.tools.find((t) => t.role === "main");
   const skills = data.tools.filter((t) => t.kind === "skill");
@@ -186,7 +187,7 @@ function TaskPanel({ res, onPick, onMain, active, setActive }) {
 
 function WhyPanel({ res, onPick, onAsk }) {
   if (!res) return <p className="ex-note" aria-live="polite">Asking Relate for the shortest path</p>;
-  if (res.error) return <p className="ex-note">The query needs the local server (app.py).</p>;
+  if (res.error) return <p className="ex-note">{STATIC ? NO_WASM : "The query needs the local server (app.py)."}</p>;
   const { a, b, data, back } = res;
   const path = data.path;
   return (
@@ -228,7 +229,7 @@ function WhyPanel({ res, onPick, onAsk }) {
 }
 
 function StorePanel({ graph, info }) {
-  if (!graph || graph.error) return <p className="ex-note">{graph?.error ? "The graph needs the local server (app.py)." : "Reading the graph from Relate"}</p>;
+  if (!graph || graph.error) return <p className="ex-note">{graph?.error ? (STATIC ? "The graph could not load." : "The graph needs the local server (app.py).") : "Reading the graph from Relate"}</p>;
   const tools = graph.nodes.filter((n) => !n.skill), skills = graph.nodes.filter((n) => n.skill);
   const deps = graph.edges.filter((e) => !["USES", "REQUIRES", "GUIDED_BY"].includes(e.kind));
   const count = (f) => [...deps.reduce((m, e) => m.set(f(e), (m.get(f(e)) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
@@ -236,7 +237,7 @@ function StorePanel({ graph, info }) {
   return (
     <div>
       <h2 className="ex-title">{fmt(tools.length)} tools from {servers} MCP servers</h2>
-      <p className="ex-sub"><code>{info?.file}</code>, opened read-only with Neo4j Relate</p>
+      <p className="ex-sub"><code>{info?.file}</code>, {STATIC ? "exported and loaded into Relate WebAssembly in this tab when you query it" : "opened read-only with Neo4j Relate"}</p>
       <p className="ex-desc">
         A line joins a tool to one it needs first: {fmt(deps.length)} lines, {fmt(req)} required and {fmt(deps.length - req)} optional
         {skills.length ? `, and ${skills.length} skills that use the tools` : ""}. Click a tool to see what it needs first and what needs it, with the reason for each line.
@@ -299,7 +300,7 @@ export default function Explorer({ params }) {
     if (sel?.type === "tool") u.set("tool", sel.name);
     if (sel?.type === "task") { u.set("task", sel.task); if (sel.main) u.set("main", sel.main); }
     if (sel?.type === "why") { u.set("a", sel.a); u.set("b", sel.b); }
-    history.replaceState(null, "", `/explorer${location.pathname.endsWith(".html") ? ".html" : ""}?${u}`);
+    history.replaceState(null, "", `${location.pathname}?${u}`);
     setRes(null); setActive(null);
     if (!sel || !stores) return;
     let live = true;

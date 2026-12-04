@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getJSON, short } from "../api.js";
+import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
@@ -180,7 +180,7 @@ function HeroGraph() {
         </div>
         {status === "ok" && <Steps res={res} stage={stage} active={active} setActive={setActive} />}
         {(status === "weak" || status === "none") && <Pick data={res.data} onPick={(n) => { stop(); run(res.task, null, n); }} />}
-        {status === "error" && <div className="tgh-side"><p className="tgh-note">The search needs the local server (app.py).</p></div>}
+        {status === "error" && <div className="tgh-side"><p className="tgh-note">{STATIC ? "Relate WebAssembly could not load in this browser." : "The search needs the local server (app.py)."}</p></div>}
         {status === "loading" && <div className="tgh-side" aria-live="polite"><p className="tgh-note">Finding the steps in the graph</p></div>}
         {status === "idle" && (
           <div className="tgh-side">
@@ -188,12 +188,13 @@ function HeroGraph() {
               {tools.length || 126} real tools from {servers || 15} official MCP servers, kept as a graph in Neo4j Relate. A line joins a tool
               to one that runs after it.
             </p>
+            {STATIC && <p className="tgh-note">Answered in this tab by Relate WebAssembly on the same graph, with word search as without an API key.</p>}
           </div>
         )}
       </div>
       <figcaption className="tgh-foot">
         {status === "ok" ? <Cypher qs={res.data.cypher} /> : <span />}
-        <a href={status === "ok" ? `/explorer?scene=find&store=${STORE}&task=${encodeURIComponent(res.task)}` : "/explorer"}>
+        <a href={page(status === "ok" ? `/explorer?scene=find&store=${STORE}&task=${encodeURIComponent(res.task)}` : "/explorer")}>
           {status === "ok" ? "Open in explorer" : "Open the explorer"}
         </a>
       </figcaption>

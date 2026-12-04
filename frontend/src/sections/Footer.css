@@ -6,3 +6,4 @@
 .footer ul { display: flex; flex-wrap: wrap; gap: 8px 28px; list-style: none; margin: 0; padding: 0; }
 .footer a { color: var(--mute); }
 .footer a:hover { color: var(--text); }
+.footer .footer-static { margin-top: 10px; max-width: 60ch; }

@@ -76,3 +76,258 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !chain.includes(h)).slice(0, 4)} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }
+
+// ---- serve.find_tools, keyless, for any store: the static site (export_static.py) ----------------------------------
+// The same statements as toolgraph.py / serve.py / skills.py / app.py, run by Relate WASM on a store's export
+// (stores/<id>.json: Tool, Skill and Meta nodes, DEPENDS_ON / USES / REQUIRES / GUIDED_BY edges, the full-text
+// indexes). test_site.py checks the answers against serve.find_tools on each exported store. Left out: input_schema and
+// feeds (the pages don't show them), the API-key paths (vectors, the LLM's main pick) and TOOLGRAPH_VERIFY (off).
+
+// loadStore(ex, data): builds the store in an empty RelateDb, in the native store's node order (full-text ties)
+export function loadStore(ex, d) {
+  ex("CREATE CONSTRAINT tool_key IF NOT EXISTS FOR (t:Tool) REQUIRE t.name IS KEY");
+  ex("UNWIND $tools AS t CREATE (n:Tool) SET n = t", {tools: d.tools});
+  if (d.skills.length) ex("UNWIND $skills AS s CREATE (n:Skill) SET n = s", {skills: d.skills});
+  if (d.meta.length) ex("UNWIND $meta AS m CREATE (x:Meta) SET x = m", {meta: d.meta});
+  ex("UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[r:DEPENDS_ON]->(b) SET r = e.p", {deps: d.deps});
+  for (const t of ["USES", "REQUIRES", "GUIDED_BY"]) {
+    const l = d.links.filter((x) => x.t === t);
+    if (l.length) ex(`UNWIND $l AS e MATCH (a {name: e.a}), (b {name: e.b}) CREATE (a)-[r:${t}]->(b) SET r = e.p`, {l});
+  }
+  for (const f of d.fulltext) ex(`CREATE FULLTEXT INDEX ${f.name} IF NOT EXISTS FOR (t:${f.label}) ON EACH [${f.props.map((p) => "t." + p).join(", ")}]`);
+}
+
+const cut = (s, n) => Array.from(s || "").slice(0, n).join("");  // Python's s[:n]
+const SETTINGS = ["MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
+                  "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL"];
+export const WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task. " +
+  "If one of other_matches fits better, call find_tools again with main set to it";
+export const CONFIRM = "picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool " +
+  "before calling it; other_matches lists the next search hits";
+const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order";
+
+// serve.Once: one find_tools call runs a statement with the same parameters once; a store's settings once per page
+function once(ex, settings) {
+  const seen = new Map();
+  return (q, p = {}) => {
+    const key = q + "\u0000" + JSON.stringify(p), m = SETTINGS.some((s) => q.startsWith(s)) ? settings : seen;
+    if (!m.has(key)) m.set(key, ex(q, p));
+    return m.get(key);
+  };
+}
+
+// toolgraph.search without a key: the full-text index, top n names (with descriptions), best first
+export function search(ex, task, n = 20) {
+  const words = (task.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ") || "tool";
+  return ex("MATCH (node:Tool) SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k) SCORE AS score " +
+            "WHERE $s IS NULL OR node.server IN $s RETURN node.name AS n, node.description AS d ORDER BY score DESC",
+            {q: words, k: n, s: null}).map((r) => r.n);
+}
+
+function config(ex) {
+  const m = ex("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f LIMIT 1")[0] || {};
+  const votes = m.c == null && ex("MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL RETURN 1 LIMIT 1").length > 0;
+  return {closure: m.c || (votes ? "tier3" : "plain"), hops: m.h || 4, fill: m.f == null ? true : m.f};
+}
+
+const ORDER_TIERS = "WITH d, p, $tiered AND all(r IN relationships(p) WHERE r.votes >= 3) AS strong\n" +
+  "WITH d, min(CASE WHEN strong THEN length(p) END) AS sh, sum(CASE WHEN strong THEN 1 ELSE 0 END) AS sp,\n" +
+  "     min(length(p)) AS h, count(p) AS c\n" +
+  "RETURN d.name AS d ORDER BY sh IS NULL, coalesce(sh, h), CASE WHEN sh IS NULL THEN c ELSE sp END DESC, d\n";
+
+// toolgraph.walk_many: each tool's prerequisites up to `hops` edges away, nearest first, in one statement
+function walkMany(ex, names, closure, hops) {
+  const edge = {plain: "", tier3: " WHERE r.votes >= 3", min2: " WHERE r.votes >= 2", tier3min2: " WHERE r.votes >= 3"};
+  const rest = {tier3: "plain", tier3min2: "min2"}[closure];
+  const path = closure === "required_tail" ? `-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,${hops - 1}}`
+    : `(()-[r:DEPENDS_ON${edge[rest || closure]}]->()){1,${hops}}`;
+  const q = "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { " +
+    `OPTIONAL MATCH p = (t)${path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) ` +
+    ORDER_TIERS.replace("RETURN d.name AS d", "WITH d").replace(", d\n", ", d.name\n") + " RETURN collect(d.name) AS pre } " +
+    "RETURN t.name AS n, pre";
+  return Object.fromEntries(ex(q, {ns: names, s: null, tiered: !!rest}).map((r) => [r.n, r.pre]));
+}
+
+// toolgraph.rank_tools: each candidate main tool followed by its prerequisites until k tools (fill), or the first one's chain
+function rankTools(ex, ranking, k = 15, cfg = null) {
+  cfg = cfg || config(ex);
+  if (cfg.closure.includes("+")) throw new Error(`closure ${cfg.closure} is not in the browser build`);
+  const hits = cfg.fill ? ranking : ranking.slice(0, 1), pre = {}, out = [];
+  for (let i = 0; i < hits.length; i++) {
+    const hit = hits[i];
+    if (!(hit in pre)) Object.assign(pre, walkMany(ex, hits.slice(i, i + (i === 0 ? 1 : k - out.length)), cfg.closure, cfg.hops));
+    for (const n of [hit, ...(pre[hit] || [])]) {
+      if (!out.includes(n)) out.push(n);
+      if (out.length === k) return out;
+    }
+  }
+  return out;
+}
+
+// serve.levels / serve.steps: topological levels over non-fix edges; fix-only tools take their check's step
+function levels(ordered, needs, after) {
+  const preds = new Map(ordered.map((n) => [n, [...needs[n].filter(([p, k]) => k !== "fix" && p in needs).map(([p]) => p), ...(after[n] || [])]]));
+  for (const ps of [...preds.values()]) for (const p of ps) if (!preds.has(p)) preds.set(p, []);
+  const left = new Map([...preds].map(([n, ps]) => [n, new Set(ps)])), step = {};
+  let level = 0;
+  while (left.size) {
+    const ready = [...left].filter(([, ps]) => ps.size === 0).map(([n]) => n);
+    if (!ready.length) return Object.fromEntries([...ordered].reverse().map((n, i) => [n, i + 1]));  // a cycle: one per step
+    level++;
+    for (const n of ready) { step[n] = level; left.delete(n); }
+    for (const ps of left.values()) for (const n of ready) ps.delete(n);
+  }
+  return step;
+}
+
+function steps(main, needs, level) {
+  const all = Object.values(needs).flat();
+  const fixOnly = new Set(all.filter(([, k]) => k === "fix").map(([p]) => p));
+  for (const [p, k] of all) if (k !== "fix") fixOnly.delete(p);
+  fixOnly.delete(main);
+  const ordered = Object.keys(needs).filter((n) => !fixOnly.has(n));
+  const state = Object.fromEntries(ordered.map((n) => [n, new Set(needs[n].filter(([, k]) => k === "state_read").map(([p]) => p))]));
+  const after = {}, acyclic = level && ordered.every((n) => level[n]);
+  let step;
+  for (;;) {
+    step = acyclic && !Object.keys(after).length ? Object.fromEntries(ordered.map((n) => [n, level[n]])) : levels(ordered, needs, after);
+    const same = [];
+    for (const a of ordered) for (const b of ordered)
+      if (a !== main && b !== main && a < b && [...state[a]].some((x) => state[b].has(x)) && step[a] === step[b]) same.push([a, b]);
+    if (!same.length) break;
+    for (const [a, b] of same) (after[b] = after[b] || []).push(a);
+  }
+  step[main] = Math.max(0, ...Object.entries(step).filter(([n]) => n !== main).map(([, s]) => s)) + 1;
+  const checks = {};
+  for (const f of fixOnly) {
+    checks[f] = ordered.filter((c) => needs[c].some(([p, k]) => p === f && k === "fix"));
+    step[f] = Math.max(...(checks[f].length ? checks[f].map((c) => step[c]) : [1]));
+  }
+  return {step, checks};
+}
+
+const ENTRIES = `MATCH (t:Tool) WHERE t.name IN $n
+OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->(m:Tool WHERE m.name IN $c)){1,9}
+WITH t, CASE WHEN t.name IN $c THEN coalesce(max(length(p)), 0) + 1 END AS level,
+     EXISTS { (t)(()-[e:DEPENDS_ON WHERE coalesce(e.kind, '') <> 'fix']->(x:Tool WHERE x.name IN $c)){1,9}(t) } AS cycle
+OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
+RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, t.destructive AS destructive, level, cycle,
+       collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs`;
+
+// serve.tool_entries: the main tool's chain with steps, then the other hits as candidates
+function toolEntries(ex, names) {
+  const mains = names.slice(0, 1), cfg = {...config(ex), fill: false};
+  const chainAll = new Set(mains.flatMap((m) => rankTools(ex, [m], names.length, cfg)).filter((n) => names.includes(n)));
+  const rows = Object.fromEntries(ex(ENTRIES, {n: names, c: [...chainAll].sort()}).map((r) => [r.name, r]));
+  names = names.filter((n) => n in rows);
+  const chain = new Set([...chainAll].filter((n) => n in rows));
+  if (!names.length) return [];
+  const needs = Object.fromEntries(names.map((n) => [n, rows[n].needs.filter(Boolean).map((x) => {
+    const y = {...x};
+    if (!y.stale) delete y.stale;  // stale: toolgraph.py drift
+    return y;
+  })]));
+  const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => chain.has(n)).map((n) => [n, needs[n].filter((x) => chain.has(x.tool)).map((x) => [x.tool, x.kind])])),
+    names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])));
+  const key = (n) => [chain.has(n) ? 0 : 1, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
+  const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
+  const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");
+  return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
+    ...(n in checks ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
+    ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
+    description: cut(rows[n].description, 300), needs: needs[n]}));
+}
+
+// skills.py: tools and skills by full-text score, merged; a skill's needs through DEPENDS_ON / USES / REQUIRES
+function searchAny(ex, task, n = 20) {
+  const words = (task.match(/[\p{L}\p{N}_]+/gu) || []).join(" ") || "tool";
+  const rows = ["tool_text", "skill_text"].flatMap((idx) => ex(`MATCH (node) SEARCH node IN (FULLTEXT INDEX ${idx} FOR $q LIMIT $k) SCORE AS score ` +
+    "RETURN node.name AS n, node.description AS d, score", {q: words, k: n}));
+  return [...new Set(rows.sort((a, b) => b.score - a.score).slice(0, n).map((r) => r.n))];
+}
+const NEEDS = `MATCH p = (s {name: $n})-[:DEPENDS_ON|USES|REQUIRES]->()(()-[r:DEPENDS_ON|USES|REQUIRES WHERE r.required]->()){0,1}(d)
+WHERE (s:Tool OR s:Skill) AND d <> s
+RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d`;
+function findAll(ex, task, k = 15) {  // skills.find_all, mode graph, fill false, keyless
+  const hits = searchAny(ex, task);
+  if (!hits.length) return [];
+  const out = [];
+  for (const x of [hits[0], ...ex(NEEDS, {n: hits[0]}).map((r) => r.d)]) {
+    if (!out.includes(x)) out.push(x);
+    if (out.length >= k) return out;
+  }
+  return out;
+}
+const LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE $m IN s.steps " +
+  "RETURN s.name AS n ORDER BY last(s.steps) <> $m, n";
+const SKILL_WHY = `MATCH (s:Skill) WHERE s.name IN $s
+OPTIONAL MATCH (x)-[r:REQUIRES|GUIDED_BY]->(s) WHERE x.name IN $all
+OPTIONAL MATCH (s)-[u:USES|REQUIRES]->(y) WHERE y.name IN $all
+RETURN s.name AS name, s.description AS description, s.path AS path, s.server AS server, s.body AS body, s.steps AS steps,
+       collect(DISTINCT CASE WHEN x IS NULL THEN NULL ELSE x.name + ' needs it: ' + r.reason END) AS needed_by,
+       collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason
+                             + CASE WHEN u.stale THEN ' [stale: the skill changed since it was linked]' ELSE '' END END) AS uses`;
+function skillEntries(ex, skills, found) {
+  if (!skills.length) return [];
+  const rows = Object.fromEntries(ex(SKILL_WHY, {s: skills, all: [...skills, ...found]}).map((r) => [r.name, r]));
+  return skills.filter((n) => n in rows).map((n) => {
+    const r = rows[n], dont = (r.body || "").split("\n").filter((l) => l.startsWith("- Don't call `")).map((l) => l.slice(2));
+    return {name: n, kind: "skill", path: r.path, ...(r.server ? {server: r.server} : {}), description: cut(r.description, 300),
+            needed_by: r.needed_by, uses: r.uses, ...(r.steps ? {steps: r.steps, how: SKILL_HOW} : {}), ...(dont.length ? {avoid: dont} : {})};
+  });
+}
+
+function findTools0(ex, task, main) {
+  let names;
+  if (main) {
+    if (!ex("MATCH (t:Tool {name: $n}) RETURN t.name", {n: main}).length) throw new Error(`no tool named ${main} in this catalog`);
+    names = rankTools(ex, [main, ...search(ex, task).filter((h) => h !== main)], 15, null);
+  } else {
+    ex("MATCH (m:Meta) RETURN m.mode AS m LIMIT 1");  // toolgraph.store_mode: "graph" without a key
+    const hits = search(ex, task);
+    names = hits.length ? rankTools(ex, hits, 15, null) : [];
+  }
+  if (ex("MATCH (s:Skill) RETURN s.name LIMIT 1").length) {
+    const found = findAll(ex, task).filter((n) => n.startsWith("skill."));
+    if (names.length) for (const r of ex(LEARNED_SKILLS, {m: names[0]})) if (!found.includes(r.n)) found.push(r.n);
+    return [...skillEntries(ex, found, names), ...toolEntries(ex, names)];
+  }
+  return toolEntries(ex, names);
+}
+
+// serve.find_tools without a key. settings: a Map kept per store (serve.SERVED)
+export function findTools(ex, task, main = null, stop = new Set(), settings = new Map()) {
+  const run = once(ex, settings), found = findTools0(run, task, main);
+  const m = found.find((t) => t.role === "main");
+  if (m && !main && weakMatch(task, `${m.name} ${m.description || ""}`, stop))
+    m.weak_match = WEAK + (m.changes_state ? "; it changes state: ask the user before calling it" : "");
+  else if (m && !main && m.destructive) m.confirm = CONFIRM;
+  if (m) { const have = new Set(found.map((t) => t.name)); m.other_matches = search(run, task).filter((h) => !have.has(h)).slice(0, 4); }
+  return found;
+}
+
+// app.py /api/find: the answer, plain search's picks (flat), the nearest tools when nothing matched (near)
+// (plain: the connection near and flat search on, outside the recorded find_tools statements, as in app.py)
+export function apiFind(ex, task, main = null, stop = new Set(), settings = new Map(), plain = ex) {
+  task = cut(task, 500);
+  const tools = task.trim() ? findTools(ex, task, main, stop, settings) : [];
+  return {tools, near: task.trim() && !tools.length ? search(plain, task).slice(0, 5) : [], flat: tools.length ? search(plain, task, 10) : []};
+}
+
+// contracts.WHY (app.py /api/why) and app.tool (/api/tool): the explorer's statements
+export const WHY = `MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
+RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons, [r IN relationships(p) | r.source] AS sources`;
+export function apiWhy(ex, a, b) {
+  const rows = ex(WHY, {a, b});
+  return {query: WHY, path: rows[0] || null};
+}
+export function apiTool(ex, name) {
+  const n = {n: name}, edge = "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source, d.stale AS stale ORDER BY tool";
+  const t = ex("MATCH (t:Tool {name: $n}) RETURN t.name AS name, t.server AS server, t.description AS description", n);
+  return {tool: t[0] || null,
+    needs: ex(`MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) RETURN p.name AS tool, ${edge}`, n),
+    needed_by: ex(`MATCH (x:Tool)-[d:DEPENDS_ON]->(:Tool {name: $n}) RETURN x.name AS tool, ${edge}`, n),
+    skills: ex("MATCH (s:Skill)-[r:USES]->(:Tool {name: $n}) RETURN s.name AS skill, s.description AS description, " +
+               "r.reason AS reason ORDER BY skill", n),
+    guided_by: ex("MATCH (:Tool {name: $n})-[r:GUIDED_BY]->(s:Skill) RETURN s.name AS skill, r.reason AS reason ORDER BY skill", n)};
+}

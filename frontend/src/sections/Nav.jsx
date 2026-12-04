@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { page } from "../api.js";
 import "./Nav.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
@@ -7,7 +8,7 @@ const LINKS = [
   ["How it works", "#how-it-works"],
   ["Skills", "#skills"],
   ["Relate", "#relate"],
-  ["Explorer", "/explorer"],
+  ["Explorer", page("/explorer")],
   ["GitHub", REPO],
 ];
 

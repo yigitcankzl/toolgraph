@@ -1,7 +1,7 @@
 // It notices when a tool changes: a live demo against app.py /api/drift (see frontend/DESIGN.md). Learning from
 // mistakes is SkillLoop.jsx (/api/skillloop).
 import { useState } from "react";
-import { getJSON, short } from "../api.js";
+import { getJSON, RUN_LOCALLY, short, STATIC } from "../api.js";
 import "./HowItWorks.css";
 import "./SelfCorrect.css";
 
@@ -27,7 +27,9 @@ function Drift() {
           version is flagged, and the check that guards the map exits 1 until the map is rebuilt.</p>
         <p className="sc-small">Server authors run the same check before a release: <code>toolgraph.py impact</code> also
           lists the required steps that break and the recorded runs that used them.</p>
-        <button className="btn btn-ghost" onClick={run} disabled={status === "running"}>Change git_add upstream</button>
+        {STATIC && <p className="sc-small">A recorded run, saved when this static page was built. Run it locally to see it
+          live: <code>{RUN_LOCALLY}</code>.</p>}
+        <button className="btn btn-ghost" onClick={run} disabled={status === "running"}>{STATIC ? "Show the recorded run" : "Change git_add upstream"}</button>
       </div>
       <div className="sc-visual">
         <div className={`dg dg-stack${stale ? " sc-flip" : ""}`} role="img" aria-label={stale
@@ -52,11 +54,11 @@ function Drift() {
         </div>
         {stale && (
           <div className="panel sc-panel" aria-live="polite">
-            <div className="panel-head sc-head">The check that guards the map<span className="sc-bad">exit {data.gate.exit}</span></div>
+            <div className="panel-head sc-head">The check that guards the map{STATIC ? ", recorded" : ""}<span className="sc-bad">exit {data.gate.exit}</span></div>
             <pre className="log sc-log">{data.gate.output}</pre>
           </div>
         )}
-        {status === "failed" && <p className="sc-bad sc-small">Could not reach the Python server (app.py) for this demo.</p>}
+        {status === "failed" && <p className="sc-bad sc-small">{STATIC ? "Could not load the recorded run." : "Could not reach the Python server (app.py) for this demo."}</p>}
       </div>
     </div>
   );
