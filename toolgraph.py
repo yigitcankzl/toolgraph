@@ -38,7 +38,7 @@ API_REFUSED = None
 TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py and app.py answer live requests: 2, 30
 LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
 SEARCH_NOTE = None  # why the last search() used the full-text index although a key is set (None: vector search or no key)
-HOST_SERVERS = None  # the servers this host runs (serve.py sets it from servers.json): search offers only their tools; None: all
+HOST_SERVERS = None  # the servers this host runs (serve.py sets it from servers.json): search and the walk offer only their tools; None: all
 
 
 def api(path, body):
@@ -997,9 +997,11 @@ def walk(db, name, closure, hops, extra="", ok=()):
         path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
     else:
         path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
+    # a host that runs only some of the graph's servers: no path through a tool it can't call
     rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}}){path}(d:Tool) WHERE d <> t{extra} "
+                                       "AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
                                        "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d",
-                                       {"n": name, "ok": list(ok)})]
+                                       {"n": name, "ok": list(ok), "s": HOST_SERVERS})]
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # tier3min2 (tldev.py): edges of a single builder never followed
     return rows + [n for n in walk(db, name, rest, hops, extra, ok) if n not in rows] if rest else rows
 

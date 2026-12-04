@@ -10,6 +10,7 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py score v2      # call_tool, large.rl's (:Meta) mode -> results/large-agent-v2-<model>.jsonl
   .venv/bin/python eval/large_agent.py 1k [repeats]  # third run (PREREG "Large real catalog, third run"): the v2 harness on
   .venv/bin/python eval/large_agent.py score 1k      # catalog.1k.json / large1k.rl -> results/large-agent-1k-<model>.jsonl
+  .venv/bin/python eval/large_agent.py 1k-host2      # post hoc, toolgraph arm, running servers only -> results/large-agent-1k-host2-<model>.jsonl
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -194,10 +195,11 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
         tag, d.TOLERANT = "v2-", True
         sys.argv.pop(1)
-    elif sys.argv[1:2] in (["1k"], ["1k-host"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
+    elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
-        if sys.argv[1] == "1k-host":  # post hoc (PREREG "1,003 tools, post hoc"): find_tools offers only the running servers' tools
-            tag, d.ARMS, tg.HOST_SERVERS = "1k-host-", ("toolgraph",), sorted(d.SPECS)
+        if sys.argv[1] != "1k":  # post hoc (PREREG "1,003 tools, post hoc"): find_tools offers only the running servers' tools
+            # (1k-host ran at fb9516d, search only; 1k-host2: the walk too, as toolgraph.walk does now)
+            tag, d.ARMS, tg.HOST_SERVERS = sys.argv[1] + "-", ("toolgraph",), sorted(d.SPECS)
         if not (ROOT / store).exists():  # 208 MB: committed as large1k.rl.part0..4 on the large1k branch (GitHub takes files under 100 MB):
             # git fetch origin large1k && git checkout origin/large1k -- "large1k.rl.part*"
             import hashlib

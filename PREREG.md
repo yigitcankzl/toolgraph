@@ -875,3 +875,13 @@ host runs, inside the Relate query (`WHERE node.server IN $servers`); the graph 
 - **Reported** next to the pre-registered 38/48, labelled post hoc, with what it can't show: with the filter the
   host offers 66 tools, few enough that loading all 66 would also fit; it shows where the 10 losses came from, not a
   win over everything-in-the-prompt. Whatever comes out is reported.
+
+### Second post hoc run: the walk also skips servers the host doesn't run (2026-12-04, written before the run)
+
+The first post hoc run (42/48) still lost 3 runs to `git-mcp` tools that reached `find_tools` through the
+prerequisite walk. Product change after seeing that: `toolgraph.walk` keeps only paths whose every tool is on a
+running server (`all(x IN nodes(p) WHERE x.server IN $s)`), checked in test_steps.py. Run: `eval/large_agent.py
+1k-host2`, same harness, store, tasks, models, 3 repeats, toolgraph only -> `results/large-agent-1k-host2-<model>.jsonl`.
+Expected: the shop insert still fails for gpt-oss (the 1k graph has no prerequisites for `sqlite.write_query`, which
+this change can't add). Reported next to both earlier numbers, labelled post hoc, same caveat (66 tools would fit),
+whatever comes out.

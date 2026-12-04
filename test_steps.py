@@ -26,4 +26,13 @@ assert step == {"b": 1, "a": 2, "m": 3}, step
 step, _ = steps("m", {"m": [("set_wifi", "precondition"), ("set_airplane", "precondition")],
                       "set_wifi": [("get_wifi", "state_read")], "set_airplane": [("get_wifi", "state_read")], "get_wifi": []})
 assert step == {"get_wifi": 1, "set_airplane": 2, "set_wifi": 3, "m": 4}, step
+
+# a host that runs only some servers: the walk never passes through a tool it can't call (demo.rl: git_log -> time)
+import relate, toolgraph as tg
+db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+assert "time.get_time_ago" in tg.prereqs(db, "git.git_log", "plain", 4)
+tg.HOST_SERVERS = ["git"]
+assert tg.prereqs(db, "git.git_log", "plain", 4) == [], tg.prereqs(db, "git.git_log", "plain", 4)
+tg.HOST_SERVERS = None
+db.close()
 print("steps: ok")
