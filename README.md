@@ -9,16 +9,19 @@ before it, in run order, with the reason for each.**
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py demo.rl` (or `app.py demo.rl 8077`), open http://127.0.0.1:8000, try "commit my changes
->    to git" or "merge a branch", click an arrow in the graph to see why that tool is needed.
+> 2. `.venv/bin/python app.py demo.rl`, open http://127.0.0.1:8000, try "commit my changes to git": four steps,
+>    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason. Click an arrow to see why.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
 > 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge
->    from failed calls on the real git server; `app.py /tmp/tg-learn/graph.rl`, "switch branches" shows it `learned`.
+>    from failed calls on the real git server; then `.venv/bin/python app.py /tmp/tg-learn/graph.rl` and "switch
+>    branches" show it tagged `learned`.
 >
-> Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
-> among the five shown 34 of 40 (one click); a weak match (most off-catalog requests, not all) asks you to pick, and
-> a pick that deletes or overwrites data asks you to confirm. Agent runs need a key; CI re-scores
-> their committed logs (`eval/large_agent.py score v3`). [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+> Without a key, search matches words:
+> - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);
+> - "No confident match" means few words matched: pick the tool; a pick that deletes or overwrites data asks you to confirm;
+> - known miss: "undo my last commit" gets the commit chain. With a key an LLM picks (35 of 40).
+>
+> Agent runs need a key; CI re-scores their committed logs. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
