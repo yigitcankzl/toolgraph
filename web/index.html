@@ -225,7 +225,7 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
-  }).join("") + (extra.length ? `<details class="cands"${main && main.weak_match ? " open" : ""}><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
+  }).join("") + (extra.length ? `<details class="cands"${main && main.weak_match ? " open" : ""}><summary>Other candidates (${extra.length}): further search hits, not part of the chain; wrong main tool? pick one here</summary>${extra.map(item).join("")}</details>` : "") +
     (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "")) + ranBox(cypher);
   if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task, chosen); };
   showCode(task, chosen);
