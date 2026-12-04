@@ -203,6 +203,12 @@ EXCLUDED = [
 ]
 
 
+ALL_TOOLS = {  # the all-tools arm, shown as one line under the per-domain table (its counts stay in "domains")
+    "text": "Loading every tool into the prompt does about as well on 126 tools, at 3.7-5.3x the prompt tokens",
+    "quote": "All 126 tools in the prompt finishes as many or more in every domain but memory (13/18, the SKU-named entities "
+             "of `memory_from_db`, a strict check), at 3.7 to 5.3 times the prompt tokens"}
+
+
 def benchmarks():
     text = (ROOT / RESULTS).read_text()
     heads = {h.strip() for h in re.findall(r"^#+ (.+)$", text, re.M)}
@@ -221,6 +227,7 @@ def measure():
     assert set(mp["tasks"]) == set(la.SCENARIOS) | set(la.SCENARIOS_V3) | set(la.SCENARIOS_LONG)
     rs = load()
     inc, exc = benchmarks()
+    assert ALL_TOOLS["quote"] in " ".join((ROOT / RESULTS).read_text().split()), ALL_TOOLS["quote"]
     return {"note": "Breakdown after the fact of the pre-registered runs, no new claim. Domains from the fixed mapping in "
                     "data/domains-map.json; pooled: " + mp["sets"]["pooled_note"],
             "pooled_sets": [{"set": s, "title": SETS[s][2]} for s in mp["sets"]["pooled"]],
@@ -229,6 +236,7 @@ def measure():
             "per_set": [{"set": s, "title": SETS[s][2], "domains": [
                 {"domain": d["domain"], "arms": {a: {k: v for k, v in c.items() if k != "said_done"} for a, c in d["arms"].items()}}
                 for d in breakdown(rs, [s], mp)]} for s in mp["sets"]["per_set"]],
+            "all_tools": {"text": ALL_TOOLS["text"], "link": f"{RESULTS}#{slug(HERE)}"},
             "benchmarks": inc, "benchmarks_excluded": exc,
             "results": f"{RESULTS}#{slug(HERE)}"}
 

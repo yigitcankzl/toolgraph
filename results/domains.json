@@ -901,6 +901,10 @@
    ]
   }
  ],
+ "all_tools": {
+  "text": "Loading every tool into the prompt does about as well on 126 tools, at 3.7-5.3x the prompt tokens",
+  "link": "RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim"
+ },
  "benchmarks": [
   {
    "benchmark": "ToolLinkOS",

@@ -17,15 +17,15 @@
 .dm-meta + .dm-meta, .dm-table-b .dm-meta { white-space: normal; }
 .dm-table-b .dm-meta { display: block; margin-top: 2px; }
 .dm-meta + .dm-meta { display: block; margin-top: 2px; }
-.dm-n { width: 6.5em; text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--mute); }
+.dm-n { width: 8.5em; text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--mute); }
 .dm-table td.dm-n { font-size: 15px; }
+.dm-table thead th.dm-n { white-space: normal; }
 .dm-strong { color: var(--text); }
 .dm-inc { display: block; font-size: 12px; color: var(--label); }
 
 .dm-bench { margin-top: 28px; }
 .dm-bench h3 { font-size: 17px; font-weight: 400; color: var(--text); }
 .dm-table-b { margin-top: 12px; }
-.dm-table-b .dm-n { width: 8.5em; }
 .dm-left { margin: 12px 0 0; max-width: none; font-size: 13px; color: var(--label); }
 .dm-left a { white-space: nowrap; }
 
@@ -34,8 +34,7 @@
   .dm-head { grid-template-columns: 1fr; gap: 16px; }
   .dm-table thead { display: none; }
   .dm-table, .dm-table tbody, .dm-table tr { display: block; width: 100%; }
-  .dm-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; padding: 16px 0; border-top: 1px solid var(--line); }
-  .dm-table-b tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dm-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding: 16px 0; border-top: 1px solid var(--line); }
   .dm-table th, .dm-table td { display: block; border-top: 0; padding: 0; width: auto; }
   .dm-table tbody th, .dm-table .dm-trap { grid-column: 1 / -1; }
   .dm-table .dm-trap { margin: 6px 0 12px; }

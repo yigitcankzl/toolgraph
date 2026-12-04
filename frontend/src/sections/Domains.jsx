@@ -14,6 +14,7 @@ const VERDICT = {
   mixed: "No clear difference",
   "too few runs": "Too few runs to say",
 };
+const SEARCH = "Embedding search (10 nearest)"; // the flat arm: the 10 tools nearest the task
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const of = (c) => (c ? `${c.done} of ${c.runs}` : "-");
 const share = (v) => (/^0\.\d+$/.test(v) ? `${Math.round(Number(v) * 100)}%` : v); // complete@10 0.633 -> 63%
@@ -52,8 +53,8 @@ export default function Domains() {
       <div className="wrap">
         <div className="dm-head">
           <h2 id="domains-title">Where it works</h2>
-          <p>The same recorded runs, split by the servers each task needs. Counted after the fact, no new runs; the
-            last column is all 126 tools loaded into the prompt. <a href={BLOB + d.results}>How the split was made</a></p>
+          <p>The same recorded runs, split by the servers each task needs. Counted after the fact, no new runs.{" "}
+            <a href={BLOB + d.results}>How the split was made</a></p>
         </div>
 
         <table className="dm-table">
@@ -61,9 +62,8 @@ export default function Domains() {
             <tr>
               <th scope="col">Kind of task</th>
               <th scope="col">What goes wrong with search alone</th>
-              <th scope="col" className="dm-n">{cap(arms.flat)}</th>
+              <th scope="col" className="dm-n">{SEARCH}</th>
               <th scope="col" className="dm-n">{arms.toolgraph}</th>
-              <th scope="col" className="dm-n">All tools</th>
             </tr>
           </thead>
           <tbody>
@@ -80,14 +80,18 @@ export default function Domains() {
                     {r.trap && <span className="dm-meta"> {trapMeta(r.trap, r.arms.flat)}</span>}
                     {tg && <span className="dm-meta">Toolgraph's own misses: {tg.text} ({tg.runs} of {tg.failed})</span>}
                   </td>
-                  <Count c={r.arms.flat} label={cap(arms.flat)} />
+                  <Count c={r.arms.flat} label={SEARCH} />
                   <Count c={r.arms.toolgraph} label={arms.toolgraph} strong />
-                  <Count c={r.arms.all} label="All tools" />
                 </tr>
               );
             })}
           </tbody>
         </table>
+        {d.all_tools && (
+          <p className="dm-left">
+            {d.all_tools.text}; see <a href="#numbers">Numbers</a> and <a href={BLOB + d.all_tools.link}>RESULTS</a>.
+          </p>
+        )}
 
         <div className="dm-bench">
           <h3>On public benchmarks, where the graph is what helps</h3>
