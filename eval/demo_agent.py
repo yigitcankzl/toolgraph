@@ -165,7 +165,7 @@ def score():
     for (model, sc, arm), rs in sorted(out.items()):
         print(f"{model:16} {sc:7} {arm:9} done {sum(r['done'] for r in rs)}/{len(rs)}  turns {sum(r['turns'] for r in rs) / len(rs):.1f}  "
               f"errors {sum(r['errors'] for r in rs) / len(rs):.1f}  prompt tokens {sum(r['prompt_tokens'] for r in rs) / len(rs):.0f}")
-    write_board(rows, "Agent runs on the real servers (43 tools)")
+    # the pages show the 126-tool run (large_agent.py score v2 writes site/scoreboard.json); scoring this one leaves it
     return out
 
 
