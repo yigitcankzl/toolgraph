@@ -347,7 +347,9 @@ streams of the second), but neither met its rule for fewer errors on both models
   request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
-  sets the threshold was set on); the chain is still returned. Keyless misses on demo.rl: "undo my last commit"
+  sets the threshold was set on; on 15 near-catalog dev requests no tool does, such as "delete the file old.txt", 10);
+  the chain is still returned, folded on the page. An unflagged pick that deletes or overwrites data gets `confirm`
+  (ask the user first) instead. Keyless misses on demo.rl: "undo my last commit"
   gets the commit chain, "git commit" `git_branch`, "save a note that Alice prefers dark mode"
   `memory.delete_observations` (a weak match on a tool that changes state tells the agent to ask the user first;
   `call_tool` doesn't block it), and a request with two actions gets only the first one's chain. Any key fixes most:
