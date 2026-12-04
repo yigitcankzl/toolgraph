@@ -72,7 +72,7 @@ class Stores:
         self.paths[k] = path
 
     def info(self):
-        return [{"id": k, "tools": sum(1 for n in self.get(k)[1]["nodes"] if not n.get("skill")),
+        return [{"id": k, "file": self.paths[k].name, "tools": sum(1 for n in self.get(k)[1]["nodes"] if not n.get("skill")),
                  "skills": sum(1 for n in self.get(k)[1]["nodes"] if n.get("skill")), "edges": len(self.get(k)[1]["edges"])}
                 for k in self.paths]
 

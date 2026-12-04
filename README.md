@@ -7,13 +7,17 @@ before it, in run order, with the reason for each.**
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py demo.rl`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`), try "commit my changes to git": four steps,
->    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason (solid arrows are required, e.g.
->    git_commit needs git_add; dashed ones optional). Click an arrow to see why.
+> 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). Five tabs:
+>    - **Agents**: recorded runs of the same model on real MCP servers, replayed side by side, call by call, with what
+>      the servers held afterwards (held-out task "change the price of the Node Notebook": 10 nearest tools 1/6 done,
+>      Toolgraph 6/6).
+>    - **Find**: a task on 43 or 126 real tools: the chain in run order next to what search alone returns, and the
+>      required tools search leaves out, with the edge's reason (try "get the elevation of the Eiffel Tower").
+>    - **Skills**: SKILL.md files and tools in one graph ("write a docx report of the git history").
+>    - **Learns** (needs `uvx`): live, the real git MCP server fails on a deleted edge, the memory store learns it back
+>      from the runs, and `find_tools` returns it tagged `learned` (`learn_demo.py`, about 10 s).
+>    - **Drift**: live, a tool definition changes upstream, its edges turn stale and the CI gate exits 1.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
-> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (under a minute) watches the graph learn a missing edge
->    from failed calls on the real git server; then `.venv/bin/python app.py /tmp/tg-learn/graph.rl` and "switch
->    branches" show it tagged `learned`.
 >
 > Without a key, search matches words:
 > - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);

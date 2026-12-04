@@ -99,7 +99,7 @@
 <aside>
   <h1>Tool<span>graph</span></h1>
   <p class="sub">Tool dependencies stored in Relate. Type a task to get the tool for it and every tool that has to run first.</p>
-  <nav class="tabs" id="tabs"><a data-s="find" class="on">Find</a><a data-s="agents">Agents</a><a data-s="skills">Skills</a><a data-s="learn">Learns</a><a data-s="drift">Drift</a></nav>
+  <nav class="tabs" id="tabs"><a data-s="agents" class="on">Agents</a><a data-s="find">Find</a><a data-s="skills">Skills</a><a data-s="learn">Learns</a><a data-s="drift">Drift</a></nav>
   <div class="scene" id="sc-agents" hidden>
     <p class="lead">Recorded runs of the same model on real MCP servers (sqlite, git, filesystem, memory, time...), scored on what the servers hold afterwards. Pick a task and replay the calls side by side.</p>
     <select id="runset"></select><div style="height:8px"></div><select id="runtask"></select><div style="height:8px"></div>
@@ -155,7 +155,7 @@ const short = n => n.split(".").pop();
 const src = (x, s) => s ? `<span class="src" title="${esc(SOURCES[s] || (s.startsWith("llm:") ? "first pass of the builder model " + s.slice(4) : s))}">` +
   `${esc(s.replace(/^llm:/, ""))}${x.runs ? ` · ${esc(x.runs)} runs` : ""}</span>` : "";
 const stale = x => x.stale ? `<span class="tag stale" title="this tool's definition changed after the edge was written (toolgraph.py drift)">stale</span>` : "";
-let cy, graph, mainTool = null, store = "main", stores = [], SCENE = "find";
+let cy, graph, mainTool = null, store = "large", stores = [], SCENE = "agents";
 const LEGEND = $("legend").textContent;
 // examples per store: each one's chain was checked keyless on that store
 const EX = {large: ["get the elevation of the Eiffel Tower", "reply to the latest message in a slack thread", "review a github pull request",
@@ -371,10 +371,11 @@ async function scene(sc) {
   for (const x of ["agents", "learn", "drift"]) $("sc-" + x).hidden = x !== sc;
   $("findui").hidden = sc === "agents";
   $("agents").hidden = sc !== "agents";
+  $("legend").hidden = sc === "agents";
   closeWhy(); $("code").hidden = true;
   if (sc === "agents") return agents();
   const has = id => stores.some(x => x.id === id);
-  const k = sc === "find" ? (store === "large" ? "large" : "main") : sc === "skills" ? "skills" : has(sc === "learn" ? "learned" : "drift") ? (sc === "learn" ? "learned" : "drift") : "main";
+  const k = sc === "find" ? (store === "main" || !stores.some(x => x.id === "large") ? "main" : "large") : sc === "skills" ? "skills" : has(sc === "learn" ? "learned" : "drift") ? (sc === "learn" ? "learned" : "drift") : "main";
   await loadStore(k);
   if (sc === "find" || sc === "skills" || k !== "main") run((EX[k] || EXAMPLES)[0]);
 }
@@ -465,8 +466,9 @@ function showTask() {
 
 fetch("/api/stores").then(r => r.json()).then(async x => {
   stores = x;
+  if (stores[0].file !== "demo.rl") store = "main";  // app.py my.rl: Find opens on that store
   const q = new URLSearchParams(location.search);
-  await scene(q.get("scene") || "find");
+  await scene(q.get("scene") || (q.get("task") ? "find" : "agents"));
   if (q.get("task")) run(q.get("task"));  // ?task=... runs it on load (shareable link)
 });
 
