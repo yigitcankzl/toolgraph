@@ -2,12 +2,15 @@
 # Keyless checks: the Results table, keyless search, the agent runs re-scored from their logs, the self-checks, the
 # in-browser page against the server, the graph gate, the learned-edge demo (needs uvx) and the cold open on sqlite.
 set -e  # no pipefail: grep -q closes the pipe early
+trap 'echo "check: failed at check.sh line $LINENO"' ERR
 cd "$(dirname "$0")"; P=.venv/bin/python; export OPENAI_API_KEY=
 command -v uvx > /dev/null || { echo "check: needs uvx (from uv: https://docs.astral.sh/uv/) for the git and sqlite MCP servers"; exit 1; }
+echo "check: 1/6 the Results table (reproduce.py) and keyless search"
 $P reproduce.py > /tmp/tg-reproduce.txt
 for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" /tmp/tg-reproduce.txt; done
 $P eval/keyless_eval.py test | grep -q "D both           25/40"
 $P eval/keyless_eval.py shown | grep -q "test (40): find_tools main tool 25, main tool or other_matches 34"
+echo "check: 2/6 the recorded agent runs, re-scored from their logs, and the quick tests"
 $P eval/large_agent.py score v2 | grep -E "^all models +(flat +25/48|toolgraph +48/48|all +48/48)" | wc -l | grep -qx 3
 $P eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
 $P eval/large_agent.py score 1k-host2 | grep -qE "^all models +toolgraph +44/48"
@@ -34,6 +37,7 @@ $P eval/domains_agent.py score catsize | grep -E "^ *(126  all models all +42/48
 $P eval/neo4j_agent.py | grep -q "neo4j: ok"  # Neo4j's MCP servers on Relate, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j2_agent.py | grep -q "neo4j2: ok"  # Neo4j's MCP servers after the fix: 8 new tasks and the dev rerun, re-scored from the logs and the cached judge (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
+echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, skills, init, plan)"
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
 $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ecosystem.txt  # what the 1,003 tools depend on: Cypher over large1k-checked.rl and large1k.rl, flagged edges left out, the hand checks (RESULTS)
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
@@ -43,8 +47,10 @@ $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, V
 $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
+echo "check: 4/6 the page in the browser on Relate WASM and the static build"
 $P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
 $P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
+echo "check: 5/6 the stores: contracts, invariants, edges as committed, VERIFIED_BY"
 $P contracts.py check stores/demo.rl > /dev/null; $P contracts.py check stores/large.rl > /dev/null
 $P contracts.py check --invariants stores/demo.rl stores/large.rl stores/large1k.rl stores/large1k-checked.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
 for n in "stores/demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \
@@ -57,6 +63,7 @@ $P contracts.py edges stores/demo.rl | diff -q - stores/demo.edges.txt; $P contr
 $P verify.py 2>&1 | grep -q "verify: ok"; $P verify.py check stores/demo.rl stores/large.rl stores/large1k.rl > /dev/null  # VERIFIED_BY: rule self-check, edge invariants
 for s in demo large large1k; do $P verify.py edges stores/$s.rl | diff -q - stores/$s.verified.txt; done  # the VERIFIED_BY edges as committed
 $P eval/verify_agent.py score | grep -q "verify-eval: ok"  # the verify-step runs re-scored from their logs and cached verdicts (RESULTS)
+echo "check: 6/6 the live demos on real MCP servers (learned edge, skill loop, cold open)"
 L=$(mktemp -d); $P demos/learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
 L=$(mktemp -d); $P demos/skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"

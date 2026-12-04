@@ -45,7 +45,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, or 1,003)
   grouped by server; click a tool for what it needs first and what needs it (kind, required, reason, source, stale),
   describe a task to light its steps, ask why one tool needs another (a shortest path), each with its Cypher.
-- `./check.sh` (about 75 s; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
+- `./check.sh` (about 2 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every number re-checked.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of

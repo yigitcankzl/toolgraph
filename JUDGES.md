@@ -33,7 +33,7 @@ submission.
 ## One command for everything
 
 ```bash
-./check.sh                       # expect, after about 75 s: check: ok
+./check.sh                       # expect a progress line per stage, then after about 2 minutes: check: ok
 ```
 
 Needs `uvx` ([uv](https://docs.astral.sh/uv/)) and Node 18+. It rebuilds the Results table from the committed stores,
