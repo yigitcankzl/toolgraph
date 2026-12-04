@@ -274,8 +274,11 @@ def tool_entries(db, names, mains=()):
                          None if any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain})
     order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
+    fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in chain}, {n: step[n] for n in chain if n in step},
+                          {n: {x["tool"] for x in needs[n]} for n in chain})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
+             **({"feeds": fed[n]} if n in fed else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),

@@ -105,6 +105,41 @@ UNUSED = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE EXISTS { (a)-[:CALLED_
 RETURN a.name AS tool, b.name AS never_before_it, d.reason AS reason LIMIT 20"""
 
 
+# each required input of a chain tool, and the chain tools whose output supplies it (PRODUCES, or a FITS neighbour)
+FEEDS = """MATCH (a:Tool)-[c:CONSUMES]->(v:Type) WHERE a.name IN $c AND c.required
+MATCH (b:Tool)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v) WHERE b.name IN $c AND b <> a
+RETURN a.name AS a, v.name AS arg, collect(DISTINCT b.name) AS src"""
+
+
+def noun(tool):
+    """The words of a tool's name that name its objects: slack.slack_list_channels -> {channel}."""
+    server, _, name = tool.rpartition(".")
+    return set(words(name)) - READ_VERBS - WRITE_VERBS - set(words(server)) - GENERIC
+
+
+def feeds(db, tools, step, needs):
+    """Per chain tool, which earlier chain tool's output supplies each required argument: [{arg, from_tool, from_field,
+    how}]. how "type": a PRODUCES edge (contracts.py enrich) for the argument or a FITS neighbour; "name": no such edge,
+    but the argument's words hold the earlier tool's noun (channel_id <- list_channels). from_field: the argument's words
+    left after the noun (id), else the argument (tools declare no output schema: a guess that serve.field resolves)."""
+    try:
+        typed = {(r["a"], r["arg"]): r["src"] for r in db.execute(FEEDS, {"c": sorted(step)})}
+    except Exception:  # a store without (:Type) nodes: names only
+        typed = {}
+    out = {}
+    for a, schema in tools.items():
+        for arg in schema.get("required", []):
+            earlier = sorted((b for b in step if step[b] < step[a]), key=lambda b: (b not in needs.get(a, ()), -step[b], b))
+            src = [b for b in earlier if b in typed.get((a, arg.lower()), ())]
+            how = "type" if src else "name"
+            src = src or [b for b in earlier if set(words(arg)) & noun(b)]
+            if src:
+                rest = [w for w in words(arg) if w not in noun(src[0])]
+                field = "_".join(rest) if rest and len(rest) < len(words(arg)) else arg
+                out.setdefault(a, []).append({"arg": arg, "from_tool": src[0], "from_field": field, "how": how})
+    return out
+
+
 PRODUCES_PROMPT = """Tool A needs tool B to run first.
 A: {a}
 B: {b}
@@ -368,6 +403,7 @@ if __name__ == "__main__":
     assert not fits(("names", "array:string"), ("branch_name", "string"))
     assert mutates_by_name("git.git_commit") and mutates_by_name("lufthansa_book_flight") and not mutates_by_name("get_user_settings")
     assert not mutates_by_name("filesystem.read_text_file") and not mutates_by_name("get_reset_time")
+    assert noun("slack.slack_list_channels") == {"channel"} and noun("git.git_status") == {"statu"}
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     cmd, store, *rest = sys.argv[1:]
