@@ -12,8 +12,8 @@ before it, in run order, with the reason for each.**
 > 2. `.venv/bin/python app.py demo.rl` (or `app.py demo.rl 8077`), open http://127.0.0.1:8000, try "commit my changes
 >    to git" or "merge a branch", click an arrow in the graph to see why that tool is needed.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
-> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge from failed calls
->    on the real git server ([Experience memory](#experience-memory)).
+> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge
+>    from failed calls on the real git server; `app.py /tmp/tg-learn/graph.rl`, "switch branches" shows it `learned`.
 >
 > Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
 > among the five shown 34 of 40 (one click), and an unsure match asks you to pick. Agent runs need a key; CI re-scores

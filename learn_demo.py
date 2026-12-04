@@ -103,6 +103,7 @@ def main():
     db.close()
     print(f"memory.py accept {GRAPH} {EDGE[0]} {EDGE[1]} -> the graph copy has it again: {back}")
     print(f"In Neo4j Browser: relate serve -d {GRAPH}.memory.rl --read-only --bolt 7687, then MATCH p = ()-[:LEARNED]->() RETURN p")
+    print(f"On the page: .venv/bin/python app.py {GRAPH}, then search 'switch branches' (the edge is tagged learned)")
     assert learned and back, "the edge was not learned"
 
 
