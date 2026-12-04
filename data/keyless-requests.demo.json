@@ -1,0 +1,739 @@
+[
+ {
+  "request": "save this text to notes.md",
+  "main": [
+   "filesystem.write_file"
+  ],
+  "all_actions": [
+   "filesystem.write_file"
+  ]
+ },
+ {
+  "request": "what branch am I on",
+  "main": [
+   "git.git_status",
+   "git.git_branch"
+  ],
+  "all_actions": [
+   "git.git_status",
+   "git.git_branch"
+  ]
+ },
+ {
+  "request": "git commit",
+  "main": [
+   "git.git_commit"
+  ],
+  "all_actions": [
+   "git.git_commit"
+  ]
+ },
+ {
+  "request": "list dir",
+  "main": [
+   "filesystem.list_directory"
+  ],
+  "all_actions": [
+   "filesystem.list_directory"
+  ]
+ },
+ {
+  "request": "time in Tokyo",
+  "main": [
+   "time.get_current_time"
+  ],
+  "all_actions": [
+   "time.get_current_time"
+  ]
+ },
+ {
+  "request": "add_observations",
+  "main": [
+   "memory.add_observations"
+  ],
+  "all_actions": [
+   "memory.add_observations"
+  ]
+ },
+ {
+  "request": "directory tree",
+  "main": [
+   "filesystem.directory_tree"
+  ],
+  "all_actions": [
+   "filesystem.directory_tree"
+  ]
+ },
+ {
+  "request": "gimme the diff pls",
+  "main": [
+   "git.git_diff_unstaged"
+  ],
+  "all_actions": [
+   "git.git_diff_unstaged"
+  ]
+ },
+ {
+  "request": "whats in this folder",
+  "main": [
+   "filesystem.list_directory"
+  ],
+  "all_actions": [
+   "filesystem.list_directory"
+  ]
+ },
+ {
+  "request": "remember that Ada likes graphs",
+  "main": [
+   "memory.create_entities",
+   "memory.add_observations"
+  ],
+  "all_actions": [
+   "memory.create_entities",
+   "memory.add_observations"
+  ]
+ },
+ {
+  "request": "oops I staged the wrong files, take everything back out of staging",
+  "main": [
+   "git.git_reset"
+  ],
+  "all_actions": [
+   "git.git_reset"
+  ]
+ },
+ {
+  "request": "read_text_file README.md",
+  "main": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ],
+  "all_actions": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ]
+ },
+ {
+  "request": "pls show me whats inside config.yaml",
+  "main": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ],
+  "all_actions": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ]
+ },
+ {
+  "request": "read_file package.json",
+  "main": [
+   "filesystem.read_file",
+   "filesystem.read_text_file"
+  ],
+  "all_actions": [
+   "filesystem.read_file",
+   "filesystem.read_text_file"
+  ]
+ },
+ {
+  "request": "just the last 20 lines of server.log",
+  "main": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ],
+  "all_actions": [
+   "filesystem.read_text_file",
+   "filesystem.read_file"
+  ]
+ },
+ {
+  "request": "open screenshot.png so you can actually look at the picture",
+  "main": [
+   "filesystem.read_media_file"
+  ],
+  "all_actions": [
+   "filesystem.read_media_file"
+  ]
+ },
+ {
+  "request": "load the audio clip intro.wav",
+  "main": [
+   "filesystem.read_media_file"
+  ],
+  "all_actions": [
+   "filesystem.read_media_file"
+  ]
+ },
+ {
+  "request": "read src/a.py, src/b.py and src/c.py in one go and compare them",
+  "main": [
+   "filesystem.read_multiple_files"
+  ],
+  "all_actions": [
+   "filesystem.read_multiple_files"
+  ]
+ },
+ {
+  "request": "add a line 'buy milk' to the end of todo.txt",
+  "main": [
+   "filesystem.append_file"
+  ],
+  "all_actions": [
+   "filesystem.append_file"
+  ]
+ },
+ {
+  "request": "tack this onto the bottom of journal.md without touching whats already there",
+  "main": [
+   "filesystem.append_file"
+  ],
+  "all_actions": [
+   "filesystem.append_file"
+  ]
+ },
+ {
+  "request": "in main.py, change the timeout from 30 to 60",
+  "main": [
+   "filesystem.edit_file"
+  ],
+  "all_actions": [
+   "filesystem.edit_file"
+  ]
+ },
+ {
+  "request": "fix the typo 'recieve' in README.md",
+  "main": [
+   "filesystem.edit_file"
+  ],
+  "all_actions": [
+   "filesystem.edit_file"
+  ]
+ },
+ {
+  "request": "mkdir src/components",
+  "main": [
+   "filesystem.create_directory"
+  ],
+  "all_actions": [
+   "filesystem.create_directory"
+  ]
+ },
+ {
+  "request": "make a new folder called drafts",
+  "main": [
+   "filesystem.create_directory"
+  ],
+  "all_actions": [
+   "filesystem.create_directory"
+  ]
+ },
+ {
+  "request": "which files in downloads are hogging the most space?",
+  "main": [
+   "filesystem.list_directory_with_sizes"
+  ],
+  "all_actions": [
+   "filesystem.list_directory_with_sizes"
+  ]
+ },
+ {
+  "request": "show me the whole project layout recursively, skip node_modules",
+  "main": [
+   "filesystem.directory_tree"
+  ],
+  "all_actions": [
+   "filesystem.directory_tree"
+  ]
+ },
+ {
+  "request": "rename old.txt to new.txt",
+  "main": [
+   "filesystem.move_file"
+  ],
+  "all_actions": [
+   "filesystem.move_file"
+  ]
+ },
+ {
+  "request": "mv report.pdf into archive/",
+  "main": [
+   "filesystem.move_file"
+  ],
+  "all_actions": [
+   "filesystem.move_file"
+  ]
+ },
+ {
+  "request": "make a duplicate of config.json called config.backup.json",
+  "main": [
+   "filesystem.copy_file"
+  ],
+  "all_actions": [
+   "filesystem.copy_file"
+  ]
+ },
+ {
+  "request": "cp a.txt b.txt",
+  "main": [
+   "filesystem.copy_file"
+  ],
+  "all_actions": [
+   "filesystem.copy_file"
+  ]
+ },
+ {
+  "request": "find all .ts files under src",
+  "main": [
+   "filesystem.search_files"
+  ],
+  "all_actions": [
+   "filesystem.search_files"
+  ]
+ },
+ {
+  "request": "where the heck is the Dockerfile, i cant find it",
+  "main": [
+   "filesystem.search_files"
+  ],
+  "all_actions": [
+   "filesystem.search_files"
+  ]
+ },
+ {
+  "request": "how big is data.csv and when was it last modified",
+  "main": [
+   "filesystem.get_file_info"
+  ],
+  "all_actions": [
+   "filesystem.get_file_info"
+  ]
+ },
+ {
+  "request": "file permissions of deploy.sh",
+  "main": [
+   "filesystem.get_file_info"
+  ],
+  "all_actions": [
+   "filesystem.get_file_info"
+  ]
+ },
+ {
+  "request": "which folders are you even allowed to touch?",
+  "main": [
+   "filesystem.list_allowed_directories"
+  ],
+  "all_actions": [
+   "filesystem.list_allowed_directories"
+  ]
+ },
+ {
+  "request": "list_allowed_directories",
+  "main": [
+   "filesystem.list_allowed_directories"
+  ],
+  "all_actions": [
+   "filesystem.list_allowed_directories"
+  ]
+ },
+ {
+  "request": "add a person named Bob who works at Acme to your memory",
+  "main": [
+   "memory.create_entities"
+  ],
+  "all_actions": [
+   "memory.create_entities"
+  ]
+ },
+ {
+  "request": "create_entities",
+  "main": [
+   "memory.create_entities"
+  ],
+  "all_actions": [
+   "memory.create_entities"
+  ]
+ },
+ {
+  "request": "link Alice to Acme with a works_at relation",
+  "main": [
+   "memory.create_relations"
+  ],
+  "all_actions": [
+   "memory.create_relations"
+  ]
+ },
+ {
+  "request": "store that Ada mentors Bob (both are already in memory)",
+  "main": [
+   "memory.create_relations"
+  ],
+  "all_actions": [
+   "memory.create_relations"
+  ]
+ },
+ {
+  "request": "jot down on Bob's entry that he moved to Berlin",
+  "main": [
+   "memory.add_observations"
+  ],
+  "all_actions": [
+   "memory.add_observations"
+  ]
+ },
+ {
+  "request": "forgte bob entirely, wipe him from memory",
+  "main": [
+   "memory.delete_entities"
+  ],
+  "all_actions": [
+   "memory.delete_entities"
+  ]
+ },
+ {
+  "request": "delete entity Carol",
+  "main": [
+   "memory.delete_entities"
+  ],
+  "all_actions": [
+   "memory.delete_entities"
+  ]
+ },
+ {
+  "request": "Ada doesn't live in London anymore, drop that fact but keep Ada",
+  "main": [
+   "memory.delete_observations"
+  ],
+  "all_actions": [
+   "memory.delete_observations"
+  ]
+ },
+ {
+  "request": "delete_observations",
+  "main": [
+   "memory.delete_observations"
+  ],
+  "all_actions": [
+   "memory.delete_observations"
+  ]
+ },
+ {
+  "request": "Alice no longer works at Acme, remove that connection but keep both",
+  "main": [
+   "memory.delete_relations"
+  ],
+  "all_actions": [
+   "memory.delete_relations"
+  ]
+ },
+ {
+  "request": "dump the entire knowledge graph",
+  "main": [
+   "memory.read_graph"
+  ],
+  "all_actions": [
+   "memory.read_graph"
+  ]
+ },
+ {
+  "request": "what do you remember about anything? show me all of it",
+  "main": [
+   "memory.read_graph"
+  ],
+  "all_actions": [
+   "memory.read_graph"
+  ]
+ },
+ {
+  "request": "search memory for anything about coffee",
+  "main": [
+   "memory.search_nodes"
+  ],
+  "all_actions": [
+   "memory.search_nodes"
+  ]
+ },
+ {
+  "request": "do you know anything related to hiking",
+  "main": [
+   "memory.search_nodes"
+  ],
+  "all_actions": [
+   "memory.search_nodes"
+  ]
+ },
+ {
+  "request": "open_nodes Ada, Bob",
+  "main": [
+   "memory.open_nodes"
+  ],
+  "all_actions": [
+   "memory.open_nodes"
+  ]
+ },
+ {
+  "request": "git status",
+  "main": [
+   "git.git_status"
+  ],
+  "all_actions": [
+   "git.git_status"
+  ]
+ },
+ {
+  "request": "got anything uncommitted lying around?",
+  "main": [
+   "git.git_status"
+  ],
+  "all_actions": [
+   "git.git_status"
+  ]
+ },
+ {
+  "request": "show unstaged changes",
+  "main": [
+   "git.git_diff_unstaged"
+  ],
+  "all_actions": [
+   "git.git_diff_unstaged"
+  ]
+ },
+ {
+  "request": "what exactly am I about to commit?",
+  "main": [
+   "git.git_diff_staged"
+  ],
+  "all_actions": [
+   "git.git_diff_staged"
+  ]
+ },
+ {
+  "request": "git_diff_staged",
+  "main": [
+   "git.git_diff_staged"
+  ],
+  "all_actions": [
+   "git.git_diff_staged"
+  ]
+ },
+ {
+  "request": "how is feature-x different from main",
+  "main": [
+   "git.git_diff"
+  ],
+  "all_actions": [
+   "git.git_diff"
+  ]
+ },
+ {
+  "request": "git diff main..dev",
+  "main": [
+   "git.git_diff"
+  ],
+  "all_actions": [
+   "git.git_diff"
+  ]
+ },
+ {
+  "request": "lock in my staged work with the message 'fix login'",
+  "main": [
+   "git.git_commit"
+  ],
+  "all_actions": [
+   "git.git_commit"
+  ]
+ },
+ {
+  "request": "git add .",
+  "main": [
+   "git.git_add"
+  ],
+  "all_actions": [
+   "git.git_add"
+  ]
+ },
+ {
+  "request": "last 5 commits",
+  "main": [
+   "git.git_log"
+  ],
+  "all_actions": [
+   "git.git_log"
+  ]
+ },
+ {
+  "request": "what did I commit yesterday?",
+  "main": [
+   "git.git_log"
+  ],
+  "all_actions": [
+   "git.git_log"
+  ]
+ },
+ {
+  "request": "make a new branch called hotfix off v1.2",
+  "main": [
+   "git.git_create_branch"
+  ],
+  "all_actions": [
+   "git.git_create_branch"
+  ]
+ },
+ {
+  "request": "switch to main",
+  "main": [
+   "git.git_checkout"
+  ],
+  "all_actions": [
+   "git.git_checkout"
+  ]
+ },
+ {
+  "request": "pull dev's commits into the branch I'm on",
+  "main": [
+   "git.git_merge"
+  ],
+  "all_actions": [
+   "git.git_merge"
+  ]
+ },
+ {
+  "request": "show commit abc123",
+  "main": [
+   "git.git_show"
+  ],
+  "all_actions": [
+   "git.git_show"
+  ]
+ },
+ {
+  "request": "what did package.json look like 3 commits ago",
+  "main": [
+   "git.git_show"
+  ],
+  "all_actions": [
+   "git.git_show"
+  ]
+ },
+ {
+  "request": "brnaches? local and remote",
+  "main": [
+   "git.git_branch"
+  ],
+  "all_actions": [
+   "git.git_branch"
+  ]
+ },
+ {
+  "request": "whos my remote lol, where does this repo push to",
+  "main": [
+   "git.git_remote"
+  ],
+  "all_actions": [
+   "git.git_remote"
+  ]
+ },
+ {
+  "request": "wat time is it in nyc rn",
+  "main": [
+   "time.get_current_time"
+  ],
+  "all_actions": [
+   "time.get_current_time"
+  ]
+ },
+ {
+  "request": "if its 3pm in London what time is that in Tokyo",
+  "main": [
+   "time.convert_time"
+  ],
+  "all_actions": [
+   "time.convert_time"
+  ]
+ },
+ {
+  "request": "what was the date and time 3 days and 4 hours ago",
+  "main": [
+   "time.get_time_ago"
+  ],
+  "all_actions": [
+   "time.get_time_ago"
+  ]
+ },
+ {
+  "request": "get_time_ago 90 minutes UTC",
+  "main": [
+   "time.get_time_ago"
+  ],
+  "all_actions": [
+   "time.get_time_ago"
+  ]
+ },
+ {
+  "request": "fetch https://example.com",
+  "main": [
+   "fetch.fetch"
+  ],
+  "all_actions": [
+   "fetch.fetch"
+  ]
+ },
+ {
+  "request": "whats on the front page of news.ycombinator.com right now",
+  "main": [
+   "fetch.fetch"
+  ],
+  "all_actions": [
+   "fetch.fetch"
+  ]
+ },
+ {
+  "request": "create a branch feature/login and switch to it",
+  "main": [
+   "git.git_checkout"
+  ],
+  "all_actions": [
+   "git.git_create_branch",
+   "git.git_checkout"
+  ]
+ },
+ {
+  "request": "stage everything and commit it as 'wip'",
+  "main": [
+   "git.git_commit"
+  ],
+  "all_actions": [
+   "git.git_add",
+   "git.git_commit"
+  ]
+ },
+ {
+  "request": "switch to main and merge feature-x into it",
+  "main": [
+   "git.git_merge"
+  ],
+  "all_actions": [
+   "git.git_checkout",
+   "git.git_merge"
+  ]
+ },
+ {
+  "request": "make a logs folder and write today.txt inside it",
+  "main": [
+   "filesystem.write_file"
+  ],
+  "all_actions": [
+   "filesystem.create_directory",
+   "filesystem.write_file"
+  ]
+ },
+ {
+  "request": "grab https://example.com/changelog and save it to changelog.md",
+  "main": [
+   "filesystem.write_file"
+  ],
+  "all_actions": [
+   "fetch.fetch",
+   "filesystem.write_file"
+  ]
+ }
+]

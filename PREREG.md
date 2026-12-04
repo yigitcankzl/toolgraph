@@ -847,3 +847,18 @@ is 5.3x fewer prompt tokens. This run uses a real catalog that does not fit in e
   since 289,575 tokens exceed 262,144 even before the messages; toolgraph stays close to the second run (45/48 or more)
   but may lose runs to the larger search space (`git-mcp` shares 11 tool names with `git`); flat at or below its
   25/48. Whatever comes out is reported, including a toolgraph result below the rule.
+
+## Keyless search: everyday wording (2026-12-04, written before any measurement on these requests)
+
+Why: keyless `find_tools` matches words, and a first-time judge typing exact tool names (`git_commit`), terse
+commands ("git commit") or everyday wording ("remember that ...") got the wrong main tool about half the time.
+
+- **Requests**: `data/keyless-requests.demo.json`, 80 requests for demo.rl's 43 tools with the tools that can do each
+  one's main action, written by a separate agent that read only `catalog.demo.json` and never saw the retrieval code
+  or any result. Split by position: even indices dev (40), odd indices test (40).
+- **Metric**: the top full-text hit (keyless `find_tools`' main tool) is one of the request's labelled main tools.
+- **Variants**: (A) current; (B) the query's `_` `.` `-` read as spaces, so tool names match the indexed name words;
+  (C) doc2query: at index time the LLM writes 8 short requests a user might type for each tool (`toolgraph.asks`,
+  cached), stored as `t.asks` and added to the full-text index; (D) B + C.
+- **Rule**: chosen on dev only. A variant is adopted if it beats A on dev by at least 4 requests (10 points); the best
+  one on dev goes to the product (demo.rl, large.rl, the WASM page) and its test score is reported once, whatever it is.
