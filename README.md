@@ -20,7 +20,9 @@ before it, in run order, with the reason for each.**
 >      (try "get the elevation of the Eiffel Tower").
 >    - The full explorer (graph view, skills, every scene) is at http://127.0.0.1:8000/explorer, tabs Overview, Real
 >      runs, Try it, Skills ("write a docx report of the git history"), Learns, Changes.
-> 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
+> 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 20 s.
+>
+> `./check.sh` and *Run it live* need `uvx` (from [uv](https://docs.astral.sh/uv/): `curl -LsSf https://astral.sh/uv/install.sh | sh` or `pip install uv`), and network the first time; `./check.sh` also needs Node 18+ (`test_site.py`), and `npx` runs the filesystem and memory demo servers.
 >
 > Without a key, search matches words:
 > - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);

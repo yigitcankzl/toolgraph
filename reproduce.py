@@ -1,6 +1,6 @@
 """The Results table, from the committed stores, through the same code the MCP server uses (toolgraph.rank_tools with
 each store's settings). No API key: the embedding ranking and the LLM's main-tool picks were saved
-(data/rankings.json, results/main-pick-*.json). Held-out test split, 786 requests; about 10 seconds.
+(data/rankings.json, results/main-pick-*.json). Held-out test split, 786 requests; about 20 s.
 
   .venv/bin/python reproduce.py
 """
