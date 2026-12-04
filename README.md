@@ -18,10 +18,10 @@ on the real sqlite server without one and checks the database)
 | | `write_query` -> 1 row |
 | **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('GRAPH-MUG-001', 'Graph Mug', 12.5)`** |
 
-Over the pre-registered run, 25 of 48 vs 48 of 48 (all 126 tools in the prompt: also 48 of 48, at 5.3x the tokens).
-On a 573-tool benchmark (held-out, pre-registered), embedding search's top 15 hold every tool a request needs 5.0% of
-the time; Toolgraph's, from a graph an LLM built from plain tool definitions, 59.2% with no labels and 80.0% with 20
-labelled tools and Claude Opus as a builder. Connected context makes the agent more reliable.
+Over all 48 pre-registered runs: 25 of 48 vs 48 of 48 (all 126 tools in the prompt also gets 48, at 5.3x the
+tokens). On a 573-tool benchmark, held-out requests: the 15 tools embedding search returns hold every tool the request
+needs 5% of the time, the 15 Toolgraph returns 59-80% ([Results](#results)). Connected context makes the agent more
+reliable.
 
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
