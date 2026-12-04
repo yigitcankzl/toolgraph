@@ -1020,3 +1020,25 @@ runs had a key, so their main pick may differ), the scope being the last answer 
 restricted before the first one, as serve.py does. **Rule for the README:** it may say "the scope would have broken
 none of the done runs" only if the primary count is 0 over all sets and arms; otherwise it gives the count and the
 tools that fell outside.
+
+## Data flow: does `feeds` name the tool a value came from? (2026-12-04, written before any count)
+
+`find_tools` now adds `feeds` to each chain tool: for each required argument, the earlier chain tool whose output
+supplies it (`contracts.feeds`: a `PRODUCES` edge from `contracts.py enrich`, already in large.rl, or a `FITS`
+neighbour, `how: "type"`; else the argument's words holding the earlier tool's noun, `how: "name"`). Keyless check on
+the recorded real-server runs, no new runs.
+
+**Data.** The 126-tool runs on large.rl: `results/large-agent-{,v2-,v3-}{gpt-oss-120b,qwen3.6-35b-a3b}.jsonl`,
+Toolgraph arm, `done` runs only. The logged `find_tools` answers are cut at 200 characters, so the chain is rebuilt
+from the run itself: the distinct tools it called (not `find_tools`, `plan_code`, `run_code`), each at the step of
+its first call, with large.rl's `DEPENDS_ON` edges among them; `contracts.feeds` on that chain gives the entries.
+**Pairs.** Each call of a tool A that passed an argument a `feeds` entry names, where the entry's `from_tool` B was
+called earlier in the run without the `error` flag. **Match:** a scalar of the passed value (strings of 2+
+characters, lower-cased, or numbers; `agent_eval.values`) occurs in the text of B's earlier results. Recorded results
+are cut at 200 characters, so a value past that counts as no match (a lower bound). **Comparison:** the same pairs
+against the earlier results of the run's other tools (not A, not B). Reported: pairs, matched by B, matched by the
+others, split by `how`, plus how many `feeds` entries had no earlier call of B. `eval/feeds_eval.py`.
+
+**Rule for the README.** It may say `feeds` names where a value comes from with "X of N" whatever it is. It may call
+`feeds` accurate only if N >= 20, the match rate is at least 60%, and at least 20 points above the comparison;
+otherwise `feeds` is described as a hint from the graph's types and names, with the numbers, and no accuracy claim.
