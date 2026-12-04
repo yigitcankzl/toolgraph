@@ -26,6 +26,10 @@ assert step == {"y": 1, "x": 2, "m": 3}, step
 # cycle: one tool per step, main tool last
 step, _ = steps("m", {"m": [("a", "parameter")], "a": [("b", "parameter")], "b": [("a", "parameter")]})
 assert step == {"b": 1, "a": 2, "m": 3}, step
+# a cycle closed by an optional edge: the required edges set the order (large1k.rl: git_set_working_dir needs git_init)
+step, _ = steps("m", {"m": [("wd", "precondition"), ("init", "precondition")], "wd": [("init", "precondition")],
+                      "init": [("wd", "precondition")]}, None, {("m", "wd"), ("m", "init"), ("wd", "init")})
+assert step == {"init": 1, "wd": 2, "m": 3}, step
 # two tools that read the same state before changing it don't share a step
 step, _ = steps("m", {"m": [("set_wifi", "precondition"), ("set_airplane", "precondition")],
                       "set_wifi": [("get_wifi", "state_read")], "set_airplane": [("get_wifi", "state_read")], "get_wifi": []})

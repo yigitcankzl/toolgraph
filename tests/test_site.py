@@ -60,7 +60,7 @@ STATIC = {
         ["undo the staging of my files", "git.git_reset"]]],
     "skills": [[t, None] for t in ["write a docx report of the git history", "commit my changes", "make a pptx presentation of the notes",
                                   "build an MCP server", "read a file", "draw generative art", "send an email to my boss"]],
-    "large1k": [[t, None] for t in ["Open a pull request on GitHub", "Reply to the latest message in a Slack thread",
+    "large1k": [[t, None] for t in ["Open a pull request on GitHub", "Reply to the latest message in a Slack thread", "commit my changes",
                                     "create a calendar event for tomorrow", "query the sales database", "send an email to my boss"]],
 }
 WHYS = {"large": [["github.create_pull_request", "github.search_repositories"], ["slack.slack_reply_to_thread", "slack.slack_list_channels"],

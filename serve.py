@@ -118,8 +118,9 @@ def skill_method(m, p, root=None):
     return {"contents": [{"uri": p["uri"], "mimeType": mime(p["uri"]), **body}]}
 
 
-def levels(ordered, needs, after):
-    """Topological levels of ordered over non-fix edges, plus after: {tool: [tools it must follow]}."""
+def levels(ordered, needs, after, required=None):
+    """Topological levels of ordered over non-fix edges, plus after: {tool: [tools it must follow]}. required: the
+    (tool, prerequisite) pairs of required edges, to order by when optional edges close a cycle."""
     ts = TopologicalSorter({n: [p for p, k in needs[n] if k != "fix" and p in needs] + after.get(n, []) for n in ordered})
     step, level = {}, 0
     try:
@@ -128,15 +129,18 @@ def levels(ordered, needs, after):
             ready, level = ts.get_ready(), level + 1
             step.update(dict.fromkeys(ready, level))
             ts.done(*ready)
-    except CycleError:  # no levels in a cycle: one tool per step, main tool last
-        step = {n: i for i, n in enumerate(reversed(ordered), 1)}
+    except CycleError:
+        if required is not None:  # a cycle through an optional edge: the required edges alone set the order
+            return levels(ordered, {n: [(p, k) for p, k in ps if (n, p) in required] for n, ps in needs.items()}, after)
+        step = {n: i for i, n in enumerate(reversed(ordered), 1)}  # no levels in a cycle: one tool per step, main tool last
     return step
 
 
-def steps(main, needs, level=None):
+def steps(main, needs, level=None, required=None):
     """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
     level: {tool: level} from Relate (tool_entries' query, None on a cycle), used as the levels unless two state
     readers share a level; otherwise graphlib (the same levels on an acyclic chain: tests/test_steps.py compares them).
+    required: the (tool, prerequisite) pairs of required edges, the order when optional edges close a cycle.
 
     Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
     check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
@@ -149,7 +153,7 @@ def steps(main, needs, level=None):
     after = {}
     acyclic = level and all(level.get(n) for n in ordered)  # tool_entries passes None when the query found a cycle
     while True:
-        step = {n: level[n] for n in ordered} if acyclic and not after else levels(ordered, needs, after)
+        step = {n: level[n] for n in ordered} if acyclic and not after else levels(ordered, needs, after, required)
         same = [(a, b) for a in ordered for b in ordered
                 if main not in (a, b) and a < b and state[a] & state[b] and step[a] == step[b]]
         if not same:
@@ -212,8 +216,13 @@ CONFIRM = ("picked by word search (no key) and it deletes or overwrites data: co
            "before calling it; other_matches lists the next search hits")
 
 
+# Edges the store's own invariants flag (contracts.py check --invariants: a required cycle, an edge to another server's
+# tool with no data flow, a reason that says the step runs after its tool): find_tools leaves them out of its steps
+# and needs (fix edges aside: they only add a step that runs if a check fails). One statement, read once per store.
+FLAGGED = "\nUNION\n".join(q.split("RETURN")[0] + "RETURN a.name AS tool, b.name AS needs" for n, _, q in contracts.INVARIANTS
+                           if n in ("required-acyclic", "cross-server-dataflow", "reason-direction"))
 SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
-            "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL")  # a store's settings: walk rule, vectors, skills
+            "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED)  # a store's settings: walk rule, vectors, skills, flagged edges
 SERVED = {}  # read-only stores being served (serve.main, app.main) -> their settings, read on the first call only
 
 
@@ -337,9 +346,23 @@ def tool_entries(db, names, mains=()):
     names, chain = [n for n in names if n in rows], {n for n in chain if n in rows}
     if not names:
         return []
-    needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x] for n in names}  # stale: toolgraph.py drift
+    flag = {(r["tool"], r["needs"]) for r in db.execute(FLAGGED)}
+    keep = lambda n, x: x["kind"] == "fix" or (n, x["tool"]) not in flag
+    dropped = any(not keep(n, x) for n in chain for x in rows[n]["needs"] if x and x["tool"] in chain)
+    needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x and keep(n, x)] for n in names}  # stale: toolgraph.py drift
+    if dropped:  # the chain without the flagged edges: what the main tools still reach (the rest stay as candidates)
+        reach, todo = set(), [m for m in mains if m in chain] or names[:1]
+        while todo:
+            n = todo.pop()
+            if n not in reach:
+                reach.add(n)
+                todo += [x["tool"] for x in needs[n] if x["tool"] in chain]
+        chain = reach
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain},
-                         None if any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain})
+                         None if dropped or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
+                         {(n, x["tool"]) for n in chain for x in needs[n] if x.get("required")})
+    for n in chain:  # an optional edge that closed a cycle points against the run order the required ones set: left out
+        needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in chain or step[x["tool"]] < step[n]]
     order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in chain}, {n: step[n] for n in chain if n in step},

@@ -55,6 +55,7 @@ def recorded_file(path, ext="json"):
 
 def store_export(path):
     import relate
+    import serve
     import toolgraph as tg
     db = relate.connect(str(path), read_only=True)
     try:
@@ -68,6 +69,7 @@ def store_export(path):
                 "links": q("MATCH (a)-[r:USES|REQUIRES|GUIDED_BY]->(b) RETURN a.name AS a, b.name AS b, type(r) AS t, properties(r) AS p ORDER BY id(r)"),
                 "fulltext": [{"name": r["name"], "label": r["labelsOrTypes"][0], "props": r["properties"]}
                              for r in q("SHOW INDEXES") if r["type"] == "FULLTEXT"],
+                "flagged": [[r["tool"], r["needs"]] for r in q(serve.FLAGGED)],  # serve.FLAGGED: the invariants read types left out here
                 "stop": sorted(tg.STOP)}  # toolgraph.words, for the keyless weak-match flag
     finally:
         db.close()

@@ -115,12 +115,15 @@ export function loadStore(ex, d) {
     const l = d.links.filter((x) => x.t === t);
     if (l.length) ex(`UNWIND $l AS e MATCH (a {name: e.a}), (b {name: e.b}) CREATE (a)-[r:${t}]->(b) SET r = e.p`, {l});
   }
+  if (d.flagged?.length) ex("UNWIND $f AS f CREATE (:Flagged {tool: f[0], needs: f[1]})", {f: d.flagged});
   for (const f of d.fulltext) ex(`CREATE FULLTEXT INDEX ${f.name} IF NOT EXISTS FOR (t:${f.label}) ON EACH [${f.props.map((p) => "t." + p).join(", ")}]`);
 }
 
 const cut = (s, n) => Array.from(s || "").slice(0, n).join("");  // Python's s[:n]
+// serve.FLAGGED, precomputed by scripts/export_static.py (the invariants read types this export leaves out)
+const FLAGGED = "MATCH (f:Flagged) RETURN f.tool AS tool, f.needs AS needs";
 const SETTINGS = ["MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
-                  "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL"];
+                  "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED];
 export const WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task. " +
   "If one of other_matches fits better, call find_tools again with main set to it";
 export const CONTESTED = "under half of the request's words match this tool, and tools of other servers match about as well (no API key: " +
@@ -198,14 +201,18 @@ function rankTools(ex, ranking, k = 15, cfg = null) {
 }
 
 // serve.levels / serve.steps: topological levels over non-fix edges; fix-only tools take their check's step
-function levels(ordered, needs, after) {
+function levels(ordered, needs, after, required = null) {
   const preds = new Map(ordered.map((n) => [n, [...needs[n].filter(([p, k]) => k !== "fix" && p in needs).map(([p]) => p), ...(after[n] || [])]]));
   for (const ps of [...preds.values()]) for (const p of ps) if (!preds.has(p)) preds.set(p, []);
   const left = new Map([...preds].map(([n, ps]) => [n, new Set(ps)])), step = {};
   let level = 0;
   while (left.size) {
     const ready = [...left].filter(([, ps]) => ps.size === 0).map(([n]) => n);
-    if (!ready.length) return Object.fromEntries([...ordered].reverse().map((n, i) => [n, i + 1]));  // a cycle: one per step
+    if (!ready.length) {
+      if (required)  // a cycle through an optional edge: the required edges alone set the order
+        return levels(ordered, Object.fromEntries(Object.entries(needs).map(([n, ps]) => [n, ps.filter(([p]) => required.has(`${n}>${p}`))])), after);
+      return Object.fromEntries([...ordered].reverse().map((n, i) => [n, i + 1]));  // a cycle: one per step
+    }
     level++;
     for (const n of ready) { step[n] = level; left.delete(n); }
     for (const ps of left.values()) for (const n of ready) ps.delete(n);
@@ -213,7 +220,7 @@ function levels(ordered, needs, after) {
   return step;
 }
 
-function steps(main, needs, level) {
+function steps(main, needs, level, required = null) {
   const all = Object.values(needs).flat();
   const fixOnly = new Set(all.filter(([, k]) => k === "fix").map(([p]) => p));
   for (const [p, k] of all) if (k !== "fix") fixOnly.delete(p);
@@ -223,7 +230,7 @@ function steps(main, needs, level) {
   const after = {}, acyclic = level && ordered.every((n) => level[n]);
   let step;
   for (;;) {
-    step = acyclic && !Object.keys(after).length ? Object.fromEntries(ordered.map((n) => [n, level[n]])) : levels(ordered, needs, after);
+    step = acyclic && !Object.keys(after).length ? Object.fromEntries(ordered.map((n) => [n, level[n]])) : levels(ordered, needs, after, required);
     const same = [];
     for (const a of ordered) for (const b of ordered)
       if (a !== main && b !== main && a < b && [...state[a]].some((x) => state[b].has(x)) && step[a] === step[b]) same.push([a, b]);
@@ -255,13 +262,29 @@ function toolEntries(ex, names) {
   names = names.filter((n) => n in rows);
   const chain = new Set([...chainAll].filter((n) => n in rows));
   if (!names.length) return [];
-  const needs = Object.fromEntries(names.map((n) => [n, rows[n].needs.filter(Boolean).map((x) => {
+  // serve.FLAGGED: edges the store's invariants flag, left out of the steps and needs (fix edges aside)
+  const flag = new Set(ex(FLAGGED).map((r) => `${r.tool}>${r.needs}`));
+  const keep = (n, x) => x.kind === "fix" || !flag.has(`${n}>${x.tool}`);
+  const dropped = [...chain].some((n) => rows[n].needs.some((x) => x && chain.has(x.tool) && !keep(n, x)));
+  const needs = Object.fromEntries(names.map((n) => [n, rows[n].needs.filter((x) => x && keep(n, x)).map((x) => {
     const y = {...x};
     if (!y.stale) delete y.stale;  // stale: toolgraph.py drift
     return y;
   })]));
+  if (dropped) {  // the chain without the flagged edges: what the main tool still reaches
+    const reach = new Set(), todo = mains.filter((m) => chain.has(m));
+    if (!todo.length) todo.push(names[0]);
+    while (todo.length) {
+      const n = todo.pop();
+      if (!reach.has(n)) { reach.add(n); for (const x of needs[n]) if (chain.has(x.tool)) todo.push(x.tool); }
+    }
+    for (const n of [...chain]) if (!reach.has(n)) chain.delete(n);
+  }
+  const required = new Set([...chain].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => chain.has(n)).map((n) => [n, needs[n].filter((x) => chain.has(x.tool)).map((x) => [x.tool, x.kind])])),
-    names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])));
+    dropped || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
+  for (const n of chain)  // an optional edge that closed a cycle points against the run order: left out
+    needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !chain.has(x.tool) || step[x.tool] < step[n]);
   const key = (n) => [chain.has(n) ? 0 : 1, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
   const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
   const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");

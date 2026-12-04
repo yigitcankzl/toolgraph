@@ -242,7 +242,8 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
   refuses `CREATE CONSTRAINT` (the tool's own query-type check); Relate's own MCP `get_schema` and `write_cypher` work.
 - **The builder asks for more steps than needed:** 13 of 30 random required steps checked by hand were not needed, and
   the keyless fix missed its bar ([1,003 tools' dependencies](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive));
-  it can over-link across servers (the invariants flag 1 edge on large.rl, 18 of 108 on large1k.rl).
+  it can over-link across servers (the invariants flag 1 edge on large.rl, 18 of 108 on large1k.rl); `find_tools`
+  leaves the edges the invariants flag out of its steps.
 - **Off by default:** the guard's firing does not predict a failed run, and the scope fence would have refused a
   successful call in 153 of 288 done runs ([audit](RESULTS.md#the-gate-and-the-scope-on-the-recorded-real-server-runs-audit_runspy-prereg-offline-audit-of-the-recorded-real-server-runs));
   verify-before-done met its bar with the 10 nearest tools, but with Toolgraph false claims were too few to measure ([verify](RESULTS.md#verify-before-done-verified_by-edges-evalverify_agentpy-prereg-verify-before-done)).
