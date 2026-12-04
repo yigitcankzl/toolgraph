@@ -1,0 +1,96 @@
+/* What the 1,003 tools depend on: one fact per row (text left, its list or diagram right), thin rules, no cards. */
+.eco-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: end; margin-bottom: 40px; }
+.eco-head h2 { max-width: 12em; }
+.eco-head p { margin: 0; font-size: 15px; text-wrap: pretty; }
+.eco-head p + p { margin-top: 10px; }
+.eco-head a { white-space: nowrap; }
+
+.eco-fact { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; padding: 40px 0; border-top: 1px solid var(--line); }
+.eco-fact:last-child { border-bottom: 1px solid var(--line); }
+.eco-text > p { font-size: 16px; }
+.eco-big { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; white-space: nowrap; }
+.eco-num { font-size: clamp(48px, 5vw, 68px); font-weight: 200; line-height: 1; letter-spacing: -0.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.eco-unit { font-size: 19px; font-weight: 300; color: var(--mute); }
+.eco-text h3 { font-size: 20px; margin: 0 0 14px; max-width: 24em; }
+.eco-text h3 code { font-size: 0.8em; overflow-wrap: anywhere; }
+.eco-small { font-size: var(--small) !important; color: var(--label); }
+.eco code { overflow-wrap: anywhere; }
+.eco-text code, .eco-side code { color: var(--text); }
+
+.eco-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-top: 18px; font-size: var(--small); }
+.eco-q { flex: 1 1 100%; min-width: 0; }
+.eco-foot > a { order: -1; }
+.eco-q summary { cursor: pointer; color: var(--mute); width: fit-content; }
+.eco-q summary:hover { color: var(--text); }
+.eco-q pre { margin: 10px 0 0; font-size: 12px; border: 1px solid var(--line); border-radius: 3px; white-space: pre; }
+.eco-param { margin: 8px 0 0; font-size: 13px; color: var(--label); }
+.eco-kw { color: var(--violet); }
+
+/* fact 1: tools by how many steps in a row run before them */
+.eco-bars { list-style: none; margin: 0; padding: 8px 0 0; display: grid; gap: 10px; }
+.eco-bars li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 3.5em; gap: 14px; align-items: center; font-size: var(--small); color: var(--mute); }
+.eco-bar { height: 10px; background: color-mix(in srgb, var(--line) 55%, transparent); border-radius: 2px; overflow: hidden; }
+.eco-bar span { display: block; height: 100%; background: var(--violet); border-radius: 2px; }
+.eco-none .eco-bar span { background: var(--node-dim); }
+.eco-bar-n { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* fact 2: the chain, numbered in run order like the hero's route */
+.eco-chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.eco-chain > li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; padding-bottom: 16px; }
+.eco-chain > li:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: 26px; bottom: 2px; border-left: 1.5px solid var(--violet); opacity: .55; }
+.eco-step { width: 24px; height: 24px; border-radius: 50%; background: var(--violet); color: var(--ink); font: 600 12px/24px var(--sans); text-align: center; }
+.eco-main .eco-step { box-shadow: 0 0 0 3px var(--ink), 0 0 0 4px var(--violet); }
+.eco-tool { display: inline-block; padding-top: 2px; font-size: 14px; }
+.eco-main .eco-tool { color: var(--violet); }
+.eco-why { margin: 4px 0 0; padding-left: 10px; border-left: 1px solid var(--line); font-size: 13px; line-height: 1.45; color: var(--mute); max-width: none; }
+
+/* hand-check verdicts: a dot and plain words, never color alone */
+.eco-v { display: block; margin-top: 3px; font-size: 13px; color: var(--text); }
+.eco-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
+.eco-v-always .eco-dot, .eco-cell.eco-v-always { background: var(--ok); }
+.eco-v-sometimes .eco-dot, .eco-cell.eco-v-sometimes { background: none; box-shadow: inset 0 0 0 1.5px var(--violet); }
+.eco-v-no .eco-dot, .eco-cell.eco-v-no { background: var(--bad); }
+.eco-note { color: var(--mute); }
+
+/* fact 3: the top five, by how many tools reach each */
+.eco-rank { list-style: none; margin: 0; padding: 0; }
+.eco-rank li { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.eco-rank li:first-child { border-top: 0; padding-top: 4px; }
+.eco-rank-n { text-align: right; color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.eco-rank li:first-child .eco-rank-n, .eco-rank li:first-child code { color: var(--violet); }
+.eco-handline { display: block; margin-top: 3px; font-size: 13px; color: var(--mute); }
+.eco-handline .eco-v { display: inline; white-space: nowrap; }
+
+/* fact 4: bridges between servers */
+.eco-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.45; }
+.eco-table caption { text-align: left; color: var(--label); font-size: 13px; padding-bottom: 8px; }
+.eco-table th, .eco-table td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); font-weight: 400; }
+.eco-table thead th { border-top: 0; padding-top: 0; color: var(--label); }
+.eco-table tr > :last-child { padding-right: 0; }
+.eco-table td { color: var(--mute); }
+.eco-r { white-space: nowrap; }
+.eco-fills code { font-size: 12px; color: var(--mute) !important; }
+
+/* fact 5: the 30 hand-checked steps as one strip */
+.eco-strip { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 4px; max-width: 420px; padding-top: 8px; }
+.eco-cell { aspect-ratio: 1; border-radius: 2px; }
+.eco-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 14px 0 0; padding: 0; font-size: 14px; color: var(--text); }
+.eco-legend .eco-v { display: inline; font-size: 14px; color: var(--mute); }
+.eco-list { margin-top: 16px; font-size: 13px; }
+.eco-list ul { list-style: none; margin: 10px 0 0; padding: 0; max-height: 360px; overflow: auto; border-top: 1px solid var(--line); }
+.eco-list li { padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--mute); }
+.eco-list code { font-size: 12px; }
+
+@media (max-width: 900px) {
+  .eco-head, .eco-fact { grid-template-columns: 1fr; gap: 24px; }
+  .eco-fact { padding: 32px 0; }
+}
+@media (max-width: 480px) {
+  .eco-bars li { grid-template-columns: 6.5em minmax(0, 1fr) 3em; gap: 10px; }
+  .eco-table thead { display: none; }
+  .eco-table, .eco-table tbody, .eco-table tr, .eco-table caption { display: block; }
+  .eco-table tr { padding: 8px 0; border-top: 1px solid var(--line); }
+  .eco-table th, .eco-table td { display: block; border-top: 0; padding: 0; }
+  .eco-table td { margin-top: 2px; }
+  .eco-q pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

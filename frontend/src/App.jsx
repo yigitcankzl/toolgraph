@@ -6,6 +6,7 @@ import Numbers from "./sections/Numbers.jsx";
 import Domains from "./sections/Domains.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import Relate from "./sections/Relate.jsx";
+import Ecosystem from "./sections/Ecosystem.jsx";
 import SkillLoop from "./sections/SkillLoop.jsx";
 import SelfCorrect from "./sections/SelfCorrect.jsx";
 import AgentGets from "./sections/AgentGets.jsx";
@@ -25,6 +26,7 @@ export default function App() {
         <HowItWorks />
         <SkillLoop />
         <Relate />
+        <Ecosystem />
         <SelfCorrect />
         <AgentGets />
         <Trust />
