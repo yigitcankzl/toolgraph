@@ -317,6 +317,7 @@ def skills_learned():
     out2 = json.load(open(ROOT / "results/long-learned2-learning.json"))
     before, after = side(judged("results/long-learned-learning.json")), side(judged("results/long-learned2-learning.json"))
     assert before == {"accepted": ll.BEFORE["skills"], "wrong": ll.BEFORE["wrong"], "harmful": ll.BEFORE["harmful"]}, before
+    assert "**Pre-registered rule: not met**, on one part: one harmful skill was still" in (ROOT / RESULTS).read_text() and after["harmful"] == 1
     return {"before": before, "after": dict(after, refused=len(out2["refused_skills"]), candidates=out2["candidates"]),
             "rule_met": False, "link": f"{RESULTS}#{slug(LONG2)}"}
 

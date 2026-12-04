@@ -2,11 +2,12 @@
 // diagram and both panels come from that stream; the last line is "__done__ ok {json}" (SKILL.md, Cypher, rows) or
 // "__done__ failed". Before a run the diagram is dim and empty.
 import { useEffect, useRef, useState } from "react";
-import { RUN_LOCALLY, short, STATIC, streamUrl } from "../api.js";
+import { getJSON, RUN_LOCALLY, short, STATIC, streamUrl } from "../api.js";
 import "./HowItWorks.css";
 import "./SkillLoop.css";
 
 const README = "https://github.com/yigitcankzl/toolgraph#the-graph-writes-its-own-skills";
+const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
 
 const STAGES = [
   "An agent switches to a new branch",
@@ -53,6 +54,8 @@ export default function SkillLoop() {
   const [error, setError] = useState("");
   const [shown, setShown] = useState(0); // stages lit so far: steps toward the stream, so a fast run still reads in order
   const runs = useRef(0);
+  const [sk, setSk] = useState(null); // /api/domains "skills": eval/long_learn.py's judge on the accepted skills, before and after
+  useEffect(() => { getJSON("/api/domains").then((x) => setSk(x.skills)).catch(() => {}); }, []);
 
   const st = parse(lines);
   useEffect(() => {
@@ -167,6 +170,14 @@ export default function SkillLoop() {
                   <pre className="log">{log}</pre>
                 </details>
               </>
+            )}
+            {sk && (
+              <p className="sl-small sl-learned">
+                Skills now come only from runs the host reports done, and a skill is refused when a step is not a tool or
+                breaks a required order. Harmful skills in the long-task re-run: {sk.before.harmful} before, {sk.after.harmful} after
+                {sk.rule_met ? "" : " (the rule set before the run asked for none, so it was missed on that one)"}.{" "}
+                <a href={BLOB + sk.link}>Learning from done runs only</a>
+              </p>
             )}
           </div>
         </div>

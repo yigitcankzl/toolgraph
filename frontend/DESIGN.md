@@ -70,6 +70,13 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - Catalog size (domains.json "catalog_size", RESULTS "Catalog size"): the 8 held-out tasks; all tools in the prompt 42/48
   at 85k tokens a run (126 tools), 38/45 at 322k (300), 41/48 at 650k (506); Toolgraph 43/48 at 18.4k, 45/48 at 23.6k,
   45/48 at 25.4k (26x fewer tokens at 506). The pre-registered bar (Toolgraph >= all + 6 at 506) was missed, 45 vs 41.
+- Verify before done (domains.json "verify" from results/verify.json, RESULTS "Verify before done"): with the opt-in
+  verify step (VERIFIED_BY edges), 10 nearest tools on the first 8 tasks: said done when not 12 -> 4, done 24 -> 32 of
+  47; Toolgraph on the held-out tasks 0 -> 1, done 45 -> 43, so TOOLGRAPH_VERIFY is off by default.
+- Skills from done runs only (domains.json "skills", eval/long_learn.py's judge, RESULTS "Long tasks, learning from done
+  runs only"): skills distilled only from runs the host reports done, refused when a step is not a tool or breaks a
+  required order; harmful accepted skills 8 -> 1 (61 -> 46 accepted, 3 refused); the pre-registered rule (0 harmful)
+  was missed on that one.
 - Not on the page: what the 1,003 tools depend on (eval/ecosystem.py, /api/ecosystem). The hand check found only about a
   quarter of the 1,003-tool map's required edges always needed (precision 22.5% -> 25.7% after the check-step pass), so
   it stays in RESULTS, README and the explorer.

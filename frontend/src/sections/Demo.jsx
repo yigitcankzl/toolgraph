@@ -288,6 +288,7 @@ export default function Demo() {
   );
 }
 
+const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
 const SAID_DONE = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md#said-done-was-not-final-replies-of-the-recorded-real-server-runs-evalfalse_done_evalpy-prereg-said-done-was-not";
 const cut = (s, n) => (s.length > n ? s.slice(0, s.lastIndexOf(" ", n)).replace(/[,.:;]$/, "") + " …" : s);
 
@@ -295,7 +296,9 @@ const cut = (s, n) => (s.length > n ? s.slice(0, s.lastIndexOf(" ", n)).replace(
 // The line is the README's wording; the examples are the endpoint's, minus the cold open the replay above already shows.
 function SaidDone() {
   const [d, setD] = useState(null);
+  const [v, setV] = useState(null); // /api/domains "verify": results/verify.json (eval/verify_agent.py), the opt-in verify step
   useEffect(() => { getJSON("/api/falsedone").then(setD).catch(() => {}); }, []);
+  useEffect(() => { getJSON("/api/domains").then((x) => setV(x.verify)).catch(() => {}); }, []);
   const arm = (a) => d?.pooled.find((p) => p.arm === a);
   const flat = arm("flat"), tg = arm("toolgraph"), all = arm("all");
   if (!flat || !tg || !all) return null;
@@ -310,6 +313,15 @@ function SaidDone() {
         {flat.no_reply} of the {flat.not_done} ended with no reply. Runs the servers show not done: 10 nearest tools {flat.not_done} of {flat.runs}, Toolgraph {tg.not_done} of {tg.runs}, all tools in the prompt {all.not_done} of {all.runs}.{" "}
         <a href={SAID_DONE}>How the replies were judged</a>
       </p>
+      {v && (
+        <p className="sd-sub sd-verify">
+          With the opt-in verify step (a <code>VERIFIED_BY</code> edge names the read that shows each change), agents
+          with the 10 nearest tools said done when it was not in {v.flat.verify.claims_done} runs instead
+          of {v.flat.base.claims_done}, and finished {v.flat.verify.done} instead of {v.flat.base.done} of {v.flat.verify.runs} on
+          the first 8 tasks. With Toolgraph there was no gain (said done when not: {v.toolgraph.base.claims_done}, then{" "}
+          {v.toolgraph.verify.claims_done}), so it is {v.default} by default. <a href={BLOB + v.link}>Verify before done</a>
+        </p>
+      )}
       <ul className="sd-list">
         {examples.map((e) => (
           <li key={e.key}>

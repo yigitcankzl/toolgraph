@@ -58,3 +58,4 @@
   .sl-wait.is-idle { display: none; }
   .sl-md { max-height: 420px; }
 }
+.sl-right > .sl-learned { margin: 0; }
