@@ -106,6 +106,8 @@ host that runs only some servers gets chains made only of tools it can call.
 | Cypher 25 `SEARCH` over a vector and a full-text index, filtered before the `LIMIT` | `toolgraph.search`, `NEIGHBORS` | the main tool; edges similar tools have |
 | Quantified path patterns, `UNWIND` + `CALL` subqueries | `toolgraph.walk`, `walk_many`; `serve.ENTRIES` | prerequisites in one walk; the run order computed in the query |
 | `SHORTEST` | `contracts.WHY` | why A needs B |
+| `COUNT {}` / `EXISTS {}` subqueries, aggregation over run steps | `memory.RELEARN` | learned edges (support, contradictions, history) from agent runs, in one query |
+| `UNWIND` + `OPTIONAL MATCH` + `UNION ALL` | `toolgraph.DRIFT` | tool definitions changed, added or removed since the graph was built |
 | Graph types with `KEY` constraints | `contracts.GRAPH_TYPE`, `memory.GRAPH_TYPE`, `site/find.js` | Relate refuses malformed tools, edges and walk rules |
 | Transactions | `toolgraph.reindex`, `contracts.enrich` / `mine`, `memory.atomic` | multi-statement writes land whole or not at all |
 | `relate serve` (MCP `read_cypher`, Bolt), WebAssembly build | `eval/relate_mcp.py`, `site/` | the same graph for an agent, Neo4j Browser and a browser tab |
