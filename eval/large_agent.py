@@ -13,6 +13,7 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py 1k-host2      # post hoc, toolgraph arm, running servers only -> results/large-agent-1k-host2-<model>.jsonl
   .venv/bin/python eval/large_agent.py v3 [repeats]  # held-out tasks (PREREG "Large real catalog, held-out tasks"): the v2
   .venv/bin/python eval/large_agent.py score v3      # harness on 8 new tasks, flat and toolgraph -> results/large-agent-v3-<model>.jsonl
+  .venv/bin/python eval/large_agent.py v3-all        # then the all-tools arm on them (PREREG addendum), same files
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -224,7 +225,7 @@ def score(tag=""):
 
 if __name__ == "__main__":
     assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
-    if "v3" in sys.argv[1:3]:  # the held-out tasks and their checks, in place of the eight first ones
+    if {"v3", "v3-all"} & set(sys.argv[1:3]):  # the held-out tasks and their checks, in place of the eight first ones
         d.SCENARIOS, d.done = SCENARIOS_V3, done_v3
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
@@ -239,8 +240,8 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
         tag, d.TOLERANT = "v2-", True
         sys.argv.pop(1)
-    elif sys.argv[1:2] == ["v3"]:  # held-out tasks, the v2 harness; flat and toolgraph only (PREREG: time)
-        tag, d.TOLERANT, d.ARMS = "v3-", True, ("flat", "toolgraph")
+    elif sys.argv[1:2] in (["v3"], ["v3-all"]):  # held-out tasks, the v2 harness; flat and toolgraph first (PREREG: time),
+        tag, d.TOLERANT, d.ARMS = "v3-", True, ("all",) if sys.argv[1] == "v3-all" else ("flat", "toolgraph")  # then all
         sys.argv.pop(1)
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True

@@ -924,3 +924,6 @@ v3`: all false on the fresh state; each was checked true on a hand-made correct 
 - **Primary**: tasks done, toolgraph vs flat, all models. No threshold; reported whatever comes out, next to the first
   8 tasks, per task. No change to the product, the graph or the checks after the first run starts; a run the API
   cuts off is redone from a fresh reset, as in v2.
+Addendum, written after the flat and Toolgraph runs (19/48, 45/48) and before this one: the all-tools arm on the
+same eight tasks, same harness, 2 models x 3 (`eval/large_agent.py v3-all`, appended to the same files), so the
+held-out table has the comparison the first eight tasks have. Reported whatever comes out.
