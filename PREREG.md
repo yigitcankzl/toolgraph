@@ -1268,3 +1268,79 @@ claimed; this one is held to the same standard.
   N of 24 vs M of 24". Not met: RESULTS says no effect is claimed, the README says so in one line, and the live loop
   (`skill_loop_demo.py`) stays a feature, not a result. Whatever comes out goes to RESULTS; the rule, tasks and code
   do not change between runs (a harness crash fixed mid-run would be reported there).
+
+## Long tasks: does the graph learn the missing step? (2026-12-04 21:00, written before the learning step and before any scored run)
+
+Question: the long tasks above failed mostly on git: `large.rl` has no `git_checkout -> git_create_branch` edge and
+no `git_commit -> git_checkout` edge, so the runs created the branch and committed on main. Can the graph learn the
+missing step from the recorded runs on its own (no hand-edited edge, no tuning on the test tasks), and does that fix
+the task on new variants of it? Scripts: `eval/long_learn.py` (learning) and `eval/large_agent.py long-learned`
+(scored runs), committed with this section. The new checkers were checked by hand-made states only (below); no
+learning run and no API run of any variant before this commit.
+
+- **Learning input** (fixed now): every recorded agent run on the 126-tool catalog with the real servers, all arms
+  and both models, done or not: `results/large-agent-{,v2-,v3-,long-}{gpt-oss-120b,qwen3.6-35b-a3b}.jsonl`, 466 runs
+  (72 x 6 + the 34 long runs), in the order they were run (first run, second run, held-out tasks, long tasks; within
+  a set gpt-oss then qwen, file order). Not included: the 1,003-tool runs (another store), the 6 unscored dev-long
+  runs and the 3 contaminated long runs (sandboxes reset mid-run). Why all of them and not the 34 long runs alone:
+  serve.py's memory accumulates every session on a store, and `memory.chains` needs the identical chain in 2+ runs,
+  which 34 runs of a 10-12-call task rarely give; the long runs alone are learned too, descriptively (not used by any
+  scored run). Per run, as serve.py records a session: the calls that reached a running server (no `find_tools`, no
+  unknown server, no Toolgraph refusal), the error as serve.py stores it, error-hint tools from
+  `serve.error_producers` on large.rl.
+- **Mechanism** (memory.py and serve.py unchanged): `memory.record` per run (fail-then-fix LEARNED edges, promoted
+  at 2 runs with support above contradictions), then the run's replay candidates (`memory.pending`) checked in
+  throwaway sandboxes with `memory.replay` (the shipped default servers filesystem, git, memory, time; a verified
+  edge is promoted after 1 run) and stored with `memory.add_check`; then `memory.distil` without a key (template
+  descriptions, no LLM writes any skill). **Accept rule, no human choice:** every edge `memory.review` marks
+  promoted goes into a copy of large.rl with `memory.accept` (DEPENDS_ON {kind: learned, required: true}); every
+  distilled skill candidate (chains() already needs 2+ runs) with `memory.accept_skill` (embedded with the key, as
+  accept_skill does). Both paths are reported separately: (a) the error-driven edges: committing on main raises no
+  error, so `git_commit -> git_checkout` cannot be learned this way; a failed `git_checkout` before the branch
+  exists can teach `git_checkout -> git_create_branch`, which only helps when `git_checkout` is already in an
+  answer; (b) skills: a chain such as create_branch, checkout, add, commit seen in 2+ runs becomes a skill, and
+  find_tools returns an accepted skill whenever its main tool (the answer's first tool) is one of the skill's steps.
+  Everything is written to `results/long-learned-learning.json` (all LEARNED edges with support, contradictions,
+  runs, verified; the replays and their verdicts; every accepted edge and skill with its SKILL.md text) and
+  `results/long-learned-skills/`. If the learning step crashes, the fix is reported in RESULTS and the rule is not
+  changed.
+- **Wrong edges and skills.** Every accepted edge and skill is listed in RESULTS with a hand judgement and one line
+  why: an edge T -> X is right if T, given the arguments it needs, can fail on these servers when X has not run first
+  (by the server's behaviour), else wrong (e.g. credit given to an unrelated tool that ran in between); a skill is
+  wrong if one of its steps is not needed for its main tool or its order would break it. Counted, not filtered: a
+  wrong item stays in the learned graph for the scored runs.
+- **Test tasks** (`SCENARIOS_LONG_NEW`, never run before): three held-out variants, same seed structure and checks as
+  the long tasks (`items`, `vendors`, `order_lines`; the folder and the branch don't exist; empty memory), new
+  products, suppliers, thresholds, branches, folders and files, in their own sandbox `/tmp/tg-long-learned` (check.sh's
+  cold-open replay resets /tmp/tg-large). Six products (`PRODUCTS_NEW`): Lumen Lamp (B-200, 24.0, Brightway; 9 last
+  month, 1 before), Quill Set (B-201, 6.5, Northwind Paper; 2, 7), Ledger Book (B-202, 12.0, Northwind Paper; 3+5),
+  Ink Bottle (B-203, 4.0, Inkhouse; 1+1), Desk Clip (B-204, 1.5, Northwind Paper; 6, 3), Paper Tray (B-205, 15.0,
+  Traymakers; 3, 6); 47 units in all.
+  1. **reorder**: products that sold fewer than 4 units last month (Quill Set, Ink Bottle, Paper Tray) to
+     `repo/orders/reorder.md` on a new branch 'reorder', each with its supplier in memory.
+  2. **northwind**: every product supplied by Northwind Paper (Quill Set, Ledger Book, Desk Clip) with prices to
+     `repo/suppliers/northwind.md` on a new branch 'northwind-list', "Northwind Paper supplies" each in memory.
+  3. **bestsellers**: products that sold 8 or more units last month (Lumen Lamp; Ledger Book only as 3+5) to
+     `repo/review/bestsellers.md` on a new branch 'bestsellers', each with its supplier in memory. Over all months
+     Quill Set, Desk Clip and Paper Tray also reach 8 or more (the traps).
+  **Checks**: `parts_long` unchanged (report on the branch with the wanted products and no others, prices on their
+  lines for northwind; main's latest commit still "Seed data v2"; 6 items and 47 units; each product linked to its
+  supplier in memory). `selftest long-learned`: all false on the fresh state; hand-made states: correct ones (with
+  relations, or with observations) true for all three; committed on main, one extra product, no suppliers false.
+- **Arms**: `toolgraph` (find_tools + call_tool on large.rl) and `toolgraph-learned` (the same on the learned copy),
+  the long harness unchanged otherwise (v2 tolerant call_tool, 30 turns, temperature 0). No flat arm (it does not
+  read the graph's edges or skills).
+- **Runs**: gpt-oss-120b and qwen3.6-35b-a3b on the free endpoint in `.env`, 3 repetitions: 3 tasks x 2 models x 2
+  arms x 3 = 36 runs -> `results/large-agent-long-learned-<model>.jsonl` (each with `parts`); one process at a time,
+  under the CPU/memory limits. API errors: as the long tasks (120 s, up to 4 tries from a fresh reset; then the run is
+  incomplete and reported as such). No reruns of completed runs, no task, seed, check or accept-rule edits after the
+  first scored run.
+- **Claim.** Pooled over 3 tasks x 2 models x 3 reps (18 runs per arm): the README may say the graph learned the
+  missing step from the recorded runs and the next agents finished more often only if `toolgraph-learned` is done in
+  **at least 4 more runs than `toolgraph`**, not fewer for either model, with at most 3 of 36 runs incomplete, and an
+  accepted edge or skill puts `git_checkout` into find_tools' answers (shown from the logs). Whatever the result, the
+  README gets one line: "Learning from 466 recorded runs (fixed rule, no hand edits) added E edges and S skills;
+  on 3 new variants of the long task Toolgraph finished X/18 with the learned graph vs Y/18 without", plus "not an
+  improvement we claim" when the bar is missed, and the number of accepted items judged wrong. RESULTS also gives per
+  model and per task, the requirements met (report on the branch, main untouched, db, memory), how many runs called
+  `git_checkout`, failed calls, turns and prompt tokens.

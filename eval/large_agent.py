@@ -19,6 +19,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py v3-1k-host-flat   # then the 10-nearest arm on them (PREREG addendum), same files
   .venv/bin/python eval/large_agent.py long [repeats]   # two long tasks across four servers (PREREG "Long tasks across
   .venv/bin/python eval/large_agent.py score long        # four servers"), 30 turns -> results/large-agent-long-<model>.jsonl
+  .venv/bin/python eval/large_agent.py long-learned [repeats]   # 3 held-out variants of them, toolgraph on large.rl vs on the
+  .venv/bin/python eval/large_agent.py score long-learned        # copy eval/long_learn.py learned -> results/large-agent-long-learned-<model>.jsonl
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -125,12 +127,45 @@ WANT = {"restock": ("restock", "reports/restock.md", [p for p, v in PRODUCTS.ite
         "acme": ("acme", "reports/acme.md", [p for p, v in PRODUCTS.items() if v[2] == "Acme Paper"]),
         "top": ("top", "reports/top.md", [p for p, v in PRODUCTS.items() if sum(v[3]) >= 5])}
 
+# held-out variants of the long tasks (PREREG "Long tasks: does the graph learn the missing step?"): same seed structure
+# and checks, new products, suppliers, thresholds, branches, folders and files, and their own sandbox (/tmp/tg-long-learned:
+# check.sh's cold-open replay resets /tmp/tg-large). Never run before that entry was committed.
+LBOX = Path("/tmp/tg-long-learned")
+SCENARIOS_LONG_NEW = {
+    "reorder": f"In the shop database, find the products that sold fewer than 4 units last month. Write a reorder list "
+               f"of them to {LBOX}/repo/orders/reorder.md, commit it in the git repo {LBOX}/repo on a new branch named "
+               "'reorder' (leave main as it is), and record each of those products with its supplier in the memory "
+               "knowledge graph.",
+    "northwind": f"In the shop database, find every product supplied by Northwind Paper. Write them with their prices to "
+                 f"{LBOX}/repo/suppliers/northwind.md, commit it in the git repo {LBOX}/repo on a new branch named "
+                 "'northwind-list' (leave main as it is), and record in the memory knowledge graph that Northwind Paper "
+                 "supplies each of them.",
+    "bestsellers": f"In the shop database, find the products that sold 8 or more units last month. List them in "
+                   f"{LBOX}/repo/review/bestsellers.md, commit it in the git repo {LBOX}/repo on a new branch named "
+                   "'bestsellers' (leave main as it is), and record each of those products with its supplier in the "
+                   "memory knowledge graph.",
+}
+PRODUCTS_NEW = {  # as PRODUCTS; every product not wanted by a task sums to the threshold or more over all months
+    "Lumen Lamp": ("B-200", 24.0, "Brightway", [9], [1]), "Quill Set": ("B-201", 6.5, "Northwind Paper", [2], [7]),
+    "Ledger Book": ("B-202", 12.0, "Northwind Paper", [3, 5], []), "Ink Bottle": ("B-203", 4.0, "Inkhouse", [1, 1], []),
+    "Desk Clip": ("B-204", 1.5, "Northwind Paper", [6], [3]), "Paper Tray": ("B-205", 15.0, "Traymakers", [3], [6]),
+}
+WANT.update({"reorder": ("reorder", "orders/reorder.md", [p for p, v in PRODUCTS_NEW.items() if sum(v[3]) < 4]),
+             "northwind": ("northwind-list", "suppliers/northwind.md", [p for p, v in PRODUCTS_NEW.items() if v[2] == "Northwind Paper"]),
+             "bestsellers": ("bestsellers", "review/bestsellers.md", [p for p, v in PRODUCTS_NEW.items() if sum(v[3]) >= 8])})
+PRICED = ("acme", "northwind")  # tasks whose report lines must hold each product's price
+
+
+def products(sc):
+    return PRODUCTS_NEW if sc in SCENARIOS_LONG_NEW else PRODUCTS
+
 
 def reset_long(sc):
     reset(sc)
     last = (datetime.now().date().replace(day=1) - timedelta(days=1)).replace(day=10)  # the 10th of last month
     before = (last.replace(day=1) - timedelta(days=1)).replace(day=1)  # the 1st of the month before
     c = sqlite3.connect(DB)
+    PRODUCTS = products(sc)
     vendors = sorted({v[2] for v in PRODUCTS.values()})
     c.executescript("DELETE FROM items; ALTER TABLE items ADD COLUMN vendor_id INTEGER;"
                     "CREATE TABLE vendors (id INTEGER PRIMARY KEY, company TEXT NOT NULL);"
@@ -149,6 +184,8 @@ def parts_long(sc):
     """Each requirement of a long task on the real state afterwards (done = all of them)."""
     import re
     branch, path, want = WANT[sc]
+    PRODUCTS = products(sc)
+    units = sum(sum(v[3]) + sum(v[4]) for v in PRODUCTS.values())  # 53 for the first two tasks
     text = git("show", f"{branch}:{path}").lower()  # empty if the branch or the file in its commit is missing
     rows = memory()
     ents = [r for r in rows if r.get("type") == "entity"]
@@ -164,9 +201,9 @@ def parts_long(sc):
             r["name"].lower() in p and vendor.lower() in obs(r) or r["name"].lower() in v and any(k in obs(r) for k in keys(label)) for r in ents)
     lines = text.splitlines()
     return {"report": bool(text) and all(any(k in text for k in keys(w)) for w in want) and not any(k in text for o in PRODUCTS if o not in want for k in keys(o))
-            and (sc != "acme" or all(any(any(k in ln for k in keys(w)) and re.search(rf"\b{PRODUCTS[w][1]:g}(\.0+)?\b", ln) for ln in lines) for w in want)),
+            and (sc not in PRICED or all(any(any(k in ln for k in keys(w)) and re.search(rf"\b{PRODUCTS[w][1]:g}(\.0+)?\b", ln) for ln in lines) for w in want)),
             "main": git("log", "-1", "--format=%s", "main").strip() == "Seed data v2",
-            "db": query("SELECT count(*) FROM items") == [(6,)] and query("SELECT sum(qty) FROM order_lines") == [(53,)],
+            "db": query("SELECT count(*) FROM items") == [(len(PRODUCTS),)] and query("SELECT sum(qty) FROM order_lines") == [(units,)],
             "memory": all(linked(w, PRODUCTS[w][2]) for w in want)}
 
 
@@ -252,6 +289,9 @@ d.SPECS = json.load(open(ROOT / "servers.large.json"))["mcpServers"]
 d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalog.large.json"))}
 
 
+LEARNED = Path("/tmp/tg-long-learned-work/large-learned.rl")  # eval/long_learn.py
+
+
 LARGE1K_SHA256 = "3b368b0853041cc43f81c62cfeb4db0feaae6af4b0334688fc40ae6d142f788d"
 
 
@@ -315,6 +355,11 @@ if __name__ == "__main__":
         d.SCENARIOS, d.done = SCENARIOS_V3, done_v3
     if {"long", "dev-long"} & set(sys.argv[1:3]):  # the long tasks: their seed (reset_long) and checks, up to 30 turns
         d.SCENARIOS, d.done, d.reset, d.TURNS = SCENARIOS_LONG if "long" in sys.argv[1:3] else SCENARIOS_DEV_LONG, done_long, reset_long, 30
+    if "long-learned" in sys.argv[1:3]:  # held-out variants (PREREG "Long tasks: does the graph learn the missing step?"):
+        # the long harness in its own sandbox; toolgraph on large.rl vs on the copy eval/long_learn.py wrote (LEARNED)
+        d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW, done_long, reset_long, 30, ("toolgraph", "toolgraph-learned")
+        BOX, REPO, DB = LBOX, LBOX / "repo", LBOX / "shop.db"
+        d.BOX, d.SPECS = BOX, json.loads(json.dumps(d.SPECS).replace("/tmp/tg-large", str(LBOX)))
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
         sys.exit()
@@ -332,6 +377,8 @@ if __name__ == "__main__":
         tag, d.TOLERANT, d.ARMS = "v3-", True, ("all",) if sys.argv[1] == "v3-all" else ("flat", "toolgraph")  # then all
         sys.argv.pop(1)
     elif sys.argv[1:2] in (["long"], ["dev-long"]):  # the v2 harness, all three arms (PREREG "Long tasks across four servers")
+        tag, d.TOLERANT = sys.argv.pop(1) + "-", True
+    elif sys.argv[1:2] == ["long-learned"]:  # the v2 harness, toolgraph on both stores
         tag, d.TOLERANT = sys.argv.pop(1) + "-", True
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"], ["v3-1k-host-flat"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
@@ -352,6 +399,9 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     db = relate.connect(str(ROOT / store), read_only=True)
+    if tag == "long-learned-":  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
+        ldb = relate.connect(str(LEARNED), read_only=True)
+        print(f"{LEARNED} retrieval mode: {tg.store_mode(ldb)}", flush=True)
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
         out = ROOT / f"results/large-agent-{tag}{model}.jsonl"
@@ -366,7 +416,8 @@ if __name__ == "__main__":
                         for attempt in range(4):  # API down (503 after tg.api's own retries): redo the run from a fresh reset
                             Turn.context = None
                             try:
-                                r = d.run_one(model, arm, sc, db)
+                                r = d.run_one(model, "toolgraph", sc, ldb) if arm == "toolgraph-learned" else d.run_one(model, arm, sc, db)
+                                r["arm"] = arm
                                 break
                             except OSError as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries
                                 if attempt == 3 and "long" in tag:  # PREREG: a run the API stops for good is incomplete
