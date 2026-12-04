@@ -1200,13 +1200,15 @@ def store_mode(db):
 
 
 def config(db):
-    """How find() walks the graph. Stored in the graph's :Meta node (closure, hops, fill); without one, the settings
-    measured on ToolLinkOS: plain closure over 4 hops (tier3 vote order when the edges carry votes), and the slots
-    left after the main tool's chain filled with the next hits and their prerequisites."""
-    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f LIMIT 1", {})), {})
+    """How find() walks the graph. Stored in the graph's :Meta node (closure, hops, fill, optional); without one, the
+    settings measured on ToolLinkOS: plain closure over 4 hops (tier3 vote order when the edges carry votes), and the
+    slots left after the main tool's chain filled with the next hits and their prerequisites. optional (OPTIONAL_RULES,
+    unset: every optional edge is followed, as measured): which optional DEPENDS_ON edges a chain follows. actions
+    ("in-context"; unset: as measured): per-action mode searches and picks each action with the request appended."""
+    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f, m.optional AS o, m.actions AS a LIMIT 1", {})), {})
     votes = m.get("c") is None and bool(list(db.execute("MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL RETURN 1 LIMIT 1", {})))
     return {"closure": m.get("c") or ("tier3" if votes else "plain"), "hops": m.get("h") or 4,
-            "fill": True if m.get("f") is None else m.get("f")}
+            "fill": True if m.get("f") is None else m.get("f"), "optional": m.get("o"), "actions": m.get("a")}
 
 
 STOP = set("""the and for you your can could would please with from this that what when how are was will have has
@@ -1226,7 +1228,7 @@ def weak_match(task, main_text):
     return not w or len(w & words(main_text)) / len(w) < 0.2  # no content word at all ("a"): nothing matched either
 
 
-def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
+def prereqs(db, name, closure="plain", hops=4, task=None, hits=(), optional=None):
     """A tool's prerequisites, nearest first, then reached by more paths. required_tail: beyond the first hop, required
     edges only (the demo store). tier3: edges at least 3 builder graphs agree on first, then the rest (vote_rank.py).
     Suffixes (tldev.py, dev trials): +ask / +hits walk optional edges the request matches first (+ask: a request word
@@ -1234,7 +1236,7 @@ def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
     rest; +askdrop / +hitsdrop never follow the unmatched ones; +conv appends the tool's CONVENTION targets last."""
     base, *mods = closure.split("+")
     cond = next((m for m in mods if m.startswith(("ask", "hits"))), None)
-    rows = walk(db, name, base, hops)
+    rows = walk(db, name, base, hops, optional=optional)
     if cond:
         req = words(task)
         ok = [f"{r['a']}>{r['b']}" for r in db.execute(
@@ -1258,34 +1260,48 @@ RETURN d.name AS d ORDER BY sh IS NULL, coalesce(sh, h), CASE WHEN sh IS NULL TH
 """
 
 
-def walk(db, name, closure, hops, extra="", ok=()):
-    """A tool's prerequisites up to `hops` edges away, nearest first, as one quantified path pattern: the closure is
-    the rule each DEPENDS_ON edge on the path must meet (required_tail: every edge after the first is required)."""
+# (:Meta).optional: which optional DEPENDS_ON edges a chain follows (required edges always). Unset: all of them.
+# "same-server": an optional edge only between two tools of one server, or a fix edge (a step that runs only if its
+# check reports a problem). An optional edge to another server's tool says that tool *can* produce an argument (a
+# generator, a converter); the agent can write the argument itself, and each such edge pulls in that server's own
+# optional subtree (neo4j.rl: the Cypher write tools -> the data-modeling query generators -> their validators,
+# converters and file reads filled every write chain to the 15-tool cap).
+OPTIONAL_RULES = {None: "", "same-server": "r.required OR r.kind = 'fix' OR a.server = b.server"}
+
+
+def path_pattern(closure, hops, optional=None):
+    """The quantified path pattern of a walk: the closure is the rule each DEPENDS_ON edge on the path must meet
+    (required_tail: every edge after the first is required), optional (OPTIONAL_RULES) one more rule for every edge."""
     edge = {"plain": "", "tier3": " WHERE r.votes >= 3", "min2": " WHERE r.votes >= 2", "tier3min2": " WHERE r.votes >= 3"}
-    if closure == "required_tail":
-        path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
-    else:
-        path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # tier3min2 (tldev.py): edges of a single builder never followed
+    rule = OPTIONAL_RULES[optional]
+    if rule:  # the same walks, each edge also meeting the rule (a pattern over both ends of the edge)
+        cond = {"plain": "", "min2": "r.votes >= 2 AND "}
+        if closure == "required_tail":
+            return f"((a)-[r:DEPENDS_ON]->(b) WHERE {rule}){{1}}((a2)-[r2:DEPENDS_ON WHERE r2.required]->(b2)){{0,{hops - 1}}}"
+        return f"((a)-[r:DEPENDS_ON]->(b) WHERE {cond[rest or closure]}({rule})){{1,{hops}}}"
+    if closure == "required_tail":
+        return f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
     if rest:  # tiers in one walk: tools reached over edges 3+ builders agree on first (by those paths), then the rest
-        path = f"(()-[r:DEPENDS_ON{edge[rest]}]->()){{1,{hops}}}"
+        return f"(()-[r:DEPENDS_ON{edge[rest]}]->()){{1,{hops}}}"
+    return f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
+
+
+def walk(db, name, closure, hops, extra="", ok=(), optional=None):
+    """A tool's prerequisites up to `hops` edges away, nearest first, as one quantified path pattern (path_pattern)."""
+    path = path_pattern(closure, hops, optional)
+    rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)
     # a host that runs only some of the graph's servers: no path through a tool it can't call
     return [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}}){path}(d:Tool) WHERE d <> t{extra} "
                                        "AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) " + ORDER_TIERS,
                                        {"n": name, "ok": list(ok), "s": HOST_SERVERS, "tiered": bool(rest)})]
 
 
-def walk_many(db, names, closure, hops):
+def walk_many(db, names, closure, hops, optional=None):
     """walk() for several tools in one statement: {tool: its prerequisites, nearest first}. rank_tools reads the chains
     of all the hits it may need at once instead of one query per hit."""
-    edge = {"plain": "", "tier3": " WHERE r.votes >= 3", "min2": " WHERE r.votes >= 2", "tier3min2": " WHERE r.votes >= 3"}
-    if closure == "required_tail":
-        path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
-    else:
-        path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
+    path = path_pattern(closure, hops, optional)
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # as walk(): then the edges fewer builders agree on
-    if rest:
-        path = f"(()-[r:DEPENDS_ON{edge[rest]}]->()){{1,{hops}}}"
     return {r["n"]: r["pre"] for r in db.execute(
         "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
         f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
@@ -1303,8 +1319,8 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
     pre, out = {}, []
     for i, hit in enumerate(hits):
         if batch and hit not in pre:  # the main tool's chain first; then, in one statement, as many next hits as slots left
-            pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"]))
-        for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20])):
+            pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"], cfg.get("optional")))
+        for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20], cfg.get("optional"))):
             if n not in out:
                 out.append(n)
             if len(out) == k:

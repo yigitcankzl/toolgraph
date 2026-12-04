@@ -124,9 +124,13 @@ def find(db, task, k=15, mode="graph+actions", mains=None):
     hits = tg.search(db, task)
     if not hits:
         return []
+    cfg = tg.config(db)
     try:  # as toolgraph.find: a failing model call (wrong key or base URL) falls back to the top search hit
         found = [tg.pick_main(task, list(hits)[:10], hits)]
         for s in steps(task):
+            # (:Meta).actions = in-context: an action ("Create the node in the graph") is searched and picked with the
+            # request it came from, whose words (which system, which store) the split drops
+            s = f"{s} (part of: {task})" if cfg["actions"] == "in-context" and s != task else s
             h = tg.search(db, s)
             p = h and pick(s, list(h)[:20], h)
             if p and p not in found:
@@ -138,6 +142,8 @@ def find(db, task, k=15, mode="graph+actions", mains=None):
         mains.extend(found)
     if mode == "actions":
         return rank(found, lambda n: [], list(hits), k)
+    if cfg["optional"]:  # a store that limits optional edges (toolgraph.OPTIONAL_RULES): its own walk, as find_tools' steps
+        return rank_main_first(found, lambda n: [tg.prereqs(db, n, cfg["closure"], cfg["hops"], optional=cfg["optional"])], list(hits), k)
     return rank_main_first(found, lambda n: [tg.closure(db, n)], list(hits), k)
 
 
