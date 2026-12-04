@@ -30,7 +30,7 @@ graph decides what to load.
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
 > `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", "merge a branch" or "add an observation about Alice to the knowledge graph", click an arrow in the graph to see why that tool is needed; without a key search matches words, so the main tool is right about 25 of 40 times on our own wordings, and the right one is among the five shown 34 of 40: click it under "other search matches") and
 > `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 15 s). The agent runs need a
-> key to re-run; their committed logs are re-scored keyless in CI (`eval/large_agent.py score v2`). The graph and every
+> key to re-run; their committed logs are re-scored keyless in CI (`eval/large_agent.py score v3`, `score v2`). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
