@@ -1015,6 +1015,15 @@ def prereqs(db, name, closure="plain", hops=4, task=None, hits=()):
     return rows
 
 
+# a walk's order: nearest first, then reached by more paths; tiered (tier3): tools with a path whose every edge has 3+
+# builder votes first, ordered by those paths alone, then the rest
+ORDER_TIERS = """WITH d, p, $tiered AND all(r IN relationships(p) WHERE r.votes >= 3) AS strong
+WITH d, min(CASE WHEN strong THEN length(p) END) AS sh, sum(CASE WHEN strong THEN 1 ELSE 0 END) AS sp,
+     min(length(p)) AS h, count(p) AS c
+RETURN d.name AS d ORDER BY sh IS NULL, coalesce(sh, h), CASE WHEN sh IS NULL THEN c ELSE sp END DESC, d
+"""
+
+
 def walk(db, name, closure, hops, extra="", ok=()):
     """A tool's prerequisites up to `hops` edges away, nearest first, as one quantified path pattern: the closure is
     the rule each DEPENDS_ON edge on the path must meet (required_tail: every edge after the first is required)."""
@@ -1023,13 +1032,13 @@ def walk(db, name, closure, hops, extra="", ok=()):
         path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
     else:
         path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
-    # a host that runs only some of the graph's servers: no path through a tool it can't call
-    rows = [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}}){path}(d:Tool) WHERE d <> t{extra} "
-                                       "AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
-                                       "RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d",
-                                       {"n": name, "ok": list(ok), "s": HOST_SERVERS})]
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # tier3min2 (tldev.py): edges of a single builder never followed
-    return rows + [n for n in walk(db, name, rest, hops, extra, ok) if n not in rows] if rest else rows
+    if rest:  # tiers in one walk: tools reached over edges 3+ builders agree on first (by those paths), then the rest
+        path = f"(()-[r:DEPENDS_ON{edge[rest]}]->()){{1,{hops}}}"
+    # a host that runs only some of the graph's servers: no path through a tool it can't call
+    return [r["d"] for r in db.execute(f"MATCH p = (t:Tool {{name: $n}}){path}(d:Tool) WHERE d <> t{extra} "
+                                       "AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) " + ORDER_TIERS,
+                                       {"n": name, "ok": list(ok), "s": HOST_SERVERS, "tiered": bool(rest)})]
 
 
 def walk_many(db, names, closure, hops):
@@ -1040,16 +1049,14 @@ def walk_many(db, names, closure, hops):
         path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
     else:
         path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
-    rows = {r["n"]: r["pre"] for r in db.execute(
-        "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
-        f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
-        "WITH d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d.name RETURN collect(d.name) AS pre } "
-        "RETURN t.name AS n, pre", {"ns": list(names), "s": HOST_SERVERS})}
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # as walk(): then the edges fewer builders agree on
     if rest:
-        more = walk_many(db, names, rest, hops)
-        rows = {n: pre + [x for x in more.get(n, []) if x not in pre] for n, pre in rows.items()}
-    return rows
+        path = f"(()-[r:DEPENDS_ON{edge[rest]}]->()){{1,{hops}}}"
+    return {r["n"]: r["pre"] for r in db.execute(
+        "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
+        f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
+        + ORDER_TIERS.replace("RETURN d.name AS d", "WITH d").replace(", d\n", ", d.name\n") + " RETURN collect(d.name) AS pre } "
+        "RETURN t.name AS n, pre", {"ns": list(names), "s": HOST_SERVERS, "tiered": bool(rest)})}
 
 
 def rank_tools(db, ranking, k=15, cfg=None, task=None):
