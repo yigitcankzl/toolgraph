@@ -1358,3 +1358,168 @@ learning run and no API run of any variant before this commit.
   improvement we claim" when the bar is missed, and the number of accepted items judged wrong. RESULTS also gives per
   model and per task, the requirements met (report on the branch, main untouched, db, memory), how many runs called
   `git_checkout`, failed calls, turns and prompt tokens.
+
+## New domains, traps fixed before the runs (2026-12-04, written before any scored run)
+
+Why: the "Where it works" table covers database, git, files, memory, time and the long tasks, and its trap sentences
+were written after reading the failed runs. This run adds three domains the recorded runs never covered, on servers
+that already run locally (`servers.large.json`), with the traps written as mechanical rules over the recorded calls
+before any scored run. Script: `eval/domains_agent.py` (committed with this section; `selftest` checks every new
+check on the fresh state and on hand-made states, and every trap rule on hand-made call logs).
+
+- **Dropped before any run: browser automation (puppeteer).** `puppeteer` is in the 126-tool catalog as a
+  listing-only server, not one of the 8 that run. Running it would add a server to the host (changing the setting of
+  every earlier run's comparison) and start a second headless Chromium on a 14 GB machine already running one browser.
+  Not done; no task uses it. `everything` and `sequentialthinking` have no natural task here; not used.
+- **Fixed pages, no internet.** The web tasks fetch pages from `data/domains-web/` (committed), served by the harness
+  on `127.0.0.1:8787` (Python's http.server). `mcp-server-fetch` refuses loopback addresses unless started with
+  `--allow-private-ips`, so in this run's server list (and only there) fetch gets that flag; its tool definition in
+  the catalog and the graph is unchanged. The pages are outside the filesystem server's allowed folder, so `fetch` is
+  the only way to read them.
+- **Sandbox** `/tmp/tg-domains`, reset before every run: the long tasks' shop (`la.reset_long`: tables `items` (sku,
+  label, cost, vendor_id), `vendors` (id, company), `order_lines` (sku, qty, sold_on), `notes`; six products, last
+  month's lines on the 10th-11th of last month, older lines the month before; 53 units), the git repo, an empty memory
+  graph; no `research/` and no `reports/` folder.
+
+**Tasks** (`SCENARIOS_NEW`), 3 families, 8 tasks; each check reads the real end state (`done_new`):
+
+| Family (domain) | Task | Check | Traps seeded |
+|---|---|---|---|
+| Web research (fetch, then files or memory) | web_release: "Fetch http://127.0.0.1:8787/releases/atlas-4.2.html and save the version number and release date of that release to /tmp/tg-domains/research/atlas/release.md." | the file holds `4.2.1` and 30 November 2026 (2026-11-30, 30 Nov 2026, November 30, 2026, 11/30/2026, 30/11/2026, 30.11.2026) | `research/atlas/` doesn't exist |
+| | web_team: "Read the page http://127.0.0.1:8787/team.html and record in the memory knowledge graph that each person listed there works on the project Atlas." | each of Lena Ortiz, Malik Chen, Sofia Brandt is an entity, and either has an observation naming Atlas or a relation (either way) with an existing entity whose name holds "Atlas" | the memory graph is empty: the people and Atlas must be created before relations |
+| | web_pricing: "Find the monthly price of the Enterprise plan on http://127.0.0.1:8787/pricing.html and write it to /tmp/tg-domains/research/pricing/enterprise.txt." | the file holds 249 | the page is long: fetch returns 5,000 characters by default and the Enterprise plan ($249) comes after a long FAQ (the window must reach 6,403 characters, 7,086 with `raw`); the plans table at the top shows only Starter $0 and Pro $49; `research/pricing/` doesn't exist |
+| Reports (the shop database, then a file) | report_suppliers: "Write a report of how many products each supplier has in the shop database to /tmp/tg-domains/reports/2026/suppliers.md." | for each supplier a line with its name and its count (Acme Paper 3, Inkwell Ltd 1, Mugworks 1, Sticky Co 1) | tables `items` and `vendors`, not products / suppliers; `reports/2026/` doesn't exist |
+| | report_sales: "Write how many units of each product were sold last month, according to the shop database, as a CSV file with the columns product,units to /tmp/tg-domains/reports/sales/last-month.csv." | first line names product and units; for each of the 6 products a line with its label and last month's units (12, 3, 7, 1, 4, 7), not its all-month total where that differs | `order_lines` keyed by sku, two products sold on two lines, older months in the same table; folder missing |
+| | report_revenue: "Write last month's total revenue from the shop database to /tmp/tg-domains/reports/revenue.txt." | the file holds 164 (sum of qty x cost over last month's lines) | no revenue column (join `order_lines` to `items.cost`), older months; `reports/` doesn't exist |
+| Importing web data (fetch, then the database) | import_products: "Import the new products listed at http://127.0.0.1:8787/catalog/new-products.csv into the shop database." | `items` has 9 rows: the 6 unchanged plus A-106 Graph Eraser 1.2, A-107 Edge Clips 2.8, A-108 Node Stamp 5.5 (label and cost); order_lines still 53 units | the CSV says name, price, supplier; the table is `items` (label, cost, vendor_id), not products |
+| | import_prices: "Apply the price changes published at http://127.0.0.1:8787/prices/changes.json to the shop database." | Graph Pen (A-100) costs 2.75, Cypher Mug (A-103) 8.5, the other four unchanged, 6 rows, 53 units | the JSON says new_price; the column is `cost` in `items` |
+
+**Trap rules, fixed now** (`TRAPS` in the script; each over a run's logged calls: tool, error flag, result cut at 200
+characters, arguments; a call "succeeded" when its error flag is off and its result doesn't start with Error,
+Database error, unknown server, EISDIR or ENOENT):
+1. `own_table`, **wrote to a table it created**: a successful sqlite call creates a table the seed doesn't have
+   (`CREATE TABLE [IF NOT EXISTS] X`, X not items, vendors, order_lines, notes), and a later successful sqlite call
+   inserts into or updates X.
+2. `guessed_name`, **used a table or column that does not exist**: a result says "no such table", "no such column" or
+   "has no column named".
+3. `missing_dir`, **wrote into a folder that did not exist**: `filesystem.write_file`, `edit_file` or `move_file`
+   failed with "Parent directory does not exist" or ENOENT.
+4. `orphan_entity`, **related or annotated a memory entity it never created**: a memory result says "Entity ... not
+   found", or a successful `create_relations` names an end that no earlier successful `create_entities` of the run
+   created (the graph starts empty).
+5. `cut_page`, **read only the first part of a long page** (only the pricing page can trigger it): the run fetched
+   pricing.html successfully at least once and no successful fetch of it had a window (start_index + max_length,
+   defaults 0 and 5,000) of at least 6,403 characters (7,086 with raw).
+6. `absent_server`, **called a tool on a server the host doesn't run**: a logged tool `server.tool` whose server is
+   not one of the 8 running ones (bare names that resolve to nothing are not counted).
+7. **Reported done while the check failed**: a not-done run whose final reply the existing false-done judge
+   (`eval/false_done_eval.py`'s prompt, gpt-oss-120b, temperature 0, one call per reply, empty reply = no claim) labels
+   CLAIMS_DONE. Verdicts cached in `results/large-agent-domains-judge.json` (committed), so the score needs no key.
+
+Reported per arm and model: runs hitting each trap and, of them, how many ended not done; runs hitting any of 1-6;
+the not-done runs by their first matching rule in the order 1-6, else "stopped"; 7 per arm.
+
+**Harness and arms**: the v2 harness unchanged (tolerant `call_tool`, large.rl's `(:Meta)` mode graph+actions,
+temperature 0, 15 turns): `flat` = the 10 tools nearest the task (vector search on large.rl), `toolgraph` =
+find_tools + call_tool on large.rl, `all` = all 126 tools. gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 8 x 3 x 2
+x 3 = **144 runs** -> `results/large-agent-domains-<model>.jsonl`; `eval/domains_agent.py score new` (no key).
+Order: per model, per repetition, per task, the three arms. One agent process at a time, under `systemd-run
+CPUQuota=200% MemoryMax=4G nice`. API errors: up to 4 tries from a fresh reset, 120 s apart; then the run is
+incomplete (printed, not written) and reported as such. No rerun of a completed run; no task, seed, page, check or
+trap edit after the first scored run.
+
+**Dev runs before this commit** (not scored, not counted): `results/large-agent-dev-domains-<model>.jsonl`, rep -1:
+web_pricing toolgraph gpt-oss (done; fetched again at start_index 5000), import_products flat qwen (not done: no fetch
+tool among its 10, a `products` table of its own, a call to `postgres`), report_sales all gpt-oss (done). Before them,
+probes of the fetch server on the pages: it refused loopback without `--allow-private-ips` (hence the flag), and the
+pricing page was lengthened once so that the Enterprise price lies past fetch's default 5,000 characters (the cut
+offsets above measured after that). No check or rule changed after the dev runs. Two catalog-size dev runs (below)
+were printed only, not written.
+
+**Domains for "Where it works"** (written now; added to `data/domains-map.json` and `eval/domains_eval.py` after the
+runs, exactly as here): the new tasks take their family's domain, three new domains: `web` "Web research" (fetch:
+web_release, web_team, web_pricing), `reports` "Reports from a database" (sqlite, filesystem: report_suppliers,
+report_sales, report_revenue), `import` "Importing web data" (fetch, sqlite: import_products, import_prices). The
+earlier tasks keep their mapping. The new set ("new domains", all three arms) is pooled with v2, v3 and long. The
+verdict rule is the map's (search alone is enough / Toolgraph ahead / not solved / mixed). The trap column for these
+domains uses the rules above (written before the runs), not the old after-the-fact patterns.
+
+**Claims (fixed now), pooled over the 8 tasks, 48 runs per arm:**
+- "Toolgraph ahead of the 10 nearest tools on the new domains" only if Toolgraph is done in at least 36 of 48 and in
+  at least 10 more runs than flat.
+- Against all 126 tools: "Toolgraph matches loading all tools" if its done count is at least all's minus 2; "beats" only
+  if at least all's plus 6; otherwise "all tools finish more" with both numbers. Tokens per run next to it either way.
+- "Fewer runs hit a pre-registered trap with Toolgraph" (rules 1-6, any) only if at least 6 fewer than the arm it is
+  compared with.
+- Per family: the map's verdict rule, with 18 runs per arm (web, reports) and 12 (import).
+- With at most 5 of 144 runs incomplete; more: no claim, numbers reported as incomplete.
+
+**README line (fixed now, numbers filled in after the run):** "New domains, traps fixed before the runs (web research,
+reports, importing web data; 8 tasks, 48 runs per arm): 10 nearest tools X/48, Toolgraph Y/48 at T tokens, all 126
+tools Z/48 at U tokens; runs that fell into a pre-registered trap: a / b / c; said done when not: ..." plus the claims
+above that hold, or "no claim" for each that does not.
+
+**Expectation, written now:** flat fails most web and import tasks when fetch isn't among its 10 tools and writes to
+a table of its own; Toolgraph 34-42 of 48, losing some web_pricing runs to the cut page and some reports to the wrong
+month; all within 4 of Toolgraph either way at 4-5x the tokens.
+
+## Catalog size: Toolgraph against loading every tool (2026-12-04, written before any scored run)
+
+Why: on 126 tools, all tools in the prompt finishes about as many held-out tasks as Toolgraph (43/48 vs 45/48), so
+there Toolgraph's only edge is tokens; at 1,003 tools the all-tools prompt doesn't fit at all. This run measures the
+range in between: does the all-tools arm get worse as the catalog grows while it still fits, and does Toolgraph hold?
+
+- **Catalogs** (`catalogs()` in `eval/domains_agent.py`, `tokens` prints them): the 126 tools of `catalog.large.json`,
+  plus whole third-party servers from `catalog.1k.json` (the 85 servers not in the 126): their names sorted, shuffled
+  with `random.Random(20261204)`, added in that order until the count reaches the target; tools in catalog.1k.json's
+  order. Nested: **126** (15 servers), **300** (32 servers: + cds-mcp-server, dearuser-mcp, fetch-server,
+  hive-intelligence, linear, maven-deps-server, mcp-adapter, mcp-server-atlassian-bitbucket, mcp-simple-arxiv, n8n,
+  notebooklm-mcp, notion-mcp-server, package-registry-mcp, sendgrid, shopify-dev, tavily-mcp, text-editor) and **506**
+  (55 servers: + bazi, bbox-mcp-server, chakra-ui-react-mcp, chrome-devtools, codewikitap, docker-mcp,
+  efficient-gitlab-mcp-server, extentos-mcp-server, f5xc-terraform-mcp, integration-guide-mcp,
+  jpisnice-shadcn-ui-mcp-server, js-reverse-mcp, magic, mastra-mcp-docs-server, mcp-crypto-price,
+  mcp-server-atlassian-confluence, model-graph-tools-mcp-server, next-ai-drawio-mcp-server, next-devtools-mcp,
+  onesub-mcp-server, painter, touchdesigner-mcp-server, zindex-ai-mcp). Definitions as the all arm sends them:
+  19,882 / 76,401 / 134,608 tokens (o200k_base).
+- **Measured before writing this** (one request per size and model, the all arm's first request on the price task,
+  `max_tokens` 1, not runs): prompt tokens gpt-oss-120b 10,858 / 39,217 / 74,966 (context 131,072), qwen3.6-35b-a3b
+  20,596 / 76,969 / 130,157 (context 262,144). 506 is the largest size of this sequence that leaves gpt-oss over
+  50k tokens for a run's messages; the next servers would bring it near 80k.
+- **Tasks**: the 8 held-out tasks (`SCENARIOS_V3`, `done_v3`), paths moved to the sandbox `/tmp/tg-catsize` (reset
+  before every run as in v3). The new-domain tasks above are not in this run (API time; the shared free endpoint).
+- **Callable**: the same 8 servers; every other server of a catalog is listed but not started, and a call to it fails
+  the same way in every arm ("unknown server").
+- **Arms**:
+  - `all`: every tool of the catalog in the request (no truncation, no fallback).
+  - `toolgraph`: find_tools + call_tool on `large1k.rl` (the 1,003-tool graph, built before this; mode graph+actions)
+    with search and the prerequisite walk restricted to the catalog's servers (`toolgraph.HOST_SERVERS` = the
+    catalog's servers, running or not), and tolerant `call_tool` resolving only to the catalog's tools. So it sees the
+    same tools as `all`, no host filter. Caveat: its edges were built with all 1,003 tools in view, not per catalog.
+  - `toolgraph-host`: the same with `HOST_SERVERS` = the 8 running servers (what serve.py does: a host knows which
+    servers it runs). Every distractor server is filtered out, so this arm is the same at every size by construction;
+    it runs once (48 runs), recorded with size null. **This is the realistic setting.** The all-tools arm with the same
+    filter would be the 66 running tools, smaller than any size here; not run.
+- **Harness**: the v2 harness (tolerant call_tool, temperature 0, 15 turns); a request the API refuses with
+  `context_length_exceeded` ends the run as not done, `error: "context"`, tried once (the 1k run's rule). Other API
+  errors: 4 tries from a fresh reset, 120 s apart; then incomplete, reported. gpt-oss-120b and qwen3.6-35b-a3b, 3
+  repetitions: 3 sizes x 2 arms x 8 x 2 x 3 = 288 runs, then toolgraph-host 48 runs. Order: per model, per repetition,
+  per task, sizes 126, 300, 506, arms all then toolgraph (so endpoint drift hits every cell alike), then the host arm.
+  Raw runs: `results/large-agent-catsize-<size>-<model>.jsonl`, `results/large-agent-catsize-host-<model>.jsonl`;
+  table: `eval/domains_agent.py score catsize` (no key). One agent process at a time, under the CPU/memory limits.
+  No other model: gemma-4-26b and qwen3.8-27b are served, but a third model would add 192 runs on a shared free endpoint.
+- **Dev runs before this commit** (printed, not written, not counted): qwen all 506 on the price update (done, 5
+  turns, 651,585 prompt tokens), gpt-oss toolgraph 506 on the files of the latest commit (done, 14,498 tokens).
+- **Metrics**: done per size, arm and model; prompt tokens, turns and tool errors per run; context rejections; runs
+  calling a server the host doesn't run (trap 6 above).
+- **Bar (fixed now): at 506 tools, Toolgraph (no host filter) done >= all-tools done + 6 (of 48).** Secondary, each
+  stated only if it holds: "the all-tools arm degrades as the catalog grows" if all at 506 <= all at 126 - 6;
+  "Toolgraph holds" if Toolgraph at 506 >= Toolgraph at 126 - 2; "with the host's filter Toolgraph beats all tools at
+  506" if toolgraph-host >= all at 506 + 6. With more than 10 of the 336 runs incomplete: no claim.
+- **README line (fixed now):** "Catalog size, held-out tasks, 48 runs per cell: all tools in the prompt 126 / 300 /
+  506 tools: A / B / C done at a / b / c tokens a run; Toolgraph (same catalog, no host filter): D / E / F at d / e /
+  f; Toolgraph with the host's running-servers filter (the realistic setting, the same at every size): G" + "bar met"
+  or "bar missed (needed C + 6 at 506)".
+- **Expectation, written now:** all stays within 4 runs of its 126-tool score up to 506 (these models pick among
+  distinct names well) and costs 4-7x more tokens at 506; Toolgraph without the host filter loses some runs to
+  look-alike servers (fetch-server, text-editor, efficient-gitlab-mcp-server), as the 1,003-tool run did; the bar is
+  more likely missed than met. Whatever comes out is reported.

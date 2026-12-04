@@ -1,0 +1,8 @@
+{
+  "effective": "2026-12-01",
+  "currency": "USD",
+  "changes": [
+    {"sku": "A-100", "product": "Graph Pen", "new_price": 2.75},
+    {"sku": "A-103", "product": "Cypher Mug", "new_price": 8.5}
+  ]
+}
