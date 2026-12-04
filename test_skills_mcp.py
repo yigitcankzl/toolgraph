@@ -11,6 +11,8 @@ from pathlib import Path
 
 import relate
 
+import contracts
+import serve
 import skills
 import toolgraph as tg
 from mcp_tools import SKILLS_EXT, Session
@@ -66,4 +68,34 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     db.close()
     assert [u["t"] for u in uses] == ["toolgraph.find_tools", "toolgraph.call_tool", "toolgraph.plan_code", "toolgraph.run_code"], uses
     assert all(u["why"].startswith("the skill names it: ") for u in uses) and "Call `find_tools` first" in uses[0]["why"], uses
+
+    # skill drift: unchanged -> nothing; a second skill imported, then one changed and one removed upstream -> their
+    # edges stale (tools unchanged), the CI gate fails; importing again clears them
+    same = tg.drift(servers, store)
+    assert same["stale"] == [] and same["skills"] == {"changed": [], "removed": [], "new": [], "stale": []}, same
+    (d / "skills/extra").mkdir()
+    (d / "skills/extra/SKILL.md").write_text("---\nname: extra\ndescription: Runs one tool.\n---\nUse `call_tool`.\n")
+    skills.mcp_import(servers, store)
+    md_path = d / "skills/toolgraph/SKILL.md"
+    md_path.write_text(md_path.read_text() + "\nAlways call `find_tools` again after a failed call.\n")
+    shutil.rmtree(d / "skills/extra")
+    dry = tg.skill_drift(servers, store, dry_run=True)
+    assert contracts.query(store, contracts.STALE) == []  # dry run wrote nothing
+    got = tg.drift(servers, store)
+    assert got["changed"] == got["removed"] == got["stale"] == [], got  # the tools didn't change
+    sd = got["skills"]
+    assert sd == dry and sd["changed"] == ["skill.toolgraph.toolgraph"] and sd["removed"] == ["skill.toolgraph.extra"], sd
+    assert sd["stale"] == [("skill.toolgraph.extra", "toolgraph.call_tool")] + [("skill.toolgraph.toolgraph", t["t"]) for t in sorted(uses, key=lambda u: u["t"])], sd
+    assert [(r["a"], r["b"]) for r in contracts.query(store, contracts.STALE)] == sd["stale"]
+    for fail, code in ((True, 1), (False, 0)):
+        try:
+            contracts.check([store], fail)
+        except SystemExit as e:
+            assert (e.code or 0) == code, (fail, e.code)
+    db = relate.connect(str(store), read_only=True)
+    [k] = serve.skill_entries(db, ["skill.toolgraph.toolgraph"], ["toolgraph.find_tools"])
+    db.close()
+    assert k["server"] == "toolgraph" and k["uses"] == ["toolgraph.find_tools: " + uses[0]["why"] + " [stale: the skill changed since it was linked]"], k
+    skills.mcp_import(servers, store)  # re-import: the changed skill relinked, the removed one deleted
+    assert contracts.query(store, contracts.STALE) == [] and tg.skill_drift(servers, store)["stale"] == []
 print("skills-mcp: ok")

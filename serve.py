@@ -164,7 +164,8 @@ OPTIONAL MATCH (x)-[r:REQUIRES|GUIDED_BY]->(s) WHERE x.name IN $all
 OPTIONAL MATCH (s)-[u:USES|REQUIRES]->(y) WHERE y.name IN $all
 RETURN s.name AS name, s.description AS description, s.path AS path, s.server AS server,
        collect(DISTINCT CASE WHEN x IS NULL THEN NULL ELSE x.name + ' needs it: ' + r.reason END) AS needed_by,
-       collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason END) AS uses"""
+       collect(DISTINCT CASE WHEN y IS NULL THEN NULL ELSE y.name + ': ' + u.reason
+                             + CASE WHEN u.stale THEN ' [stale: the skill changed since it was linked]' ELSE '' END END) AS uses"""
 
 
 def skill_entries(db, skills, found):

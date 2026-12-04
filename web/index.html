@@ -138,8 +138,9 @@
     <pre class="log" id="learnlog" hidden></pre>
   </div>
   <div class="scene" id="sc-drift" hidden>
-    <p class="lead">A server updates a tool: <code>git_add</code>'s argument <code>files</code> becomes <code>paths</code>. <code>toolgraph.py drift</code> compares each definition with the hash stored at index time, marks every edge of the changed tool stale, and the CI gate fails until it is re-indexed. Live, on a copy of demo.rl.</p>
+    <p class="lead">A server updates a tool: <code>git_add</code>'s argument <code>files</code> becomes <code>paths</code>. <code>toolgraph.py drift</code> compares each definition with the hash stored at index time, marks every edge of the changed tool stale, and the CI gate fails until it is re-indexed. A skill served over MCP that changes upstream (a new sha256 digest) turns its edges stale the same way. Live, on a copy of demo.rl.</p>
     <a class="go" id="driftbtn"><button>Change git_add upstream</button></a>
+    <a class="go" id="skilldriftbtn" title="serve.py serves a skill over MCP (SEP-2640), skills.py mcp-import links it to the git tools, then its SKILL.md changes"><button>Change a skill upstream</button></a>
     <div id="driftout"></div>
   </div>
   <div id="findui">
@@ -430,6 +431,18 @@ $("driftbtn").onclick = async () => {
   const d = await (await fetch("/api/drift")).json();
   $("driftout").innerHTML = `<div class="why">upstream change: <b>${esc(d.change)}</b></div>` +
     `<p class="why">Edges marked stale: ${d.stale.length}</p>` + d.stale.map(([a, b]) => `<div class="why"><code>${esc(short(a))}</code> → <code>${esc(short(b))}</code> <span class="tag stale">stale</span></div>`).join("") +
+    `<p class="why">CI gate: <code>contracts.py check --fail-stale</code> exits ${d.gate.exit}</p><pre class="log">${esc(d.gate.output)}</pre>`;
+  stores = await (await fetch("/api/stores")).json();
+  await loadStore("drift"); await run("commit my changes to git");
+};
+// the same for a skill served over MCP: imported with its sha256 digests, then its SKILL.md changes upstream
+$("skilldriftbtn").onclick = async () => {
+  $("driftout").innerHTML = "<p class='why'>Serving the skill over MCP, importing it, changing it, comparing digests…</p>";
+  const d = await (await fetch("/api/skilldrift")).json();
+  $("driftout").innerHTML = `<p class="why">imported over MCP, linked to the tools it names:</p>` +
+    d.linked.map(([t, r]) => `<div class="why"><code>${esc(short(t))}</code>: ${esc(r)}</div>`).join("") +
+    `<div class="why">upstream change: <b>${esc(d.change)}</b></div>` +
+    `<p class="why">Edges marked stale: ${d.stale.length}</p>` + d.stale.map(([a, b]) => `<div class="why"><code>${esc(a)}</code> → <code>${esc(short(b))}</code> <span class="tag stale">stale</span></div>`).join("") +
     `<p class="why">CI gate: <code>contracts.py check --fail-stale</code> exits ${d.gate.exit}</p><pre class="log">${esc(d.gate.output)}</pre>`;
   stores = await (await fetch("/api/stores")).json();
   await loadStore("drift"); await run("commit my changes to git");

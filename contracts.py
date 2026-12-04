@@ -58,7 +58,7 @@ KINDS = ["parameter", "precondition", "state_read", "fix", "label", "learned"]  
 # what the graph type can't say: a kind outside the list, two DEPENDS_ON edges between the same pair of tools
 ODD = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WITH a, b, collect(d.kind) AS kinds
 WHERE size(kinds) > 1 OR NOT kinds[0] IN $kinds RETURN a.name AS a, b.name AS b, kinds ORDER BY a, b"""
-STALE = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
+STALE = "MATCH (a)-[d:DEPENDS_ON|USES|REQUIRES|GUIDED_BY]->(b) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
 NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
 EDGES = """MATCH (a:Tool)-[r:DEPENDS_ON]->(b:Tool)
@@ -253,7 +253,7 @@ def check(stores, fail_stale=False):
         odd = list(db.execute(ODD, {"kinds": KINDS}))
         db.close()
         print(f"{store}: {len(cyc)}{'+' if len(cyc) == 20 else ''} cycles, {len(nor)} edges without a reason, "
-              f"{len(stale)} stale edges (a tool's definition changed since index)")
+              f"{len(stale)} stale edges (a tool or skill changed since index)")
         for r in cyc[:3]:
             print("  cycle:", " -> ".join(r["cycle"]))
         for r in odd[:5]:

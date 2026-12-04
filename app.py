@@ -48,7 +48,7 @@ def graph_of(db):
     g["nodes"] += [dict(r, skill=True) for r in db.execute("MATCH (s:Skill) RETURN s.name AS id, s.description AS description, "
                                                            "s.path AS path ORDER BY id", {})]
     g["edges"] += list(db.execute("MATCH (a)-[r:USES|REQUIRES|GUIDED_BY]->(b) RETURN a.name AS source, b.name AS target, "
-                                  "type(r) AS kind, r.required AS required, r.reason AS reason", {}))
+                                  "type(r) AS kind, r.required AS required, r.reason AS reason, r.stale AS stale", {}))
     return g
 
 
@@ -137,6 +137,42 @@ def drift(stores):
             "gate": {"exit": gate.returncode, "output": (gate.stdout + gate.stderr).strip()[-1200:]}}
 
 
+SKILL = """---
+name: commit-changes
+description: Commit work to git the way this team does it.
+---
+
+1. Run `git_status` to see what changed.
+2. Stage the files with `git_add`.
+3. Commit with `git_commit`; write the message in the imperative.
+"""
+
+
+def skill_drift(stores):
+    """A skill served over MCP changes upstream: serve.py serves it (SEP-2640), skills.py mcp-import links it into a
+    copy of demo.rl, the SKILL.md is edited, toolgraph.skill_drift sees the new digest and marks its edges stale."""
+    import skills
+    d = DRIFT.with_name("tg-drift-skill")
+    shutil.rmtree(d, ignore_errors=True)
+    (d / "skills/commit-changes").mkdir(parents=True)
+    store, md = d / "graph.rl", d / "skills/commit-changes/SKILL.md"
+    shutil.copy(ROOT / "demo.rl", store)
+    md.write_text(SKILL)
+    json.dump({"mcpServers": {}}, open(d / "none.json", "w"))
+    relate.connect(str(d / "served.rl")).close()  # the skill server's own tool store: empty
+    servers = d / "servers.json"
+    json.dump({"mcpServers": {"team": {"command": sys.executable, "args": [str(ROOT / "serve.py"), str(d / "none.json"), str(d / "served.rl")],
+                                       "env": {"TOOLGRAPH_SKILLS": str(d / "skills"), "TOOLGRAPH_MEMORY": "off"}}}}, open(servers, "w"))
+    _, edges = skills.mcp_import(servers, store)
+    md.write_text(SKILL.replace("3. Commit", "3. Review the staged diff with `git_diff_staged`.\n4. Commit"))
+    got = tg.skill_drift(servers, store)
+    gate = subprocess.run([sys.executable, str(ROOT / "contracts.py"), "check", str(store), "--fail-stale"], capture_output=True, text=True)
+    stores.put("drift", store)
+    return {"changed": got["changed"], "stale": got["stale"], "linked": [[e["b"], e["reason"]] for e in edges],
+            "change": "skill://commit-changes/SKILL.md (server team): a step added, so its sha256 digest changed",
+            "gate": {"exit": gate.returncode, "output": (gate.stdout + gate.stderr).strip()[-1200:]}}
+
+
 def main(store, port=8000):
     stores = Stores(store)
 
@@ -182,6 +218,8 @@ def main(store, port=8000):
                 return
             if url.path == "/api/drift":
                 return self.send(drift(stores))
+            if url.path == "/api/skilldrift":
+                return self.send(skill_drift(stores))
             if k not in stores.paths:
                 return self.send_error(404, f"no store {k}")
             db, graph = stores.get(k)

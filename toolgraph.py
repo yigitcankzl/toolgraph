@@ -4,6 +4,7 @@
   .venv/bin/python toolgraph.py eval       # embedding top-10 vs auto graph vs gold graph on all queries
   .venv/bin/python toolgraph.py index <catalog.json> <store.rl> [labels.json]   # any MCP catalog -> store
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
+                                                        # (servers.json: also of skills served over MCP, SEP-2640)
   .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
 """
 import hashlib
@@ -800,6 +801,51 @@ def drift(catalog_path, store_path, dry_run=False):
         print(f"  {label}: {', '.join(out[k]) or '-'}")
     print(f"  {'would mark' if dry_run else 'marked'} {len(out['stale'])} edges stale" + ("" if dry_run else f" (since {since})")
           + "".join(f"\n    {a} -> {b}" for a, b in out["stale"]))
+    if isinstance(json.load(open(catalog_path)), dict):  # live servers: the skills they serve over MCP too
+        out["skills"] = skill_drift(catalog_path, store_path, dry_run)
+    return out
+
+
+SKILL_TOUCHING = "MATCH (s:Skill)-[d:USES|REQUIRES|GUIDED_BY]-() WHERE s.name IN $n AND d.stale IS NULL "
+
+
+def skill_drift(servers_path, store_path, dry_run=False):
+    """Skills imported over MCP (skills.py mcp-import) against what their servers serve now (SEP-2640): a skill whose
+    files' digests changed, or that skills/get no longer finds, gets its USES / REQUIRES / GUIDED_BY edges marked
+    stale, as drift does for tools; skills listed but not imported are new (run mcp-import again)."""
+    import datetime
+    import mcp_tools
+    db = relate.connect(str(store_path), read_only=dry_run)
+    had = list(db.execute("MATCH (s:Skill) WHERE s.server IS NOT NULL RETURN s.name AS n, s.server AS server, s.path AS uri, "
+                          "s.resources AS res ORDER BY n", {}))
+    out = {"changed": [], "removed": [], "new": []}
+    for server, spec in json.load(open(servers_path))["mcpServers"].items():
+        try:
+            s = mcp_tools.Session(server, spec, skills=True)
+        except Exception as e:
+            print(f"{server}: failed ({e}); its skills not compared", file=sys.stderr)
+            continue
+        listed = {e["uri"]: e for e in s.skills()}
+        for r in (r for r in had if r["server"] == server):
+            try:  # a listing may be partial: skills/get answers for every skill the server serves
+                entry = listed.get(r["uri"]) or s.request("skills/get", {"uri": r["uri"]})["skill"]
+            except RuntimeError:
+                out["removed"].append(r["n"])
+                continue
+            if json.dumps(entry["resources"], sort_keys=True) != r["res"]:
+                out["changed"].append(r["n"])
+        out["new"] += [f"{server} {u}" for u in listed if u not in {r["uri"] for r in had if r["server"] == server}]
+        s.close()
+    names, since = out["changed"] + out["removed"], datetime.date.today().isoformat()
+    out["stale"] = [(r["a"], r["b"]) for r in db.execute(SKILL_TOUCHING + "RETURN DISTINCT startNode(d).name AS a, endNode(d).name AS b "
+                                                         "ORDER BY a, b", {"n": names})]
+    if not dry_run:
+        db.execute(SKILL_TOUCHING + "SET d.stale = true, d.stale_since = $s", {"n": names, "s": since})
+    db.close()
+    print(f"{store_path} vs {servers_path}: {len(had)} skills imported over MCP")
+    for k, label in [("changed", "changed since import"), ("removed", "no longer served"), ("new", "new, not imported (run mcp-import)")]:
+        print(f"  {label}: {', '.join(out[k]) or '-'}")
+    print(f"  {'would mark' if dry_run else 'marked'} {len(out['stale'])} skill edges stale" + "".join(f"\n    {a} -> {b}" for a, b in out["stale"]))
     return out
 
 
