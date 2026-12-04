@@ -36,10 +36,13 @@ TASK = {"type": "object", "properties": {"task": {"type": "string", "description
 FIND = {"name": "find_tools", "description": (
     "Find the tools needed for a task. Returns them in the order to run them: prerequisites (lookups, checks, "
     "validations) first, each with its input schema and why it is needed. Tools with the same step number don't "
-    "depend on each other and can be called at the same time. Call this before call_tool."), "inputSchema": TASK}
+    "depend on each other and can be called at the same time. Call this before call_tool. If the main tool is the "
+    "wrong one, call it again with main set to the right tool (a candidate's name) to get that tool's chain."),
+        "inputSchema": {**TASK, "properties": {**TASK["properties"], "main": {
+            "type": "string", "description": "Optional: the main tool (server.tool) to use instead of the search's pick"}}}}
 PLAN = {"name": "plan_code", "description": (
     "Like find_tools, but returns a Python program that calls the tools in dependency order, running independent "
-    "tools of a step in parallel. Fill in its ARG(...) placeholders, then run it with run_code."), "inputSchema": TASK}
+    "tools of a step in parallel. Fill in its ARG(...) placeholders, then run it with run_code."), "inputSchema": FIND["inputSchema"]}
 RUN = {"name": "run_code", "description": (
     "Run a Python program such as plan_code returns. call(\"server.tool\", {...}) runs a tool and returns its text. "
     "Returns what the program printed and the log of tool calls."),
@@ -114,7 +117,8 @@ def skill_entries(db, skills, found):
 LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m}) WHERE last(s.steps) = $m RETURN s.name AS n ORDER BY n"
 
 
-WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task"
+WEAK = ("few of the request's words match this tool (no API key: word match only); it may not be able to do this task. "
+        "If a candidate fits better, call find_tools again with main set to it")
 
 
 SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
@@ -145,19 +149,24 @@ class Once:
         return seen[key]
 
 
-def find_tools(db, task):
-    found = _find_tools(Once(db), task)
-    main = next((t for t in found if t.get("role") == "main"), None)
-    if main and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
+def find_tools(db, task, main=None):
+    found = _find_tools(Once(db), task, main)
+    main, chosen = next((t for t in found if t.get("role") == "main"), None), main
+    if main and not chosen and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
         main["weak_match"] = WEAK + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
     return found
 
 
-def _find_tools(db, task):
+def _find_tools(db, task, main=None):
     mains = []  # per-action mode: the main tool of the request and of each action
-    names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
+    if main:  # the caller chose the main tool (a candidate of an earlier answer): its chain, then the other search hits
+        if not list(db.execute("MATCH (t:Tool {name: $n}) RETURN t.name", {"n": main})):
+            return []
+        names = tg.rank_tools(db, [main] + [h for h in tg.search(db, task) if h != main], 15, None, task)
+    else:
+        names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
@@ -200,9 +209,9 @@ def tool_entries(db, names, mains=()):
              "needs": needs[n]} for n in order]
 
 
-def plan_code(db, task):
+def plan_code(db, task, main=None):
     """find_tools as a program: one block per step, a step's tools in parallel, fixes as if-branches after their check."""
-    found = find_tools(db, task)  # graph mode: the main tool's chain only (fill candidates have no step)
+    found = find_tools(db, task, main)  # graph mode: the main tool's chain only (fill candidates have no step)
     tools = [t for t in found if t.get("kind") != "skill" and t["step"] is not None]
     skills = [t for t in found if t.get("kind") == "skill"]
     task = " ".join(task.split())
@@ -660,10 +669,10 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "find_tools":
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
-                    plan[0] = with_learned(db, mem, find_tools(db, a["task"]))
+                    plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main")))
                     result = text(json.dumps(plan[0], indent=1) if plan[0] else NO_MATCH)
             elif m == "tools/call" and p["name"] == "plan_code":
-                result = text(plan_code(db, a["task"]))
+                result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":
                 warn, ran = preflight_covered(db, check_plan(db, a["code"]), a["code"]), []
                 out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], lambda n, x: ran.extend(preflight(pdb, call, n, done)) or call(n, x))}

@@ -55,17 +55,18 @@ def main(store, port=8000):
             elif url.path == "/api/graph":
                 body, kind = json.dumps(graph).encode(), "application/json"
             elif url.path == "/api/find":  # the result, and every Cypher statement find_tools ran on Relate for it
-                task = parse_qs(url.query).get("task", [""])[0][:500]
-                rec = Recorder(db)
-                tools = serve.find_tools(rec, task) if task.strip() else []
+                q = parse_qs(url.query)
+                task, rec = q.get("task", [""])[0][:500], Recorder(db)
+                tools = serve.find_tools(rec, task, q.get("main", [None])[0]) if task.strip() else []
                 body, kind = json.dumps({"tools": tools, "cypher": rec.ran}).encode(), "application/json"
             elif url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 q = parse_qs(url.query)
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", [""])[0], "b": q.get("b", [""])[0]}))
                 body, kind = json.dumps({"query": contracts.WHY, "path": rows[0] if rows else None}).encode(), "application/json"
             elif url.path == "/api/code":
-                task = parse_qs(url.query).get("task", [""])[0][:500]
-                body, kind = serve.plan_code(db, task).encode() if task.strip() else b"", "text/plain; charset=utf-8"
+                q = parse_qs(url.query)
+                task = q.get("task", [""])[0][:500]
+                body, kind = serve.plan_code(db, task, q.get("main", [None])[0]).encode() if task.strip() else b"", "text/plain; charset=utf-8"
             else:
                 return self.send_error(404)
             self.send_response(200)

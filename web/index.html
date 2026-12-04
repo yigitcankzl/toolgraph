@@ -29,8 +29,8 @@
   .src { font: 11px ui-monospace, monospace; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:4px; white-space:nowrap; }
   .tag.stale { background:none; color:var(--stale); border:1px solid var(--stale); }
   .why.stale { color:#c9a3a0; }
-  .whylink { color:var(--pre); cursor:pointer; font-size:12.5px; margin-left:8px; }
-  .whylink:hover { text-decoration:underline; }
+  .whylink, .mainlink { color:var(--pre); cursor:pointer; font-size:12.5px; margin-left:8px; }
+  .whylink:hover, .mainlink:hover { text-decoration:underline; }
   .skillcard { border:1px solid var(--line); border-left:3px solid var(--skill); border-radius:6px; padding:8px 10px; margin-bottom:10px; }
   .skillcard .why.desc { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .skillcard .path { font-size:12.5px; color:var(--dim); margin-top:5px; } .skillcard .path code { font-size:12.5px; color:var(--text); }
@@ -189,8 +189,9 @@ async function why(a, b) {
 const closeWhy = () => { $("whybox").hidden = true; cy.edges().removeClass("path"); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeWhy(); });
 document.addEventListener("click", e => { if (e.target.classList.contains("whylink")) why(mainTool, e.target.dataset.b); });
+document.addEventListener("click", e => { if (e.target.classList.contains("mainlink")) find(e.target.dataset.m); });
 
-async function find() {
+async function find(chosen) {  // chosen: a candidate the user made the main tool (find_tools' main argument)
   const task = $("task").value.trim();
   if (!task) return;
   $("result").innerHTML = "<p class='why'>Searching…</p>";
@@ -198,7 +199,7 @@ async function find() {
   relayout();
   let found;
   let cypher = [];
-  try { ({tools: found, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task))).json()); }
+  try { ({tools: found, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
   catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
@@ -209,6 +210,7 @@ async function find() {
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
     (t.weak_match ? `<div class="why weak">⚠ ${esc(t.weak_match)}</div>` : "") +
     (main && t !== main && t.step != null ? `<a class="whylink" data-b="${esc(t.name)}">why?</a>` : "") +
+    (t.step == null ? `<a class="mainlink" data-m="${esc(t.name)}">use as main tool</a>` : "") +
     (t.needs || []).map(need).join("") + "</li>";
   // skills (skill stores): what to read before writing the code, and why the task needs it
   const card = k => `<div class="skillcard"><span class="tag skill">skill</span><code>${esc(short(k.name))}</code>` +
@@ -223,10 +225,10 @@ async function find() {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
     return `<p class="why">Step ${s}${esc(head)}</p>${group.map(item).join("")}`;
-  }).join("") + (extra.length ? `<details class="cands"><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
+  }).join("") + (extra.length ? `<details class="cands"${main && main.weak_match ? " open" : ""}><summary>Other candidates (${extra.length}): further search hits, not part of the chain</summary>${extra.map(item).join("")}</details>` : "") +
     (tools.length ? `<a id="codebtn">${$("code").hidden ? "Show" : "Hide"} as code (plan_code)</a>` : "")) + ranBox(cypher);
-  if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task); };
-  showCode(task);
+  if ($("codebtn")) $("codebtn").onclick = () => { $("code").hidden = !$("code").hidden; $("codebtn").textContent = ($("code").hidden ? "Show" : "Hide") + " as code (plan_code)"; showCode(task, chosen); };
+  showCode(task, chosen);
   cy.elements().removeClass("faded main pre skillon on");
   const chain = cy.nodes().filter(n => tools.some(t => t.name === n.id() && t.step != null));
   const sk = cy.nodes().filter(n => skills.some(k => k.name === n.id()));
@@ -254,9 +256,9 @@ const kw = s => esc(s).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|LIM
 const ranBox = qs => !qs.length ? "" : `<details class="ran"><summary>Cypher Relate ran for this: ${qs.length} statements, ` +
   `${qs.reduce((a, q) => a + q.ms, 0).toFixed(1)} ms</summary>` + qs.map((q, i) => `<div class="q">${i + 1}. ${q.rows} row${q.rows === 1 ? "" : "s"} · ` +
   `${q.ms} ms${Object.keys(q.params).length ? ` · ${esc(JSON.stringify(q.params).slice(0, 160))}` : ""}<pre>${kw(q.cypher)}</pre></div>`).join("") + "</details>";
-async function showCode(task) {
+async function showCode(task, chosen) {
   if ($("code").hidden) return;
-  const code = await (await fetch("/api/code?task=" + encodeURIComponent(task))).text();
+  const code = await (await fetch("/api/code?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).text();
   $("code").innerHTML = esc(code).split("\n").map(l => /^\s*#/.test(l) ? `<span class="c">${l}</span>` : l.replace(/ARG\(&quot;[^)]*\)|problem\(/g, m => `<span class="arg">${m}</span>`)).join("\n");
 }
 $("f").onsubmit = e => { e.preventDefault(); find(); };
