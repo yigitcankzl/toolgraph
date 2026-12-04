@@ -453,6 +453,64 @@ streams of the second), but neither met its rule for fewer errors on both models
 [How it works](docs/details.md#experience-memory-the-graph-learns-from-failed-calls),
 [the trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py).
 
+## The graph writes its own skills
+
+One agent stumbles once; the graph writes the lesson down as a skill; the next agent gets it right the first time.
+`.venv/bin/python skill_loop_demo.py` does the whole loop on the real git MCP server, keyless, in about 5 seconds
+(needs `uvx`; the calls are scripted, the server, memory and graph are real; `app.py` streams it at `/api/skillloop`).
+On a copy of demo.rl without `git_checkout -> git_create_branch`:
+
+1. Run 1 calls `git_checkout` for a new branch, git answers `Ref 'feature-a' did not resolve to an object`, it runs
+   `git_create_branch` and retries. Run 2 creates, then checks out.
+2. `memory.distil` writes `(:Skill)-[:USES {i}]->(:Tool)` in run order, `DISTILLED_FROM` both runs, and an
+   `(:AntiPattern)` `GROUNDED_IN` the failed call.
+3. `memory.py export-skill` writes the SKILL.md below; `memory.py accept-skill` puts it into the graph copy.
+4. `serve.py` lists it over Skills over MCP: `skills/list` returns `skill://learned/git-create-branch-then-git-checkout/SKILL.md`.
+5. A new agent asks `find_tools("Switch the git repository to a new branch named release.")`. Keyless search alone
+   gives `git_create_branch` and no `git_checkout`; the skill comes first, with its steps and its Don't line as
+   `avoid`. Following it: 0 failed calls, the repository is on `release`.
+
+```markdown
+---
+name: git-create-branch-then-git-checkout
+description: "Use when a request needs git_checkout: run git_create_branch, then git_checkout. Worked in 2 runs, e.g. Switch the git repository to a new branch named feature-a."
+---
+
+# git-create-branch-then-git-checkout
+
+Distilled by Toolgraph's experience memory from 2 successful runs (status: candidate). The steps come from
+`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.
+
+## Steps
+
+1. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs 1412181-1796394005)
+2. `git.git_checkout` (main tool): the main tool: the call that did the task in runs 1412181-1796394005, 1412331-1796394007
+
+## Don't
+
+- Don't call `git.git_checkout` before `git.git_create_branch`: it failed with "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object" (1412181-1796394005 step 0).
+
+## Source runs
+
+- `1412181-1796394005`: Switch the git repository to a new branch named feature-a.
+- `1412331-1796394007`: Switch the git repository to a new branch named feature-b.
+```
+
+Where it came from is one query on the memory store (the demo prints the path; Neo4j Browser:
+`relate serve -d <dir>/graph.rl.memory.rl --read-only --bolt 7687`; run ids differ per run):
+
+```cypher
+MATCH (s:Skill {name: $name})-[:DISTILLED_FROM]->(r:Run)
+OPTIONAL MATCH (s)-[:AVOIDS]->(a:AntiPattern)-[g:GROUNDED_IN]->(r)
+RETURN s.name AS skill, r.id AS run, r.task AS task, a.tool AS failed_call, g.i AS at_step, a.error AS error
+ORDER BY r.seq
+```
+
+| run | task | failed_call | at_step | error |
+|---|---|---|---|---|
+| 1412181-1796394005 | Switch the git repository to a new branch named feature-a. | git.git_checkout | 0 | Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object |
+| 1412331-1796394007 | Switch the git repository to a new branch named feature-b. | | | |
+
 ## Limitations
 
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its
