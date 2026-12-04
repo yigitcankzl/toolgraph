@@ -41,6 +41,7 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool)-[:DEPENDS_ON => {kind :: STRING NOT NULL, required :: BOOLEAN NOT NULL, reason :: STRING NOT NULL, source :: STRING,
                             votes :: INTEGER, stale :: BOOLEAN, stale_since :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
+  (:Tool)-[:VERIFIED_BY => {reason :: STRING NOT NULL, source :: STRING NOT NULL}]->(:Tool),  // verify.py: confirms a state change
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
   (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
   (:Chain => {n :: INTEGER NOT NULL, tools :: LIST<STRING NOT NULL>}),

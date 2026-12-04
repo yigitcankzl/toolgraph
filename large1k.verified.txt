@@ -1,0 +1,157 @@
+basic-memory.create_memory_project -> basic-memory.list_memory_projects  [rule]  read-only, same server: its name holds create_memory_project's object (memory, project)
+basic-memory.delete_note -> basic-memory.read_note  [rule]  read-only, same server: its name holds delete_note's object (note); it takes the same identifier
+basic-memory.delete_project -> basic-memory.get_current_project  [rule]  read-only, same server: its name holds delete_project's object (project)
+basic-memory.edit_note -> basic-memory.read_note  [rule]  read-only, same server: its name holds edit_note's object (note); it takes the same identifier
+basic-memory.move_note -> basic-memory.read_note  [rule]  read-only, same server: its name holds move_note's object (note); it takes the same identifier
+basic-memory.set_default_project -> basic-memory.get_current_project  [rule]  read-only, same server: its name holds set_default_project's object (project)
+basic-memory.write_note -> basic-memory.read_note  [rule]  read-only, same server: its name holds write_note's object (note)
+chrome-devtools.upload_file -> chrome-devtools.list_network_requests  [llm:gpt-oss-120b]  read-only, same server: Listing network requests will reveal the file upload request, confirming the upload occurred.
+cloud-run-mcp.create_project -> cloud-run-mcp.list_projects  [rule]  read-only, same server: its name holds create_project's object (project)
+docker-mcp.create-container -> docker-mcp.list-containers  [rule]  read-only, same server: its name holds create-container's object (container)
+everything.trigger-resource-update -> everything.get-resource-links  [rule]  read-only, same server: its name holds trigger-resource-update's object (resource)
+excalidraw-mcp.create_element -> excalidraw-mcp.query_elements  [rule]  read-only, same server: its name holds create_element's object (element); it takes the same type
+excalidraw-mcp.delete_element -> excalidraw-mcp.query_elements  [rule]  read-only, same server: its name holds delete_element's object (element)
+excalidraw-mcp.update_element -> excalidraw-mcp.query_elements  [rule]  read-only, same server: its name holds update_element's object (element)
+excel.excel_copy_sheet -> excel.excel_read_sheet  [rule]  read-only, same server: its name holds excel_copy_sheet's object (sheet); it takes the same dstsheetname, fileabsolutepath, srcsheetname
+excel.excel_create_table -> excel.excel_read_sheet  [llm:gpt-oss-120b]  read-only, same server: Reading the sheet's values will reveal the newly created table's data, confirming the state change.
+excel.excel_write_to_sheet -> excel.excel_read_sheet  [rule]  read-only, same server: its name holds excel_write_to_sheet's object (sheet); it takes the same fileabsolutepath, range, sheetname
+extentos-mcp-server.createSimulatorSession -> extentos-mcp-server.getSimulatorStatus  [rule]  read-only, same server: its name holds createSimulatorSession's object (simulator); it takes sessionid, which createSimulatorSession produces
+filesystem.append_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds append_file's object (file); it takes the same path
+filesystem.copy_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds copy_file's object (file)
+filesystem.create_directory -> filesystem.directory_tree  [rule]  read-only, same server: its name holds create_directory's object (directory); it takes the same path
+filesystem.edit_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds edit_file's object (file); it takes the same path
+filesystem.move_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds move_file's object (file)
+filesystem.write_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds write_file's object (file); it takes the same path
+git-mcp.git_add -> git-mcp.git_status  [llm:gpt-oss-120b]  read-only, same server: git_status displays staged files, confirming that git_add successfully added them to the index.
+git-mcp.git_checkout -> git-mcp.git_status  [llm:gpt-oss-120b]  read-only, same server: git_status displays the current branch, confirming the checkout took effect.
+git-mcp.git_clear_working_dir -> git-mcp.git_diff  [rule]  read-only, same server: its description names dir/working 1x
+git-mcp.git_commit -> git-mcp.git_log  [rule]  read-only, same server: its description names commit 2x
+git-mcp.git_merge -> git-mcp.git_log  [llm:gpt-oss-120b]  read-only, same server: Shows the commit history, allowing verification that the new merge commit appears.
+git-mcp.git_push -> git-mcp.git_log  [llm:gpt-oss-120b]  read-only, same server: It can display the remote branch's commit history, confirming the newly pushed commit is present.
+git-mcp.git_reset -> git-mcp.git_reflog  [llm:gpt-oss-120b]  read-only, same server: Shows the reference log, confirming that HEAD was moved by the reset.
+git-mcp.git_set_working_dir -> git-mcp.git_diff  [rule]  read-only, same server: it takes path, paths, which git_set_working_dir produces; its description names dir/working 1x; it takes the same path
+git.git_add -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: It displays the changes currently staged, confirming that git_add successfully added the file to the index.
+git.git_checkout -> git.git_status  [llm:gpt-oss-120b]  read-only, same server: Shows the current branch (e.g., "On branch <name>") confirming the checkout took effect
+git.git_commit -> git.git_log  [rule]  read-only, same server: its description names commit 2x; it takes the same repo_path
+git.git_create_branch -> git.git_branch  [rule]  read-only, same server: its name holds git_create_branch's object (branch); it takes the same repo_path
+git.git_merge -> git.git_log  [llm:gpt-oss-120b]  read-only, same server: The commit log will show the new commit(s) created by the merge, confirming the state change.
+git.git_reset -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: Shows staged changes, which should be empty after git_reset
+github.add_issue_comment -> github.get_issue  [rule]  read-only, same server: its name holds add_issue_comment's object (issue); it takes the same issue_number, owner, repo
+github.create_branch -> github.list_commits  [rule]  read-only, same server: its description names branch 1x; it takes the same owner, repo
+github.create_issue -> github.list_issues  [rule]  read-only, same server: its name holds create_issue's object (issue); it takes the same owner, repo
+github.create_or_update_file -> github.get_file_contents  [rule]  read-only, same server: its name holds create_or_update_file's object (file); it takes the same branch, owner, path, repo
+github.create_pull_request -> github.list_pull_requests  [rule]  read-only, same server: its name holds create_pull_request's object (pull, request); it takes the same base, head, owner, repo
+github.create_pull_request_review -> github.get_pull_request_reviews  [rule]  read-only, same server: its name holds create_pull_request_review's object (pull, request, review); it takes the same owner, pull_number, repo
+github.create_repository -> github.search_repositories  [rule]  read-only, same server: its name holds create_repository's object (repository)
+github.merge_pull_request -> github.get_pull_request  [rule]  read-only, same server: its name holds merge_pull_request's object (pull, request); it takes the same owner, pull_number, repo
+github.push_files -> github.get_file_contents  [rule]  read-only, same server: its name holds push_files's object (file); it takes the same branch, owner, repo
+github.update_issue -> github.get_issue  [rule]  read-only, same server: its name holds update_issue's object (issue); it takes the same issue_number, owner, repo
+github.update_pull_request_branch -> github.get_pull_request  [rule]  read-only, same server: its name holds update_pull_request_branch's object (pull, request); it takes the same owner, pull_number, repo
+gitlab.create_branch -> gitlab.get_file_contents  [llm:gpt-oss-120b]  read-only, same server: Fetching a file from the newly created branch confirms the branch exists and the change is visible.
+gitlab.create_or_update_file -> gitlab.get_file_contents  [rule]  read-only, same server: its name holds create_or_update_file's object (file)
+gitlab.create_repository -> gitlab.search_repositories  [rule]  read-only, same server: its name holds create_repository's object (repository)
+gitlab.push_files -> gitlab.get_file_contents  [rule]  read-only, same server: its name holds push_files's object (file)
+js-reverse-mcp.remove_breakpoint -> js-reverse-mcp.list_breakpoints  [rule]  read-only, same server: its name holds remove_breakpoint's object (breakpoint)
+js-reverse-mcp.save_script_source -> js-reverse-mcp.get_script_source  [rule]  read-only, same server: its name holds save_script_source's object (script, source)
+js-reverse-mcp.set_breakpoint_on_text -> js-reverse-mcp.list_breakpoints  [rule]  read-only, same server: its name holds set_breakpoint_on_text's object (breakpoint)
+linear.linear_bulk_update_issues -> linear.linear_search_issues  [rule]  read-only, same server: its name holds linear_bulk_update_issues's object (issue)
+linear.linear_create_comment -> linear.linear_get_project  [rule]  read-only, same server: it takes id, which linear_create_comment produces
+linear.linear_create_customer_need_from_attachment -> linear.linear_get_issue  [llm:gpt-oss-120b]  read-only, same server: Retrieves the newly created issue by its identifier to verify the customer need was actually created.
+linear.linear_create_issue -> linear.linear_search_issues  [rule]  read-only, same server: its name holds linear_create_issue's object (issue)
+linear.linear_create_issues -> linear.linear_search_issues  [rule]  read-only, same server: its name holds linear_create_issues's object (issue)
+linear.linear_create_project_milestone -> linear.linear_get_project_milestones  [rule]  read-only, same server: its name holds linear_create_project_milestone's object (milestone, project); it takes the same projectid
+linear.linear_create_project_with_issues -> linear.linear_list_projects  [rule]  read-only, same server: its name holds linear_create_project_with_issues's object (project)
+linear.linear_delete_comment -> linear.linear_get_issue  [rule]  read-only, same server: its description names comment 1x
+linear.linear_delete_issue -> linear.linear_search_issues  [rule]  read-only, same server: its name holds linear_delete_issue's object (issue)
+linear.linear_delete_project_milestone -> linear.linear_get_project_milestones  [rule]  read-only, same server: its name holds linear_delete_project_milestone's object (milestone, project)
+linear.linear_edit_issue -> linear.linear_search_issues  [rule]  read-only, same server: its name holds linear_edit_issue's object (issue)
+linear.linear_update_comment -> linear.linear_get_issue  [rule]  read-only, same server: its description names comment 1x
+linear.linear_update_project_milestone -> linear.linear_get_project_milestones  [rule]  read-only, same server: its name holds linear_update_project_milestone's object (milestone, project)
+mastra-mcp-docs-server.clearMastraCourseHistory -> mastra-mcp-docs-server.getMastraCourseStatus  [rule]  read-only, same server: its name holds clearMastraCourseHistory's object (course, mastra)
+mastra-mcp-docs-server.startMastraCourse -> mastra-mcp-docs-server.getMastraCourseStatus  [rule]  read-only, same server: its name holds startMastraCourse's object (course, mastra)
+mastra-mcp-docs-server.startMastraCourseLesson -> mastra-mcp-docs-server.getMastraCourseStatus  [rule]  read-only, same server: its name holds startMastraCourseLesson's object (course, mastra)
+mcp-adapter.cleo_sentient_propose_enable -> mcp-adapter.cleo_sentient_propose_list  [rule]  read-only, same server: its name holds cleo_sentient_propose_enable's object (cleo, propose, sentient)
+mcp-server-atlassian-bitbucket.bb_delete -> mcp-server-atlassian-bitbucket.bb_get  [rule]  read-only, same server: its name holds bb_delete's object (bb); it takes the same path
+mcp-server-atlassian-bitbucket.bb_post -> mcp-server-atlassian-bitbucket.bb_get  [rule]  read-only, same server: its name holds bb_post's object (bb); it takes the same path
+mcp-server-atlassian-confluence.conf_delete -> mcp-server-atlassian-confluence.conf_get  [rule]  read-only, same server: its name holds conf_delete's object (conf); it takes the same path
+mcp-server-atlassian-confluence.conf_post -> mcp-server-atlassian-confluence.conf_get  [rule]  read-only, same server: its name holds conf_post's object (conf); it takes the same path
+mcp-simple-arxiv.update_categories -> mcp-simple-arxiv.list_categories  [rule]  read-only, same server: its name holds update_categories's object (category)
+memory.add_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.create_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.create_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x
+memory.delete_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.delete_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.delete_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x
+mistflow-ai-mcp.mist_install -> mistflow-ai-mcp.mist_docs  [rule]  read-only, same server: its name holds mist_install's object (mist)
+model-graph-tools-mcp-server.start_source -> model-graph-tools-mcp-server.list_sources  [rule]  read-only, same server: its name holds start_source's object (source)
+model-graph-tools-mcp-server.stop_source -> model-graph-tools-mcp-server.list_sources  [rule]  read-only, same server: its name holds stop_source's object (source)
+n8n.workflow_create -> n8n.workflow_get  [rule]  read-only, same server: its name holds workflow_create's object (workflow); it takes id, which workflow_create produces
+next-ai-drawio-mcp-server.create_new_diagram -> next-ai-drawio-mcp-server.get_diagram  [rule]  read-only, same server: its name holds create_new_diagram's object (diagram)
+next-ai-drawio-mcp-server.edit_diagram -> next-ai-drawio-mcp-server.get_diagram  [rule]  read-only, same server: its name holds edit_diagram's object (diagram)
+next-ai-drawio-mcp-server.start_session -> next-ai-drawio-mcp-server.get_diagram  [llm:gpt-oss-120b]  read-only, same server: Fetching the current diagram XML will show the newly started session and any initial diagram state.
+notebooklm-mcp.add_notebook -> notebooklm-mcp.list_notebooks  [rule]  read-only, same server: its name holds add_notebook's object (notebook)
+notebooklm-mcp.add_source -> notebooklm-mcp.get_notebook  [llm:gpt-oss-120b]  read-only, same server: Fetching the notebook's metadata will reveal the updated source count after add_source.
+notebooklm-mcp.remove_notebook -> notebooklm-mcp.get_notebook  [rule]  read-only, same server: its name holds remove_notebook's object (notebook); it takes the same id
+notebooklm-mcp.reset_session -> notebooklm-mcp.list_sessions  [rule]  read-only, same server: its name holds reset_session's object (session)
+notebooklm-mcp.update_notebook -> notebooklm-mcp.get_notebook  [rule]  read-only, same server: its name holds update_notebook's object (notebook); it takes the same id
+onesub-mcp-server.onesub_create_product -> onesub-mcp-server.onesub_list_products  [rule]  read-only, same server: its name holds onesub_create_product's object (product); it takes the same platform
+pinecone-official.create-index-for-model -> pinecone-official.describe-index  [rule]  read-only, same server: its name holds create-index-for-model's object (index); it takes the same name
+postgres-mcp-server.pg_copy_between_databases -> postgres-mcp-server.pg_monitor_database  [rule]  read-only, same server: its name holds pg_copy_between_databases's object (database, pg); it takes the same sourceconnectionstring, targetconnectionstring
+screenpipe-mcp.add-tags -> screenpipe-mcp.search-content  [llm:gpt-oss-120b]  read-only, same server: It can retrieve the content item and its metadata, allowing verification that the new tags are present.
+screenpipe-mcp.merge-speakers -> screenpipe-mcp.list-unnamed-speakers  [rule]  read-only, same server: its name holds merge-speakers's object (speaker)
+screenpipe-mcp.start-meeting -> screenpipe-mcp.get-meeting  [rule]  read-only, same server: its name holds start-meeting's object (meeting); it takes id, which start-meeting produces
+screenpipe-mcp.stop-meeting -> screenpipe-mcp.list-meetings  [rule]  read-only, same server: its name holds stop-meeting's object (meeting)
+screenpipe-mcp.update-meeting -> screenpipe-mcp.get-meeting  [rule]  read-only, same server: its name holds update-meeting's object (meeting); it takes the same id
+screenpipe-mcp.update-memory -> screenpipe-mcp.search-content  [rule]  read-only, same server: its description names memory 1x
+screenpipe-mcp.update-speaker -> screenpipe-mcp.list-unnamed-speakers  [rule]  read-only, same server: its name holds update-speaker's object (speaker)
+sendgrid.add_contact -> sendgrid.list_contact_lists  [rule]  read-only, same server: its name holds add_contact's object (contact)
+sendgrid.add_contacts_to_list -> sendgrid.get_contacts_by_list  [rule]  read-only, same server: its name holds add_contacts_to_list's object (contact); it takes the same list_id
+sendgrid.create_contact_list -> sendgrid.get_contacts_by_list  [rule]  read-only, same server: its name holds create_contact_list's object (contact); it takes list_id, which create_contact_list produces
+sendgrid.create_template -> sendgrid.get_template  [rule]  read-only, same server: its name holds create_template's object (template); it takes template_id, which create_template produces
+sendgrid.delete_contacts -> sendgrid.list_contact_lists  [rule]  read-only, same server: its name holds delete_contacts's object (contact)
+sendgrid.delete_list -> sendgrid.list_contact_lists  [rule]  read-only, same server: its name holds delete_list's object (list)
+sendgrid.delete_template -> sendgrid.get_template  [rule]  read-only, same server: its name holds delete_template's object (template); it takes the same template_id
+sendgrid.remove_contacts_from_list -> sendgrid.get_contacts_by_list  [rule]  read-only, same server: its name holds remove_contacts_from_list's object (contact); it takes the same list_id
+sendgrid.send_email -> sendgrid.validate_email  [rule]  read-only, same server: its name holds send_email's object (email)
+sendgrid.send_to_list -> sendgrid.list_contact_lists  [rule]  read-only, same server: its name holds send_to_list's object (list)
+slack-mcp.slack_add_reaction -> slack-mcp.slack_conversations_history  [llm:gpt-oss-120b]  read-only, same server: Retrieves messages from the channel, including reaction data, allowing verification that the emoji was added.
+slack-mcp.slack_remove_reaction -> slack-mcp.slack_conversations_history  [llm:gpt-oss-120b]  read-only, same server: Fetching the channel's message history will include the message's reactions, allowing verification that the emoji reaction was removed.
+slack-mcp.slack_send_message -> slack-mcp.slack_search_messages  [rule]  read-only, same server: its name holds slack_send_message's object (message)
+slack-mcp.slack_workflow_save -> slack-mcp.slack_workflows  [rule]  read-only, same server: its name holds slack_workflow_save's object (workflow); it takes the same workflow_kind
+slack.slack_add_reaction -> slack.slack_get_channel_history  [llm:gpt-oss-120b]  read-only, same server: Fetching channel history returns the message with its reactions, confirming the added reaction.
+slack.slack_post_message -> slack.slack_get_channel_history  [rule]  read-only, same server: its description names message 1x; it takes the same channel_id
+sqlite.append_insight -> sqlite.read_query  [llm:gpt-oss-120b]  read-only, same server: A SELECT query can retrieve the newly added insight to verify the state change.
+sqlite.create_table -> sqlite.list_tables  [rule]  read-only, same server: its name holds create_table's object (table)
+sqlite.write_query -> sqlite.read_query  [rule]  read-only, same server: its name holds write_query's object (query); it takes the same query
+tankpkg-mcp-server.install-skill -> tankpkg-mcp-server.verify-skills  [rule]  read-only, same server: its name holds install-skill's object (skill); it takes directory, name, which install-skill produces; it takes the same name
+tankpkg-mcp-server.login -> tankpkg-mcp-server.whoami  [llm:gpt-oss-120b]  read-only, same server: It displays the authenticated Tank user, confirming that the login state change took effect.
+tankpkg-mcp-server.logout -> tankpkg-mcp-server.whoami  [llm:gpt-oss-120b]  read-only, same server: It displays the current authenticated user, which will be cleared after a successful logout.
+tankpkg-mcp-server.remove-skill -> tankpkg-mcp-server.verify-skills  [rule]  read-only, same server: its name holds remove-skill's object (skill); it takes the same name
+tankpkg-mcp-server.update-skill -> tankpkg-mcp-server.verify-skills  [rule]  read-only, same server: its name holds update-skill's object (skill); it takes the same name
+text-editor.edit_text_file_contents -> text-editor.get_text_file_contents  [rule]  read-only, same server: its name holds edit_text_file_contents's object (content, file, text); it takes the same files
+todoist-extended.todoist_create_personal_label -> todoist-extended.todoist_get_personal_labels  [rule]  read-only, same server: its name holds todoist_create_personal_label's object (label, personal)
+todoist-extended.todoist_create_project -> todoist-extended.todoist_get_project_sections  [rule]  read-only, same server: its name holds todoist_create_project's object (project); it takes project_id, which todoist_create_project produces
+todoist-extended.todoist_create_project_section -> todoist-extended.todoist_get_project_sections  [rule]  read-only, same server: its name holds todoist_create_project_section's object (project, section)
+todoist-extended.todoist_create_task -> todoist-extended.todoist_get_tasks  [rule]  read-only, same server: its name holds todoist_create_task's object (task)
+todoist-extended.todoist_delete_personal_label -> todoist-extended.todoist_get_personal_label  [rule]  read-only, same server: its name holds todoist_delete_personal_label's object (label, personal); it takes the same label_id
+todoist-extended.todoist_delete_task -> todoist-extended.todoist_get_tasks  [rule]  read-only, same server: its name holds todoist_delete_task's object (task)
+todoist-extended.todoist_remove_shared_labels -> todoist-extended.todoist_get_shared_labels  [rule]  read-only, same server: its name holds todoist_remove_shared_labels's object (label, shared)
+todoist-extended.todoist_rename_shared_labels -> todoist-extended.todoist_get_shared_labels  [rule]  read-only, same server: its name holds todoist_rename_shared_labels's object (label, shared)
+todoist-extended.todoist_update_personal_label -> todoist-extended.todoist_get_personal_labels  [rule]  read-only, same server: its name holds todoist_update_personal_label's object (label, personal)
+todoist-extended.todoist_update_project -> todoist-extended.todoist_get_project_sections  [rule]  read-only, same server: its name holds todoist_update_project's object (project)
+todoist-extended.todoist_update_task -> todoist-extended.todoist_get_tasks  [rule]  read-only, same server: its name holds todoist_update_task's object (task)
+todoist-extended.todoist_update_task_labels -> todoist-extended.todoist_get_personal_labels  [rule]  read-only, same server: its name holds todoist_update_task_labels's object (label)
+touchdesigner-mcp-server.create_td_node -> touchdesigner-mcp-server.get_td_node_errors  [rule]  read-only, same server: its name holds create_td_node's object (node, td); it takes nodepath, which create_td_node produces
+touchdesigner-mcp-server.delete_td_node -> touchdesigner-mcp-server.get_td_node_errors  [rule]  read-only, same server: its name holds delete_td_node's object (node, td); it takes the same nodepath
+touchdesigner-mcp-server.update_td_node_parameters -> touchdesigner-mcp-server.get_td_node_parameters  [rule]  read-only, same server: its name holds update_td_node_parameters's object (node, parameter, td); it takes the same nodepath
+transloadit-mcp-server.transloadit_create_assembly -> transloadit-mcp-server.transloadit_get_assembly_status  [rule]  read-only, same server: its name holds transloadit_create_assembly's object (assembly); it takes assembly_id, assembly_url, which transloadit_create_assembly produces
+word-document-server.add_endnote_to_document -> word-document-server.get_paragraph_text_from_document  [rule]  read-only, same server: its name holds add_endnote_to_document's object (document); it takes the same filename, paragraph_index
+word-document-server.add_footnote_to_document -> word-document-server.get_paragraph_text_from_document  [rule]  read-only, same server: its name holds add_footnote_to_document's object (document); it takes the same filename, paragraph_index
+word-document-server.add_heading -> word-document-server.get_document_outline  [llm:gpt-oss-120b]  read-only, same server: It returns the document's heading structure, allowing verification that the new heading was added.
+word-document-server.add_page_break -> word-document-server.get_document_info  [llm:gpt-oss-120b]  read-only, same server: It returns document metadata such as page count, which will reflect the added page break.
+word-document-server.add_paragraph -> word-document-server.get_paragraph_text_from_document  [rule]  read-only, same server: its name holds add_paragraph's object (paragraph); it takes the same filename
+word-document-server.add_picture -> word-document-server.convert_to_pdf  [llm:gpt-oss-120b]  read-only, same server: Converting the document to PDF will embed the added image, allowing verification that the picture was successfully inserted.
+word-document-server.add_table -> word-document-server.get_document_text  [llm:gpt-oss-120b]  read-only, same server: It returns the full document text, allowing verification that the newly added table's content is present.
+word-document-server.copy_document -> word-document-server.get_document_info  [rule]  read-only, same server: its name holds copy_document's object (document); it takes the same source_filename
+word-document-server.create_document -> word-document-server.get_document_info  [rule]  read-only, same server: its name holds create_document's object (document); it takes filename, which create_document produces; it takes the same filename
+word-document-server.delete_paragraph -> word-document-server.get_paragraph_text_from_document  [rule]  read-only, same server: its name holds delete_paragraph's object (paragraph); it takes the same filename, paragraph_index

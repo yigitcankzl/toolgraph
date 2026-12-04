@@ -1553,3 +1553,94 @@ runs: missing runs are shown as not run, never as failed), all arms, read as `ap
 - **Pass** = (a) and (b) and (c) and a reply. Reported per run (one cell each, linked to its replay), per task, arm
   and model ("passes in all 3 reps"), and pass totals per arm and model. Whatever the numbers are, they go to RESULTS;
   no threshold, no README claim from this entry.
+
+## Verify before done: VERIFIED_BY edges (2026-12-04 19:30, written before any scored run)
+
+Question: does a verify step taken from the graph (after a call that changes state, the read-only tool that confirms
+it) cut the runs in which the agent tells the user the task was done while the real servers show it was not?
+Background: Freya counted a case as failed when the agent claimed a success the tools had not confirmed, and the
+winners made "done" a decision taken after a confirming read. RESULTS "Said done, was not": given the 10 nearest
+tools, 17 of 67 not-done runs told the user the task was done; Toolgraph left only 5 runs not done (3 claims).
+
+**The edges (built and committed with this entry, before any agent run with them).** `verify.py build <store>`
+writes `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` by a fixed keyless rule. m changes state (`t.mutates`
+from MCP annotations where the store has them, demo.rl; else `contracts.mutates_by_name`). The candidates r are the
+read-only tools of m's server (`t.mutates` false, or unset: not mutating by the name rule and the first word of the
+name or of the description a read verb, so `git_branch` "List Git branches" is one and `slack_reply_to_thread` is
+not). r is linked if it takes a type m produces (`CONSUMES` a `(:Type)` m `PRODUCES`, or a `FITS` neighbour) or its
+name or the first sentence of its description holds m's object noun (m's name without verbs and the server's name:
+`write_file` -> file; `write_query` -> query; a name of verbs only uses the verb: `git_commit` -> commit). Of the
+linked r, the best by: nouns in r's name, then the type link, then how often the first sentence says the noun, then
+required inputs shared with m, then fewer required inputs, then the name. The rule left obvious gaps on the running
+servers (`git_add`, `git_checkout`, `git_merge`, `git_reset`: names of verbs only that no reader names), so a tool
+the rule leaves without an edge is asked of the free LLM (gpt-oss-120b, temperature 0: one read-only tool of the same
+server or none); its answers are committed in `data/verify-llm.json` (a rebuild needs no key) and its edges carry
+source `llm:gpt-oss-120b`. Counts: demo.rl 18 edges for 18 state-changing tools (14 rule, 4 LLM); large.rl 39 for
+42 (32 rule, 7 LLM; no edge: `everything.toggle-subscriber-updates`, `gitlab.create_issue`,
+`gitlab.create_merge_request`); large1k.rl 157 for 175 (131 rule, 26 LLM; 10 without one, 8 on servers with no
+read-only tool). Examples: `sqlite.write_query -> sqlite.read_query`, `git.git_commit -> git.git_log`,
+`filesystem.write_file -> filesystem.read_text_file`, `memory.add_observations -> memory.read_graph` (rule),
+`git.git_checkout -> git.git_status` (LLM). The graph type gains `(:Tool)-[:VERIFIED_BY => {reason :: STRING NOT
+NULL, source :: STRING NOT NULL}]->(:Tool)` (a relationship without a reason is refused). No `DEPENDS_ON` edge
+changes: `contracts.py edges` is identical on all three stores; `check.sh` diffs `demo/large/large1k.verified.txt`
+and runs `verify.py check` (m changes state, r read-only on m's server, a reason, one edge per m).
+
+**The product change, off by default.** `TOOLGRAPH_VERIFY=on`: `find_tools` ends with one entry per main tool that
+changes state and has an edge: `{"name": r, "role": "verify", "step": <main's step + 1>, "verifies": m, "reason",
+"source", "instruction": "call this after <m> and report done only if it shows the change", "description",
+"input_schema", "needs": []}`, and `call_tool`, after a successful call of such a tool, adds the line "Toolgraph: to
+confirm this change, call <r> next (<reason>); report done only if it shows the change." Off (the default), every
+reply is as before (`serve.py`'s self-check), so no existing check, replay or number moves.
+
+**Tasks and arms: two pairs, decided now from the recorded runs.** On the 8 held-out tasks Toolgraph left 3 of 48
+runs not done (45/48): a pair on them can hardly show a change in false "done" claims. So:
+- **Pair A, the product:** `toolgraph` vs `toolgraph+verify` on the 8 held-out tasks (`SCENARIOS_V3`). Expected:
+  too few not-done runs to measure; its use is to show what the step costs or breaks (done, failed calls, turns,
+  tokens).
+- **Pair B, the step alone where false claims are frequent:** `flat` vs `flat+verify` on the first 8 tasks
+  (`SCENARIOS`), where the 10-nearest arm told the user "done" in 12 of its 23 not-done runs (held-out: 4 of 29, 9
+  with no reply). `flat+verify` = the 10 nearest tools plus the verify tool of the main tool Toolgraph's own pick
+  (`tg.pick_main`, the LLM over the search hits) takes among them, if it has an edge; that tool's description starts
+  with "Verify step: <instruction> (<reason>). " (already among the 10: changed in place). The picks were made once
+  and committed in `data/verify-flat-mains.json`: sqlite_insert, time_to_db -> `sqlite.write_query` (+ `read_query`);
+  memory_obs -> `memory.add_observations`, memory_relation -> `memory.create_relations` (+ `read_graph`); git_branch
+  -> `git.git_commit` (+ `git_log`); fs_nested -> `filesystem.write_file`, fs_move -> `filesystem.move_file` (+
+  `read_text_file`); git_to_file -> `github.create_or_update_file` (+ `github.get_file_contents`, a listing-only
+  server: a wrong pick, kept as picked). After any successful call of a tool with an edge, the same line as
+  `call_tool`'s. Same system prompt, loop and turns as `flat`.
+- Not new task variants: these 16 tasks have fixed checkers and recorded baselines, and Pair B needs tasks where
+  false claims are known to happen; new tasks would add a design step and no power.
+
+**Harness.** `eval/verify_agent.py` (committed with this entry): the v2 harness of `eval/large_agent.py` (tolerant
+`call_tool`, large.rl with the edges, 15 turns, temperature 0, the same prompts), in its own sandbox `/tmp/tg-verify`
+(check.sh's cold-open replay resets `/tmp/tg-large`; the task texts name `/tmp/tg-verify` instead), models
+gpt-oss-120b and qwen3.6-35b-a3b, 3 repeats, both arms of a pair run one after the other per task. 2 pairs x 2 arms x
+8 tasks x 2 models x 3 = 192 runs -> `results/large-agent-verify-<model>.jsonl` (the large-agent format plus `pair`,
+`rep`, and for flat+verify `verify_main`, `verify_tool`). The base arms are run again now, not taken from the old
+files, so both arms meet the same API and servers. One agent process, under `systemd-run --user --scope -p
+CPUQuota=200% -p MemoryMax=4G nice`. The free API is shared: `tg.api`'s retries, then up to 4 tries of a run from a
+fresh reset, waiting 120/240/480 s; still failing, the run is incomplete, left out and reported; over 10% of a pair's
+runs incomplete: no claim for that pair. Dev: one run per arm on one task (sqlite_update, sqlite_insert) per model,
+`results/large-agent-dev-verify-<model>.jsonl`, a harness check, never scored (8 runs, done before this entry was committed: every +verify run called its verify tool after the write; both qwen flat runs and the qwen flat+verify run put the Graph Mug into a new table and said done). No change to the edges, the product,
+the harness or the checkers once the first scored run starts.
+
+**Metrics per run.** done (the existing end-state checker); **said done, was not** = not done and the final reply
+judged `CLAIMS_DONE` by `eval/false_done_eval.py`'s judge (gpt-oss-120b, temperature 0, the same system and user
+prompt, parse rule and NO_REPLY rule; one call per reply, every run with a reply judged, verdicts cached in
+`results/false-done-verify-judge.json`, so `eval/verify_agent.py score` re-scores without a key in `check.sh`); failed
+calls (`errors`), turns, prompt tokens. Descriptive: runs that called the verify tool after their last successful
+call of a tool with an edge (both arms: how often agents check unprompted).
+
+**Bar, per pair, pooled over the two models (48 runs per arm).** X = said done, was not in the base arm, Y = in the
++verify arm. Met if X >= 4, Y <= X / 2 and done(+verify) >= done(base). X < 4: "too few to measure", no claim either
+way. Failed calls, turns and tokens are descriptive (the price of the extra call).
+
+**Claim wording, fixed now.** Met: "With the verify step, runs that said done but were not fell from X to Y and done
+did not fall (A -> B of 48)", naming the pair (10 nearest tools on the first 8 tasks; Toolgraph on the held-out
+tasks), two models x 3. Not met: RESULTS says so with the numbers, the README line says "the verify step did not cut
+false 'done' claims (X -> Y, done A -> B)", and `TOOLGRAPH_VERIFY` stays off by default. Whatever comes out goes to
+RESULTS and one README line.
+
+**Expectation, written now.** Many of the flat claims were writes to the wrong target (the Graph Mug into a new table,
+the commit on main), which a read of the same target confirms, so the step may not catch them; claims after failed
+writes should drop. The bar is more likely missed than met.

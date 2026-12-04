@@ -246,7 +246,38 @@ def find_tools(db, task, main=None):
         main["other_matches"] = [h for h in tg.search(once, task) if h not in {t["name"] for t in found}][:4]
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
-    return found
+    return found + [v for t in found if t.get("role") == "main" and (v := verify_entry(once, t["name"], t.get("step")))] if VERIFY else found
+
+
+VERIFY = os.environ.get("TOOLGRAPH_VERIFY", "off") == "on"  # PREREG "Verify before done": off until measured
+# the read-only tool that confirms a state-changing tool's effect (verify.py builds the edges; none in older stores)
+VERIFIED = """MATCH (m:Tool {name: $n})-[v:VERIFIED_BY]->(r:Tool) WHERE coalesce(m.mutates, true)
+RETURN r.name AS name, r.description AS description, r.schema AS schema, v.reason AS reason, v.source AS source ORDER BY name LIMIT 1"""
+
+
+def verify_entry(db, main, step=None):
+    """find_tools' last entry for a main tool that changes state and has a VERIFIED_BY edge (else None): the tool to call
+    after it, why, and when the agent may say done."""
+    try:
+        r = next(iter(db.execute(VERIFIED, {"n": main})), None)
+    except Exception:  # a store from before VERIFIED_BY (no such relationship type)
+        return None
+    if r is None:
+        return None
+    return {"name": r["name"], "role": "verify", "step": step + 1 if step is not None else None, "verifies": main,
+            "reason": r["reason"], "source": r["source"],
+            "instruction": f"call this after {main} and report done only if it shows the change",
+            "description": (r["description"] or "")[:300], "input_schema": json.loads(r["schema"] or "{}"), "needs": []}
+
+
+def with_verify(db, name, out):
+    """call_tool's reply after a successful call of a state-changing tool with a VERIFIED_BY edge: one more line naming
+    the tool that confirms it (TOOLGRAPH_VERIFY=on; off: the reply as it was)."""
+    if not VERIFY or out.get("isError"):
+        return out
+    v = verify_entry(db, name)
+    return {**out, "content": out.get("content", []) + [{"type": "text", "text": (
+        f"Toolgraph: to confirm this change, call {v['name']} next ({v['reason']}); report done only if it shows the change.")}]} if v else out
 
 
 def _find_tools(db, task, main=None):
@@ -467,8 +498,8 @@ def checked_call(db, call, name, arguments, done, mem=None):
         if notes:
             return say(out, " ".join(notes))
     if missing:
-        return say(out, f"Toolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session.")
-    return out
+        out = say(out, f"Toolgraph warning: {name} needs {', '.join(missing)} first, not called yet in this session.")
+    return with_verify(db, name, out)
 
 
 SCOPE = os.environ.get("TOOLGRAPH_SCOPE", "off")  # "plan": call_tool / run_code run only tools of the last find_tools answer
@@ -616,13 +647,14 @@ def learned_needs(mem, name, done, have=()):
 def with_learned(db, mem, tools):
     """find_tools' answer plus the promoted LEARNED prerequisites of its tools (source: learned), steps recomputed."""
     skills, tools = [t for t in tools if t.get("kind") == "skill"], [t for t in tools if t.get("kind") != "skill"]
+    tools, ver = [t for t in tools if t.get("role") != "verify"], [t for t in tools if t.get("role") == "verify"]  # stays last
     for t in tools if mem is not None else []:  # alternatives the memory has seen for a tool that failed
         alts = memory.alternatives_of(mem, t["name"])
         if alts:
             t["alternatives"] = [{"tool": s, "source": "learned", "runs": r} for s, r in alts]
     add = {t["name"]: memory.promoted(mem, t["name"]) for t in tools} if mem is not None and tools else {}
     if not any(add.values()):
-        return skills + tools
+        return skills + tools + ver
     have = {t["name"]: t for t in tools}
     for t in list(tools):
         for p, sup, runs in add[t["name"]]:
@@ -638,7 +670,9 @@ def with_learned(db, mem, tools):
     step, checks = steps(main, {main: needs[main], **{n: v for n, v in needs.items() if n != main}})
     for n, t in have.items():
         t["step"] = step[n]
-    return skills + sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))
+    main_step = max(t["step"] for t in have.values())
+    return skills + sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks)) + [
+        {**v, "step": main_step + 1} if v["step"] is not None else v for v in ver]
 
 
 def calls_in(code):
@@ -903,6 +937,31 @@ if __name__ == "__main__":
             pass
     assert not_a_tool([{"kind": "skill", "name": "skill.a", "steps": ["s.x", "s.y"]}], "skill.a").endswith("in order: s.x, s.y.")
     assert not_a_tool([{"kind": "skill", "name": "skill.a"}], "skill.b") is None
+    saved, VERIFY = VERIFY, False  # TOOLGRAPH_VERIFY: off leaves every reply as it was; on adds the verify entry and line
+    vdb = type("DB", (), {"execute": lambda self, q, p: [{"name": "s.read", "description": "reads", "schema": "{}", "reason": "why",
+                                                          "source": "rule"}] if q == VERIFIED else [{"p": "s.a", "why": "w", "req": True}]})()
+    ok = {"content": [{"type": "text", "text": "r"}]}
+    assert with_verify(vdb, "s.write", ok) == ok and checked_call(vdb, lambda n, a: ok, "s.write", {}, {"s.a"}) == ok
+    VERIFY = True
+    assert with_verify(vdb, "s.write", ok)["content"][-1]["text"] == (
+        "Toolgraph: to confirm this change, call s.read next (why); report done only if it shows the change.")
+    assert with_verify(vdb, "s.write", {"isError": True}) == {"isError": True} and with_verify(type("DB", (), {"execute": lambda self, q, p: []})(), "s.b", ok) == ok
+    assert checked_call(vdb, lambda n, a: ok, "s.write", {}, set())["content"][-1]["text"].startswith("Toolgraph: to confirm")
+    v = verify_entry(vdb, "s.write", 2)
+    assert v["role"] == "verify" and v["step"] == 3 and v["instruction"] == "call this after s.write and report done only if it shows the change"
+    plan = [{"name": "s.a", "role": "prerequisite", "step": 1, "needs": [], "description": "", "input_schema": {}},
+            {"name": "s.b", "role": "main", "step": 2, "needs": [{"tool": "s.a", "kind": "parameter", "reason": "w"}], "description": "", "input_schema": {}}, v]
+    assert with_learned(vdb, None, plan)[-1] is v and steps_not_run(plan, "s.b", {"s.b"}) == ["s.a"] and out_of_scope(plan, "s.read", "plan") is None
+    with relate.connect(str(Path(__file__).resolve().parent / "large.rl"), read_only=True) as ldb:  # the edges in the store
+        task = "Change the price of the Node Notebook to 8.5 in the shop database."
+        got = find_tools(ldb, task, "sqlite.write_query")
+        assert got[-1]["role"] == "verify" and got[-1]["name"] == "sqlite.read_query" and got[-1]["verifies"] == "sqlite.write_query", got[-1]
+        assert got[-1]["step"] == next(t["step"] for t in got if t["role"] == "main") + 1 and got[-1]["reason"]
+        assert sum(t["role"] == "verify" for t in got) == 1 and "call(\"sqlite.read_query\"" in plan_code(ldb, task, "sqlite.write_query").split("(main tool)")[-1]
+        VERIFY = False
+        assert not any(t["role"] == "verify" for t in find_tools(ldb, task, "sqlite.write_query"))
+        assert not any(t["role"] == "verify" for t in find_tools(ldb, "what time is it in Tokyo", "time.get_current_time"))
+    VERIFY = saved
     print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)

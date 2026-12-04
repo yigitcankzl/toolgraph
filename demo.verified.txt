@@ -1,0 +1,18 @@
+filesystem.append_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds append_file's object (file); it takes the same path
+filesystem.copy_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds copy_file's object (file)
+filesystem.create_directory -> filesystem.directory_tree  [rule]  read-only, same server: its name holds create_directory's object (directory); it takes the same path
+filesystem.edit_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds edit_file's object (file); it takes the same path
+filesystem.move_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds move_file's object (file)
+filesystem.write_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds write_file's object (file); it takes the same path
+git.git_add -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: It displays the changes currently staged, confirming that git_add successfully added the file to the index.
+git.git_checkout -> git.git_status  [llm:gpt-oss-120b]  read-only, same server: Shows the current branch (e.g., "On branch <name>") confirming the checkout took effect
+git.git_commit -> git.git_log  [rule]  read-only, same server: its description names commit 2x; it takes the same repo_path
+git.git_create_branch -> git.git_branch  [rule]  read-only, same server: its name holds git_create_branch's object (branch); it takes the same repo_path
+git.git_merge -> git.git_log  [llm:gpt-oss-120b]  read-only, same server: The commit log will show the new commit(s) created by the merge, confirming the state change.
+git.git_reset -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: Shows staged changes, which should be empty after git_reset
+memory.add_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.create_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.create_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x
+memory.delete_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.delete_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.delete_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x

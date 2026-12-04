@@ -38,6 +38,8 @@ for n in "demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reaso
   grep -qxF "$n" /tmp/tg-invariants.txt; done  # pinned per store: a new violation fails
 $P test_invariants.py | grep -q "invariants: ok"  # mutation test: each bad edge in a temp copy is caught by its invariant
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
+$P verify.py 2>&1 | grep -q "verify: ok"; $P verify.py check demo.rl large.rl large1k.rl > /dev/null  # VERIFIED_BY: rule self-check, edge invariants
+for s in demo large large1k; do $P verify.py edges $s.rl | diff -q - $s.verified.txt; done  # the VERIFIED_BY edges as committed
 L=$(mktemp -d); $P learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
 L=$(mktemp -d); $P skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"

@@ -1,0 +1,39 @@
+everything.trigger-resource-update -> everything.get-resource-links  [rule]  read-only, same server: its name holds trigger-resource-update's object (resource)
+filesystem.append_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds append_file's object (file); it takes the same path
+filesystem.copy_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds copy_file's object (file)
+filesystem.create_directory -> filesystem.directory_tree  [rule]  read-only, same server: its name holds create_directory's object (directory); it takes the same path
+filesystem.edit_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds edit_file's object (file); it takes the same path
+filesystem.move_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds move_file's object (file)
+filesystem.write_file -> filesystem.read_text_file  [rule]  read-only, same server: its name holds write_file's object (file); it takes the same path
+git.git_add -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: It displays the changes currently staged, confirming that git_add successfully added the file to the index.
+git.git_checkout -> git.git_status  [llm:gpt-oss-120b]  read-only, same server: Shows the current branch (e.g., "On branch <name>") confirming the checkout took effect
+git.git_commit -> git.git_log  [rule]  read-only, same server: its description names commit 2x; it takes the same repo_path
+git.git_create_branch -> git.git_branch  [rule]  read-only, same server: its name holds git_create_branch's object (branch); it takes the same repo_path
+git.git_merge -> git.git_log  [llm:gpt-oss-120b]  read-only, same server: The commit log will show the new commit(s) created by the merge, confirming the state change.
+git.git_reset -> git.git_diff_staged  [llm:gpt-oss-120b]  read-only, same server: Shows staged changes, which should be empty after git_reset
+github.add_issue_comment -> github.get_issue  [rule]  read-only, same server: its name holds add_issue_comment's object (issue); it takes the same issue_number, owner, repo
+github.create_branch -> github.list_commits  [rule]  read-only, same server: its description names branch 1x; it takes the same owner, repo
+github.create_issue -> github.list_issues  [rule]  read-only, same server: its name holds create_issue's object (issue); it takes the same owner, repo
+github.create_or_update_file -> github.get_file_contents  [rule]  read-only, same server: its name holds create_or_update_file's object (file); it takes the same branch, owner, path, repo
+github.create_pull_request -> github.list_pull_requests  [rule]  read-only, same server: its name holds create_pull_request's object (pull, request); it takes the same base, head, owner, repo
+github.create_pull_request_review -> github.get_pull_request_reviews  [rule]  read-only, same server: its name holds create_pull_request_review's object (pull, request, review); it takes the same owner, pull_number, repo
+github.create_repository -> github.search_repositories  [rule]  read-only, same server: its name holds create_repository's object (repository)
+github.merge_pull_request -> github.get_pull_request  [rule]  read-only, same server: its name holds merge_pull_request's object (pull, request); it takes the same owner, pull_number, repo
+github.push_files -> github.get_file_contents  [rule]  read-only, same server: its name holds push_files's object (file); it takes the same branch, owner, repo
+github.update_issue -> github.get_issue  [rule]  read-only, same server: its name holds update_issue's object (issue); it takes the same issue_number, owner, repo
+github.update_pull_request_branch -> github.get_pull_request  [rule]  read-only, same server: its name holds update_pull_request_branch's object (pull, request); it takes the same owner, pull_number, repo
+gitlab.create_branch -> gitlab.get_file_contents  [llm:gpt-oss-120b]  read-only, same server: Fetching a file from the newly created branch confirms the branch exists and the change is visible.
+gitlab.create_or_update_file -> gitlab.get_file_contents  [rule]  read-only, same server: its name holds create_or_update_file's object (file)
+gitlab.create_repository -> gitlab.search_repositories  [rule]  read-only, same server: its name holds create_repository's object (repository)
+gitlab.push_files -> gitlab.get_file_contents  [rule]  read-only, same server: its name holds push_files's object (file)
+memory.add_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.create_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.create_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x
+memory.delete_entities -> memory.read_graph  [rule]  read-only, same server: its description names entity 1x
+memory.delete_observations -> memory.read_graph  [rule]  read-only, same server: its description names observation 1x
+memory.delete_relations -> memory.read_graph  [rule]  read-only, same server: its description names relation 1x
+slack.slack_add_reaction -> slack.slack_get_channel_history  [llm:gpt-oss-120b]  read-only, same server: Fetching channel history returns the message with its reactions, confirming the added reaction.
+slack.slack_post_message -> slack.slack_get_channel_history  [rule]  read-only, same server: its description names message 1x; it takes the same channel_id
+sqlite.append_insight -> sqlite.read_query  [llm:gpt-oss-120b]  read-only, same server: A SELECT query can retrieve the newly added insight to verify the state change.
+sqlite.create_table -> sqlite.list_tables  [rule]  read-only, same server: its name holds create_table's object (table)
+sqlite.write_query -> sqlite.read_query  [rule]  read-only, same server: its name holds write_query's object (query); it takes the same query

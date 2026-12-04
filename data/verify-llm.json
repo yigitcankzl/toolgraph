@@ -1,0 +1,146 @@
+{
+ "chrome-devtools.performance_start_trace <- chrome-devtools.get_console_message,chrome-devtools.get_network_request,chrome-devtools.lighthouse_audit,chrome-devtools.list_console_messages,chrome-devtools.list_network_requests,chrome-devtools.list_pages,chrome-devtools.new_page": {
+  "reason": "None of the read\u2011only tools expose the current performance trace state.",
+  "tool": null
+ },
+ "chrome-devtools.performance_stop_trace <- chrome-devtools.get_console_message,chrome-devtools.get_network_request,chrome-devtools.lighthouse_audit,chrome-devtools.list_console_messages,chrome-devtools.list_network_requests,chrome-devtools.list_pages,chrome-devtools.new_page": {
+  "reason": "No read-only tool provides visibility into the performance trace state.",
+  "tool": null
+ },
+ "chrome-devtools.upload_file <- chrome-devtools.get_console_message,chrome-devtools.get_network_request,chrome-devtools.lighthouse_audit,chrome-devtools.list_console_messages,chrome-devtools.list_network_requests,chrome-devtools.list_pages,chrome-devtools.new_page": {
+  "reason": "Listing network requests will reveal the file upload request, confirming the upload occurred.",
+  "tool": "chrome-devtools.list_network_requests"
+ },
+ "everything.toggle-subscriber-updates <- everything.get-annotated-message,everything.get-env,everything.get-header-params,everything.get-resource-links,everything.get-resource-reference,everything.get-structured-content,everything.get-sum,everything.get-tiny-image": {
+  "reason": "None of the read\u2011only tools expose the subscriber\u2011updates toggle state.",
+  "tool": null
+ },
+ "excel.excel_create_table <- excel.excel_describe_sheets,excel.excel_read_sheet": {
+  "reason": "Reading the sheet's values will reveal the newly created table's data, confirming the state change.",
+  "tool": "excel.excel_read_sheet"
+ },
+ "git-mcp.git_add <- git-mcp.git_blame,git-mcp.git_diff,git-mcp.git_fetch,git-mcp.git_log,git-mcp.git_reflog,git-mcp.git_show,git-mcp.git_status": {
+  "reason": "git_status displays staged files, confirming that git_add successfully added them to the index.",
+  "tool": "git-mcp.git_status"
+ },
+ "git-mcp.git_checkout <- git-mcp.git_blame,git-mcp.git_diff,git-mcp.git_fetch,git-mcp.git_log,git-mcp.git_reflog,git-mcp.git_show,git-mcp.git_status": {
+  "reason": "git_status displays the current branch, confirming the checkout took effect.",
+  "tool": "git-mcp.git_status"
+ },
+ "git-mcp.git_merge <- git-mcp.git_blame,git-mcp.git_diff,git-mcp.git_fetch,git-mcp.git_log,git-mcp.git_reflog,git-mcp.git_show,git-mcp.git_status": {
+  "reason": "Shows the commit history, allowing verification that the new merge commit appears.",
+  "tool": "git-mcp.git_log"
+ },
+ "git-mcp.git_push <- git-mcp.git_blame,git-mcp.git_diff,git-mcp.git_fetch,git-mcp.git_log,git-mcp.git_reflog,git-mcp.git_show,git-mcp.git_status": {
+  "reason": "It can display the remote branch's commit history, confirming the newly pushed commit is present.",
+  "tool": "git-mcp.git_log"
+ },
+ "git-mcp.git_reset <- git-mcp.git_blame,git-mcp.git_diff,git-mcp.git_fetch,git-mcp.git_log,git-mcp.git_reflog,git-mcp.git_show,git-mcp.git_status": {
+  "reason": "Shows the reference log, confirming that HEAD was moved by the reset.",
+  "tool": "git-mcp.git_reflog"
+ },
+ "git.git_add <- git.git_branch,git.git_diff,git.git_diff_staged,git.git_diff_unstaged,git.git_log,git.git_remote,git.git_show,git.git_status": {
+  "reason": "It displays the changes currently staged, confirming that git_add successfully added the file to the index.",
+  "tool": "git.git_diff_staged"
+ },
+ "git.git_checkout <- git.git_branch,git.git_diff,git.git_diff_staged,git.git_diff_unstaged,git.git_log,git.git_remote,git.git_show,git.git_status": {
+  "reason": "Shows the current branch (e.g., \"On branch <name>\") confirming the checkout took effect",
+  "tool": "git.git_status"
+ },
+ "git.git_merge <- git.git_branch,git.git_diff,git.git_diff_staged,git.git_diff_unstaged,git.git_log,git.git_remote,git.git_show,git.git_status": {
+  "reason": "The commit log will show the new commit(s) created by the merge, confirming the state change.",
+  "tool": "git.git_log"
+ },
+ "git.git_reset <- git.git_branch,git.git_diff,git.git_diff_staged,git.git_diff_unstaged,git.git_log,git.git_remote,git.git_show,git.git_status": {
+  "reason": "Shows staged changes, which should be empty after git_reset",
+  "tool": "git.git_diff_staged"
+ },
+ "gitlab.create_branch <- gitlab.get_file_contents,gitlab.search_repositories": {
+  "reason": "Fetching a file from the newly created branch confirms the branch exists and the change is visible.",
+  "tool": "gitlab.get_file_contents"
+ },
+ "gitlab.create_issue <- gitlab.get_file_contents,gitlab.search_repositories": {
+  "reason": "Neither read-only tool can retrieve issue information to verify the new issue.",
+  "tool": null
+ },
+ "gitlab.create_merge_request <- gitlab.get_file_contents,gitlab.search_repositories": {
+  "reason": "Neither read-only tool can retrieve merge request information to verify the creation.",
+  "tool": null
+ },
+ "linear.linear_create_customer_need_from_attachment <- linear.linear_get_issue,linear.linear_get_project,linear.linear_get_project_milestones,linear.linear_get_teams,linear.linear_get_user,linear.linear_list_projects,linear.linear_search_issues,linear.linear_search_issues_by_identifier": {
+  "reason": "Retrieves the newly created issue by its identifier to verify the customer need was actually created.",
+  "tool": "linear.linear_get_issue"
+ },
+ "next-ai-drawio-mcp-server.start_session <- next-ai-drawio-mcp-server.get_diagram": {
+  "reason": "Fetching the current diagram XML will show the newly started session and any initial diagram state.",
+  "tool": "next-ai-drawio-mcp-server.get_diagram"
+ },
+ "next-devtools-mcp.enable_cache_components <- next-devtools-mcp.nextjs_docs": {
+  "reason": "The only read\u2011only tool fetches documentation and cannot verify the cache components mode change.",
+  "tool": null
+ },
+ "notebooklm-mcp.add_source <- notebooklm-mcp.get_audio_status,notebooklm-mcp.get_health,notebooklm-mcp.get_library_stats,notebooklm-mcp.get_notebook,notebooklm-mcp.list_notebooks,notebooklm-mcp.list_sessions,notebooklm-mcp.search_notebooks,notebooklm-mcp.setup_auth": {
+  "reason": "Fetching the notebook's metadata will reveal the updated source count after add_source.",
+  "tool": "notebooklm-mcp.get_notebook"
+ },
+ "o3r-mcp.create_monorepo_with_app <- o3r-mcp.angular_schematics,o3r-mcp.get_best_practices": {
+  "reason": "Neither read-only tool can verify the created monorepo.",
+  "tool": null
+ },
+ "onesub-mcp-server.onesub_add_paywall <- onesub-mcp-server.onesub_check_status,onesub-mcp-server.onesub_inspect_state,onesub-mcp-server.onesub_list_products,onesub-mcp-server.onesub_view_subscribers": {
+  "reason": "No read\u2011only tool reports the generated paywall screen configuration.",
+  "tool": null
+ },
+ "screenpipe-mcp.add-tags <- screenpipe-mcp.frame-context,screenpipe-mcp.get-frame-elements,screenpipe-mcp.get-meeting,screenpipe-mcp.health-check,screenpipe-mcp.list-audio-devices,screenpipe-mcp.list-meetings,screenpipe-mcp.list-monitors,screenpipe-mcp.list-unnamed-speakers,screenpipe-mcp.search-content,screenpipe-mcp.search-elements,screenpipe-mcp.search-speakers": {
+  "reason": "It can retrieve the content item and its metadata, allowing verification that the new tags are present.",
+  "tool": "screenpipe-mcp.search-content"
+ },
+ "screenpipe-mcp.send-notification <- screenpipe-mcp.frame-context,screenpipe-mcp.get-frame-elements,screenpipe-mcp.get-meeting,screenpipe-mcp.health-check,screenpipe-mcp.list-audio-devices,screenpipe-mcp.list-meetings,screenpipe-mcp.list-monitors,screenpipe-mcp.list-unnamed-speakers,screenpipe-mcp.search-content,screenpipe-mcp.search-elements,screenpipe-mcp.search-speakers": {
+  "reason": "No read-only tool provides visibility into sent notifications.",
+  "tool": null
+ },
+ "slack-mcp.slack_add_reaction <- slack-mcp.slack_conversations_history,slack-mcp.slack_conversations_unreads,slack-mcp.slack_get_full_conversation,slack-mcp.slack_get_thread,slack-mcp.slack_health_check,slack-mcp.slack_list_conversations,slack-mcp.slack_list_users,slack-mcp.slack_search_messages,slack-mcp.slack_token_status,slack-mcp.slack_users_info,slack-mcp.slack_users_search,slack-mcp.slack_workflows": {
+  "reason": "Retrieves messages from the channel, including reaction data, allowing verification that the emoji was added.",
+  "tool": "slack-mcp.slack_conversations_history"
+ },
+ "slack-mcp.slack_remove_reaction <- slack-mcp.slack_conversations_history,slack-mcp.slack_conversations_unreads,slack-mcp.slack_get_full_conversation,slack-mcp.slack_get_thread,slack-mcp.slack_health_check,slack-mcp.slack_list_conversations,slack-mcp.slack_list_users,slack-mcp.slack_search_messages,slack-mcp.slack_token_status,slack-mcp.slack_users_info,slack-mcp.slack_users_search,slack-mcp.slack_workflows": {
+  "reason": "Fetching the channel's message history will include the message's reactions, allowing verification that the emoji reaction was removed.",
+  "tool": "slack-mcp.slack_conversations_history"
+ },
+ "slack.slack_add_reaction <- slack.slack_get_channel_history,slack.slack_get_thread_replies,slack.slack_get_user_profile,slack.slack_get_users,slack.slack_list_channels": {
+  "reason": "Fetching channel history returns the message with its reactions, confirming the added reaction.",
+  "tool": "slack.slack_get_channel_history"
+ },
+ "sqlite.append_insight <- sqlite.describe_table,sqlite.list_tables,sqlite.read_query": {
+  "reason": "A SELECT query can retrieve the newly added insight to verify the state change.",
+  "tool": "sqlite.read_query"
+ },
+ "tankpkg-mcp-server.login <- tankpkg-mcp-server.audit-skill,tankpkg-mcp-server.search-skills,tankpkg-mcp-server.skill-info,tankpkg-mcp-server.verify-skills,tankpkg-mcp-server.whoami": {
+  "reason": "It displays the authenticated Tank user, confirming that the login state change took effect.",
+  "tool": "tankpkg-mcp-server.whoami"
+ },
+ "tankpkg-mcp-server.logout <- tankpkg-mcp-server.audit-skill,tankpkg-mcp-server.search-skills,tankpkg-mcp-server.skill-info,tankpkg-mcp-server.verify-skills,tankpkg-mcp-server.whoami": {
+  "reason": "It displays the current authenticated user, which will be cleared after a successful logout.",
+  "tool": "tankpkg-mcp-server.whoami"
+ },
+ "word-document-server.add_heading <- word-document-server.convert_to_pdf,word-document-server.find_text_in_document,word-document-server.get_document_info,word-document-server.get_document_outline,word-document-server.get_document_text,word-document-server.get_paragraph_text_from_document,word-document-server.list_available_documents,word-document-server.search_and_replace": {
+  "reason": "It returns the document's heading structure, allowing verification that the new heading was added.",
+  "tool": "word-document-server.get_document_outline"
+ },
+ "word-document-server.add_page_break <- word-document-server.convert_to_pdf,word-document-server.find_text_in_document,word-document-server.get_document_info,word-document-server.get_document_outline,word-document-server.get_document_text,word-document-server.get_paragraph_text_from_document,word-document-server.list_available_documents,word-document-server.search_and_replace": {
+  "reason": "It returns document metadata such as page count, which will reflect the added page break.",
+  "tool": "word-document-server.get_document_info"
+ },
+ "word-document-server.add_picture <- word-document-server.convert_to_pdf,word-document-server.find_text_in_document,word-document-server.get_document_info,word-document-server.get_document_outline,word-document-server.get_document_text,word-document-server.get_paragraph_text_from_document,word-document-server.list_available_documents,word-document-server.search_and_replace": {
+  "reason": "Converting the document to PDF will embed the added image, allowing verification that the picture was successfully inserted.",
+  "tool": "word-document-server.convert_to_pdf"
+ },
+ "word-document-server.add_table <- word-document-server.convert_to_pdf,word-document-server.find_text_in_document,word-document-server.get_document_info,word-document-server.get_document_outline,word-document-server.get_document_text,word-document-server.get_paragraph_text_from_document,word-document-server.list_available_documents,word-document-server.search_and_replace": {
+  "reason": "It returns the full document text, allowing verification that the newly added table's content is present.",
+  "tool": "word-document-server.get_document_text"
+ },
+ "word-document-server.create_custom_style <- word-document-server.convert_to_pdf,word-document-server.find_text_in_document,word-document-server.get_document_info,word-document-server.get_document_outline,word-document-server.get_document_text,word-document-server.get_paragraph_text_from_document,word-document-server.list_available_documents,word-document-server.search_and_replace": {
+  "reason": "None of the read\u2011only tools expose the document's style definitions, so they cannot verify the new custom style.",
+  "tool": null
+ }
+}

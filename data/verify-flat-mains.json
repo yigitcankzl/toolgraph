@@ -1,0 +1,10 @@
+{
+ "fs_move": "filesystem.move_file",
+ "fs_nested": "filesystem.write_file",
+ "git_branch": "git.git_commit",
+ "git_to_file": "github.create_or_update_file",
+ "memory_obs": "memory.add_observations",
+ "memory_relation": "memory.create_relations",
+ "sqlite_insert": "sqlite.write_query",
+ "time_to_db": "sqlite.write_query"
+}
