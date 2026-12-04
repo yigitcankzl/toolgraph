@@ -947,8 +947,8 @@ here (the API refused 48 of 48 in the 1k run). As in v2/v3, some calls went to t
 The 10-nearest arm (PREREG addendum, same running servers) is **incomplete**: API read timeouts stopped it after 29
 of 48 runs (the qwen endpoint timed out four times in a row on the same run, twice; stopped at 08:12). Complete for
 gpt-oss-120b: 10 nearest tools 12/24 (2.96 tool errors a run, 9.6k tokens) against Toolgraph's 24/24 on the same
-model; qwen3.6 got 5 runs (2 done) before the timeouts. The flat misses are the same as at 126 tools: the table and
-column names, `git_add` before `git_commit`, `git_show` for a commit's files.
+model; qwen3.6 got 5 runs (2 done) before the timeouts. gpt-oss's flat runs miss four tasks every time (price update,
+products into the memory graph, edit + commit, files of the latest commit), tasks flat also missed at 126 tools.
 
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
 
