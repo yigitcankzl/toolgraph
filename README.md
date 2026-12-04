@@ -520,6 +520,12 @@ ORDER BY r.seq
 | 1412181-1796394005 | Switch the git repository to a new branch named feature-a. | git.git_checkout | 0 | Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object |
 | 1412331-1796394007 | Switch the git repository to a new branch named feature-b. | | | |
 
+**Measured across models** (pre-registered, real servers, 8 held-out tasks, 24 runs per arm): with the skills learned
+from gpt-oss's runs, qwen made 0.63 fewer failed calls per task (0.67 -> 0.04) and finished 24 of 24 in both arms. The
+other way round is not claimed: gpt-oss with qwen's skills failed more (0.50 -> 2.29), almost all by calling the
+skill's name as a tool, though it finished more (23 of 24 vs 19 of 24)
+([RESULTS](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer)).
+
 ## Limitations
 
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its

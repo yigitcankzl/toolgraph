@@ -1278,3 +1278,35 @@ Left out: TaskBench dailylifeapis (per-action without a graph 0.942 beats the gr
 huggingface (the label-free graph has 0 edges there), TaskBench multimedia and NESTFUL (the graph hurts; the chosen
 mode drops it), SkillRet and SkillsBench (the gain is per-action search; the skill graph scores lower).
 `.venv/bin/python eval/domains_eval.py` re-checks `results/domains.json` and every quoted number against this file.
+
+## Cross-model skill transfer (eval/skill_transfer.py; PREREG "Cross-model skill transfer")
+
+Each teacher ran memory_eval's 4 fs and 4 git learning tasks on the real servers with the memory on; `memory.distil`
+(keyless template description) and the pre-registered rule picked one skill per family, accepted into a copy of the
+base graph with no edits. Both teachers gave the same two chains (SKILL.md files in `results/skill-transfer/`):
+`list_allowed_directories -> create_directory -> write_file` (Don't: `list_directory` before `create_directory`,
+ENOENT; qwen 3 runs, gpt-oss 4) and `git_branch -> git_create_branch -> git_checkout` (Don't: `git_checkout` before
+`git_create_branch`, "Ref 'feature-a' did not resolve to an object"; qwen 4 runs, gpt-oss 3). The student then ran 8
+held-out tasks x 3 reps per arm, memory off; `find_tools` carried the skill in 48 of 48 `skill` runs. No run was
+incomplete (three API timeouts, each redone from a fresh reset). Failed calls per task / turns / prompt tokens / done:
+
+| Student (teacher) | Family | Skill from the other model | No skill |
+|---|---|---|---|
+| gpt-oss-120b (qwen teaches; primary) | fs | 2.67 / 8.3 / 15,670 / 11 of 12 | 1.00 / 7.6 / 12,069 / 12 of 12 |
+| | git | 1.92 / 8.1 / 16,917 / 12 of 12 | 0.00 / 5.9 / 8,909 / 7 of 12 |
+| | **both** | **2.29** / 8.2 / 16,294 / **23 of 24** | **0.50** / 6.8 / 10,489 / **19 of 24** |
+| qwen3.6-35b-a3b (gpt-oss teaches) | fs | 0.08 / 5.7 / 10,542 / 12 of 12 | 0.75 / 7.6 / 14,535 / 12 of 12 |
+| | git | 0.00 / 5.0 / 8,405 / 12 of 12 | 0.58 / 7.1 / 13,820 / 12 of 12 |
+| | **both** | **0.04** / 5.3 / 9,474 / **24 of 24** | **0.67** / 7.3 / 14,177 / **24 of 24** |
+
+- **gpt-oss teaches, qwen tests: the rule is met.** With the skill learned from gpt-oss's runs, qwen made 0.63 fewer
+  failed calls per task (0.67 -> 0.04, 24 runs per arm), lower in both families, and finished 24 of 24 in both arms,
+  in 2 fewer turns and 33% fewer prompt tokens. Without it, qwen's failures are the ones the skills warn about:
+  `list_directory` on the missing directory and `git_checkout` before `git_create_branch`.
+- **qwen teaches, gpt-oss tests (the primary direction): not met, failed calls went up** (0.50 -> 2.29). Of
+  gpt-oss's 55 failed calls with the skill, 50 are `call_tool` on the skill's own name
+  (`skill.git-branch-then-...`), which `call_tool` refuses: the skill entry in `find_tools` looked callable to
+  gpt-oss, and qwen never tried it. Not counting those calls (post hoc, descriptive), gpt-oss's failures were 0.42 vs
+  1.00 per task on fs and 0 vs 0 on git. The skill did change what gpt-oss finished: without it, 5 of 12 git runs
+  created the branch and stopped without checking it out (the servers show `main`; the replies say the branch was
+  created); with it, 12 of 12 ended on the new branch (23 of 24 done overall vs 19 of 24).

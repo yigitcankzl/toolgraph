@@ -18,6 +18,7 @@ $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drif
 $P toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
 $P audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
+$P eval/skill_transfer.py score | grep -E "claim \((gpt-oss-120b\): no, failed calls per task 0.50 -> 2.29, done 19 -> 23|qwen3.6-35b-a3b\): yes, failed calls per task 0.67 -> 0.04, done 24 -> 24)" | wc -l | grep -qx 2  # skill transfer re-scored from its logs (RESULTS)
 $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through Toolgraph, replayed on the recorded runs (RESULTS)
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
 $P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
