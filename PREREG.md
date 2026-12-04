@@ -927,3 +927,13 @@ v3`: all false on the fresh state; each was checked true on a hand-made correct 
 Addendum, written after the flat and Toolgraph runs (19/48, 45/48) and before this one: the all-tools arm on the
 same eight tasks, same harness, 2 models x 3 (`eval/large_agent.py v3-all`, appended to the same files), so the
 held-out table has the comparison the first eight tasks have. Reported whatever comes out.
+
+## Keyless query expansion with a verb table (2026-12-04, written before the run)
+
+Judges' keyless misses are verbs the tool texts don't use ("remember", "forget", "download", "undo"). Trial: before
+the full-text search, append to the request the tool-vocabulary verbs of a fixed table of everyday verbs, written
+now from general English, not from the evaluation requests (`experiments/verb_expansion.py`, `VERBS`). Measured on
+the 80 requests of `data/keyless-requests.demo.json`, demo.rl, keyless, top full-text hit is a labelled main tool.
+- **Rule**: adopt only if dev (even indices) rises by at least 3 over the current 27/40; then test (odd indices) is
+  measured once and reported whatever it is, and the product (toolgraph.search and site/find.js) changes. Otherwise
+  rejected and listed with the three earlier keyless trials; test is not looked at.
