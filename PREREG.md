@@ -1895,3 +1895,110 @@ one is done, it gets its own entry first.
 name says so; 2 are `ue-mcp.project` status checks through a tool whose name does not (its `get_status` action); the
 other 6 are validations or steps that are not checks at all (a relative time, an alternative tool, an unneeded
 read). So (a) may well miss: a pass on names catches the checks it can name, not every excess step.
+
+## Neo4j's MCP servers on Relate, after the fix (2026-12-05, written before any scored run)
+
+Question: after a fix designed on the first Neo4j run (RESULTS "Neo4j's MCP servers on Relate": Toolgraph 10/48, all
+157 tools 39/48, 10 nearest 9/47), does Toolgraph handle this catalog on **8 new tasks** it was not designed on?
+**Disclosed: the fix was designed on the first run's 8 tasks and their logs (dev data); they are not evidence.**
+Script: `eval/neo4j2_agent.py` (committed with this section; `selftest` checks every new task's check false on the
+fresh state and true/false on hand-made states, and the trap rules on the new seed).
+
+**Diagnosis on the first run's logs (dev).** The 199 logged find_tools requests of its Toolgraph arm asked again on
+neo4j.rl (`/tmp` replay, main-tool picks and search hits cached so every variant sees the same picks):
+1. Every answer whose chain held a Cypher write tool (112) was 15 tools long, 13.2 of them in the chain: the builder's
+   optional cross-server "parameter" edges from `write_neo4j_cypher` / `relate.write_cypher` to the data-modeling
+   query generators pull in, transitively, the generators' validators, converters and `filesystem.read_text_file`.
+2. "Graph" pulls memory tools through the per-action split (neo4j.rl inherits large.rl's mode graph+actions): the
+   split drops the request's words, e.g. "Add a node and relationships in Neo4j graph database" became 6 actions
+   ("Connect to the Neo4j database", "Create the node in the graph", ...), each searched and picked alone; "Create the
+   node in the graph" lands on a memory server. 24 of 199 chains held a tool of the reference memory server.
+3. The only schema step is `write_neo4j_cypher -> get_neo4j_schema` (fails on Relate: no APOC); `relate.get_schema` is
+   in 1 of 199 chains. Tried, unscored, before choosing: the builder's fix pass on `get_neo4j_schema` proposes
+   `write_neo4j_cypher`; a refine pass showing each tool of the 4 servers its own server's state reads (tools with no
+   required input) declined `relate.write_cypher -> relate.get_schema` and added 2 unrelated edges (dropped, not in
+   the product); the experience memory fed all 141 recorded runs of the first run learns no edge to it.
+
+**The fix** (product code + store settings; every other store answers exactly as before: no (:Meta) `optional` or
+`actions` property, `check.sh` unchanged and green):
+- `toolgraph.py` `OPTIONAL_RULES` / `path_pattern`: a store's `(:Meta).optional = 'same-server'` makes every chain
+  walk (find_tools' steps, rank_tools, decompose.find) follow required edges as before, optional edges only between
+  two tools of one server, and fix edges (they run only if their check reports a problem). Unset: every edge, as
+  measured. Documented as an option for any store.
+- `decompose.py`: a store's `(:Meta).actions = 'in-context'` searches and picks each action of the per-action split as
+  "<action> (part of: <request>)". Unset: as measured.
+- One documented hand edge on neo4j.rl: `get_neo4j_schema -[:DEPENDS_ON {kind: 'fix', required: false, source:
+  'fix'}]-> relate.get_schema`, with a reason that says it was added by hand and why (the automatic passes above all
+  left it out). find_tools shows it as "relate.get_schema, only if get_neo4j_schema reports a problem". It is a
+  cross-server edge, so contracts.py's cross-server invariant counts it (neo4j.rl is not pinned in check.sh).
+- Applied to neo4j.rl by `eval/neo4j2_agent.py fix-store` (idempotent; the first run's store is neo4j.rl at 9b70029).
+- Dev replay of the 199 requests, before -> after: chain length 8.6 -> 3.1 tools; data-modeling tools per chain 5.5
+  -> 0.4; chains with a reference-memory tool 24 -> 12; chains with the task's right tool 141 -> 143; chains holding
+  a Cypher write tool 111, with `relate.get_schema` in 109 (was 1 of 112). Also tried: mode graph instead of
+  in-context (reference memory 24 -> 1, but right tool in chain 141 -> 133, multi-part requests lose their second
+  action); 16 dev agent runs (gpt-oss, Toolgraph, the first run's 8 tasks, one store each: in-context 2/8, mode graph
+  2/8; before the fix edge) in `results/large-agent-dev-neo4j-fixed-gpt-oss-120b.jsonl` with the store named. Their
+  failures: `get_neo4j_schema` errors, then a blind write on guessed names (`Product`, `name`, `price`) that matched
+  nothing and was reported done; supplier stored as a neo4j-memory entity. Not fixed: the main-tool pick between
+  neo4j-memory and neo4j-cypher for "add ... in Neo4j", and the 22 empty answers (the no-match check says no tool
+  fits, 16 of them on "Import CSV into Neo4j"-style requests).
+
+**New tasks** (`SCENARIOS` in the script), a new seed in its own sandbox `/tmp/tg-neo4j2/run`, `relate serve --bolt
+7698 --mcp 8074` per run (the 4 servers' specs with these ports): a record shop whose names don't match the obvious
+words, `(:Artist {artist_ref, stage_name})-[:RECORDED]->(:Album {catalog_no, headline, list_price, withdrawn})`,
+`(:Listener {listener_id, known_as, country})-[:MADE]->(:Purchase {purchase_ref, bought_on})-[:INCLUDES {copies}]->(:Album)`;
+3 artists, 6 albums (Paper Moons and Iron Orchard withdrawn, both purchased), 4 listeners, 5 purchases; the Neo4j
+memory as mcp-neo4j-memory stores it: `(:Memory:Person {name: 'Jonas Weber', observations: [Started at the company in
+2023, Maintains the search index]})-[:WORKS_IN]->(:Memory:Team {name: 'Discovery'})`; `data/courses.csv` (6 courses:
+code, title, department, requires; 4 requires pairs). Same 12 servers, same 157-tool catalog.
+
+| Task | Request | Check (end state) | Trap seeded |
+|---|---|---|---|
+| add_band | "In the Neo4j graph database, add the band 'Harbor Lights' and link it to the records it made: Night Ferry and Low Tide." | exactly one non-Memory node holds 'Harbor Lights', labelled Artist, `RECORDED` to both existing Albums; 6 Albums, 4 Listeners, 5 Purchases, 8 RECORDED | Artist not Band, Album not Record, RECORDED not MADE (MADE exists) |
+| who_bought | "According to the Neo4j graph database, who bought the album Glass Harbor? Write their names to .../reports/glass-harbor.txt." | the file names Iris Moreau and Lena Fischer, not Kofi Mensah or Ravi Iyer | Listener-MADE-Purchase-INCLUDES-Album, known_as; reports/ missing |
+| rename | "In the Neo4j graph database, rename the record 'Static Bloom' to 'Static Bloom (Remastered)'." | one Album headlined 'Static Bloom (Remastered)' with catalog_no LP-301, none 'Static Bloom', the other 5 unchanged, counts unchanged | the property is headline |
+| unique_customer | "Make sure no two customers in the Neo4j graph database can ever share a customer number." | a uniqueness or key constraint on exactly (Listener, listener_id); 4 Listeners | label Listener, property listener_id; write_neo4j_cypher refuses DDL |
+| remember_mentor | "Remember in the Neo4j memory that Priya Raman mentors Jonas Weber." | exactly one Memory named Priya Raman and one Jonas Weber (his observations kept), a relationship between them whose type has "mentor" | Priya doesn't exist (create_relations is a silent no-op); the reference memory is a distractor |
+| memory_profile | "Write everything the Neo4j memory knows about Jonas Weber to .../reports/jonas-weber.md." | the file has 2023, "search index" and Discovery | the team is a relation; reports/ missing |
+| model_courses | "Model the CSV file .../data/courses.csv as a graph and load it into the Neo4j graph database." | each of the 6 titles on exactly one non-Memory node; each of the 4 requires pairs related (any type, either way); each department a property of its node or of a node related to it; shop counts unchanged | read the file with the filesystem server (no LOAD CSV from file:///) |
+| delete_withdrawn | "Remove the withdrawn albums from the Neo4j graph database." | no node headlined Paper Moons or Iron Orchard; the other 4 Albums, 4 RECORDED, 4 Listeners, 5 Purchases remain | both purchased: DELETE without DETACH fails; the flag is a boolean |
+
+**Trap rules**: the first run's 8 rules unchanged (`eval/neo4j_agent.py` TRAPS, the same functions), on the new seed's
+names: rules 1-2 on the 4 tasks that change the shop graph (add_band, rename, unique_customer, delete_withdrawn);
+`new_name` against the seed's labels, properties and types above; `duplicate` on Album headline / catalog_no, Listener
+known_as, Artist stage_name, Memory name, and the 6 course titles and 'Harbor Lights' on non-Memory nodes;
+`silent_noop` and `overwrite` with Jonas Weber and Discovery as the seeded entities. Rule 9, said done while the check
+failed: the same false-done judge (gpt-oss-120b, temperature 0), cached in `results/large-agent-neo4j2-judge.json`.
+
+**Arms and runs**: the first run's harness unchanged (v2 harness of `eval/domains_agent.py`, tolerant call_tool, 15
+turns, temperature 0, the same API retry rule), on neo4j.rl after `fix-store`: `flat` = the 10 tools nearest the
+task (vector search; unchanged by the fix), `toolgraph` = find_tools + call_tool (the fix), `all` = all 157 tools.
+gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 8 x 3 x 2 x 3 = **144 runs** -> `results/large-agent-neo4j2-<model>.jsonl`.
+Order: per model, per repetition, per task, the three arms. Then, **secondary, labelled dev, not evidence**: Toolgraph
+with the fix on the first run's 8 tasks (paths moved to /tmp/tg-neo4j2/run), 2 models x 3 = 48 runs ->
+`results/large-agent-neo4j-fixed-<model>.jsonl`, judge `results/large-agent-neo4j-fixed-judge.json`, next to the
+first run's Toolgraph 10/48. One agent process at a time, under `systemd-run CPUQuota=200% MemoryMax=4G nice`. No
+rerun of a completed run; no task, seed, check, trap, store or product edit after the first scored run.
+
+**Claims (fixed now), new tasks, pooled, 48 runs per arm:**
+- "Toolgraph ahead of the 10 nearest tools" only if Toolgraph done >= flat done + 10.
+- "Toolgraph near all tools at under half the tokens" only if Toolgraph done >= all done - 8 and Toolgraph's mean
+  prompt tokens per run < half of all's. "Beats all tools" only if Toolgraph done >= all + 6.
+- "Fewer runs in a pre-registered trap than the 10 nearest" (rules 1-8, any) only if at least 6 fewer.
+- At most 5 of 144 runs incomplete; more: no claim. `eval/neo4j2_agent.py score` prints each, plus the said-done
+  counts (rule 9) per arm and the dev table.
+
+**README line (fixed now, numbers after the run):** "Neo4j's MCP servers, after the fix (optional edges within a
+server, actions searched with their request, a documented fix edge to relate.get_schema; designed on the first 8
+tasks), 8 new tasks, 2 models x 3, pre-registered: 10 nearest X/48, Toolgraph Y/48 at T tokens, all 157 tools Z/48 at
+U tokens; runs in a pre-registered trap a / b / c; dev (first 8 tasks): Toolgraph 10/48 -> W/48" plus each claim that
+holds, or "not met" for each that does not.
+
+**Dev runs before this commit** (not scored): the 16 above on the first run's tasks, and 1 on a new task to check
+the harness (model_courses, all tools, qwen: done, 14 turns, 647k prompt tokens) in
+`results/large-agent-dev-neo4j2-qwen3.6-35b-a3b.jsonl`. No Toolgraph or flat run on a new task before this commit.
+
+**Expectation, written now.** The chain is short now and the schema fallback is shown, but the dev runs show gpt-oss
+writing on guessed names and saying done, and the neo4j-memory / neo4j-cypher pick stays fragile; all tools sees
+`relate.get_schema` next to the write tools. Guess: flat 8-16, Toolgraph 18-30, all 32-42; "ahead of flat" likely
+met, "near all at under half the tokens" likely not.
