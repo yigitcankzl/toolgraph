@@ -982,3 +982,5 @@ Addendum (2026-12-04 07:36, before running it): the 10-nearest arm on the same 4
 for the README's "without Toolgraph" column: `flat` (the 10 tools nearest the task by embedding search, as plain
 tools), searching the same running servers only. Descriptive, no bar; appended to the same files
 (`eval/large_agent.py v3-1k-host-flat`).
+
+Addendum result (08:12): incomplete, stopped by API read timeouts after 29 of 48 runs; gpt-oss-120b complete: 10 nearest 12/24.

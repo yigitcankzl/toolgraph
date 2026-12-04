@@ -42,7 +42,7 @@ shop database."* ([both runs, verbatim](results/coldopen/); CI replays their cal
 | 8 held-out tasks, 126 real MCP tools, real servers, written after the graph was built (pre-registered); 48 runs | 10 nearest tools 19/48; all 126 tools in the prompt 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens |
 | The first 8 tasks (the request above is one; second run, after fixes partly chosen on them) | 10 nearest tools 25/48; all tools 48/48 at 5.3x the tokens | **48/48** |
 | The first 8 tasks on 1,003 real MCP tools (290k tokens of definitions; pre-registered bar 40/48) | all tools: the API refuses the prompt; 10 nearest tools 25/48 | **38/48** (bar missed); 44/48 post hoc, searching only the servers the host runs |
-| The 8 held-out tasks on 1,003 tools, searching only the servers the host runs (pre-registered, bar 40/48) | all tools: refused, as above | **46/48** at 17.4k tokens |
+| The 8 held-out tasks on 1,003 tools, searching only the servers the host runs (pre-registered, bar 40/48) | all tools: refused, as above; 10 nearest tools 12/24 on gpt-oss (the arm stopped on API timeouts, 29 of 48 runs) | **46/48** at 17.4k tokens (gpt-oss 24/24) |
 | 573-tool benchmark, 786 test requests (the test split was scored at 14 points during the work, each look logged): the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** (77-78% before the last look) |
 
 Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
