@@ -866,7 +866,8 @@ all 1,003 tools and the prerequisite walk is unchanged. Same harness, store, tas
 | toolgraph, 1,003 tools | done | errors | turns | prompt tokens |
 |---|---|---|---|---|
 | pre-registered run (all servers searchable) | 38/48 | 2.00 | 8.3 | 28,647 |
-| post hoc, running servers only | **42/48** (gpt-oss 21/24, qwen 21/24) | 0.96 | 7.5 | 20,662 |
+| post hoc, search: running servers only (at fb9516d) | 42/48 (gpt-oss 21/24, qwen 21/24) | 0.96 | 7.5 | 20,662 |
+| second post hoc, search and walk: running servers only | **44/48** (gpt-oss 20/24, qwen 24/24) | 0.75 | 7.4 | 15,386 |
 
 Calls to servers not running: 54 -> 9, all to `git-mcp`, reached through the prerequisite walk, which the filter does
 not touch (the 1k graph has `git.git_checkout -> git-mcp.git_branch`). The 6 lost runs: gpt-oss on the shop
@@ -876,6 +877,13 @@ for it), and qwen on the branch task 0/3 (the `git-mcp` prerequisites, a missing
 What this can't show: with the filter the host offers 66 tools, few enough that loading all 66 would also fit, so it
 locates the losses (look-alike servers, then a builder miss at 1,003 tools); it is not a win over everything in the
 prompt. Raw runs: `results/large-agent-1k-host-<model>.jsonl`; table: `.venv/bin/python eval/large_agent.py score 1k-host`.
+
+Second post hoc run (PREREG "Second post hoc run", written before it): `toolgraph.walk` now keeps only paths whose
+every tool is on a running server. Calls to servers not running: 9 -> 0. Prompt tokens 15.4k per run (flat in the
+pre-registered run: 12.8k; 1.2x). The 4 lost runs: gpt-oss on the shop insert 0/3 again, as expected (the graph
+miss above), and one gpt-oss branch run (`git_checkout` called without `branch_name` three times). Same caveat: 66
+tools offered would fit in the prompt. Raw runs: `results/large-agent-1k-host2-<model>.jsonl`; table:
+`.venv/bin/python eval/large_agent.py score 1k-host2`.
 
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
 

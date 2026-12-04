@@ -252,8 +252,8 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
   misses the pre-registered bar of 40 by 2, at 2.2x flat's prompt tokens (28.6k vs 12.8k per run, 8.3 vs 4.4 turns).
   Only 8 of the 100 servers run in the test, and each of the 10 lost runs called a look-alike that isn't running
   (`postgres-mcp-server` for the sqlite shop, `git-mcp` for `git`). After that run, `find_tools` searches only the
-  servers the host runs (`servers.json`); rerun post hoc, 42 of 48 at 20.7k tokens, the rest a graph miss
-  (`write_query` with no prerequisites) and a walk into `git-mcp`. The 208 MB graph is on the `large1k` branch
+  servers the host runs (`servers.json`), in the search and in the walk; rerun post hoc, 44 of 48 at 15.4k tokens
+  (1.2x flat), 3 of the 4 losses a graph miss (`write_query` with no prerequisites). The 208 MB graph is on the `large1k` branch
   ([RESULTS.md](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run)).
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
@@ -349,9 +349,8 @@ types; the typed contracts and the call log sit next to them.
   Toolgraph; Toolgraph's advantage there is 4-5x fewer prompt tokens and fewer failed calls, and over search, more
   finished tasks. On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
   pre-registered 40: in a big catalog, servers that do almost the same thing compete. `find_tools` now searches
-  only the servers the host runs (42 of 48, post hoc, with 66 tools offered: few enough to load them all), but the
-  prerequisite walk still crosses into look-alike servers, and a graph built from 1,003 tools misses edges the
-  126-tool graph has.
+  and walks only the servers the host runs (44 of 48, post hoc, with 66 tools offered: few enough to load them all),
+  and a graph built from 1,003 tools misses edges the 126-tool graph has (`sqlite.write_query` got none).
 
 ## More
 
