@@ -1,0 +1,338 @@
+{
+ "summary": {
+  "toolgraph_calls": 777,
+  "via_call_tool": 699,
+  "direct": 78,
+  "refused_names": 12,
+  "run_code": 0,
+  "first_run_names_changed": 5,
+  "first_run_names_changed_failed": 5,
+  "first_run_names_refused": 6,
+  "failed": 77,
+  "recovered": 23,
+  "noted": 54,
+  "recovered_note_names_fix": 1,
+  "failed_later": 35,
+  "recovered_later": 6,
+  "noted_later": 28,
+  "recovered_note_names_fix_later": 0,
+  "other_arms_calls": 1502,
+  "other_arms_names_changed": 1,
+  "other_arms_names_changed_failed": 1,
+  "other_arms_args_calls": 851,
+  "other_arms_args_changed": 0,
+  "other_arms_args_changed_failed": 0,
+  "toolgraph_args_check_changed": 0
+ },
+ "rows": [
+  {
+   "set": "held-out",
+   "arm": "flat",
+   "runs": 48,
+   "calls": 296,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 25,
+    "examples": []
+   },
+   "arguments": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "held-out",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 225,
+   "arguments_check": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   },
+   "call_tool": 197,
+   "direct": 28,
+   "refused": 7,
+   "failed": 13,
+   "recovered": 4,
+   "noted": 9,
+   "recovered_note_names_fix": 0
+  },
+  {
+   "set": "held-out",
+   "arm": "all",
+   "runs": 48,
+   "calls": 215,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 27,
+    "examples": []
+   },
+   "arguments": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "first-8",
+   "arm": "flat",
+   "runs": 48,
+   "calls": 154,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "first-8",
+   "arm": "all",
+   "runs": 48,
+   "calls": 180,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 6,
+    "examples": []
+   }
+  },
+  {
+   "set": "first-8",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 198,
+   "call_tool": 167,
+   "direct": 31,
+   "refused": 0,
+   "failed": 9,
+   "recovered": 2,
+   "noted": 9,
+   "recovered_note_names_fix": 0
+  },
+  {
+   "set": "1k",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 223,
+   "arguments_check": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   },
+   "call_tool": 204,
+   "direct": 19,
+   "refused": 5,
+   "failed": 13,
+   "recovered": 0,
+   "noted": 10,
+   "recovered_note_names_fix": 0
+  },
+  {
+   "set": "1k",
+   "arm": "flat",
+   "runs": 29,
+   "calls": 207,
+   "names": {
+    "changed": 1,
+    "changed_failed": 1,
+    "refused": 28,
+    "examples": [
+     "write_file -> filesystem.write_file"
+    ]
+   },
+   "arguments": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "long",
+   "arm": "flat",
+   "runs": 6,
+   "calls": 37,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 25,
+    "examples": []
+   },
+   "arguments": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "long",
+   "arm": "all",
+   "runs": 6,
+   "calls": 96,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 5,
+    "examples": []
+   },
+   "arguments": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "long",
+   "arm": "toolgraph",
+   "runs": 6,
+   "calls": 131,
+   "arguments_check": {
+    "changed": 0,
+    "changed_failed": 0,
+    "examples": []
+   },
+   "call_tool": 131,
+   "direct": 0,
+   "refused": 0,
+   "failed": 0,
+   "recovered": 0,
+   "noted": 0,
+   "recovered_note_names_fix": 0
+  },
+  {
+   "set": "first-run",
+   "arm": "flat",
+   "runs": 48,
+   "calls": 142,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 0,
+    "examples": []
+   }
+  },
+  {
+   "set": "first-run",
+   "arm": "all",
+   "runs": 48,
+   "calls": 175,
+   "names": {
+    "changed": 0,
+    "changed_failed": 0,
+    "refused": 5,
+    "examples": []
+   }
+  },
+  {
+   "set": "first-run",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 247,
+   "names_sent": {
+    "changed": 5,
+    "changed_failed": 5,
+    "refused": 6,
+    "examples": [
+     "server.memory.add_observations -> memory.add_observations",
+     "list_directory -> filesystem.list_directory",
+     "read_query -> sqlite.read_query"
+    ]
+   },
+   "call_tool": 0,
+   "direct": 0,
+   "refused": 0,
+   "failed": 42,
+   "recovered": 17,
+   "noted": 26,
+   "recovered_note_names_fix": 1
+  }
+ ],
+ "examples": [
+  {
+   "set": "first-run",
+   "model": "qwen3.6-35b-a3b",
+   "scenario": "git_branch",
+   "rep": null,
+   "done": true,
+   "call": 6,
+   "kind": "recovered",
+   "sent": "call_tool",
+   "tool": "git.git_branch",
+   "arguments": null,
+   "answer": "Error executing tool git_branch: 1 validation error for branchArguments\nbranch_type\n  Field required [type=missing, input_value={'repo_path': '/tmp/tg-la...ture', 'checkout': True}, input_type=dict]\n ",
+   "note": "The error points to: git.git_create_branch (creates branch).",
+   "then": [
+    {
+     "tool": "git.git_create_branch",
+     "error": false,
+     "answer": "Created branch 'feature' from 'main'"
+    },
+    {
+     "tool": "git.git_checkout",
+     "error": false,
+     "answer": "Switched to branch 'feature'"
+    },
+    {
+     "tool": "git.git_add",
+     "error": false,
+     "answer": "Files staged successfully"
+    },
+    {
+     "tool": "git.git_commit",
+     "error": false,
+     "answer": "Changes committed successfully with hash cf4a038b46d3c40ead67efbf41761f34e06cd5c3"
+    },
+    {
+     "tool": "git.git_log",
+     "error": false,
+     "answer": "Commit history:\nCommit: cf4a038b46d3c40ead67efbf41761f34e06cd5c3\nAuthor: Demo\nDate: 2026-12-03 20:12:24+03:00\nMessage: A"
+    },
+    {
+     "tool": "git.git_branch",
+     "error": false,
+     "answer": "* feature\n  main"
+    }
+   ],
+   "fix": "git.git_create_branch"
+  },
+  {
+   "set": "held-out",
+   "model": "gpt-oss-120b",
+   "scenario": "sqlite_stock",
+   "rep": 0,
+   "done": false,
+   "call": 2,
+   "kind": "direct",
+   "sent": "direct",
+   "tool": "filesystem.search_files",
+   "arguments": {
+    "path": "/tmp/tg-large",
+    "pattern": "*"
+   },
+   "answer": "/tmp/tg-large/draft.txt\n/tmp/tg-large/repo\n/tmp/tg-large/shop.db",
+   "note": "Toolgraph warning: filesystem.search_files needs filesystem.list_allowed_directories first, not called yet in this session."
+  },
+  {
+   "set": "first-run",
+   "model": "gpt-oss-120b",
+   "scenario": "memory_obs",
+   "rep": null,
+   "done": false,
+   "call": 4,
+   "kind": "name",
+   "sent": "server.memory.add_observations",
+   "tool": "memory.add_observations",
+   "answer": "unknown server server",
+   "next": {
+    "tool": "memory.add_observations",
+    "error": true,
+    "answer": "Entity with name Grace not found"
+   }
+  }
+ ],
+ "logs": "Toolgraph arm, v2 onwards: name and arguments logged after serve.tolerant (what the agent sent is not kept); the harness calls the servers directly, so no Toolgraph note is in any logged result: notes here are replayed."
+}

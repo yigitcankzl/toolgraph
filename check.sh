@@ -16,6 +16,7 @@ $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drif
 $P toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
 $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
 $P audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
+$P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through Toolgraph, replayed on the recorded runs (RESULTS)
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P toolgraph.py plan "commit my changes to git" demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "

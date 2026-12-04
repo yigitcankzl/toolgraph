@@ -1081,3 +1081,45 @@ write the number to a file") and the keyless answer for the whole request holds 
 second part's tool (own-scope replay: `filesystem.write_file` is 16 of the refused calls at 126 tools;
 `sqlite.read_query` 20 at 1,003, where the keyless main pick differs from the runs' keyed one). `TOOLGRAPH_SCOPE=plan` stays an opt-in for
 hosts that want one-action tasks fenced; it is not a default.
+
+## The call path on the recorded real-server runs (eval/callpath_eval.py; PREREG "The call path on the recorded real-server runs")
+
+Keyless replay of the logged calls, `results/callpath.json`, re-checked by `check.sh`. Sets: held-out (v3), first 8
+(v2), 1,003 tools (1k-v3-host), long (gpt-oss only: the qwen long file was still being written) and the first run
+(before the tolerant `call_tool`). What the logs can't show: in the Toolgraph arm from v2 on, names and arguments
+are logged after the repair, and the harness never added Toolgraph's notes; so (b) is measured on the first run only,
+(c) not at all in the Toolgraph arm, and the notes below are replayed with today's `serve.checked_call`, not seen by
+the agent.
+
+| Toolgraph arm | calls | via call_tool | direct | name refused | failed | recovered later | failure gets a note | recovered, note names the fix |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| held-out, 126 | 225 | 197 | 28 | 7 | 13 | 4 | 9 | 0 |
+| first 8, 126 | 198 | 167 | 31 | 0 | 9 | 2 | 9 | 0 |
+| held-out, 1,003 | 223 | 204 | 19 | 5 | 13 | 0 | 10 | 0 |
+| long (gpt-oss) | 131 | 131 | 0 | 0 | 0 | 0 | 0 | 0 |
+| first run, 126 | 247 | not flagged | not flagged | | 42 | 17 | 26 | 1 |
+
+- **(a) Every call goes through it:** 699 of 777 tool calls in the Toolgraph runs from v2 on went through
+  `call_tool`; the other 78 were direct calls (a tool called by its own name), which the harness sent through the
+  same tolerant path; a strict host would refuse them. No run used `run_code` (the harness offers only find_tools
+  and call_tool).
+- **(b) Names:** in the first run, 11 calls failed on a malformed name; today's resolver turns 5 of them into the
+  right tool (`server.memory.add_observations`, `list_directory` x2, `read_query` x2) and refuses the other 6 (3
+  empty names, `server.bash` x3), which name no tool. From v2 on, no call failed
+  on a malformed name; 12 names that are not tools (`sql`, `server.shell`, `sqlite3`, ...) were refused (with close
+  matches where there are any) instead of guessed. How many names the resolver changed inside those runs is not in the logs.
+- **(c) Arguments:** not measurable in the Toolgraph arm (logged after `coerce`; the replay on them changes 0, as it
+  should). Arms without Toolgraph, where arguments are logged as sent: `coerce` would have changed 0 of 851 calls,
+  and `resolve` 1 name of 1,502 calls (`write_file` -> `filesystem.write_file`, 1,003-tool flat arm). So the argument
+  repair has no measured effect on these runs; the first run's 16 list-as-text errors predate argument logging.
+- **(d) Failures:** 77 failed calls over all sets (35 from v2 on); 23 were followed by a success of the same tool in
+  the same run (6 from v2 on). Replayed, `checked_call` would have added a note to 54 of the 77 (28 of 35). Of the 23
+  recovered failures, the note named a tool that ran between the failure and the recovery once (first run: qwen
+  `git_branch` with a missing `branch_type` -> "The error points to: git.git_create_branch", which it called next).
+  From v2 on, 0 of 6. Most failures from v2 on are not recovered by calling the same tool again: the agent moves on
+  (`list_directory` on a missing folder, then `create_directory` and `copy_file`).
+
+**What the README and the site may say:** "699 of 777 calls went through call_tool, the other 78 through the same
+path"; "in the first run, 11 calls failed on a malformed name, the resolver fixes 5 and refuses the 6 that name no
+tool; since then no call failed on a malformed name of a real tool". No count of argument repairs, and no claim that the notes made the agent
+recover: they were not in these runs.
