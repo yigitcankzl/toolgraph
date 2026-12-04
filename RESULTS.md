@@ -856,3 +856,24 @@ Where toolgraph lost:
 
 Raw runs: `results/large-agent-1k-<model>.jsonl`. Table: `.venv/bin/python large_agent.py score 1k` (needs the store
 parts from the `large1k` branch only to rerun, not to score).
+
+## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
+
+80 requests for demo.rl's 43 tools (`data/keyless-requests.demo.json`), written by a separate agent that read only
+the catalog: natural, terse, exact tool names, casual, paraphrased. Even indices dev, odd test. Metric: the top
+full-text hit (keyless `find_tools`' main tool) is a labelled main tool.
+
+| variant | dev (40) | test (40) |
+|---|---|---|
+| A: as indexed (name words + description) | 18 | 13 |
+| B: the query's `_` `.` `-` read as spaces | 20 | 18 |
+| C: + doc2query (8 LLM-written user requests per tool in the index) | 25 | 20 |
+| **D: B + C, adopted** | **27** | **25** |
+
+D beat A on dev by 9 (rule: 4), so it went into the product: `toolgraph.search` splits names, `toolgraph.asks` writes
+`t.asks` at index time (cached in `cache/asks/`; `index` and `reindex` call it), the full-text index covers it, and
+the WASM page loads it from `site/graph.json` (test_site.py: 24 of 24 still match). One test look: 13 -> 25 of 40.
+The keyless `weak_match` flag still reads only the tool's name and description (with the requests in, it flagged 5
+and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchanged: 7/8 off-catalog on each store,
+1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
+says "git"), "remember that Ada likes graphs" -> `fetch` (flagged weak). With a key, vector search is used instead.

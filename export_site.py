@@ -16,7 +16,7 @@ import toolgraph as tg
 def main(store="demo.rl", out="site/graph.json"):
     db = relate.connect(store, read_only=True)
     graph = {"tools": list(db.execute("MATCH (t:Tool) RETURN t.name AS name, t.server AS server, "
-                                      "t.description AS description, t.words AS words ORDER BY name", {})),
+                                      "t.description AS description, t.words AS words, t.asks AS asks ORDER BY name", {})),
              "deps": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, "
                                      "d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source ORDER BY a, b", {})),
              "stop": sorted(tg.STOP)}  # toolgraph.words, for the keyless weak-match flag in find.js

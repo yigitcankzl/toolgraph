@@ -2,10 +2,10 @@
 // ex(cypher, params) runs one statement and returns its rows.
 
 export const LOAD = [
-  "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words})",
+  "UNWIND $tools AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words, asks: t.asks})",
   "UNWIND $deps AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b})\n" +
   "CREATE (a)-[:DEPENDS_ON {kind: e.kind, required: e.required, reason: e.reason, source: e.source}]->(b)",
-  "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]",
+  "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description, t.asks]",
 ];
 
 export const QUERIES = {
@@ -42,7 +42,7 @@ export function find(ex, task, stop = new Set()) {
     ran.push({name, cypher: QUERIES[name], params, rows, ms: performance.now() - t});
     return rows;
   };
-  const words = (task.toLowerCase().match(/[\p{L}\p{N}_]+/gu) || ["tool"]).join(" ");  // AND/OR/NOT are not operators
+  const words = (task.toLowerCase().match(/[\p{L}\p{N}]+/gu) || ["tool"]).join(" ");  // AND/OR/NOT are not operators; _ splits words
   const hits = run("search", {q: words});
   if (!hits.length) return {tools: [], ran};
   const main = hits[0].tool;

@@ -6,6 +6,7 @@
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
   .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
 """
+import hashlib
 import json
 import os
 import re
@@ -739,8 +740,8 @@ def index(catalog_path, store_path, labels_path=None):
                       for t in ts]})
     db.execute("UNWIND $n AS n MATCH (x:Tool {name: n}) SET x.labelled = true", {"n": list(labels)})
     db.execute(WORDS, {})
-    db.execute(TEXT_INDEX, {})
     db.close()
+    add_asks(store)  # doc2query requests and the full-text index over them (keyless search)
     print(f"{len(ts)} tools, {len(edges)} dependencies ({len(labels)} tools hand-labelled) -> {store}")
 
 
@@ -813,6 +814,8 @@ def reindex(catalog_path, store_path):
                    {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]), "server": t["server"],
                            "schema": json.dumps(t.get("input_schema") or {}), "h": def_hash(t), "emb": e} for t, e in zip(todo, embs)]})
         db.execute(WORDS, {})
+        db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.n}) SET x.asks = t.a",  # the changed tools' doc2query requests
+                   {"t": [{"n": t["name"], "a": " ; ".join(asks(t["name"], t["description"]))} for t in todo]})
         edges = infer_edges(ts, BUILD_MCP, f"idxr3-{tag}-{store.stem}", only=names)
         db.execute("MATCH (t:Tool)-[d:DEPENDS_ON]->() WHERE t.name IN $n DELETE d", {"n": list(names)})
         write_edges(db, edges)
@@ -828,7 +831,45 @@ def reindex(catalog_path, store_path):
           + "".join(f"\n    {r['a']} -> {r['b']}" for r in left))
 
 
-TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description]"
+TEXT_INDEX = "CREATE FULLTEXT INDEX tool_text IF NOT EXISTS FOR (t:Tool) ON EACH [t.words, t.description, t.asks]"
+ASKS = """A user talks to an AI agent that has this tool. Write 8 short requests (2-10 words) the user might type when
+they want what this tool does. Vary the wording: everyday words, terse commands, synonyms of the tool's own words; no
+tool names, no arguments in quotes.
+
+Tool: {name}
+Description: {description}
+
+Reply with JSON only: {{"requests": ["...", ...]}}"""
+
+
+def asks(name, description):
+    """Requests a user might type for this tool, written once at index time (doc2query): the full-text index then
+    matches everyday wording without a key at query time. Cached in cache/asks/."""
+    f = CACHE / "asks" / f"{hashlib.sha1(f'{LLM}|{name}|{description}'.encode()).hexdigest()}.json"
+    if not f.exists():
+        text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": ASKS.format(
+            name=name, description=description)}]})["choices"][0]["message"]["content"] or ""
+        try:
+            got = [str(x) for x in json.loads(text[text.index("{"):text.rindex("}") + 1])["requests"]][:8]
+        except Exception:
+            got = []
+        f.parent.mkdir(parents=True, exist_ok=True)
+        json.dump(got, open(f, "w"))
+    return json.load(open(f))
+
+
+def add_asks(store):
+    """t.asks on every tool of a store, and the full-text index over it (the WASM page loads it from graph.json)."""
+    db = relate.connect(str(store))
+    rows = list(db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d", {}))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda r: asks(r["n"], r["d"] or ""), rows))
+    db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.n}) SET x.asks = t.a", {"t": [{"n": r["n"], "a": " ; ".join(a)} for r, a in zip(rows, got)]})
+    db.execute("DROP INDEX tool_text IF EXISTS")
+    db.execute(TEXT_INDEX)
+    db.close()
+    print(f"{store}: asks on {sum(bool(a) for a in got)} of {len(rows)} tools")
 WORDS = "MATCH (t:Tool) SET t.words = replace(replace(replace(t.name, '.', ' '), '_', ' '), '-', ' ')"
 
 MAIN = """Which ONE of these tools performs the main action of the user's request (not a lookup or check that runs
@@ -879,7 +920,8 @@ def search(db, task, n=20):
         rows = db.execute("CALL db.index.vector.queryNodes('tool_emb', $k, $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d", {"q": q, "k": n})
     else:  # no key, or vectors from another embedder: full-text index
-        words = " ".join(re.findall(r"\w+", task.lower())) or "tool"  # lower case: AND/OR/NOT are not operators
+        # lower case: AND/OR/NOT are not operators; _ splits words, so "git_commit" matches the indexed name words
+        words = " ".join(re.findall(r"[^\W_]+", task.lower())) or "tool"
         rows = db.execute("CALL db.index.fulltext.queryNodes('tool_text', $q) YIELD node RETURN node.name AS n, "
                           "node.description AS d LIMIT $k", {"q": words, "k": n})
     return {r["n"]: r["d"] or "" for r in rows}

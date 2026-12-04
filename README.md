@@ -139,7 +139,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
 for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (7
-statements, about 3 ms on demo.rl). Without a key, search uses Relate's full-text index.
+statements, about 3 ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
+description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
+main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
 e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
