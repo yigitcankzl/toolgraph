@@ -639,7 +639,7 @@ def _selfcheck():
         assert alternatives_of(mem, "e") == []  # r4 retried e successfully: no longer an alternative
         main = Path(d) / "g.rl"
         g = relate.connect(str(main))
-        g.execute("CREATE (:Tool {name: 'b'}), (:Tool {name: 'y'})")
+        g.execute("CREATE (:Tool {name: 'b', server: 's', description: 'b'}), (:Tool {name: 'y', server: 's', description: 'y'})")
         g.close()
         assert accept(main, mem, "b", "y") == 1 and accept(main, mem, "b", "y") == 0
         assert review(mem)["learned prerequisites"][0]["accepted"]
@@ -668,8 +668,8 @@ def _skillcheck():
         for rid, steps in (("r1", r1), ("r2", r2)):
             record(mem, rid, f"task {rid}", [{"tool": t, "ok": o, "error": e} for t, o, e in steps])
         g = relate.connect(str(Path(d) / "g.rl"))
-        g.execute("CREATE (:Tool {name: 'a', mutates: true}), (:Tool {name: 'c', mutates: true}), (:Tool {name: 's', mutates: false}), "
-                  "(:Tool {name: 'q'})")
+        g.execute("UNWIND [['a', true], ['c', true], ['s', false], ['q', null]] AS t "
+                  "CREATE (:Tool {name: t[0], server: 's', description: t[0], mutates: t[1]})")
         g.execute("MATCH (a:Tool {name: 'a'}), (c:Tool {name: 'c'}) CREATE (a)-[:DEPENDS_ON {kind: 'precondition', reason: 'the entity must exist', required: true}]->(c)")
         assert distil(mem, g) == ["s-then-c-then-a"] and distil(mem, g) == ["s-then-c-then-a"]  # rerun: same graph
         assert [(k["name"], k["status"], k["runs"], k["anti_patterns"]) for k in skills_of(mem)] == [("s-then-c-then-a", "candidate", ["r1", "r2"], 1)]
