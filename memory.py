@@ -3,7 +3,7 @@
 A separate Relate store next to the graph (<store>.memory.rl, git-ignored), so normal use never changes the committed
 graph:
 
-  (:Run {id, seq, task, ok, sup, first, alt, checked})-[:STEP {i, ok, error}]->(:Tool {name})
+  (:Run {id, seq, task, ok, alt, checked})-[:STEP {i, ok, error}]->(:Tool {name})   evidence: Cypher over STEP
   (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
   (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 
@@ -47,8 +47,7 @@ import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
-  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, sup :: STRING, first :: STRING,
-            alt :: STRING, checked :: STRING}),
+  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, alt :: STRING, checked :: STRING}),
   (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING}]->(:Tool),
   (:Tool)-[:LEARNED => {support :: FLOAT, contra :: INTEGER, runs :: LIST<STRING NOT NULL>, valid_from :: INTEGER,
                         invalidated_at :: INTEGER, verified :: BOOLEAN, accepted :: BOOLEAN}]->(:Tool),
@@ -127,17 +126,30 @@ def alternatives(steps):
     return out
 
 
-def evidence(steps):
-    """steps: [(tool, ok)] of one run, in order. Returns ({(T, X): credit}, {T: tools that ran ok before T's first success})."""
+# Evidence, from the runs' STEP edges: T fails at step i, next succeeds at step k; the distinct tools that ran ok in
+# between share one unit of credit (per run: the largest share over T's failures)
+EVIDENCE = """MATCH (r:Run)-[f:STEP {ok: false}]->(t:Tool)
+MATCH (r)-[s:STEP {ok: true}]->(t) WHERE s.i > f.i
+WITH r, t, f, min(s.i) AS k
+MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE f.i < x.i < k AND p <> t
+WITH r, t, f, collect(DISTINCT p) AS ps
+UNWIND ps AS p
+RETURN r.id AS run, t.name AS t, p.name AS x, max(1.0 / size(ps)) AS credit"""
+# for each tool's first success in a run, the tools that ran ok before it (a later run contradicts T needs X when T
+# succeeds without X among these)
+FIRST = """MATCH (r:Run)-[s:STEP {ok: true}]->(t:Tool)
+WITH r, t, min(s.i) AS i
+OPTIONAL MATCH (r)-[x:STEP {ok: true}]->(p:Tool) WHERE x.i < i AND p <> t
+RETURN r.id AS run, t.name AS t, collect(DISTINCT p.name) AS before"""
+
+
+def evidence(mem):
+    """({run id: {(T, X): credit}}, {run id: {T: tools that ran ok before T's first success}}), from the STEP edges."""
     sup, first = {}, {}
-    for i, (t, ok) in enumerate(steps):
-        if ok:
-            first.setdefault(t, {x for x, o in steps[:i] if o and x != t})
-            continue
-        k = next((k for k in range(i + 1, len(steps)) if steps[k] == (t, True)), None)
-        xs = {x for x, o in steps[i + 1:k] if o and x != t} if k else set()
-        for x in xs:
-            sup[(t, x)] = max(sup.get((t, x), 0), 1 / len(xs))
+    for r in mem.execute(EVIDENCE):
+        sup.setdefault(r["run"], {})[(r["t"], r["x"])] = r["credit"]
+    for r in mem.execute(FIRST):
+        first.setdefault(r["run"], {})[r["t"]] = set(r["before"])
     return sup, first
 
 
@@ -148,19 +160,17 @@ def record(mem, run_id, task, steps):
 
 
 def _record(mem, run_id, task, steps):
-    sup, first = evidence([(s["tool"], s["ok"]) for s in steps])
     alt = alternatives(steps)
     old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s, r.checked AS c", {"id": run_id})), {})
     seq, checked = old.get("s"), old.get("c") or "[]"
     if seq is None:
         seq = next(iter(mem.execute("MATCH (r:Run) RETURN count(r) AS c")))["c"] + 1
     mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
-    mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps} | {x for _, x in sup})})
-    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.sup = $sup, r.first = $first, r.alt = $alt, r.checked = $checked WITH r "
+    mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
+    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.alt = $alt, r.checked = $checked WITH r "
                 "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"],
-                 "sup": json.dumps([[t, x, c] for (t, x), c in sup.items()]),
-                 "first": json.dumps({t: sorted(xs) for t, xs in first.items()}), "alt": json.dumps(sorted(alt)), "checked": checked,
+                 "alt": json.dumps(sorted(alt)), "checked": checked,
                  "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300]} for i, s in enumerate(steps)]})
     relearn(mem)
 
@@ -186,10 +196,10 @@ def checked_pairs(mem, run_id):
 
 
 def relearn(mem):
-    runs = [(r["seq"], r["id"], {(t, x): c for t, x, c in json.loads(r["sup"])}, json.loads(r["first"]),
+    sups, firsts = evidence(mem)
+    runs = [(r["seq"], r["id"], sups.get(r["id"], {}), firsts.get(r["id"], {}),
              {(t, x): v for t, x, v in json.loads(r["checked"] or "[]")}, [tuple(p) for p in json.loads(r["alt"] or "[]")])
-            for r in mem.execute("MATCH (r:Run) RETURN r.seq AS seq, r.id AS id, r.sup AS sup, r.first AS first, "
-                                 "r.checked AS checked, r.alt AS alt ORDER BY seq")]
+            for r in mem.execute("MATCH (r:Run) RETURN r.seq AS seq, r.id AS id, r.checked AS checked, r.alt AS alt ORDER BY seq")]
     pairs = sorted({p for _, _, sup, _, chk, _ in runs for p in list(sup) + [k for k, v in chk.items() if v is True]})
     for t, x in pairs:
         old = list(mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED]->(:Tool {name: $x}) RETURN max(e.invalidated_at) AS end, "
@@ -569,12 +579,17 @@ def accept_skill(store, mem, name, out=None):
 
 
 def _selfcheck():
-    s, f = evidence([("a", False), ("x", True), ("a", True)])
-    assert s == {("a", "x"): 1.0} and f == {"x": set(), "a": {"x"}}
-    s, _ = evidence([("a", False), ("x", True), ("y", True), ("y", True), ("a", True)])
-    assert s == {("a", "x"): 0.5, ("a", "y"): 0.5}
-    assert evidence([("a", False), ("x", True)])[0] == {}  # never succeeded: no evidence
     import tempfile
+    with tempfile.TemporaryDirectory() as d:  # evidence (Cypher over the STEP edges) of single runs
+        ev = open_store(None, Path(d) / "e.rl")
+        steps = lambda *xs: [{"tool": t, "ok": ok} for t, ok in xs]
+        record(ev, "e1", "t", steps(("a", False), ("x", True), ("a", True)))
+        record(ev, "e2", "t", steps(("a", False), ("x", True), ("y", True), ("y", True), ("a", True)))
+        record(ev, "e3", "t", steps(("a", False), ("x", True)))  # never succeeded: no evidence
+        s, f = evidence(ev)
+        assert s == {"e1": {("a", "x"): 1.0}, "e2": {("a", "x"): 0.5, ("a", "y"): 0.5}}, s
+        assert f["e1"] == {"x": set(), "a": {"x"}}, f
+        ev.close()
     with tempfile.TemporaryDirectory() as d:
         mem = open_store(None, Path(d) / "m.rl")
         fail_fix = [{"tool": "a", "ok": False}, {"tool": "x", "ok": True}, {"tool": "a", "ok": True}]
