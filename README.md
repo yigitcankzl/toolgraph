@@ -9,17 +9,17 @@ before it, in run order, with the reason for each.**
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). Six tabs:
->    - **Overview**: the cold open below in plain words, the three headline numbers and the diagram above.
->    - **Real runs**: recorded runs of the same model on real MCP servers, replayed side by side, call by call, with what
->      the servers held afterwards (held-out task "change the price of the Node Notebook": 10 nearest tools 1/6 done,
->      Toolgraph 6/6).
->    - **Try it**: a task on 43 or 126 real tools: the chain in run order next to what search alone returns, and the
->      required tools search leaves out, with the edge's reason (try "get the elevation of the Eiffel Tower").
->    - **Skills**: SKILL.md files and tools in one graph ("write a docx report of the git history").
->    - **Learns** (needs `uvx`): live, the real git MCP server fails on a deleted edge, the memory store learns it back
->      from the runs, and `find_tools` returns it tagged `learned` (`learn_demo.py`, about 10 s).
->    - **Changes**: live, a tool definition changes upstream, its edges turn stale and the CI gate exits 1.
+> 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). One page:
+>    - **Watch an agent get it wrong, then right**: recorded runs of the same model on real MCP servers, replayed call by
+>      call, with what the servers held afterwards (held-out task "change the price of the Node Notebook": 10 nearest
+>      tools 1/6 done, Toolgraph 6/6).
+>    - **It keeps itself right** (live): *Run it live* (needs `uvx`) deletes an edge, the real git MCP server fails, the
+>      memory store learns it back and `find_tools` returns it tagged `learned` (`learn_demo.py`, about 10 s); *Change
+>      git_add upstream* renames an argument, its edges turn stale and the check exits 1. Skills drift the same way.
+>    - **Try it with your own task**: 43 or 126 real tools, the chain in run order next to what search alone returns
+>      (try "get the elevation of the Eiffel Tower").
+>    - The full explorer (graph view, skills, every scene) is at http://127.0.0.1:8000/explorer, tabs Overview, Real
+>      runs, Try it, Skills ("write a docx report of the git history"), Learns, Changes.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
 >
 > Without a key, search matches words:
