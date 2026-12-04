@@ -306,7 +306,7 @@ streams of the second), but neither met its rule for fewer errors on both models
 ## The graph writes its own skills
 
 One agent stumbles once; the graph writes the lesson down as a skill; the next agent gets it right the first time.
-`.venv/bin/python demos/skill_loop_demo.py` does the whole loop on the real git MCP server, keyless, in about 5 seconds
+`.venv/bin/python demos/skill_loop_demo.py` does the whole loop on the real git MCP server, keyless, in under 10 seconds
 (needs `uvx`; the calls are scripted, the server, memory and graph are real; `app.py` streams it at `/api/skillloop`).
 On a copy of demo.rl without `git_checkout -> git_create_branch`:
 

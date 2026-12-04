@@ -40,7 +40,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
   126-tool graph in run order, each with its reason, with the Cypher Relate ran. Below: recorded runs replayed call by
   call (10 nearest tools vs Toolgraph), every run scored, where it works by domain, and two live demos: *Run it live*
-  (the graph writes a skill from a failed run on the real git MCP server, about 5 s, needs `uvx`) and *Change git_add
+  (the graph writes a skill from a failed run on the real git MCP server, under 10 seconds, needs `uvx`) and *Change git_add
   upstream* (its edges turn stale and the check exits 1).
 - **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, or 1,003)
   grouped by server; click a tool for what it needs first and what needs it (kind, required, reason, source, stale),
@@ -215,7 +215,7 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 ## The graph writes its own skills
 
 One agent stumbles once, the graph writes the lesson down as a skill, the next agent gets it right the first time.
-`.venv/bin/python demos/skill_loop_demo.py` (keyless, about 5 s, needs `uvx`; scripted calls, real git MCP server, memory
+`.venv/bin/python demos/skill_loop_demo.py` (keyless, under 10 seconds, needs `uvx`; scripted calls, real git MCP server, memory
 and graph): `git_checkout` fails before `git_create_branch`; the memory writes `(:Skill)-[:USES {i}]->(:Tool)`,
 `DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
 and served over Skills over MCP, it leads the next agent to 0 failed calls

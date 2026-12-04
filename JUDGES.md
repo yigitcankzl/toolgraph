@@ -19,7 +19,7 @@ Top to bottom, the page is:
 3. **The scoreboard.** Every recorded run, passing only if it finished, ran the steps in order and did not claim a
    result it did not get. Click a cell to replay that run.
 4. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
-   graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (about 5 s, needs `uvx`).
+   graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (under 10 seconds, needs `uvx`).
 5. **It keeps itself right.** A tool's argument is renamed upstream: its edges turn stale and the check exits 1.
 
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at

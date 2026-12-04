@@ -70,7 +70,7 @@ export default function SkillLoop() {
     setLines([]); setResult(null); setError(""); setShown(0); setStatus("running");
     let all = [];
     try {
-      // a run takes about 10 s; if the stream goes quiet for a minute, stop and say so
+      // a run takes under 10 s; if the stream goes quiet for a minute, stop and say so
       const stop = new AbortController();
       let quiet = setTimeout(() => stop.abort(), 60000);
       const res = await fetch(streamUrl("/api/skillloop"), { signal: stop.signal });
@@ -129,7 +129,7 @@ export default function SkillLoop() {
               Run it locally to see it live: <code>{RUN_LOCALLY}</code>, then press Run it live.</p>}
             <p className="sl-small">{STATIC ? "Recorded on the real git MCP server." : "Live on the real git MCP server."} The calls are scripted, no model and no key; the
               server, the memory graph and the skill are real. The script also runs <code>accept-skill</code>, the step a
-              person takes. About 10 seconds, needs <code>uvx</code>. <a href={README}>Details</a></p>
+              person takes. Under 10 seconds, needs <code>uvx</code>. <a href={README}>Details</a></p>
             <button className="btn btn-primary" onClick={run} disabled={status === "running"}>
               {STATIC ? (status === "running" ? "Playing" : status === "idle" ? "Play the recorded run" : "Play it again")
                 : status === "running" ? "Running" : status === "idle" ? "Run it live" : "Run it again"}
