@@ -1,4 +1,4 @@
-# Keyless checks on every push: the Results table, the self-checks, the in-browser page against the server,
+# Keyless checks on every push: the Results table, keyless search, the agent runs re-scored from their logs, the self-checks, the in-browser page against the server,
 # the CI gate on the product graphs, and the learned-edge demo on the real git MCP server.
 name: check
 on: [push, pull_request, workflow_dispatch]
@@ -17,6 +17,13 @@ jobs:
         run: |
           .venv/bin/python reproduce.py | tee reproduce.txt
           for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" reproduce.txt; done
+      - name: Keyless search (README "25 of 40")
+        run: .venv/bin/python eval/keyless_eval.py test | grep -q "D both           25/40"
+      - name: Agent runs re-scored from the committed logs (README 25/48, 48/48, 38/48, 44/48)
+        run: |
+          .venv/bin/python eval/large_agent.py score v2 | grep -E "^all models +(flat +25/48|toolgraph +48/48|all +48/48)" | wc -l | grep -qx 3
+          .venv/bin/python eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
+          .venv/bin/python eval/large_agent.py score 1k-host2 | grep -qE "^all models +toolgraph +44/48"
       - run: .venv/bin/python test_steps.py && .venv/bin/python eval/test_dataflow.py && .venv/bin/python test_drift.py
       - run: |
           .venv/bin/python serve.py 2>&1 | grep -q "serve: ok"

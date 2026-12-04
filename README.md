@@ -25,7 +25,8 @@ labelled tools and Claude Opus as a builder. Connected context makes the agent m
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
 > `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", click an arrow in the graph to see why that tool is needed) and
-> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
+> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The agent runs need a
+> key to re-run; their committed logs are re-scored keyless in CI (`eval/large_agent.py score v2`). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)

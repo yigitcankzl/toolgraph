@@ -1,7 +1,7 @@
 """Keyless search on everyday wording (PREREG "Keyless search: everyday wording"): is the top full-text hit one of
 the request's labelled main tools? 80 requests written blind (data/keyless-requests.demo.json), even indices dev,
 odd test. Variants: A as indexed (name words + description), B the query's _ . - read as spaces, C the index also
-holds the doc2query requests (toolgraph.asks; needs them in the cache or a key), D both.
+holds the doc2query requests (t.asks, stored in demo.rl at index time; no key), D both.
 
   .venv/bin/python eval/keyless_eval.py dev|test
 """
@@ -27,10 +27,8 @@ def store(with_asks):
     p = tmp / f"demo-{with_asks}.rl"
     shutil.copy(tg.ROOT / "demo.rl", p)
     db = relate.connect(str(p))
-    if with_asks:
-        rows = list(db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d", {}))
-        db.execute("UNWIND $t AS t MATCH (x:Tool {name: t.n}) SET x.asks = t.a",
-                   {"t": [{"n": r["n"], "a": " ; ".join(tg.asks(r["n"], r["d"] or ""))} for r in rows]})
+    if not with_asks:  # demo.rl holds t.asks (toolgraph.add_asks wrote them at index time): no key needed for C/D
+        db.execute("MATCH (t:Tool) REMOVE t.asks")
     db.execute("DROP INDEX tool_text IF EXISTS")
     db.execute("CREATE FULLTEXT INDEX tool_text FOR (t:Tool) ON EACH [t.words, t.description" + (", t.asks]" if with_asks else "]"))
     db.close()
