@@ -1,5 +1,5 @@
 // What else your agent gets: skills next to the tools, code mode, a check before risky tools (see frontend/DESIGN.md).
-// The snippets are real keyless output of app.py: /api/find?store=skills&task=write a docx report of the git history,
+// The snippets are real keyless output of app.py: /api/find?store=skills&task=Write a docx report of my folder,
 // /api/code?store=main&task=commit my changes, /api/find?store=main&task=delete the entity Alice from memory.
 import "./AgentGets.css";
 
@@ -11,7 +11,7 @@ const CELLS = [
     text: <>Skills, such as Anthropic's guides for Word and PDF files, sit in the same map with the tools each guide uses
       and why. Ask for a Word report and one answer holds the guides to read and the tools to run, in order.</>,
     fact: <>The demo store holds 18 Anthropic skills next to 43 tools, in <code>skills/demo-skills.rl</code>.</>,
-    code: `find_tools("Write a docx report of the git history")
+    code: `find_tools("Write a docx report of my folder")
   read  skill.docx, skill.pdf
   1  list_allowed_directories
   2  create_directory, get_file_info, read_text_file
