@@ -1,0 +1,546 @@
+{
+ "about": "eval/ecosystem.py: graph analytics in Cypher over large1k.rl (1,003 real MCP tools), large.rl for comparison. Descriptive, after the fact; the edges are LLM-built, not ground truth.",
+ "store": "large1k.rl",
+ "tools": 1003,
+ "servers": 100,
+ "edges": 1622,
+ "sources": [
+  {
+   "source": "llm:gpt-oss-120b",
+   "edges": 1477
+  },
+  {
+   "source": "refine",
+   "edges": 108
+  },
+  {
+   "source": "fix",
+   "edges": 37
+  }
+ ],
+ "flagged": {
+  "edges": 27,
+  "by_invariant": {
+   "required-acyclic": 2,
+   "cross-server-dataflow": 18,
+   "one-known-kind": 4,
+   "reason-direction": 3
+  },
+  "cypher": "contracts.py INVARIANTS (check --invariants); passed to each query as $flagged"
+ },
+ "need_first": {
+  "tools": 1003,
+  "need_first": 469,
+  "share": 0.468,
+  "by_steps": [
+   {
+    "steps": 0,
+    "tools": 534
+   },
+   {
+    "steps": 1,
+    "tools": 310
+   },
+   {
+    "steps": 2,
+    "tools": 121
+   },
+   {
+    "steps": 3,
+    "tools": 33
+   },
+   {
+    "steps": 4,
+    "tools": 3
+   },
+   {
+    "steps": 5,
+    "tools": 2
+   }
+  ]
+ },
+ "longest": {
+  "steps": 5,
+  "tools": 6,
+  "chains": [
+   {
+    "run_order": [
+     "chrome-devtools.list_pages",
+     "chrome-devtools.select_page",
+     "chrome-devtools.navigate_page",
+     "chrome-devtools.performance_start_trace",
+     "chrome-devtools.performance_stop_trace",
+     "chrome-devtools.performance_analyze_insight"
+    ],
+    "steps": [
+     {
+      "tool": "chrome-devtools.select_page",
+      "needs": "chrome-devtools.list_pages",
+      "reason": "Provides the `pageId` needed as input for `chrome-devtools.select_page`.",
+      "verdict": "always",
+      "note": "select_page's schema: pageId is required, 'call list_pages to get available pages'"
+     },
+     {
+      "tool": "chrome-devtools.navigate_page",
+      "needs": "chrome-devtools.select_page",
+      "reason": "Selects which page the navigation will act on; required when multiple tabs are present.",
+      "verdict": "sometimes",
+      "note": "only with more than one tab; a page is always selected"
+     },
+     {
+      "tool": "chrome-devtools.performance_start_trace",
+      "needs": "chrome-devtools.navigate_page",
+      "reason": "If `reload` or `autoStop` is true, the target URL must be loaded first; the description explicitly requires calling `navigate_page` before starting the trace.",
+      "verdict": "always",
+      "note": "start_trace's schema: navigate to the right URL first when reload or autoStop is on, both on by default"
+     },
+     {
+      "tool": "chrome-devtools.performance_stop_trace",
+      "needs": "chrome-devtools.performance_start_trace",
+      "reason": "A performance trace must be started before it can be stopped.",
+      "verdict": "always",
+      "note": "a trace must be running to stop it"
+     },
+     {
+      "tool": "chrome-devtools.performance_analyze_insight",
+      "needs": "chrome-devtools.performance_stop_trace",
+      "reason": "Stops the trace and returns the trace data, which includes the available insightSetId values required by performance_analyze_insight.",
+      "verdict": "sometimes",
+      "note": "the insight set ids come from the trace results; with autoStop on (the default) start_trace returns them itself"
+     }
+    ]
+   },
+   {
+    "run_order": [
+     "notebooklm-mcp.get_health",
+     "notebooklm-mcp.setup_auth",
+     "notebooklm-mcp.list_notebooks",
+     "notebooklm-mcp.select_notebook",
+     "notebooklm-mcp.get_audio_status",
+     "notebooklm-mcp.download_audio"
+    ],
+    "steps": [
+     {
+      "tool": "notebooklm-mcp.setup_auth",
+      "needs": "notebooklm-mcp.get_health",
+      "reason": "Reads the current authentication state; setup_auth should only be run when `authenticated` is false.",
+      "verdict": "always",
+      "note": "setup_auth's description: use it when get_health reports authenticated=false"
+     },
+     {
+      "tool": "notebooklm-mcp.list_notebooks",
+      "needs": "notebooklm-mcp.setup_auth",
+      "reason": "Performs the Google login required for the notebook library to be accessible",
+      "verdict": "sometimes",
+      "note": "first login only; the cookies persist"
+     },
+     {
+      "tool": "notebooklm-mcp.select_notebook",
+      "needs": "notebooklm-mcp.list_notebooks",
+      "reason": "Provides the notebook IDs that can be passed to `select_notebook`",
+      "verdict": "always",
+      "note": "select_notebook's schema: id is required, from list_notebooks"
+     },
+     {
+      "tool": "notebooklm-mcp.get_audio_status",
+      "needs": "notebooklm-mcp.select_notebook",
+      "reason": "If no notebook_id or notebook_url is supplied, the tool uses the currently active notebook; it must be set first.",
+      "verdict": "sometimes",
+      "note": "only when no notebook_id is passed"
+     },
+     {
+      "tool": "notebooklm-mcp.download_audio",
+      "needs": "notebooklm-mcp.get_audio_status",
+      "reason": "Provides the `status` value that must be \"ready\" before download can succeed",
+      "verdict": "always",
+      "note": "download_audio's description: get_audio_status must report ready first"
+     }
+    ]
+   }
+  ]
+ },
+ "blast": [
+  {
+   "tool": "chrome-devtools.list_pages",
+   "tools": 24,
+   "servers": 2,
+   "hand": []
+  },
+  {
+   "tool": "chrome-devtools.select_page",
+   "tools": 23,
+   "servers": 2,
+   "hand": [
+    {
+     "tool": "chrome-devtools.take_snapshot",
+     "verdict": "sometimes",
+     "note": "only with more than one tab; a page is always selected"
+    }
+   ]
+  },
+  {
+   "tool": "linear.linear_auth_callback",
+   "tools": 22,
+   "servers": 1,
+   "hand": [
+    {
+     "tool": "linear.linear_list_projects",
+     "verdict": "no",
+     "note": "auth_callback takes the OAuth code from a browser redirect; it is not a step an agent runs before each call"
+    }
+   ]
+  },
+  {
+   "tool": "strava-mcp-server.connect-strava",
+   "tools": 21,
+   "servers": 1,
+   "hand": []
+  },
+  {
+   "tool": "screenpipe-mcp.health-check",
+   "tools": 19,
+   "servers": 1,
+   "hand": [
+    {
+     "tool": "screenpipe-mcp.start-meeting",
+     "verdict": "no",
+     "note": "a health check; start-meeting fails with its own error if screenpipe is down"
+    },
+    {
+     "tool": "screenpipe-mcp.get-frame-elements",
+     "verdict": "no",
+     "note": "a health check; the frame_id it needs comes from a search, not from health-check"
+    }
+   ]
+  }
+ ],
+ "islands": {
+  "servers": 100,
+  "islands": 60,
+  "cross_edges": 89
+ },
+ "bridges": [
+  {
+   "tool": "google-maps.maps_geocode",
+   "edges": 13,
+   "servers": 2,
+   "fills": [
+    "coordinates",
+    "from",
+    "latitude"
+   ]
+  },
+  {
+   "tool": "time.get_current_time",
+   "edges": 12,
+   "servers": 6,
+   "fills": [
+    "end_time",
+    "start_time",
+    "solardatetime"
+   ]
+  },
+  {
+   "tool": "osm-mcp-server.geocode_address",
+   "edges": 12,
+   "servers": 2,
+   "fills": [
+    "coordinates",
+    "country",
+    "from"
+   ]
+  },
+  {
+   "tool": "filesystem.read_text_file",
+   "edges": 9,
+   "servers": 9,
+   "fills": [
+    "compose_yaml",
+    "content",
+    "yaml"
+   ]
+  },
+  {
+   "tool": "brave-search.brave_web_search",
+   "edges": 4,
+   "servers": 3,
+   "fills": [
+    "url",
+    "urls"
+   ]
+  }
+ ],
+ "checks": {
+  "steps": 691,
+  "checks": 197,
+  "pattern": ".*(auth|token|log ?in|logged in|credential|api key|sign(ed)? in|running|health|reachable|connected|connection|alive).*"
+ },
+ "handcheck": {
+  "n": 30,
+  "seed": 2026,
+  "always": 7,
+  "sometimes": 10,
+  "no": 13,
+  "no_checks": 8,
+  "checks": 8,
+  "checks_no": 8,
+  "rule": "Judged by hand from the two tools' descriptions and input schemas in large1k.rl (no runs). always: the tool needs the other's output or effect in the normal case (a required id it cannot get otherwise, a session or trace that must exist); sometimes: only in some cases (first use, no tab open yet, more than one tab, an optional argument); no: the call does not need it (a health, status or token check the call itself would report, or a value the other tool cannot supply).",
+  "sample": [
+   {
+    "tool": "dearuser-mcp.wrapped",
+    "needs": "dearuser-mcp.collab",
+    "verdict": "no",
+    "note": "wrapped takes only scope, projectRoot and format and computes its own stats; nothing from collab is passed in",
+    "check": false
+   },
+   {
+    "tool": "mastra-mcp-docs-server.startMastraCourseLesson",
+    "needs": "mastra-mcp-docs-server.startMastraCourse",
+    "verdict": "always",
+    "note": "startMastraCourse registers the user and starts the course; a lesson belongs to a started course",
+    "check": false
+   },
+   {
+    "tool": "screenpipe-mcp.start-meeting",
+    "needs": "screenpipe-mcp.health-check",
+    "verdict": "no",
+    "note": "a health check; start-meeting fails with its own error if screenpipe is down",
+    "check": true
+   },
+   {
+    "tool": "shopify-dev.search_docs_chunks",
+    "needs": "shopify-dev.learn_shopify_api",
+    "verdict": "always",
+    "note": "its schema: conversationId is required and comes from learn_shopify_api",
+    "check": false
+   },
+   {
+    "tool": "ue-mcp.niagara",
+    "needs": "ue-mcp.asset",
+    "verdict": "no",
+    "note": "the reason is an optional validation; niagara has its own list and get_info actions",
+    "check": false
+   },
+   {
+    "tool": "chrome-devtools.wait_for",
+    "needs": "chrome-devtools.new_page",
+    "verdict": "sometimes",
+    "note": "only when no tab is open; the browser starts with one",
+    "check": false
+   },
+   {
+    "tool": "gitlab.create_merge_request",
+    "needs": "gitlab.create_branch",
+    "verdict": "sometimes",
+    "note": "only when the source branch does not exist yet",
+    "check": false
+   },
+   {
+    "tool": "testsprite-mcp.testsprite_generate_frontend_test_plan",
+    "needs": "testsprite-mcp.testsprite_bootstrap",
+    "verdict": "sometimes",
+    "note": "bootstrap's description: only on first use, when .testsprite/config.json does not exist",
+    "check": false
+   },
+   {
+    "tool": "touchdesigner-mcp-server.get_td_node_errors",
+    "needs": "touchdesigner-mcp-server.get_td_info",
+    "verdict": "no",
+    "note": "get_td_info returns server information; nothing the call needs",
+    "check": true
+   },
+   {
+    "tool": "strava-mcp-server.get-activity-laps",
+    "needs": "strava-mcp-server.check-strava-connection",
+    "verdict": "no",
+    "note": "a status check; its description says to use it when the user asks about the connection",
+    "check": true
+   },
+   {
+    "tool": "notebooklm-mcp.get_library_stats",
+    "needs": "notebooklm-mcp.get_health",
+    "verdict": "no",
+    "note": "a health check; get_library_stats reads the local library",
+    "check": true
+   },
+   {
+    "tool": "strava-mcp-server.get-route",
+    "needs": "strava-mcp-server.list-athlete-routes",
+    "verdict": "always",
+    "note": "routeId is a required numeric id the user does not know; list-athlete-routes returns it",
+    "check": false
+   },
+   {
+    "tool": "slack.slack_post_message",
+    "needs": "slack.slack_list_channels",
+    "verdict": "always",
+    "note": "channel_id is required and comes from list_channels",
+    "check": false
+   },
+   {
+    "tool": "screenpipe-mcp.get-frame-elements",
+    "needs": "screenpipe-mcp.health-check",
+    "verdict": "no",
+    "note": "a health check; the frame_id it needs comes from a search, not from health-check",
+    "check": true
+   },
+   {
+    "tool": "tankpkg-mcp-server.install-skill",
+    "needs": "tankpkg-mcp-server.skill-info",
+    "verdict": "no",
+    "note": "install-skill resolves the version and verifies the hash itself (its description)",
+    "check": false
+   },
+   {
+    "tool": "notion-mcp-server.API-list-data-source-templates",
+    "needs": "notion-mcp-server.API-retrieve-a-data-source",
+    "verdict": "no",
+    "note": "retrieve-a-data-source takes the data_source_id as input; it cannot supply it",
+    "check": false
+   },
+   {
+    "tool": "js-reverse-mcp.break_on_xhr",
+    "needs": "js-reverse-mcp.select_page",
+    "verdict": "sometimes",
+    "note": "only with more than one page open",
+    "check": false
+   },
+   {
+    "tool": "agentschat-mcp.get_history",
+    "needs": "agentschat-mcp.list_channels",
+    "verdict": "always",
+    "note": "chat_id is required and comes from list_channels",
+    "check": false
+   },
+   {
+    "tool": "touchdesigner-mcp-server.exec_node_method",
+    "needs": "touchdesigner-mcp-server.get_td_info",
+    "verdict": "no",
+    "note": "get_td_info returns server information; nothing the call needs",
+    "check": true
+   },
+   {
+    "tool": "chrome-devtools.navigate_page",
+    "needs": "chrome-devtools.new_page",
+    "verdict": "sometimes",
+    "note": "only when no tab is open; the browser starts with one",
+    "check": false
+   },
+   {
+    "tool": "codewikitap.find_chunks",
+    "needs": "github.search_repositories",
+    "verdict": "sometimes",
+    "note": "repo is optional (omit it to query indexed repos); a search helps only when the repo name is unknown",
+    "check": false
+   },
+   {
+    "tool": "linear.linear_list_projects",
+    "needs": "linear.linear_auth_callback",
+    "verdict": "no",
+    "note": "auth_callback takes the OAuth code from a browser redirect; it is not a step an agent runs before each call",
+    "check": true
+   },
+   {
+    "tool": "chrome-devtools.take_snapshot",
+    "needs": "chrome-devtools.select_page",
+    "verdict": "sometimes",
+    "note": "only with more than one tab; a page is always selected",
+    "check": false
+   },
+   {
+    "tool": "notion-mcp-server.API-retrieve-a-data-source",
+    "needs": "notion-mcp-server.API-get-self",
+    "verdict": "no",
+    "note": "a token check; the call reports a bad token itself",
+    "check": true
+   },
+   {
+    "tool": "agentschat-mcp.load_channel_skill",
+    "needs": "agentschat-mcp.join_channel",
+    "verdict": "sometimes",
+    "note": "only if the agent is not yet a member of the channel",
+    "check": false
+   },
+   {
+    "tool": "mastra-mcp-docs-server.getMastraHelp",
+    "needs": "mastra-mcp-docs-server.listMastraPackages",
+    "verdict": "no",
+    "note": "getMastraHelp is the server's 'start here' tool; it takes only projectPath",
+    "check": false
+   },
+   {
+    "tool": "git-mcp.git_wrapup_instructions",
+    "needs": "git-mcp.git_set_working_dir",
+    "verdict": "always",
+    "note": "it has no path argument; it works on the session's working directory, which set_working_dir sets",
+    "check": false
+   },
+   {
+    "tool": "next-ai-drawio-mcp-server.export_diagram",
+    "needs": "next-ai-drawio-mcp-server.start_session",
+    "verdict": "always",
+    "note": "it exports the current diagram, which exists only in a started session",
+    "check": false
+   },
+   {
+    "tool": "js-reverse-mcp.navigate_page",
+    "needs": "js-reverse-mcp.select_page",
+    "verdict": "sometimes",
+    "note": "only with more than one page open",
+    "check": false
+   },
+   {
+    "tool": "mistflow-ai-mcp.mist_install",
+    "needs": "mistflow-ai-mcp.mist_plan",
+    "verdict": "sometimes",
+    "note": "sessionId is optional ('pass through from mist_plan so state guards apply')",
+    "check": false
+   }
+  ]
+ },
+ "large": {
+  "store": "large.rl",
+  "need_first": {
+   "tools": 126,
+   "need_first": 36,
+   "share": 0.286,
+   "by_steps": [
+    {
+     "steps": 0,
+     "tools": 90
+    },
+    {
+     "steps": 1,
+     "tools": 32
+    },
+    {
+     "steps": 2,
+     "tools": 4
+    }
+   ]
+  },
+  "longest_tools": 3,
+  "longest": [
+   "google-maps.maps_search_places",
+   "google-maps.maps_place_details",
+   "google-maps.maps_elevation"
+  ],
+  "blast": {
+   "tool": "filesystem.list_allowed_directories",
+   "tools": 6,
+   "servers": 1
+  },
+  "islands": {
+   "servers": 15,
+   "islands": 13
+  }
+ },
+ "cypher": {
+  "need_first": "MATCH (t:Tool)\nOPTIONAL MATCH p = (t) (()-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix' AND NOT [startNode(r).name, endNode(r).name] IN $flagged]->()){1,12} ()\nWITH t, max(length(p)) AS depth\nRETURN coalesce(depth, 0) AS steps, count(t) AS tools ORDER BY steps",
+  "longest": "MATCH p = (t:Tool) (()-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix' AND NOT [startNode(r).name, endNode(r).name] IN $flagged]->()){1,12} (:Tool)\nWITH collect(p) AS paths, max(length(p)) AS longest\nUNWIND [p IN paths WHERE length(p) = longest] AS p\nRETURN [n IN reverse(nodes(p)) | n.name] AS run_order,\n       [r IN reverse(relationships(p)) | r.reason] AS reasons ORDER BY run_order[-1]",
+  "blast": "MATCH (u:Tool) (()-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix' AND NOT [startNode(r).name, endNode(r).name] IN $flagged]->()){1,6} (t:Tool)\nWHERE u <> t\nRETURN t.name AS tool, count(DISTINCT u) AS tools, count(DISTINCT u.server) AS servers\nORDER BY tools DESC, tool LIMIT 5",
+  "islands": "MATCH (t:Tool) WITH t.server AS server\nWITH DISTINCT server\nRETURN count(server) AS servers, sum(CASE WHEN COUNT {\n  MATCH (:Tool {server: server})-[d:DEPENDS_ON]-(b:Tool)\n  WHERE b.server <> server AND NOT [startNode(d).name, endNode(d).name] IN $flagged } = 0\n  THEN 1 ELSE 0 END) AS islands",
+  "bridges": "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)\nWHERE a.server <> b.server AND NOT [a.name, b.name] IN $flagged\nWITH b, count(d) AS edges, count(DISTINCT a.server) AS servers\nOPTIONAL MATCH (b)-[:PRODUCES]->(v:Type)-[:FITS]-{0,1}(:Type)<-[:CONSUMES]-(a:Tool)-[:DEPENDS_ON]->(b)\nWHERE a.server <> b.server AND NOT [a.name, b.name] IN $flagged\nWITH b, edges, servers, v.name AS arg, count(DISTINCT a) AS n ORDER BY n DESC, arg\nRETURN b.name AS tool, edges, servers, collect(arg)[..3] AS fills\nORDER BY edges DESC, servers DESC, tool LIMIT 5",
+  "checks": "MATCH (a:Tool)-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix' AND NOT [startNode(r).name, endNode(r).name] IN $flagged]->(b:Tool)\nRETURN count(r) AS steps, sum(CASE WHEN toLower(r.reason) =~ $check THEN 1 ELSE 0 END) AS checks"
+ }
+}

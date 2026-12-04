@@ -30,6 +30,7 @@ $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose fin
 $P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
 $P eval/domains_agent.py score new > /tmp/tg-domains-new.txt; grep -E "^all models (flat +6/44|toolgraph +47/48|all +36/48)" /tmp/tg-domains-new.txt | wc -l | grep -qx 3; grep -q "said done, was not flat 7 of 38  toolgraph 1 of 1  all 1 of 12" /tmp/tg-domains-new.txt  # new domains, re-scored from the logs and the cached judge (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
+$P eval/ecosystem.py | grep -q "ecosystem: ok"  # what the 1,003 tools depend on: Cypher over large1k.rl, flagged edges left out, the hand check (RESULTS)
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo

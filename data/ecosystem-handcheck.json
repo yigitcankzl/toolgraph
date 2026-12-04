@@ -1,0 +1,248 @@
+{
+ "rule": "Judged by hand from the two tools' descriptions and input schemas in large1k.rl (no runs). always: the tool needs the other's output or effect in the normal case (a required id it cannot get otherwise, a session or trace that must exist); sometimes: only in some cases (first use, no tab open yet, more than one tab, an optional argument); no: the call does not need it (a health, status or token check the call itself would report, or a value the other tool cannot supply).",
+ "sample_note": "eval/ecosystem.py draws 30 of the required steps (flagged and fix edges left out) with random.Random(2026).sample over the steps sorted by tool, needs; it fails if this list no longer matches that draw.",
+ "sample": [
+  {
+   "tool": "dearuser-mcp.wrapped",
+   "needs": "dearuser-mcp.collab",
+   "verdict": "no",
+   "note": "wrapped takes only scope, projectRoot and format and computes its own stats; nothing from collab is passed in"
+  },
+  {
+   "tool": "mastra-mcp-docs-server.startMastraCourseLesson",
+   "needs": "mastra-mcp-docs-server.startMastraCourse",
+   "verdict": "always",
+   "note": "startMastraCourse registers the user and starts the course; a lesson belongs to a started course"
+  },
+  {
+   "tool": "screenpipe-mcp.start-meeting",
+   "needs": "screenpipe-mcp.health-check",
+   "verdict": "no",
+   "note": "a health check; start-meeting fails with its own error if screenpipe is down"
+  },
+  {
+   "tool": "shopify-dev.search_docs_chunks",
+   "needs": "shopify-dev.learn_shopify_api",
+   "verdict": "always",
+   "note": "its schema: conversationId is required and comes from learn_shopify_api"
+  },
+  {
+   "tool": "ue-mcp.niagara",
+   "needs": "ue-mcp.asset",
+   "verdict": "no",
+   "note": "the reason is an optional validation; niagara has its own list and get_info actions"
+  },
+  {
+   "tool": "chrome-devtools.wait_for",
+   "needs": "chrome-devtools.new_page",
+   "verdict": "sometimes",
+   "note": "only when no tab is open; the browser starts with one"
+  },
+  {
+   "tool": "gitlab.create_merge_request",
+   "needs": "gitlab.create_branch",
+   "verdict": "sometimes",
+   "note": "only when the source branch does not exist yet"
+  },
+  {
+   "tool": "testsprite-mcp.testsprite_generate_frontend_test_plan",
+   "needs": "testsprite-mcp.testsprite_bootstrap",
+   "verdict": "sometimes",
+   "note": "bootstrap's description: only on first use, when .testsprite/config.json does not exist"
+  },
+  {
+   "tool": "touchdesigner-mcp-server.get_td_node_errors",
+   "needs": "touchdesigner-mcp-server.get_td_info",
+   "verdict": "no",
+   "note": "get_td_info returns server information; nothing the call needs"
+  },
+  {
+   "tool": "strava-mcp-server.get-activity-laps",
+   "needs": "strava-mcp-server.check-strava-connection",
+   "verdict": "no",
+   "note": "a status check; its description says to use it when the user asks about the connection"
+  },
+  {
+   "tool": "notebooklm-mcp.get_library_stats",
+   "needs": "notebooklm-mcp.get_health",
+   "verdict": "no",
+   "note": "a health check; get_library_stats reads the local library"
+  },
+  {
+   "tool": "strava-mcp-server.get-route",
+   "needs": "strava-mcp-server.list-athlete-routes",
+   "verdict": "always",
+   "note": "routeId is a required numeric id the user does not know; list-athlete-routes returns it"
+  },
+  {
+   "tool": "slack.slack_post_message",
+   "needs": "slack.slack_list_channels",
+   "verdict": "always",
+   "note": "channel_id is required and comes from list_channels"
+  },
+  {
+   "tool": "screenpipe-mcp.get-frame-elements",
+   "needs": "screenpipe-mcp.health-check",
+   "verdict": "no",
+   "note": "a health check; the frame_id it needs comes from a search, not from health-check"
+  },
+  {
+   "tool": "tankpkg-mcp-server.install-skill",
+   "needs": "tankpkg-mcp-server.skill-info",
+   "verdict": "no",
+   "note": "install-skill resolves the version and verifies the hash itself (its description)"
+  },
+  {
+   "tool": "notion-mcp-server.API-list-data-source-templates",
+   "needs": "notion-mcp-server.API-retrieve-a-data-source",
+   "verdict": "no",
+   "note": "retrieve-a-data-source takes the data_source_id as input; it cannot supply it"
+  },
+  {
+   "tool": "js-reverse-mcp.break_on_xhr",
+   "needs": "js-reverse-mcp.select_page",
+   "verdict": "sometimes",
+   "note": "only with more than one page open"
+  },
+  {
+   "tool": "agentschat-mcp.get_history",
+   "needs": "agentschat-mcp.list_channels",
+   "verdict": "always",
+   "note": "chat_id is required and comes from list_channels"
+  },
+  {
+   "tool": "touchdesigner-mcp-server.exec_node_method",
+   "needs": "touchdesigner-mcp-server.get_td_info",
+   "verdict": "no",
+   "note": "get_td_info returns server information; nothing the call needs"
+  },
+  {
+   "tool": "chrome-devtools.navigate_page",
+   "needs": "chrome-devtools.new_page",
+   "verdict": "sometimes",
+   "note": "only when no tab is open; the browser starts with one"
+  },
+  {
+   "tool": "codewikitap.find_chunks",
+   "needs": "github.search_repositories",
+   "verdict": "sometimes",
+   "note": "repo is optional (omit it to query indexed repos); a search helps only when the repo name is unknown"
+  },
+  {
+   "tool": "linear.linear_list_projects",
+   "needs": "linear.linear_auth_callback",
+   "verdict": "no",
+   "note": "auth_callback takes the OAuth code from a browser redirect; it is not a step an agent runs before each call"
+  },
+  {
+   "tool": "chrome-devtools.take_snapshot",
+   "needs": "chrome-devtools.select_page",
+   "verdict": "sometimes",
+   "note": "only with more than one tab; a page is always selected"
+  },
+  {
+   "tool": "notion-mcp-server.API-retrieve-a-data-source",
+   "needs": "notion-mcp-server.API-get-self",
+   "verdict": "no",
+   "note": "a token check; the call reports a bad token itself"
+  },
+  {
+   "tool": "agentschat-mcp.load_channel_skill",
+   "needs": "agentschat-mcp.join_channel",
+   "verdict": "sometimes",
+   "note": "only if the agent is not yet a member of the channel"
+  },
+  {
+   "tool": "mastra-mcp-docs-server.getMastraHelp",
+   "needs": "mastra-mcp-docs-server.listMastraPackages",
+   "verdict": "no",
+   "note": "getMastraHelp is the server's 'start here' tool; it takes only projectPath"
+  },
+  {
+   "tool": "git-mcp.git_wrapup_instructions",
+   "needs": "git-mcp.git_set_working_dir",
+   "verdict": "always",
+   "note": "it has no path argument; it works on the session's working directory, which set_working_dir sets"
+  },
+  {
+   "tool": "next-ai-drawio-mcp-server.export_diagram",
+   "needs": "next-ai-drawio-mcp-server.start_session",
+   "verdict": "always",
+   "note": "it exports the current diagram, which exists only in a started session"
+  },
+  {
+   "tool": "js-reverse-mcp.navigate_page",
+   "needs": "js-reverse-mcp.select_page",
+   "verdict": "sometimes",
+   "note": "only with more than one page open"
+  },
+  {
+   "tool": "mistflow-ai-mcp.mist_install",
+   "needs": "mistflow-ai-mcp.mist_plan",
+   "verdict": "sometimes",
+   "note": "sessionId is optional ('pass through from mist_plan so state guards apply')"
+  }
+ ],
+ "chain": [
+  {
+   "tool": "chrome-devtools.select_page",
+   "needs": "chrome-devtools.list_pages",
+   "verdict": "always",
+   "note": "select_page's schema: pageId is required, 'call list_pages to get available pages'"
+  },
+  {
+   "tool": "chrome-devtools.navigate_page",
+   "needs": "chrome-devtools.select_page",
+   "verdict": "sometimes",
+   "note": "only with more than one tab; a page is always selected"
+  },
+  {
+   "tool": "chrome-devtools.performance_start_trace",
+   "needs": "chrome-devtools.navigate_page",
+   "verdict": "always",
+   "note": "start_trace's schema: navigate to the right URL first when reload or autoStop is on, both on by default"
+  },
+  {
+   "tool": "chrome-devtools.performance_stop_trace",
+   "needs": "chrome-devtools.performance_start_trace",
+   "verdict": "always",
+   "note": "a trace must be running to stop it"
+  },
+  {
+   "tool": "chrome-devtools.performance_analyze_insight",
+   "needs": "chrome-devtools.performance_stop_trace",
+   "verdict": "sometimes",
+   "note": "the insight set ids come from the trace results; with autoStop on (the default) start_trace returns them itself"
+  },
+  {
+   "tool": "notebooklm-mcp.setup_auth",
+   "needs": "notebooklm-mcp.get_health",
+   "verdict": "always",
+   "note": "setup_auth's description: use it when get_health reports authenticated=false"
+  },
+  {
+   "tool": "notebooklm-mcp.list_notebooks",
+   "needs": "notebooklm-mcp.setup_auth",
+   "verdict": "sometimes",
+   "note": "first login only; the cookies persist"
+  },
+  {
+   "tool": "notebooklm-mcp.select_notebook",
+   "needs": "notebooklm-mcp.list_notebooks",
+   "verdict": "always",
+   "note": "select_notebook's schema: id is required, from list_notebooks"
+  },
+  {
+   "tool": "notebooklm-mcp.get_audio_status",
+   "needs": "notebooklm-mcp.select_notebook",
+   "verdict": "sometimes",
+   "note": "only when no notebook_id is passed"
+  },
+  {
+   "tool": "notebooklm-mcp.download_audio",
+   "needs": "notebooklm-mcp.get_audio_status",
+   "verdict": "always",
+   "note": "download_audio's description: get_audio_status must report ready first"
+  }
+ ]
+}
