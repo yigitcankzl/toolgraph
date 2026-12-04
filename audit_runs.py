@@ -134,7 +134,7 @@ if __name__ == "__main__":
     assert [x["tool"] for x in audit_run(stub, cat, calls(("s.b", False), ("s.a", False), ("s.b", False)), {"s.a", "s.b"}, {})[0]] == ["s.b"]
     assert len(audit_run(stub, cat, calls(("s.a", True), ("s.b", False)), {"s.b"}, {})[0]) == 1
     assert audit_run(stub, cat, calls(("s.a", True), ("s.b", False)), {"s.b"}, {})[1] == [{"tool": "s.a", "failed": True}]
-    have = os.path.exists(app.ROOT / STORE["1k"])  # large1k.rl is not in git (208 MB; eval/large_agent.py rebuilds it)
+    have = os.path.exists(app.ROOT / STORE["1k"])  # large1k.rl is in git (46 MB); skipped if absent
     a = audit(None if have else {"first", "held-out"})
     show(a)
     if sys.argv[1:2] == ["write"]:

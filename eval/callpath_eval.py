@@ -32,7 +32,7 @@ REFUSED = "Toolgraph: not called"
 
 
 def here():
-    """The sets whose store and run logs are on disk: large1k.rl is not in git (208 MB; eval/large_agent.py rebuilds it),
+    """The sets whose store and run logs are on disk: large1k.rl may be absent,
     and a run log may not be committed yet."""
     return {sid for sid, files, store in SETS if (ROOT / store).exists() and all((ROOT / "results" / f).exists() for f in files)}
 

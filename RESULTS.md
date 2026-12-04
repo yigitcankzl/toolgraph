@@ -830,7 +830,7 @@ built and before any run (commit b5bf7c1).
 edges proposed, 342 removed by the cross-server check; `contracts.py enrich`: 1,543 types. Build about 37.5 min (index
 34 min, enrich 3 min). `contracts.py check` finds 19 cycles over 28 tools, all inside third-party servers (none in the
 15 official ones), left as found. Mode chosen by `decompose.py choose` on the same 22 requests: graph+actions 19,
-graph 16, actions 15 (complete@10). The 208 MB store is on the `large1k` branch as `large1k.rl.part0..4` (GitHub's
+graph 16, actions 15 (complete@10). Update 2026-12-04: `relate clone` rewrote the store compacted to one 46 MB file (same 2,547 nodes and 6,454 relationships, identical content), now `large1k.rl` on main. Before that, the 208 MB store was on the `large1k` branch as `large1k.rl.part0..4` (GitHub's
 file limit); `large_agent.py 1k` joins and checks them.
 
 **Runs**: the second run's harness and checks, the same 8 servers running in `/tmp/tg-large`; the other 92 servers are

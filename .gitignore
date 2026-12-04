@@ -8,5 +8,4 @@ bench/logs/
 *.memory.rl
 data/skills/raw/
 data/sources-1k/
-large1k.rl
 large1k.rl.part*

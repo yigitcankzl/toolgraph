@@ -1,5 +1,5 @@
 """How long the graph part of find_tools takes, embedded: keyless find_tools (full-text search, walk, steps) on the
-32 test tasks, and one vector top-20 query, per store. large1k.rl is on the large1k branch (skipped when absent).
+32 test tasks, and one vector top-20 query, per store. large1k.rl is in git (skipped when absent).
 With a key, the embedding call and the LLM's main-tool pick (network) come on top.
 
   .venv/bin/python eval/latency.py
