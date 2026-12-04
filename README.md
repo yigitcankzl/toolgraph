@@ -379,7 +379,8 @@ through the same graph logic ([RESULTS](RESULTS.md#the-gate-and-the-scope-on-the
 
 - The guard would have stopped 161 of 1,698 calls made before a required prerequisite. Runs it fires on fail 21.2%
   (24 of 113), runs it doesn't 21.0% (53 of 252): on these runs its firing does not predict a failed task, and 89 of
-  the runs it fires on ended done (mostly `write_file` before `create_directory` when the directory existed).
+  the runs it fires on ended done. The most common stop is `write_file` before `create_directory`: 28 calls, 27 of
+  which succeeded because the directory existed.
 - The scope would have refused a successful call in 153 of the 288 done runs: most tasks have two parts, and the
   answer for the whole request holds the first part's chain only. Scoped to the agents' own last `find_tools` answer
   instead, it still breaks about half (23 of 45 and 25 of 46 done Toolgraph runs). So it stays off by default.

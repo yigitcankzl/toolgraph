@@ -1065,7 +1065,7 @@ by call, what `TOOLGRAPH_GATE=block` (`serve.needs_first`) and `TOOLGRAPH_SCOPE=
 **Gate.** It would have stopped 161 of 1,698 calls, made before a required prerequisite. Runs it fires on fail 24 of
 113 (21.2%), runs it doesn't fire on fail 53 of 252 (21.0%). By the pre-registered rule (20 points apart) its firing
 does **not** predict a failed task: 89 of the 113 runs it fires on ended done. The stops are mostly edges that are
-true in general and unneeded in these runs: `write_file` before `create_directory` (28; the directory often exists),
+true in general and unneeded in these runs: `write_file` before `create_directory` (28; 27 of those calls succeeded, the directory existed),
 `move_file` / `read_file` / `create_directory` before `list_allowed_directories` (24 + 5 + 11; the agent was told
 the sandbox path), `add_observations` before `search_nodes` (15), `create_relations` before `open_nodes` (15). Where
 it does catch a real mistake: `sqlite.append_insight` before `create_table` (qwen, 10 nearest, held-out
