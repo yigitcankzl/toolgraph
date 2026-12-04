@@ -28,7 +28,9 @@ import sys
 import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
-  (:Tool => {name :: STRING NOT NULL, mutates :: BOOLEAN, destructive :: BOOLEAN, def_hash :: STRING}),
+  (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, schema :: STRING,
+             parameters :: STRING, words :: STRING, asks :: STRING, emb :: LIST<FLOAT NOT NULL>, labelled :: BOOLEAN,
+             mutates :: BOOLEAN, destructive :: BOOLEAN, def_hash :: STRING}),
   (:Type => {name :: STRING NOT NULL, json :: STRING}),
   (:Type)-[:FITS =>]->(:Type),
   (:Tool)-[:DEPENDS_ON => {kind :: STRING NOT NULL, required :: BOOLEAN NOT NULL, reason :: STRING NOT NULL, source :: STRING,
