@@ -339,7 +339,7 @@ types; the typed contracts and the call log sit next to them.
   `git_branch`; a request with two actions ("create a branch and switch to it") gets only the first one's chain
   (splitting a request into actions needs the LLM). A keyless miss can be a tool that changes state ("save a note that Alice prefers dark mode" ->
   `memory.delete_observations`); a weak match on such a tool tells the agent to ask the user before calling it, but
-  `call_tool` doesn't block it: without a key, treat the main tool as a suggestion. Two dev trials to fix this without a key (a local embedder, a stricter flag) were rejected
+  `call_tool` doesn't block it: without a key, treat the main tool as a suggestion. Three dev trials to fix this without a key (a local embedder, a stricter flag, contrastive doc2query) were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.

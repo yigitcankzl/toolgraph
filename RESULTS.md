@@ -898,7 +898,7 @@ and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchange
 1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
 says "git"), "remember that Ada likes graphs" -> `fetch` (flagged weak). With a key, vector search is used instead.
 
-Two dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), both
+Three dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), all
 rejected, no test look:
 
 - **A local embedder for keyless vector search** (fastembed: bge-small-en-v1.5, snowflake-arctic-embed-xs; each
@@ -909,5 +909,9 @@ rejected, no test look:
 - **Flag a state-changing main tool whose name shares no word with the request** (`weak_match` for mutating tools):
   on dev it caught none of the 7 unflagged wrong picks and flagged 4 right ones (`save this text to notes.md` ->
   `write_file`, `rename old.txt to new.txt` -> `move_file`).
+
+- **Contrastive doc2query**: one LLM call per server writes 10 requests per tool that need it "and not one of the
+  others listed", naming the app allowed (`git_commit`'s 8 requests never say "git", so "git commit" goes to
+  `git_branch`). Dev top-1: 25/40 in place of the current requests, 26/40 added to them, against 27.
 
 Keyless wrong picks stay a limitation (README); with a key the main tool comes from vector search and the LLM's pick.
