@@ -150,6 +150,11 @@ def domains():
     return json.load(open(ROOT / "results/domains.json"))
 
 
+def ecosystem():
+    """eval/ecosystem.py: what the 1,003 real tools depend on, Cypher over large1k.rl (flagged edges left out), the hand check."""
+    return json.load(open(ROOT / "results/ecosystem.json"))
+
+
 VOTES = ROOT / "stores/toollinkos-o5v4.rl"  # four builder graphs merged on ToolLinkOS, each edge with its votes
 
 
@@ -341,6 +346,8 @@ def main(store, port=8000):
                 return self.send(scoreboard())
             if url.path == "/api/domains":
                 return self.send(domains())
+            if url.path == "/api/ecosystem":
+                return self.send(ecosystem())
             if url.path == "/api/drift":
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":
