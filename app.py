@@ -220,6 +220,8 @@ def main(store, port=8000):
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":
                 return self.send(skill_drift(stores))
+            if url.path == "/api/impact":  # toolgraph.py impact: git_add's 'files' renamed to 'paths', git_diff_staged removed
+                return self.send(tg.impact(ROOT / "demo.rl", ROOT / "data/git-tools.json", ROOT / "data/git-tools.changed.json"))
             if k not in stores.paths:
                 return self.send_error(404, f"no store {k}")
             db, graph = stores.get(k)
@@ -232,6 +234,10 @@ def main(store, port=8000):
                 near = list(tg.search(db, task))[:5] if task.strip() and not tools else []  # the no-match check can be wrong
                 flat = list(tg.search(db, task, 10)) if tools else []  # what search alone gives an agent (the "10 nearest tools" arm)
                 return self.send({"tools": tools, "near": near, "flat": flat, "cypher": rec.ran})
+            if url.path == "/api/feeds":  # the chain in run order, each step's arguments traced to an earlier step's output
+                chain = [t for t in serve.find_tools(db, task, q.get("main")) if t.get("step") is not None] if task.strip() else []
+                return self.send({"task": task, "steps": [{k: t[k] for k in ("name", "step", "role", "needs", "feeds", "only_if") if k in t}
+                                                          for t in chain]})
             if url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")}))
                 return self.send({"query": contracts.WHY, "path": rows[0] if rows else None})

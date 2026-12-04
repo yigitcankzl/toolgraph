@@ -894,6 +894,7 @@ def impact(store_path, old_path, new_path):
     out["chains"] = list(db.execute(CHAINS, {"n": list(out["changed"])}))
     db.close()
     broken = [e for e in out["stale"] if e["broken"]]
+    out["exit"] = int(bool(broken))  # the CLI's exit code: 1 when a required edge breaks
     print(f"{store_path}: {old_path} ({len(old)} tools) -> {new_path} ({len(new)} tools)")
     print("changed:" + "".join(f"\n  {n}: {'; '.join(c)}" for n, c in out["changed"].items()) + (" none" if not out["changed"] else "")
           + (f"\nnew, not indexed: {', '.join(out['added'])}" if out["added"] else ""))
@@ -1272,7 +1273,7 @@ if __name__ == "__main__":
     elif cmd == "drift":  # drift <catalog.json|servers.json> <store.rl> [--dry-run]
         drift(sys.argv[2], sys.argv[3], "--dry-run" in sys.argv)
     elif cmd == "impact":  # impact <store.rl> <old tools.json> <new tools.json>: exit 1 if a required edge breaks
-        sys.exit(any(e["broken"] for e in impact(*sys.argv[2:5])["stale"]))
+        sys.exit(impact(*sys.argv[2:5])["exit"])
     elif cmd == "reindex":  # reindex <catalog.json|servers.json> <store.rl>
         reindex(sys.argv[2], sys.argv[3])
     elif cmd == "find":
