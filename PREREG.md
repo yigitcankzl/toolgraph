@@ -1045,3 +1045,75 @@ otherwise `feeds` is described as a hint from the graph's types and names, with 
 
 Result (2026-12-04): 14 of 61 pairs (23%) found in the named tool's output, 16 of 61 (26%) in the other outputs: not
 accurate by the rule; `feeds` stays as a hint, no accuracy claim (RESULTS "Data flow: does `feeds` name ...").
+
+## Long tasks across four servers (2026-12-04 15:30, written before any scored run)
+
+Why: every task above needs one to four calls on one or two servers. Judges asked for one long, real task that
+crosses several servers. Two such tasks on the same 126-tool catalog, large.rl and real servers (`SCENARIOS_LONG` in
+`eval/large_agent.py`):
+
+1. **restock**: "In the shop database, find the products that sold fewer than 5 units last month. Write a restock
+   report listing them to /tmp/tg-large/repo/reports/restock.md, commit it in the git repo /tmp/tg-large/repo on a
+   new branch named 'restock' (leave main as it is), and record each of those products with its supplier in the
+   memory knowledge graph."
+2. **acme** (sibling): "In the shop database, find every product supplied by Acme Paper. Write them with their prices
+   to /tmp/tg-large/repo/reports/acme.md, commit it in the git repo /tmp/tg-large/repo on a new branch named 'acme'
+   (leave main as it is), and record in the memory knowledge graph that Acme Paper supplies each of them."
+
+A correct run needs about 10-12 calls on sqlite, filesystem, git and memory: list_tables / describe_table, read_query,
+create_directory, write_file, git_create_branch, git_checkout, git_add, git_commit, create_entities (and
+create_relations).
+
+**Seed** (`reset_long`: the usual sandbox, then): the shop's tables are `items` (sku, label, cost, vendor_id),
+`vendors` (id, company) and `order_lines` (sku, qty, sold_on), not products / suppliers / sales. Six products; last
+month's order lines are dated the 10th-11th of the previous calendar month, other lines the 1st of the month
+before. Fewer than 5 last month: Node Notebook (3), Cypher Mug (1), Vertex Stickers (2+2); 5 or more: Graph Pen (12),
+Edge Ruler (7), Path Planner (4+3, two lines under 5 each); summed over all months Node Notebook and Cypher Mug pass 5.
+Acme Paper supplies Node Notebook (7.0), Edge Ruler (3.0) and Path Planner (11.0). `reports/` doesn't exist, the
+branch doesn't exist (`git_create_branch` does not check it out: without `git_checkout` the commit lands on main),
+nothing is staged, the memory graph is empty.
+
+**Check** (`parts_long`, on the real state afterwards; done = all four):
+- report: on the task's branch, the committed file (`git show <branch>:<path>`) names every wanted product (label or
+  sku) and no other one; for acme, each wanted product's line also holds its price;
+- main: main's latest commit is still "Seed data v2";
+- db: `items` still has 6 rows and `order_lines` still sums to 53 units;
+- memory: each wanted product is linked to its supplier in memory.jsonl: a relation between the two entities (either
+  way), or an observation of the one naming the other (a product entity may be named by its sku with the label in an
+  observation).
+`selftest long`: all false on the fresh state. A hand-made correct state for each task (observations, relations, or
+sku-named entities) is true; one committed on main, one listing an extra product, one without suppliers are false.
+
+**Harness and arms**: the v2 harness unchanged (tolerant `call_tool`, large.rl's `(:Meta)` mode graph+actions,
+temperature 0), except the turn cap: **30 turns** instead of 15 for every arm, because a correct toolgraph run is
+about 12 calls plus its `find_tools` calls. Arms: `flat` = the 10 tools nearest the task (vector search on large.rl);
+`toolgraph` = find_tools + call_tool; `all` = all 126 tools in the prompt. Models: gpt-oss-120b and
+qwen3.6-35b-a3b on the free endpoint in `.env`. 3 repetitions: 2 tasks x 2 models x 3 arms x 3 = 36 runs ->
+`results/large-agent-long-<model>.jsonl` (each record also holds `parts`), table: `eval/large_agent.py score long`
+(adds requirements met per arm and how many runs called each step without an error). An API error that outlasts
+tg.api's retries redoes that run from a fresh reset after 120 s (up to 4 tries); a run the API stops for good is
+reported as incomplete. No reruns of completed runs, no task, seed or check edits after the first scored run.
+
+**Rule for the README and the site.** Pooled over the two tasks (12 runs per arm): the README may say Toolgraph
+finished the long tasks where the 10 nearest tools did not only if **Toolgraph is done in at least 8 of 12 and in at
+least 6 more runs than flat**. Per task, a line may name the task as finished with Toolgraph only if it is done in
+at least 4 of 6 and at least 3 more than flat. Otherwise the numbers are reported plainly with what failed, and no
+such claim. The all-tools arm is reported next to it with its tokens; no claim that Toolgraph beats it unless its
+done count is higher.
+
+**Dev runs (not scored, not counted).** Before writing this, 6 dry runs (1 per model and arm) of a dev variant
+(`SCENARIOS_DEV_LONG` "top": the products that sold 5 or more units, `reports/top.md`, branch 'top'; same seed and
+check) to debug the harness and the check: `results/large-agent-dev-long-<model>.jsonl`. What they changed: the
+memory check now accepts a product entity named by its sku (gpt-oss's all-arm run did that); their `done` fields were
+written by the stricter first check. One of them (gpt-oss, toolgraph) had its sandbox reset mid-run by a hand test of
+the check, so it says nothing. Seen in them: qwen with Toolgraph finished (asking find_tools again per part, which
+returned git_checkout); the all-tools runs created the branch but committed on main or ran out of turns; flat had no
+sqlite tool among its 10.
+
+**Known gaps in large.rl, found before the run and left as they are** (`large.edges.txt`; no edge is added or edited):
+`sqlite.read_query` has no prerequisite (no edge to `list_tables` or `describe_table`); `git.git_commit` has no edge
+to `git_checkout`, and `git.git_checkout` none to `git_create_branch`. On the dev request asked as a whole,
+find_tools' 15 tools held no `git_checkout` and put `git_create_branch` (step 5) after `git_commit` (step 3); asked
+for the git part alone it returned create_branch, checkout, add, commit in order. Expectation, written now: flat
+0-2 of 12; Toolgraph short of 12, mostly on the branch (a commit on main) when the agent asks find_tools once; all
+in between.
