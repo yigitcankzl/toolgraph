@@ -109,6 +109,25 @@ def coldopen(stores):
     return {"runs": runs, "chain": chain}
 
 
+def guard():
+    """audit_runs.py's replay of the recorded runs: calls TOOLGRAPH_GATE=block would have stopped, and how those runs ended."""
+    a = json.load(open(ROOT / "results/audit-runs.json"))
+    return {"pooled": a["pooled"], "rows": a["rows"], "examples": a["examples"], "stops_by_tool": a["stops_by_tool"],
+            "note": "offline replay; the runs never went through the gate (RESULTS: the gate and the scope on the recorded runs)"}
+
+
+def scope(db, task):
+    """TOOLGRAPH_SCOPE=plan for a task: the tools find_tools allows, the catalog, and what a call would be refused for."""
+    plan = serve.find_tools(db, task) if task.strip() else []
+    names = {t["name"] for t in plan if t.get("kind") != "skill"}
+    tools = list(db.execute("MATCH (t:Tool) RETURN t.name AS n, t.destructive AS d ORDER BY n", {}))
+    refused = [r["n"] for r in tools if r["n"] not in names] if names else []  # nothing is fenced before an answer
+    bad = [r["n"] for r in tools if r["d"] and r["n"] in refused]
+    return {"task": task, "scope": [{"name": t["name"], "role": t["role"], "step": t["step"]} for t in plan if t.get("kind") != "skill"],
+            "size": len(names), "catalog": len(tools), "refused": len(refused), "refused_destructive": bad,
+            "example": serve.out_of_scope(plan, (bad or refused)[0], "plan") if refused else None}
+
+
 def learn(write):
     """learn_demo.py, live: its output line by line, then the learned copy of demo.rl becomes the "learned" store."""
     p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -216,6 +235,8 @@ def main(store, port=8000):
                     stores.put("learned", LEARN)
                 self.wfile.write(f"\n__done__ {'ok' if ok else 'failed'}\n".encode())
                 return
+            if url.path == "/api/guard":
+                return self.send(guard())
             if url.path == "/api/drift":
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":
@@ -241,6 +262,8 @@ def main(store, port=8000):
             if url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")}))
                 return self.send({"query": contracts.WHY, "path": rows[0] if rows else None})
+            if url.path == "/api/scope":
+                return self.send(scope(db, task))
             if url.path == "/api/code":
                 return self.send(serve.plan_code(db, task, q.get("main")).encode() if task.strip() else b"", "text/plain; charset=utf-8")
             self.send_error(404)

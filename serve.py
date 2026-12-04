@@ -456,11 +456,11 @@ def checked_call(db, call, name, arguments, done, mem=None):
 SCOPE = os.environ.get("TOOLGRAPH_SCOPE", "off")  # "plan": call_tool / run_code run only tools of the last find_tools answer
 
 
-def out_of_scope(plan, name):
+def out_of_scope(plan, name, mode=None):
     """TOOLGRAPH_SCOPE=plan: the refusal for a tool outside the last find_tools answer (chain and candidates), or None.
     Nothing is fenced before find_tools has answered (or after an answer with no tools)."""
     scope = {t["name"] for t in plan if t.get("kind") != "skill"}
-    if SCOPE != "plan" or not scope or name in scope:
+    if (mode or SCOPE) != "plan" or not scope or name in scope:
         return None
     return (f"Toolgraph: not called. {name} is outside the {len(scope)} tools find_tools gave for this task "
             "(TOOLGRAPH_SCOPE=plan). To widen it, call find_tools again for the new task.")

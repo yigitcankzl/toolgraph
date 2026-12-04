@@ -313,6 +313,20 @@ server process with the same reach as `call_tool` (any tool of the configured se
 a sandbox, the MCP host decides whether the agent may call `run_code`, and a run stops waiting after 60 seconds.
 Each server has one stdio pipe, so calls to the same server take turns; calls to different servers run in parallel.
 
+**Data flow (`feeds`).** Each chain tool `find_tools` returns gets `feeds` when an earlier step can supply one of
+its required arguments: `[{arg, from_tool, from_field, how}]` (`contracts.feeds`, called from `serve.tool_entries`).
+`how: "type"`: the argument's `(:Type)` (its name, lower-cased) or a `FITS` neighbour is `PRODUCES`d by an earlier
+chain tool (`contracts.py enrich` wrote these edges once, from cached LLM answers in `cache/produces/`; demo.rl and
+large.rl already hold them). `how: "name"`: no such edge, but the argument's words hold the earlier tool's noun
+(`channel_id` and `slack_list_channels` share `channel`). Among several sources, a direct prerequisite wins, then the
+nearest step. `from_field` is the argument's words left after the noun (`id`), else the argument; tools declare no
+output schema, so it is a guess that `serve.field` resolves at run time. Keyless.
+
+```bash
+curl 'http://127.0.0.1:8000/api/feeds?store=large&task=reply%20to%20a%20slack%20thread'   # the chain with feeds
+.venv/bin/python eval/feeds_eval.py   # the check on the recorded runs: 14 of 61 values found in the named tool's output
+```
+
 ## Try it in the browser (Relate WebAssembly)
 
 `site/` is one static page where Relate itself runs in the tab, compiled to WebAssembly. No Python, no install, no
@@ -540,6 +554,8 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge as a line (`contracts.py edges`): the stores' readable diff, checked by `check.sh` |
 | `eval/replay_coldopen.py` | The README's cold open replayed on the real sqlite server from the recorded calls, no key (`check.sh`) |
 | `eval/relate_mcp.py` | Relate's own MCP server (`relate serve --mcp`) gives the same chain and "why" as the embedded store, refuses a write (needs the Relate CLI) |
+| `eval/feeds_eval.py` | Does `find_tools`' `feeds` name the tool a value came from, on the recorded 126-tool runs (`check.sh`) |
+| `data/git-tools.json`, `data/git-tools.changed.json` | The impact report's example: the git tools before and after a change |
 | `eval/keyless_eval.py` | Keyless search on 80 blind-written requests; `pick` / `pick-vector`: with a key |
 | `eval/large_agent.py` | The real-server agent runs on 126 and 1,003 tools; `score v2`, `score 1k`, `score 1k-host2` re-score the committed logs (`check.sh`) |
 | `eval/` | Every evaluation and experiment script; run them from the repo root (`.venv/bin/python eval/<script>.py`) |
@@ -625,6 +641,25 @@ refine, cross-server check; the LLM cache key holds the new definitions, so noth
 outgoing edges (which therefore lose `stale`), and deletes removed tools. `find_tools` adds `"stale": true` to a
 need whose edge is stale; `contracts.py check` warns about stale edges, `--fail-stale` makes them fail the gate.
 `test_drift.py` checks changed / removed / new, dry run, the find_tools flag and the check on a tiny store.
+
+**Impact report.** `toolgraph.py impact <store.rl> <old tools.json> <new tools.json>` (catalog files as
+`mcp_tools.py` writes them, or servers.json files) is drift for the server author, before release and read-only: it
+lists each changed tool (argument renamed, removed, added or now required; description changed; tool removed; a gone
+argument and a new one of the same JSON type count as a rename), the `DEPENDS_ON` edges that would turn stale, the
+required ones that break (into a removed tool, or one that lost or renamed an argument or gained a required one), the
+`PRODUCES` data flow into a lost argument, what depends on each changed tool (`contracts.BLAST`) and the recorded
+agent chains through them (`(:Chain)`, from `contracts.py mine`). Exit 1 when a required edge breaks, else 0.
+
+```bash
+.venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json; echo exit $?   # 1
+.venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.json; echo exit $?           # 0
+curl http://127.0.0.1:8000/api/impact    # the first report as JSON: changed, added, stale (with broken), lost_flow,
+                                         # dependents, chains, exit
+```
+
+`data/git-tools.json` is the git server's 14 tools from `catalog.demo.json`; `data/git-tools.changed.json` renames
+`git_add`'s `files` to `paths` and removes `git_diff_staged`. `test_drift.py` asserts the report and `check.sh` the
+exit code.
 
 ### Backfill (backfill.py)
 

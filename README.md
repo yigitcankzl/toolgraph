@@ -232,6 +232,23 @@ Add to your MCP host (Claude Desktop, Claude Code, Cursor...) with absolute path
 
 The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
 tool through `call_tool`, which forwards it to the real server.
+
+**Where each value comes from.** Each chain tool in the `find_tools` answer also lists `feeds`: which earlier step's
+output supplies each required argument (large.rl, keyless, "reply to a slack thread", the main tool's entry):
+
+```json
+{"name": "slack.slack_reply_to_thread", "step": 3, "role": "main",
+ "feeds": [{"arg": "channel_id", "from_tool": "slack.slack_list_channels", "from_field": "id", "how": "type"},
+           {"arg": "thread_ts", "from_tool": "slack.slack_get_channel_history", "from_field": "thread_ts", "how": "type"}]}
+```
+
+`how: "type"` comes from the graph's `(:Type)` nodes and `PRODUCES` / `CONSUMES` edges (`contracts.py enrich`, cached);
+`how: "name"` from the argument's words holding the earlier tool's noun. `from_field` is a guess from names (MCP tools
+declare no output schema). It is a hint, not a measured guarantee: on the recorded real-server runs the value an agent
+passed was found in the named tool's output 14 of 61 times, about as often as in the run's other outputs (16 of 61;
+most misses are file paths built under a directory the named tool returned)
+([RESULTS](RESULTS.md#data-flow-does-feeds-name-the-tool-a-value-came-from-evalfeeds_evalpy-prereg-data-flow)).
+`/api/feeds?store=large&task=...` returns the same chain as JSON.
 Each server records its runs in `<store>.memory.rl`, which one process holds at a time: give a second host on the
 same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
 
@@ -319,6 +336,55 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
   MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
 - **Measured.** The results follow a pre-registered protocol; RESULTS.md logs every look at a test split.
+
+**Impact report for MCP server authors.** Before releasing a change to a server, compare its old and new tool
+definitions against the graph; it exits 1 when a required edge breaks, so it can run in the server's CI. The
+example renames `git_add`'s `files` to `paths` and removes `git_diff_staged` (keyless, read-only):
+
+```
+$ .venv/bin/python toolgraph.py impact demo.rl data/git-tools.json data/git-tools.changed.json
+changed:
+  git.git_diff_staged: tool removed
+  git.git_add: argument 'files' renamed to 'paths'
+edges that turn stale: 7, required and broken: 1
+  stale  git.git_add -> git.git_diff_unstaged [state_read]: Shows the unstaged changes that would be staged
+  stale  git.git_add -> git.git_status [parameter]: Lists the modified and untracked file paths that go into 'files'
+  BROKEN git.git_commit -> git.git_add [precondition, required]: changes must be staged before a commit
+  ... (4 more stale edges, into or out of git_diff_staged)
+data flow lost:
+  git.git_status output -> git.git_add 'files'
+what depends on them (contracts.py blast):
+  git.git_diff_staged: git.git_commit (1 hop), git.git_reset (1 hop)
+  git.git_add: git.git_commit (1 hop, required), git.git_diff_staged (1 hop), git.git_reset (2 hops)
+recorded agent chains through them:
+  15 runs: git.git_status -> git.git_add -> git.git_commit
+  3 runs: git.git_add -> git.git_commit
+impact: 1 required edge(s) break        # exit code 1
+```
+
+A required edge breaks when the tool it requires is removed, or loses or renames an argument, or gains a required
+one; a changed description only turns edges stale. `/api/impact` returns this report as JSON.
+
+### Guard and scope, replayed on the recorded runs
+
+Two opt-in fences in `serve.py`, both off by default:
+
+- **Guard** (`TOOLGRAPH_GATE=block`): `call_tool` refuses a tool whose required prerequisites haven't run, naming them.
+- **Scope** (`TOOLGRAPH_SCOPE=plan`): once `find_tools` has answered, `call_tool` and `run_code` refuse any tool outside
+  that answer (the chain plus its candidates, 15 tools of 126 or of 1,003) and say how to widen it: call `find_tools`
+  again for the new task.
+
+`audit_runs.py` (keyless, pre-registered, in `check.sh`) replays all 365 recorded real-server runs call by call
+through the same graph logic ([RESULTS](RESULTS.md#the-gate-and-the-scope-on-the-recorded-real-server-runs-audit_runspy-prereg-offline-audit-of-the-recorded-real-server-runs)):
+
+- The guard would have stopped 161 of 1,698 calls made before a required prerequisite. Runs it fires on fail 21.2%
+  (24 of 113), runs it doesn't 21.0% (53 of 252): on these runs its firing does not predict a failed task, and 89 of
+  the runs it fires on ended done (mostly `write_file` before `create_directory` when the directory existed).
+- The scope would have refused a successful call in 153 of the 288 done runs: most tasks have two parts, and the
+  answer for the whole request holds the first part's chain only. Scoped to the agents' own last `find_tools` answer
+  instead, it still breaks about half (23 of 45 and 25 of 46 done Toolgraph runs). So it stays off by default.
+
+The page's API serves both: `/api/guard` (the replay, with example runs) and `/api/scope?store=large&task=...`.
 
 ## Works with Skills over MCP and mcpfs
 
