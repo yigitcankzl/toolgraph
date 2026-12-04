@@ -58,6 +58,13 @@
   #board table { border-collapse:collapse; margin:8px 0 4px; } #board td, #board th { padding:2px 8px 2px 0; text-align:left; }
   .why.weak { color:var(--main); }
   li.opt { opacity:.6; }
+  /* search alone vs Toolgraph, side by side */
+  .vs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 8px; font-size:13px; }
+  .vs > div { border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  .vs h3 { margin:0 0 6px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:600; }
+  .vs code { font-size:12.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .vs .off { color:var(--dim); }
+  .vs .miss { color:var(--stale); } .vs .ok { color:#7ee787; } .vs .new { color:var(--pre); }
+  .verdict { border-left:3px solid var(--stale); padding:4px 0 4px 10px; margin:0 0 12px; font-size:13.5px; }
   .unsure { border:1px solid var(--main); border-radius:6px; padding:8px 10px; margin:6px 0 10px; font-size:13px; }
   details.ran { margin:14px 0 0; font-size:12.5px; color:var(--dim); } details.ran summary { cursor:pointer; color:var(--pre); }
   details.ran .q { margin-top:8px; } details.ran pre { margin:3px 0 0; padding:6px 8px; background:var(--panel); border-radius:6px; white-space:pre-wrap;
@@ -201,8 +208,8 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   relayout();
   let found;
   let cypher = [];
-  let near = [];
-  try { ({tools: found, near, cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
+  let near = [], flat = [];
+  try { ({tools: found, near, flat = [], cypher} = await (await fetch("/api/find?task=" + encodeURIComponent(task) + (chosen ? "&main=" + encodeURIComponent(chosen) : ""))).json()); }
   catch (err) { $("result").innerHTML = "<div class='why'>Search failed: see the server log.</div>"; return; }
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
@@ -233,7 +240,22 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].filter(s => s != null).sort((a, b) => a - b);
   const extra = tools.filter(t => t.step == null);  // stores with fill on: further search hits, not part of the chain
-  $("result").innerHTML = (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" + ((near || []).length ? `<div class="why">nearest tools, if one fits: ${near.map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") :
+  // search alone vs Toolgraph: the 10 nearest tools an agent would get, and which tools of the chain they leave out
+  const chainTools = steps.flatMap(s => tools.filter(t => t.step === s && !t.only_if));
+  const req = new Set(main ? [main.name] : []);  // reached from the main tool over required edges only
+  for (let grew = true; grew;) { grew = false; tools.forEach(u => req.has(u.name) && (u.needs || []).forEach(x => {
+    if (x.required !== false && x.kind !== "fix" && !req.has(x.tool) && chainTools.some(t => t.name === x.tool)) { req.add(x.tool); grew = true; } })); }
+  const needed = chainTools.filter(t => req.has(t.name)), missing = needed.filter(t => !flat.includes(t.name));
+  const reasonFor = t => { const e = tools.filter(u => req.has(u.name)).flatMap(u => (u.needs || []).map(x => ({...x, by: u.name}))).find(x => x.tool === t.name && x.required !== false && x.kind !== "fix");
+    return e ? ` (${esc(short(e.by))} needs it: ${esc(e.reason)})` : ""; };
+  const vs = !main || main.weak_match || chainTools.length < 2 ? "" : `<div class="vs"><div><h3>Search alone: 10 nearest tools</h3>` +
+    flat.map(n => `<code class="${needed.some(t => t.name === n) ? "ok" : "off"}">${needed.some(t => t.name === n) ? "✓" : "·"} ${esc(short(n))}</code>`).join("") +
+    missing.map(t => `<code class="miss">✗ ${esc(short(t.name))} not found</code>`).join("") + `</div><div><h3>Toolgraph: in run order</h3>` +
+    chainTools.map(t => `<code class="${missing.includes(t) ? "new" : !req.has(t.name) ? "off" : "ok"}">${t.step}. ${esc(short(t.name))}${missing.includes(t) ? " ← only here" : !req.has(t.name) ? " (optional)" : ""}</code>`).join("") + `</div></div>` +
+    (missing.length ? `<div class="verdict">Search alone leaves out <b>${missing.length} of the ${needed.length}</b> tools this task needs: ` +
+      missing.map(t => `<b>${esc(short(t.name))}</b>${reasonFor(t)}`).join("; ") + `.</div>` :
+      `<div class="verdict" style="border-color:#7ee787">Search alone finds every required tool here; Toolgraph adds the run order and the reasons.</div>`);
+  $("result").innerHTML = vs + (!found.length ? "<p class='why'>No tool in this catalog can do this task.</p>" + ((near || []).length ? `<div class="why">nearest tools, if one fits: ${near.map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") :
     (skills.length ? `<p class="why">Skill${skills.length > 1 ? "s" : ""} for this task</p>${skills.map(card).join("")}` : "") + unsure(steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";

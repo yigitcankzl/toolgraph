@@ -59,7 +59,8 @@ def main(store, port=8000):
                 task, rec = q.get("task", [""])[0][:500], Recorder(db)
                 tools = serve.find_tools(rec, task, q.get("main", [None])[0]) if task.strip() else []
                 near = list(serve.tg.search(db, task))[:5] if task.strip() and not tools else []  # the no-match check can be wrong
-                body, kind = json.dumps({"tools": tools, "near": near, "cypher": rec.ran}).encode(), "application/json"
+                flat = list(serve.tg.search(db, task, 10)) if tools else []  # what search alone gives an agent (the "10 nearest tools" arm)
+                body, kind = json.dumps({"tools": tools, "near": near, "flat": flat, "cypher": rec.ran}).encode(), "application/json"
             elif url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 q = parse_qs(url.query)
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", [""])[0], "b": q.get("b", [""])[0]}))
