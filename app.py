@@ -19,7 +19,8 @@ import serve
 import toolgraph as tg
 
 ROOT = Path(__file__).resolve().parent
-PAGE = ROOT / "web/index.html"
+PAGE = ROOT / "web/index.html"  # the explorer (graph, chains, skills, live learn and drift)
+HOME = ROOT / "web/home"  # the landing page, built from frontend/ (npm run build)
 LEARN = Path("/tmp/tg-learn/graph.rl")  # learn_demo.py's copy of demo.rl
 DRIFT = Path("/tmp/tg-drift")
 
@@ -151,7 +152,13 @@ def main(store, port=8000):
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             k = q.get("store", "main")
             if url.path == "/":
+                return self.send((HOME / "index.html" if (HOME / "index.html").exists() else PAGE).read_bytes(), "text/html")
+            if url.path == "/explorer":
                 return self.send(PAGE.read_bytes(), "text/html")
+            f = HOME / url.path.lstrip("/")
+            if url.path.startswith(("/assets/", "/fonts/")) and ".." not in url.path and f.is_file():  # the built site's files
+                kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
+                return self.send(f.read_bytes(), kinds.get(f.suffix, "application/octet-stream"))
             if url.path == "/cytoscape.min.js":
                 return self.send((PAGE.parent / "cytoscape.min.js").read_bytes(), "text/javascript")
             if url.path == "/scoreboard.json" and (ROOT / "site/scoreboard.json").exists():

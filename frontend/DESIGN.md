@@ -1,0 +1,66 @@
+# Toolgraph site: design brief for every section
+
+Reference: https://temporal.io (screenshots in /home/kizil/Desktop/hackathon/relate/ux-refs/temporal-full.png and
+temporal_io*.png). Near-black page, thin large headlines (weight 300), one violet accent, an interactive
+"watch it fail, then recover" demo, boxy diagrams with thin lines, thin-bordered panels. Calm, engineered, not flashy.
+
+## Audience and job
+Hackathon judges (Relate by Neo4j) and developers who have never heard of Toolgraph. In 10 seconds they must get:
+"AI agents pick the right tool but skip the steps that have to run before it. Toolgraph is a map of those steps,
+stored in Neo4j Relate; the agent asks once and gets every step in order, with the reason." Then: proof (real runs,
+numbers), how it works (3 steps), it keeps itself right (learns, notices changes), try it, built on Relate.
+
+## Tokens
+Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel, .panel-head, .log, .row, .wrap,
+.section). Fonts: Geist (300 headlines, 400 body), Geist Mono only for real code: tool names, calls, Cypher, logs.
+
+## Rules (the client rejected AI-looking pages)
+- Plain words for the reader, not the system: "steps that must run first", not "prerequisite edges". Technical terms
+  (Cypher, graph type, MCP) appear second, muted, for those who want them.
+- Sentence case everywhere. No all-caps labels, no eyebrow labels above headings, no "→" appended to buttons or links,
+  no " · " joined meta strings, no emoji, no exclamation marks.
+- No identical rounded card grids with shadows, no gradient washes as decoration. Panels are flat (--raise, 1px --line).
+- Numbered markers only where the content is a real sequence (the 3 steps of how it works, the demo stepper).
+- Motion: only the hero's single load animation, and motion that answers a click (play, expand). Respect
+  prefers-reduced-motion. No fade-in-on-scroll per section.
+- Left-align body text; headings may center only in the hero and the demo intro.
+- Accessible: buttons are <button>, visible focus, alt text on images/SVG (role="img" + aria-label), contrast >= 4.5.
+- Responsive down to 375 px wide.
+- Every number must be one of the verified facts below. Never invent data; the demo plays recorded runs as they are.
+
+## Verified facts (from README.md / RESULTS.md)
+- 8 held-out tasks on 126 real MCP tools from 15 official servers, 2 models x 3 runs = 48 runs per arm, pre-registered:
+  10 nearest tools (search) 19/48 done; Toolgraph 45/48 at 17.9k prompt tokens a run; all 126 tools in the prompt 43/48
+  at 87.8k tokens a run (an addendum arm). So: about the same result as loading everything, at a fifth of the tokens.
+- Same 8 tasks on 1,003 real tools (290k tokens of tool descriptions; loading them all is refused by the API):
+  Toolgraph 46/48 (pre-registered, bar 40).
+- First 8 tasks, 126 tools (second run): 10 nearest 25/48, all tools 48/48, Toolgraph 48/48.
+- 573-tool benchmark (ToolLinkOS), 786 test requests: the 15 tools returned hold every tool the request needs: embedding
+  search 5.0% -> Toolgraph 59% (no labels) to 80% (20 hand-labelled tools, three builder models).
+- Cold open: "Add a product called 'Graph Mug' that costs 12.5 to the shop database." Same model (qwen3.6-35b-a3b).
+  Without Toolgraph the agent creates a new table "products", inserts the mug there and replies it succeeded; the
+  shop's real table "items" is unchanged. With Toolgraph: list tables, read the schema, insert into items with a SKU.
+- Learns: learn_demo.py deletes one true edge (git_checkout needs git_create_branch) from a copy; two sessions on the
+  real git MCP server fail and recover; the memory store promotes the edge; find_tools returns it tagged "learned".
+- Changes (drift): git_add's argument "files" renamed to "paths" upstream: 4 edges marked stale, the check exits 1.
+
+## API (app.py, Python; in dev Vite proxies /api to http://127.0.0.1:8000, which is running)
+- GET /api/coldopen -> {runs: {flat, toolgraph}: {model, arm, request, calls: [{tool, error, result, arguments}], reply,
+  done, "shop.db": {table: [[row values]]}}, chain: [{name, step}]}
+- GET /api/runs -> [{id: "held-out" | "first" | "1k", title, tasks: {scenario_key: task text}, runs: [{model, arm:
+  "flat" | "toolgraph" | "all", scenario, rep, done, turns, errors, prompt_tokens, calls: [...], reply}]}].
+  calls[].result is cut at 200 characters in the logs. A call is failed if error is true/"True" or its result starts
+  with an error text (Error, Database error, unknown server, EISDIR, ENOENT).
+- GET /api/find?store=large|main&task=... -> {tools: [{name, role: "main"|"prerequisite"|"candidate", step,
+  description, needs: [{tool, kind, reason, source, required, stale?}], weak_match?, other_matches?, confirm?}],
+  flat: [names: what plain search returns, top 10], near, cypher: [{cypher, rows, ms, params}]}.
+  store=large: 126 real tools; store=main: 43 demo tools. Keyless: search matches words.
+- GET /api/why?store=&a=&b= -> {query, path: {chain: [names], reasons: [..], sources: [..]}}
+- GET /api/learn -> streamed text, one line at a time, last line "__done__ ok" or "__done__ failed" (takes ~10 s,
+  needs uvx). GET /api/drift -> {change, changed, stale: [[a, b]], gate: {exit, output}}.
+- The old full explorer stays at /explorer (graph view, skills, everything). Link to it for depth.
+
+## Files
+Each section owns src/sections/<Name>.jsx and, if needed, src/sections/<Name>.css (import it from the .jsx).
+Don't edit another section's files, App.jsx, styles.css or this file; if you need a shared token, use what exists or
+define it locally in your section's CSS.

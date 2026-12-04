@@ -1,0 +1,69 @@
+/* Toolgraph site: shared tokens and base styles. Section-specific CSS lives in src/sections/<Name>.css. */
+@font-face { font-family: "Geist"; src: url("/fonts/geist.woff2") format("woff2"); font-weight: 300 600; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fonts/geist-mono.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+
+:root {
+  /* color */
+  --ink: #141414;        /* page */
+  --raise: #1b1b1f;      /* panels */
+  --sunk: #101012;       /* code and logs inside panels */
+  --line: #2c2c33;       /* borders, rules */
+  --text: #f2f2f4;
+  --mute: #a0a0ab;
+  --faint: #6b6b76;
+  --violet: #9d8cff;     /* Toolgraph: the route, primary actions */
+  --violet-deep: #6d5ce8;
+  --ok: #5ed39b;         /* a step that worked, a task done */
+  --bad: #f07167;        /* a failed call, a task not done */
+
+  /* type */
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --h1: clamp(42px, 6vw, 68px);
+  --h2: clamp(32px, 4.2vw, 48px);
+  --h3: 22px;
+  --body: 17px;
+  --small: 14px;
+
+  /* layout */
+  --wrap: 1120px;
+  --gap: 24px;
+  --radius: 6px;         /* panels; buttons are square-ish like the reference */
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+body { margin: 0; background: var(--ink); color: var(--text); font: 400 var(--body)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+img, svg { max-width: 100%; display: block; }
+a { color: var(--violet); text-decoration: none; } a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 2px; }
+
+h1, h2, h3 { font-weight: 300; letter-spacing: -0.02em; margin: 0; }
+h1 { font-size: var(--h1); line-height: 1.05; }
+h2 { font-size: var(--h2); line-height: 1.1; }
+h3 { font-size: var(--h3); line-height: 1.3; font-weight: 400; letter-spacing: -0.01em; }
+p { margin: 0 0 1em; max-width: 62ch; color: var(--mute); }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 28px; }
+.section { padding: 120px 0; }
+.lead { font-size: 19px; color: var(--mute); max-width: 60ch; }
+
+/* buttons: the primary action is violet, the other is a plain outline */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 3px; font: 500 15px var(--sans);
+       border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s; }
+.btn:hover { text-decoration: none; }
+.btn-primary { background: var(--violet-deep); color: #fff; } .btn-primary:hover { background: #7d6cf0; }
+.btn-ghost { background: none; color: var(--text); border-color: var(--line); } .btn-ghost:hover { border-color: var(--mute); }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+/* panels: one flat surface, thin border; no shadows */
+.panel { background: var(--raise); border: 1px solid var(--line); border-radius: var(--radius); }
+.panel-head { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: var(--small); color: var(--mute); }
+.log { background: var(--sunk); font: 13px/1.55 var(--mono); color: var(--text); padding: 12px 14px; overflow: auto; }
+
+/* two-column text + visual rows (How it works, Self-correct) */
+.row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
+@media (max-width: 860px) { .row { grid-template-columns: 1fr; gap: 32px; } .section { padding: 80px 0; } }
