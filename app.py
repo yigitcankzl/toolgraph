@@ -131,12 +131,29 @@ def coldopen(stores):
         f = ROOT / f"results/coldopen/qwen3.6-35b-a3b-{arm}-0.json"
         if f.exists():
             runs[arm] = json.load(open(f))
-    chain = []
+    chain, graph = [], None
     if "large" in stores.paths and runs:  # the logged find_tools answer is cut at 200 characters: the same main tool's chain, keyless
-        db = stores.get("large")[0]
+        db = Recorder(stores.get("large")[0])
         chain = [{"name": t["name"], "step": t["step"]} for t in serve.find_tools(db, runs["toolgraph"]["request"], "sqlite.write_query")
                  if t.get("step") is not None and not t.get("only_if")]
-    return {"runs": runs, "chain": chain}
+        graph = coldopen_graph(db, runs)
+    return {"runs": runs, "chain": chain, "graph": graph}
+
+
+def coldopen_graph(db, runs):
+    """The demo's graph of the cold open (Demo.jsx): the tools the two recorded runs called, the store's DEPENDS_ON edges
+    between them (not kind fix: those say what a tool changes, not what runs first), and the walk statement find_tools ran
+    above for the main tool, re-run for its rows. Read-only."""
+    called = sorted({c["tool"] for r in runs.values() for c in r["calls"] if "." in c["tool"]})
+    edges = list(db.db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n AND b.name IN $n AND coalesce(d.kind, '') <> 'fix' "
+                               "RETURN a.name AS tool, b.name AS needs, d.kind AS kind, d.required AS required, d.reason AS reason, "
+                               "d.source AS source ORDER BY tool, needs", {"n": called}))
+    servers = sorted({t.split(".")[0] for t in called})
+    total = next(iter(db.db.execute("MATCH (t:Tool) WHERE t.server IN $s RETURN count(t) AS n", {"s": servers})))["n"]
+    walk = next((s for s in db.ran if s["params"].get("ns") == ["sqlite.write_query"]), None)
+    if walk:
+        walk = dict(walk, answer=list(db.db.execute(walk["cypher"], walk["params"])))
+    return {"tools": called, "server_tools": total, "edges": edges, "walk": walk}
 
 
 def guard():

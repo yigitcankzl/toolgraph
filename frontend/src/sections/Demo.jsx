@@ -105,7 +105,7 @@ function scenarios(cold, all) {
   const list = [];
   if (cold) {
     const { flat, toolgraph } = cold.runs;
-    list.push({ key: "cold", label: LABELS.cold, request: flat.request, flat, tg: toolgraph, model: flat.model,
+    list.push({ key: "cold", label: LABELS.cold, request: flat.request, flat, tg: toolgraph, model: flat.model, graph: cold.graph,
                 tally: "One recorded run of each, the opening example." });
   }
   const held = all?.find((e) => e.id === "held-out");
@@ -178,7 +178,8 @@ export default function Demo() {
   const play = () => { if (now >= end) setT(0); setPlaying(!playing || now >= end); };
   const restart = () => { setT(0); setPlaying(true); setMark(null); setPane("log"); };
   const choose = (k) => { setKey(k); restart(); };
-  const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
+  // a phone, the opening example: what went wrong is on the graph, in the timeline tab
+  const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); if (narrow && i === 1 && s?.graph) setPane("time"); };
 
   // Scoreboard.jsx and Domains.jsx (detail.source names it): a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
   // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
@@ -285,6 +286,7 @@ export default function Demo() {
                       {newTables(s).length > 0 && now > nf && <><i className="odd" /> worked, on a made-up table</>}
                     </p>
                     {s.key === "cold" && <Shop s={s} now={now} nf={nf} end={end} />}
+                    {s.graph && <MugGraph s={s} now={now} nf={nf} narrow={narrow} />}
                     <Reasons s={s} now={now} nf={nf} end={end} />
                   </div>
                 </div>
@@ -358,7 +360,9 @@ function caption(s, step, finished) {
     : "Embedding search hands the agent the 10 tools nearest to the request. It calls them one by one.";
   if (step === 1) {
     const fresh = newTables(s);
-    if (fresh.length) return `No call failed, yet the mug went into a new table, ${fresh.join(", ")}. The shop's own table, items, is unchanged.`;
+    const miss = skipped(s).map((e) => `${short(e.needs)} before ${short(e.tool)}`);
+    if (fresh.length) return `No call failed, yet the mug went into a new table, ${fresh.join(", ")}. The shop's own table, items, is unchanged.`
+      + (miss.length ? ` On the graph: it skipped ${miss.join(" and ")}, a step the store marks required.` : "");
     const k = bad(s.flat), n = s.flat.calls.length;
     if (s.flat.done) return k ? `${k} of ${n} calls failed, but ${who} still finished this one.` : `Nothing went wrong this time: ${who} finished the task.`;
     return k ? `${k} of ${n} calls failed, and the task was not done.` : "No call failed, but the agent stopped before the task was done.";
@@ -495,3 +499,128 @@ function Shop({ s, now, nf, end }) {
 
 const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>;
 const PauseIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor" /></svg>;
+
+// The opening example on the graph (/api/coldopen "graph"): the tools the two recorded runs called and the store's
+// DEPENDS_ON edges between them, from stores/large.rl. Arrows point in run order (from the step that runs first).
+// The required edge sqlite.create_table -> sqlite.list_tables (source "refine") was in large.rl before these runs were
+// recorded (results/coldopen, 2026-12-04 03:53): it is in the store at 1ec5925 (2026-12-03 20:29) and 062d641, unchanged since.
+const BEFORE = new Set(["sqlite.create_table>sqlite.list_tables"]);
+
+// required edges search alone skipped: a call whose required step it had not called before
+function skipped(s) {
+  if (!s.graph) return [];
+  const calls = s.flat.calls.map((c) => c.tool);
+  return s.graph.edges.filter((e) => e.required && calls.some((t, i) => t === e.tool && !calls.slice(0, i).includes(e.needs)));
+}
+
+const LAYOUT = { wide: { w: 480, h: 200, x: 60, top: 48, bottom: 150 }, narrow: { w: 340, h: 204, x: 48, top: 48, bottom: 156 } };
+
+// levels in run order: a tool sits one column right of the furthest tool it needs
+function place(g, narrow) {
+  const L = LAYOUT[narrow ? "narrow" : "wide"];
+  const level = {};
+  const lv = (t, seen = []) => level[t] ??= Math.max(0, ...g.edges.filter((e) => e.tool === t && !seen.includes(e.needs)).map((e) => lv(e.needs, [...seen, t]) + 1));
+  g.tools.forEach((t) => lv(t));
+  const last = Math.max(...Object.values(level));
+  const pos = {};
+  for (let k = 0; k <= last; k++) {
+    const col = g.tools.filter((t) => level[t] === k);
+    const x = L.x + (last ? (k * (L.w - 2 * L.x)) / last : 0);
+    // two in a column: top and bottom; one: the top row in between (lines from the left pass under it), the middle at the end
+    col.forEach((t, i) => { pos[t] = { x, y: col.length > 1 ? [L.top, L.bottom][i] ?? L.bottom : k === last ? (L.top + L.bottom) / 2 : L.top }; });
+  }
+  return [L, pos];
+}
+
+// a line from a to b, cut short of both dots, and its arrowhead at b
+function line(a, b, r = 13) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+  const x1 = a.x + ux * r, y1 = a.y + uy * r, x2 = b.x - ux * r, y2 = b.y - uy * r;
+  const h = 6, head = `M${x2 - ux * h - uy * h * .7},${y2 - uy * h + ux * h * .7}L${x2},${y2}L${x2 - ux * h + uy * h * .7},${y2 - uy * h - ux * h * .7}`;
+  return { d: `M${x1},${y1}L${x2},${y2}`, head };
+}
+
+function MugGraph({ s, now, nf, narrow }) {
+  const g = s.graph;
+  const [L, pos] = useMemo(() => place(g, narrow), [g, narrow]);
+  const flatAll = s.flat.calls.map((c) => c.tool).filter((t) => pos[t]);
+  const tgAll = s.tg.calls.map((c) => c.tool).filter((t) => pos[t]);
+  const flatShown = s.flat.calls.slice(0, Math.min(now, nf)).map((c) => c.tool).filter((t) => pos[t]);
+  const tgCalls = s.tg.calls.slice(0, Math.max(0, now - nf - 1));
+  const tgShown = tgCalls.map((c) => c.tool).filter((t) => pos[t]);
+  const review = now > nf, route = now > nf + 1;
+  const skip = review ? skipped(s) : [];
+  const asked = tgCalls.some((c) => c.tool === "find_tools");
+  const num = (list, t) => list.indexOf(t) + 1; // the run's step that first called t
+  // an edge is on a run's path when the run called the tool after the step it needs
+  const on = (list, e) => list.includes(e.tool) && list.includes(e.needs) && list.indexOf(e.needs) < list.indexOf(e.tool);
+  const isSkip = (e) => skip.includes(e);
+  const kind = (e) => (e.required ? "must run first" : "optional");
+  const label = `The ${g.tools.length} sqlite tools the two recorded runs called, of the server's ${g.server_tools}, and the store's edges between them: `
+    + g.edges.map((e) => `${short(e.tool)} needs ${short(e.needs)} (${e.required ? "required" : "optional"})`).join(", ") + ". "
+    + `Search alone called ${flatAll.map(short).join(", then ")}`
+    + (skipped(s).length ? `, skipping ${skipped(s).map((e) => `${short(e.needs)} before ${short(e.tool)}`).join(" and ")}` : "") + ". "
+    + `Toolgraph called ${tgAll.map(short).join(", then ")}.`;
+  const tsep = (p) => (p.y < (L.top + L.bottom) / 2 - 1 ? -18 : 26); // labels above the top row, below the rest
+  return (
+    <div className={`mg${route ? " is-route" : ""}`}>
+      <h3 className="shop-title">The recorded calls on the graph</h3>
+      <svg viewBox={`0 0 ${L.w} ${L.h}`} className={narrow ? "is-narrow" : ""} role="img" aria-label={label}>
+        {g.edges.map((e) => {
+          const l = line(pos[e.needs], pos[e.tool]);
+          const tg = on(tgShown, e), fl = on(flatShown, e), bad = isSkip(e);
+          return (
+            <g key={e.tool + e.needs} className={`mg-edge${e.required ? " req" : " opt"}${tg ? " tg" : fl ? " fl" : ""}${bad ? " skip" : ""}`}>
+              <title>{`${short(e.tool)} needs ${short(e.needs)}, ${kind(e)}: ${e.reason}`}</title>
+              <path className="mg-line" d={l.d} />
+              <path className="mg-head" d={l.head} />
+              {tg && <path className="mg-flow" d={l.d} pathLength="1" style={{ "--k": tgShown.indexOf(e.needs) }} />}
+            </g>
+          );
+        })}
+        {g.tools.map((t) => {
+          const p = pos[t], k = num(tgShown, t), f = num(flatShown, t);
+          const missed = skip.some((e) => e.needs === t) && !k;
+          return (
+            <g key={t} className={`mg-node${k ? " tg" : f ? " fl" : ""}${missed ? " missed" : ""}${route && f && !k ? " past" : ""}`}>
+              {missed && <circle className="mg-ring" cx={p.x} cy={p.y} r="14" />}
+              <circle className="mg-dot" cx={p.x} cy={p.y} r="10" />
+              {(k || f) ? <text className="mg-num" x={p.x} y={p.y + 3.5} textAnchor="middle">{k || f}</text> : null}
+              <text className="mg-name" x={p.x} y={p.y + tsep(p)} textAnchor="middle">{short(t)}</text>
+              {missed && <text className="mg-skip" x={p.x} y={p.y + 30} textAnchor="middle">skipped</text>}
+            </g>
+          );
+        })}
+      </svg>
+      <p className="mg-legend">
+        <span><i className="l-req" />must run first</span><span><i className="l-opt" />optional</span>
+        <span><i className="d-fl" />{sideA(s).toLowerCase()}, in call order</span><span><i className="d-tg" />Toolgraph, in call order</span>
+      </p>
+      {skip.map((e) => (
+        <p key={e.tool + e.needs} className="mg-note bad">
+          {sideA(s)} called <code>{short(e.tool)}</code> without <code>{short(e.needs)}</code>. The store says it must
+          run first: “{e.reason}”.{" "}
+          <span>Edge source {e.source}{BEFORE.has(`${e.tool}>${e.needs}`) ? ", in stores/large.rl before this run was recorded" : ""}.</span>
+        </p>
+      ))}
+      {asked && g.walk && (
+        <>
+          <p className="mg-note">
+            Toolgraph’s first call, <code>find_tools</code>, walks the graph back from the main tool,{" "}
+            <code>{short(g.walk.params.ns[0])}</code>, and gets{" "}
+            {g.walk.answer[0]?.pre.map((t, i) => <span key={t}>{i ? ", " : ""}<code>{short(t)}</code></span>)} to run first.
+            {tgShown.length > 0 && <> The agent ran {tgShown.map((t, i) => <span key={t}>{i ? ", then " : ""}<code>{short(t)}</code></span>)}.</>}
+          </p>
+          <Fold className="mg-fold" summary={<span>The Cypher it runs on Relate, {g.walk.rows} row in {g.walk.ms} ms</span>}>
+            <pre className="log mg-cypher"><code>{g.walk.cypher}</code></pre>
+            <p className="mg-meta">
+              <span className="mono">$ns = {JSON.stringify(g.walk.params.ns)}</span>, returns{" "}
+              <span className="mono">pre = {JSON.stringify(g.walk.answer[0]?.pre ?? [])}</span>. Re-run without a key on
+              stores/large.rl for this page; the run's own find_tools answer is recorded cut at 200 characters.
+            </p>
+          </Fold>
+        </>
+      )}
+    </div>
+  );
+}
