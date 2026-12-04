@@ -205,9 +205,12 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   const skills = found.filter(t => t.kind === "skill"), tools = found.filter(t => t.kind !== "skill");
   const main = tools.find(t => t.role === "main");
   mainTool = main ? main.name : null;
-  const need = x => `<div class="why${x.stale ? " stale" : ""}">${x.kind === "fix" ? `if it reports a problem, <b>${esc(short(x.tool))}</b> fixes it` : `needs <b>${esc(short(x.tool))}</b>`}: ` +
+  const need = x => `<div class="why${x.stale ? " stale" : ""}">${x.kind === "fix" ? `if it reports a problem, <b>${esc(short(x.tool))}</b> fixes it` : x.required === false ? `may use <b>${esc(short(x.tool))}</b> (optional)` : `needs <b>${esc(short(x.tool))}</b>`}: ` +
     `${esc(x.reason)}${src(x, x.source)}${stale(x)}</div>`;
+  // a prerequisite only optional edges lead to: the chain works without it (dashed in the graph)
+  const optional = new Set(tools.filter(t => t.step != null && t.role === "prerequisite" && !tools.some(u => (u.needs || []).some(x => x.tool === t.name && x.required !== false))).map(t => t.name));
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
+    (optional.has(t.name) ? `<span class="tag cond">optional</span>` : "") +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
     (t.weak_match ? `<div class="why weak">⚠ ${esc(t.weak_match)}</div>` : "") +
     (main && t !== main && t.step != null ? `<a class="whylink" data-b="${esc(t.name)}">why?</a>` : "") +
