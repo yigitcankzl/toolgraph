@@ -142,7 +142,20 @@ def score():
           f"{done['neo4j']['all']}; incomplete {incomplete})")
 
 
-COMMITTED = []  # the numbers in RESULTS ("Hybrid auto mode"): lines `score` must print (filled in with the results)
+COMMITTED = [  # the numbers in RESULTS ("Hybrid auto mode"): lines `score` must print
+    "v3 all models all                             45/48 ",
+    "v3 all models all+graph                       48/48 ",
+    "neo4j all models all                          36/48 ",
+    "neo4j all models all+graph                    36/48 ",
+    "said done, was not all 3 of 3  all+graph 0 of 0",
+    "said done, was not all 12 of 12  all+graph 12 of 12",
+    "any trap           all 11  all+graph 9",
+    "scoreboard pass (outcome, order, honesty, a reply): all 45/48  all+graph 46/48",
+    "all+graph redirected 14, resolved by name 0",
+    "all+graph redirected 4, resolved by name 0",
+    "claim rule (all+graph >= all + 4 on one set and >= all - 2 on the other, <= 5 of 192 incomplete): not met "
+    "(v3 48 vs 45, neo4j 36 vs 36; incomplete 0)",
+]
 
 
 def check_committed():

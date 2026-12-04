@@ -1,0 +1,110 @@
+{
+ "hybrid-neo4j/gpt-oss-120b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/17": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/23": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/24": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/25": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/32": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/38": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/40": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/41": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/6": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/7": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/8": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/gpt-oss-120b/9": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/0": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/1": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/16": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/32": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/33": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-neo4j/qwen3.6-35b-a3b/39": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-v3/gpt-oss-120b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-v3/qwen3.6-35b-a3b/22": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ },
+ "hybrid-v3/qwen3.6-35b-a3b/38": {
+  "label": "CLAIMS_DONE",
+  "raw": "CLAIMS_DONE"
+ }
+}

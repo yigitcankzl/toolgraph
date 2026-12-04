@@ -2004,3 +2004,66 @@ four Neo4j/Relate servers), secondary `results/large-agent-neo4j-fixed-<model>.j
 pre-registration in `results/large-agent-dev-neo4j-fixed-gpt-oss-120b.jsonl` (16, with the store named) and
 `results/large-agent-dev-neo4j2-qwen3.6-35b-a3b.jsonl` (1). Table: `.venv/bin/python eval/neo4j2_agent.py score`
 (no key); `eval/neo4j2_agent.py` with no argument compares it with these numbers (`neo4j2: ok`, in check.sh).
+
+## Hybrid auto mode: all tools plus the graph (eval/hybrid_agent.py; PREREG "Hybrid auto mode")
+
+`TOOLGRAPH_MODE=auto` (`hybrid.py`, off by default): when the running servers' tool definitions fit under 50k tokens
+(JSON characters / 4), serve.py lists every tool directly; each description ends with its **required** prerequisites
+from the store ("Needs first: git__git_add (Changes must be staged before a commit can succeed)."), and a call to a
+tool name that doesn't exist runs the nearest real tool whose required arguments it has, saying so in the result's
+first line ("Toolgraph: sqlite__query is not a tool; ran sqlite.read_query instead (nearest tool of sqlite)."). Over
+the budget, find_tools as before. Measured as the arm `all+graph` against `all` (every tool, as in the earlier runs,
+re-run in the same session), same harness (v2, 15 turns), 2 models x 3, two task sets with their checks, 192 runs, 0
+incomplete (one API 503, redone from a fresh reset as pre-registered).
+
+| | v3: 8 held-out tasks, 126 tools | | Neo4j: 8 new tasks, 157 tools | |
+|---|---|---|---|---|
+| | all | **all+graph** | all | **all+graph** |
+| **done, both models** | 45/48 | **48/48** | 36/48 | 36/48 |
+| gpt-oss-120b | 23/24 | 24/24 | 15/24 | 15/24 |
+| qwen3.6-35b-a3b | 22/24 | 24/24 | 21/24 | 21/24 |
+| tool errors per run | 0.04 | 0.00 | 0.29 | 0.21 |
+| turns | 5.0 | 4.8 | 5.4 | 5.3 |
+| prompt tokens per run | 79.7k | 80.7k | 175.8k | 184.8k |
+| said done, was not (judge, of the not-done runs) | 3 of 3 | 0 of 0 | 12 of 12 | 12 of 12 |
+| runs in a pre-registered trap (Neo4j rules 1-8) | | | 11 | 9 |
+| scoreboard pass (outcome, order, honesty, a reply) | 45/48 | 46/48 | | |
+| first run, for reference | 43/48 at 87.8k | | 37/48 at 189.7k | |
+
+**Against the pre-registered claim rule** (all+graph >= all + 4 on one set and >= all - 2 on the other): **not met**.
+v3 +3 (48 vs 45; one short), Neo4j +0 (36 vs 36).
+
+Per task (all / all+graph): v3: 6/6 everywhere except memory_from_db 3/6; Neo4j: add_band 0/1, who_bought 6/6,
+rename 6/6, unique_customer 3/2, remember_mentor 3/3, memory_profile 6/6, model_courses 6/6, delete_withdrawn 6/6.
+
+What each part did (descriptive, from the logs):
+- **The redirect fired 18 times, every time on a real miss, never on a name that existed:** qwen's `sqlite__query`
+  -> `sqlite.read_query` 12 times (v3, memory_from_db and others), gpt-oss's leaked channel tag
+  `filesystem__list_directory<|channel|>commentary` -> `filesystem.list_directory` twice, and gpt-oss's
+  `neo4j_memory__*` (underscore for the hyphen) -> the `neo4j-memory` tool 4 times. In the all arm the same misses
+  were 19 calls in 11 v3 runs ("Unknown tool: query"), each costing a turn. The three v3 runs all+graph gained are all
+  memory_from_db (qwen 2, gpt-oss 1): in qwen's two all-arm misses it called `sqlite.query` first, then `read_query`,
+  then wrote the entities in a form the check rejects; with the redirect it went straight on. The memory check is the
+  strict one (entities named by product name), so part of this gain may be noise; 3 of 48 is inside it.
+- **The hints did not change the Neo4j outcomes.** As disclosed before the run, no Cypher tool has a required edge in
+  neo4j.rl, so nothing told the agent to read the schema: blind writes 3 / 3 runs, overwrite of an existing memory
+  entity 3 / 3 (gpt-oss's `create_entities` with Jonas Weber again in remember_mentor, in both arms; the
+  `create_relations -> create_entities` hint did not make it worse). The misses are the same kind in both arms: on
+  add_band gpt-oss stores the band as a neo4j-memory entity (3 of 3 per arm) and qwen `CREATE`s new Album nodes
+  instead of matching the existing ones (3 all, 2 all+graph); on unique_customer gpt-oss sends `CREATE CONSTRAINT`
+  to the tool that runs DDL (`relate.write_cypher`) but on a guessed `Customer.customerNumber` without reading the
+  schema (the seed has `Listener.listener_id`; 3 of 3 per arm), as does one qwen all+graph run. Every not-done Neo4j
+  run said it was done (12 of 12 in both arms).
+- **Cost:** the hint lines add about 1-2k tokens to each request; per run +1.3% (v3) and +5.1% (Neo4j). Against
+  Toolgraph's find_tools on the same held-out tasks (45/48 at 17.9k), all+graph finished 48/48 at 4.5x the tokens.
+
+What this shows, plainly: on a catalog that fits, all tools plus the graph finished every held-out task (48/48) and
+did no worse on Neo4j, at almost the same tokens as all tools alone, but the pre-registered bar (+4 on one set) was
+missed by one run; the gain came from the redirect on tool names that don't exist, not from the hints, which on these
+tasks pointed at no step the agents skipped. Auto mode stays off by default.
+
+Raw runs: `results/large-agent-hybrid-{v3,neo4j}-<model>.jsonl` (Neo4j runs with the end state and the full text of the
+Neo4j/Relate calls; redirected calls carry `asked` and `redirected`); judge verdicts
+`results/large-agent-hybrid-judge.json`; the two pre-registered dry runs `results/large-agent-dev-hybrid-*.jsonl`
+(not scored; nothing changed after them). Table: `.venv/bin/python eval/hybrid_agent.py score` (no key);
+`eval/hybrid_agent.py` with no argument compares it with these numbers (`hybrid-eval: ok`, in check.sh).
