@@ -28,6 +28,8 @@
   .tag { font-size:11px; border-radius:4px; padding:1px 6px; margin-left:6px; color:#000; }
   .tag.main { background:var(--main); } .tag.prerequisite { background:var(--pre); } .tag.cond { background:var(--dim); }
   .why { color:var(--dim); font-size:13px; margin-top:3px; }
+  .mainlink { color:var(--pre, #4fc3f7); cursor:pointer; margin-right:6px; }
+  .mainlink:hover { text-decoration:underline; }
   .why b { color:var(--text); font-weight:500; }
   .src { font: 11px ui-monospace, monospace; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:4px; white-space:nowrap; }
   section { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
@@ -137,6 +139,7 @@ cy.on("tap", "node", e => detail(e.target.id()));
 $("examples").innerHTML = EXAMPLES.map(x => `<a>${esc(x)}</a>`).join("");
 $("examples").onclick = e => { if (e.target.tagName === "A") { $("task").value = e.target.textContent; search(); } };
 $("f").onsubmit = e => { e.preventDefault(); search(); };
+document.addEventListener("click", e => { if (e.target.classList.contains("mainlink")) search(e.target.dataset.m); });
 const q = new URLSearchParams(location.search).get("task");  // ?task=... runs it on load (shareable link)
 if (q) { $("task").value = q; search(); }
 // scoreboard: demo_agent.py runs the same model on the real MCP servers with three ways of getting tools
@@ -167,14 +170,15 @@ function detail(id) {
     (by.length ? `<p><b>Needed by</b></p><div class="why">${by.map(e => `<code>${esc(e.source)}</code>`).join(", ")}</div>` : "") + "</section>";
 }
 
-function search() {
+function search(chosen) {
   const task = $("task").value.trim();
   if (!task) return;
   cy.layout(layout).run();  // a new search starts from the full graph layout
-  const {tools, ran} = find(ex, task, new Set(data.stop || []));
+  const {tools, ran} = find(ex, task, new Set(data.stop || []), chosen);
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
     (t.weak_match ? `<div class="why weak">⚠ few of the request's words match this tool (word match only, no LLM here): it may not be able to do this task</div>` : "") +
+    ((t.other_matches || []).length ? `<div class="why">wrong tool? other search matches: ${t.other_matches.map(m => `<a class="mainlink" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") +
     t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}${src(x.source)}</div>`).join("") + "</li>";
   // tools with the same step don't depend on each other: they can run at the same time
   const steps = [...new Set(tools.map(t => t.step))].sort((a, b) => a - b);

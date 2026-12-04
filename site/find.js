@@ -10,7 +10,7 @@ export const LOAD = [
 
 export const QUERIES = {
   // 1. the main tool: best full-text hit (toolgraph.search without an API key)
-  search: "MATCH (t:Tool) SEARCH t IN (FULLTEXT INDEX tool_text FOR $q LIMIT 5) SCORE AS score\n" +
+  search: "MATCH (t:Tool) SEARCH t IN (FULLTEXT INDEX tool_text FOR $q LIMIT 20) SCORE AS score\n" +
           "RETURN t.name AS tool, score ORDER BY score DESC",
   // 2. its prerequisites, two hops deep (the second hop over required edges only), nearest and most-needed first
   prerequisites: "MATCH p = (t:Tool {name: $main})-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,1}(d:Tool)\n" +
@@ -27,6 +27,7 @@ export const QUERIES = {
 };
 
 // Returns {tools, ran}: tools as serve.find_tools returns them (name, role, step, only_if, needs), ran = [{name, cypher, params, rows, ms}].
+// chosen: a main tool the user picked from other_matches (serve.find_tools' main argument).
 // toolgraph.words / weak_match: a main tool sharing under a fifth of the request's words may not do it (keyless)
 const wordset = (text, stop) => new Set(((text || "").toLowerCase().replaceAll("_", " ").match(/[a-z]{3,}/g) || [])
   .map(w => w.replace(/s+$/, "")).filter(w => !stop.has(w)));
@@ -35,7 +36,7 @@ export function weakMatch(task, mainText, stop) {
   return w.size === 0 || [...w].filter(x => m.has(x)).length / w.size < 0.2;  // no content word: nothing matched either
 }
 
-export function find(ex, task, stop = new Set()) {
+export function find(ex, task, stop = new Set(), chosen = null) {
   const ran = [];
   const run = (name, params) => {
     const t = performance.now(), rows = ex(QUERIES[name], params);
@@ -45,7 +46,7 @@ export function find(ex, task, stop = new Set()) {
   const words = (task.toLowerCase().match(/[\p{L}\p{N}]+/gu) || ["tool"]).join(" ");  // AND/OR/NOT are not operators; _ splits words
   const hits = run("search", {q: words});
   if (!hits.length) return {tools: [], ran};
-  const main = hits[0].tool;
+  const main = chosen || hits[0].tool;
   const chain = [main, ...run("prerequisites", {main}).map(r => r.tool)];
   const rows = Object.fromEntries(run("steps", {chain}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
 
@@ -64,6 +65,7 @@ export function find(ex, task, stop = new Set()) {
   const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
-    ...(n === main && weakMatch(task, `${n} ${rows[n].description || ""}`, stop) ? {weak_match: true} : {}),
+    ...(n === main && !chosen && weakMatch(task, `${n} ${rows[n].description || ""}`, stop) ? {weak_match: true} : {}),
+    ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !chain.includes(h)).slice(0, 4)} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }

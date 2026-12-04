@@ -127,7 +127,7 @@ on the same store to ask them itself (`eval/relate_mcp.py`: over it, the same `g
 store, the same "why", and a write refused).
 
 **The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
-browser (`site/`, checked to return the same tools and steps as the Python server on 24 tasks), and `relate serve`
+browser (`site/`, checked to return the same tools, steps and other matches as the Python server on 26 tasks, 2 with a main tool picked from the other matches), and `relate serve`
 hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 
 ![Neo4j Browser connected to relate serve over Bolt: move_file and its prerequisites](docs/neo4j-browser.png)
