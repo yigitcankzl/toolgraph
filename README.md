@@ -128,7 +128,7 @@ page and `relate serve` (Bolt, MCP) all open the same file read-only (the WASM p
 export, `site/graph.json`). Not in-memory, because the graph
 must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
 nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
-without a key: 1.9 ms on 43 tools, 4.6 ms on 126, 13.9 ms on 1,003; a 4096-dim vector top-20 query 0.6-3.3 ms); with
+without a key: 3.8 ms on 43 tools, 5.4 ms on 126, 16.9 ms on 1,003; a 4096-dim vector top-20 query 0.8-3.8 ms; rerun 2026-12-04); with
 a key, the embedding and the LLM's pick over the network take far longer.
 
 ```
