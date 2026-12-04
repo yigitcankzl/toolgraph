@@ -20,6 +20,7 @@ $P eval/feeds_eval.py | grep -q "all   n= 61  value in from_tool's output 14/61"
 $P audit_runs.py | grep -q "audit: ok"  # the gate and the scope replayed on the recorded runs (RESULTS)
 $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through Toolgraph, replayed on the recorded runs (RESULTS)
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
+$P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo

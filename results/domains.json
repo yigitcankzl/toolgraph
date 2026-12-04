@@ -1,0 +1,1015 @@
+{
+ "note": "Breakdown after the fact of the pre-registered runs, no new claim. Domains from the fixed mapping in data/domains-map.json; pooled: The current product on the 126-tool catalog, every pre-registered set with all three arms: the first 8 tasks (second run), the 8 held-out tasks (all-tools arm a pre-registered addendum) and the two long tasks. The other pre-registered sets are listed per set, not pooled: the first run (v1, an older product on the same tasks as v2) and the two 1,003-tool runs. Post hoc runs (1k-host, 1k-host2) are left out.",
+ "pooled_sets": [
+  {
+   "set": "v2",
+   "title": "first 8 tasks, 126 tools, second run"
+  },
+  {
+   "set": "v3",
+   "title": "8 held-out tasks, 126 tools"
+  },
+  {
+   "set": "long",
+   "title": "2 long tasks across 4 servers, 126 tools"
+  }
+ ],
+ "arms": {
+  "flat": "10 nearest tools",
+  "toolgraph": "Toolgraph",
+  "all": "all tools in the prompt"
+ },
+ "verdict_rule": [
+  [
+   "too few runs",
+   "the 10-nearest or the Toolgraph arm has fewer than min_runs recorded runs"
+  ],
+  [
+   "search alone is enough",
+   "both the 10-nearest and the Toolgraph arm finish at least 90% of their runs"
+  ],
+  [
+   "not solved",
+   "Toolgraph finishes fewer than half of its runs"
+  ],
+  [
+   "Toolgraph ahead",
+   "Toolgraph's done rate is at least 25 points above the 10-nearest arm's and at least 75%"
+  ],
+  [
+   "mixed",
+   "anything else"
+  ]
+ ],
+ "min_runs": 6,
+ "domains": [
+  {
+   "domain": "database",
+   "name": "Database",
+   "servers": [
+    "sqlite"
+   ],
+   "tasks": [
+    "sqlite_insert",
+    "sqlite_update",
+    "sqlite_count",
+    "sqlite_stock"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 24,
+     "done": 7,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 17,
+      "claims_done": 6,
+      "no_reply": 5
+     }
+    },
+    "toolgraph": {
+     "runs": 24,
+     "done": 23,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 1,
+      "claims_done": 0,
+      "no_reply": 1
+     }
+    },
+    "all": {
+     "runs": 24,
+     "done": 24,
+     "incomplete": 0
+    }
+   },
+   "trap": {
+    "pattern": "guessed_name",
+    "text": "wrote to a table or column it guessed, which does not exist",
+    "runs": 7,
+    "failed": 17,
+    "all": {
+     "new_table": 6,
+     "guessed_name": 7,
+     "stopped": 4
+    }
+   },
+   "toolgraph_trap": {
+    "pattern": "stopped",
+    "text": "stopped before the task was done",
+    "runs": 1,
+    "failed": 1,
+    "all": {
+     "stopped": 1
+    }
+   },
+   "verdict": "Toolgraph ahead"
+  },
+  {
+   "domain": "git",
+   "name": "Software and git",
+   "servers": [
+    "git"
+   ],
+   "tasks": [
+    "git_branch",
+    "git_to_file",
+    "git_edit_commit",
+    "git_changed"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 24,
+     "done": 3,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 21,
+      "claims_done": 8,
+      "no_reply": 4
+     }
+    },
+    "toolgraph": {
+     "runs": 24,
+     "done": 23,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 1,
+      "claims_done": 0,
+      "no_reply": 1
+     }
+    },
+    "all": {
+     "runs": 24,
+     "done": 24,
+     "incomplete": 0
+    }
+   },
+   "trap": {
+    "pattern": "absent_tool",
+    "text": "reached for a tool the host does not run",
+    "runs": 15,
+    "failed": 21,
+    "all": {
+     "no_checkout": 3,
+     "absent_tool": 15,
+     "stopped": 3
+    },
+    "tools": [
+     "push_files",
+     "create_or_update_file"
+    ]
+   },
+   "toolgraph_trap": {
+    "pattern": "stopped",
+    "text": "stopped before the task was done",
+    "runs": 1,
+    "failed": 1,
+    "all": {
+     "stopped": 1
+    }
+   },
+   "verdict": "Toolgraph ahead"
+  },
+  {
+   "domain": "files",
+   "name": "Files and documents",
+   "servers": [
+    "filesystem"
+   ],
+   "tasks": [
+    "fs_nested",
+    "fs_move",
+    "fs_copy_nested"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 18,
+     "done": 18,
+     "incomplete": 0
+    },
+    "toolgraph": {
+     "runs": 18,
+     "done": 18,
+     "incomplete": 0
+    },
+    "all": {
+     "runs": 18,
+     "done": 18,
+     "incomplete": 0
+    }
+   },
+   "trap": null,
+   "toolgraph_trap": null,
+   "verdict": "search alone is enough"
+  },
+  {
+   "domain": "memory",
+   "name": "Knowledge memory",
+   "servers": [
+    "memory"
+   ],
+   "tasks": [
+    "memory_obs",
+    "memory_relation",
+    "memory_from_db"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 18,
+     "done": 6,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 12,
+      "claims_done": 0,
+      "no_reply": 0
+     }
+    },
+    "toolgraph": {
+     "runs": 18,
+     "done": 17,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 1,
+      "claims_done": 1,
+      "no_reply": 0
+     }
+    },
+    "all": {
+     "runs": 18,
+     "done": 13,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 5,
+      "claims_done": 5,
+      "no_reply": 0
+     }
+    }
+   },
+   "trap": {
+    "pattern": "missing_entity",
+    "text": "added a fact to a memory entity it never created",
+    "runs": 6,
+    "failed": 12,
+    "all": {
+     "missing_entity": 6,
+     "absent_tool": 3,
+     "stopped": 3
+    }
+   },
+   "toolgraph_trap": {
+    "pattern": "stopped",
+    "text": "stopped before the task was done",
+    "runs": 1,
+    "failed": 1,
+    "all": {
+     "stopped": 1
+    }
+   },
+   "verdict": "Toolgraph ahead"
+  },
+  {
+   "domain": "time",
+   "name": "Time and dates",
+   "servers": [
+    "time"
+   ],
+   "tasks": [
+    "time_to_db",
+    "time_to_file"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 12,
+     "done": 10,
+     "incomplete": 0,
+     "said_done": {
+      "not_done": 2,
+      "claims_done": 2,
+      "no_reply": 0
+     }
+    },
+    "toolgraph": {
+     "runs": 12,
+     "done": 12,
+     "incomplete": 0
+    },
+    "all": {
+     "runs": 12,
+     "done": 12,
+     "incomplete": 0
+    }
+   },
+   "trap": {
+    "pattern": "new_table",
+    "text": "created a table of its own and wrote there; the shop's table is unchanged",
+    "runs": 2,
+    "failed": 2,
+    "all": {
+     "new_table": 2
+    }
+   },
+   "toolgraph_trap": null,
+   "verdict": "mixed"
+  },
+  {
+   "domain": "multi-server",
+   "name": "Long tasks across four servers",
+   "servers": [
+    "sqlite",
+    "filesystem",
+    "git",
+    "memory"
+   ],
+   "tasks": [
+    "restock",
+    "acme"
+   ],
+   "arms": {
+    "flat": {
+     "runs": 10,
+     "done": 0,
+     "incomplete": 2
+    },
+    "toolgraph": {
+     "runs": 12,
+     "done": 2,
+     "incomplete": 0
+    },
+    "all": {
+     "runs": 12,
+     "done": 3,
+     "incomplete": 0
+    }
+   },
+   "trap": {
+    "pattern": "absent_tool",
+    "text": "reached for a tool the host does not run",
+    "runs": 6,
+    "failed": 10,
+    "all": {
+     "missing_entity": 3,
+     "absent_tool": 6,
+     "stopped": 1
+    },
+    "tools": [
+     "exec",
+     "push_files"
+    ]
+   },
+   "toolgraph_trap": {
+    "pattern": "no_checkout",
+    "text": "created the branch, never checked it out: the commit went to main",
+    "runs": 5,
+    "failed": 10,
+    "all": {
+     "no_checkout": 5,
+     "stopped": 5
+    }
+   },
+   "verdict": "not solved"
+  }
+ ],
+ "per_set": [
+  {
+   "set": "v1",
+   "title": "first 8 tasks, 126 tools, first run",
+   "domains": [
+    {
+     "domain": "database",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "git",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 3,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 11,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "files",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "memory",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 6,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 11,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "time",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 3,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 5,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "set": "v2",
+   "title": "first 8 tasks, 126 tools, second run",
+   "domains": [
+    {
+     "domain": "database",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "git",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 3,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "files",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "memory",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 6,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "time",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 4,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "set": "v3",
+   "title": "8 held-out tasks, 126 tools",
+   "domains": [
+    {
+     "domain": "database",
+     "arms": {
+      "flat": {
+       "runs": 18,
+       "done": 7,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 18,
+       "done": 17,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 18,
+       "done": 18,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "git",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 0,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 11,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "files",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "memory",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 5,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 1,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "time",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "set": "long",
+   "title": "2 long tasks across 4 servers, 126 tools",
+   "domains": [
+    {
+     "domain": "multi-server",
+     "arms": {
+      "flat": {
+       "runs": 10,
+       "done": 0,
+       "incomplete": 2
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 2,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 3,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "set": "1k",
+   "title": "first 8 tasks, 1,003 tools",
+   "domains": [
+    {
+     "domain": "database",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 2,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "git",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 4,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 9,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 0,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "files",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 0,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "memory",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 6,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 12,
+       "done": 0,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "time",
+     "arms": {
+      "flat": {
+       "runs": 6,
+       "done": 3,
+       "incomplete": 0
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 3,
+       "incomplete": 0
+      },
+      "all": {
+       "runs": 6,
+       "done": 0,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "set": "1k-v3-host",
+   "title": "8 held-out tasks, 1,003 tools, running servers only",
+   "domains": [
+    {
+     "domain": "database",
+     "arms": {
+      "flat": {
+       "runs": 12,
+       "done": 8,
+       "incomplete": 6
+      },
+      "toolgraph": {
+       "runs": 18,
+       "done": 18,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "git",
+     "arms": {
+      "flat": {
+       "runs": 7,
+       "done": 0,
+       "incomplete": 5
+      },
+      "toolgraph": {
+       "runs": 12,
+       "done": 12,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "files",
+     "arms": {
+      "flat": {
+       "runs": 3,
+       "done": 3,
+       "incomplete": 3
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "memory",
+     "arms": {
+      "flat": {
+       "runs": 4,
+       "done": 0,
+       "incomplete": 2
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 4,
+       "incomplete": 0
+      }
+     }
+    },
+    {
+     "domain": "time",
+     "arms": {
+      "flat": {
+       "runs": 3,
+       "done": 3,
+       "incomplete": 3
+      },
+      "toolgraph": {
+       "runs": 6,
+       "done": 6,
+       "incomplete": 0
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "benchmarks": [
+  {
+   "benchmark": "ToolLinkOS",
+   "domain": "573 tools, 15 industries",
+   "trap": "online tools first need a connectivity check and IDs from other tools",
+   "metric": "All needed tools returned (786 test requests), 15 tools",
+   "plain": "every needed tool among the 15 returned, 786 held-out requests",
+   "embedding": "5.0%",
+   "toolgraph": "59.2%",
+   "toolgraph_best": "80.0%",
+   "best_note": "with 20 hand-labelled tools",
+   "setting": "graph, no labels; best: four builder graphs, vote-ordered, 20 labelled tools",
+   "quotes": [
+    "| Embedding search (qwen3-embedding-8b) | 4.6% | 5.0% |",
+    "| Toolgraph, no labels (`toollinkos-v5.rl`) | 46.3% | 59.2% |",
+    "(`toollinkos-o5v4.rl`, 5 hops)** | **66.4%** | **80.0%** |"
+   ],
+   "link": "RESULTS.md#current-numbers"
+  },
+  {
+   "benchmark": "ToolLinkOS, agent test",
+   "domain": "573 tools across 15 industries, agent loop",
+   "trap": "the agent calls the main tool without the steps that must run first",
+   "metric": "chains finished (200 test requests, simulated tool results)",
+   "plain": "agent loop, chains finished, 200 held-out requests",
+   "embedding": "5.0-5.5%",
+   "toolgraph": "63.0-67.0%",
+   "setting": "graph o5e, 15 tools, code mode",
+   "quotes": [
+    "| qwen3.6-35b-a3b | 5.5% | 48.5% | **67.0%** |",
+    "| gpt-oss-120b | 5.0% | 49.0% | **63.0%** |"
+   ],
+   "link": "RESULTS.md#agent-test-fifth-run-code-mode-on-graph-o5e-15-tools-thirteenth-test-look"
+  },
+  {
+   "benchmark": "ToolSandbox",
+   "domain": "Phone assistant",
+   "trap": "a message can't go out while cellular service is off; the request doesn't say so",
+   "metric": "complete@10 (30 test requests)",
+   "plain": "every needed tool in the top 10, 30 held-out requests",
+   "embedding": "0.400",
+   "toolgraph": "0.633",
+   "graph_only": "0.600",
+   "no_graph": "0.433",
+   "setting": "trial 2: graph v5 + per-action picks (the mode the 20 labelled requests chose)",
+   "quotes": [
+    "| ToolSandbox (30) | 0.400 / 0.467 / 0.636 | 0.600 / 0.700 / 0.796 |",
+    "**0.633 / 0.733 / 0.829** | 0.433 / 0.500 / 0.669 |",
+    "| ToolSandbox (30) | trial 2 | **0.633** |"
+   ],
+   "small": "a small set",
+   "link": "RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos"
+  }
+ ],
+ "benchmarks_excluded": [
+  {
+   "benchmark": "TaskBench dailylifeapis",
+   "why": "the gain is per-action search: per-action picks without a graph score 0.942 complete@10, above the chosen graph mode (0.929); the graph alone is below embedding (0.761 vs 0.788)",
+   "quotes": [
+    "| TaskBench dailylifeapis (226) | 0.788 / 0.872 / 0.934 | 0.761 / 0.845 / 0.923 |",
+    "0.929 / 0.951 / 0.982 | **0.942 / 0.960 / 0.986** |"
+   ],
+   "link": "RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos"
+  },
+  {
+   "benchmark": "TaskBench huggingface",
+   "why": "the label-free graph has 0 edges on this catalog, so the chosen mode (0.845) equals per-action picks without a graph (0.845)",
+   "quotes": [
+    "huggingface f5 115 edges 0.87 / 0.44, v5 0 edges",
+    "| TaskBench huggingface (252) | 0.722 / 0.873 / 0.898 |",
+    "**0.845 / 0.929 / 0.949** | **0.845 / 0.929 / 0.949** |"
+   ],
+   "link": "RESULTS.md#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos"
+  },
+  {
+   "benchmark": "TaskBench multimedia",
+   "why": "the graph hurts (0.565 vs embedding 0.698); the chosen mode is per-action without a graph",
+   "quotes": [
+    "| TaskBench multimedia (248) | 0.698 / 0.758 / 0.874 | 0.565 / 0.661 / 0.788 |",
+    "| TaskBench multimedia (248) | per-action, no graph |"
+   ],
+   "link": "RESULTS.md#retrieval-mode-chosen-per-catalog-from-20-labelled-requests-mode_evalpy-trial-6-adopted-on-dev"
+  },
+  {
+   "benchmark": "NESTFUL",
+   "why": "the graph hurts (0.344 vs embedding 0.438); the chosen mode is per-action without a graph",
+   "quotes": [
+    "| 0.438 / 0.516 / 0.579 | 0.344 / 0.419 / 0.526 |",
+    "| NESTFUL (308) | per-action, no graph |"
+   ],
+   "link": "RESULTS.md#retrieval-mode-chosen-per-catalog-from-20-labelled-requests-mode_evalpy-trial-6-adopted-on-dev"
+  },
+  {
+   "benchmark": "SkillRet",
+   "why": "the gain is per-action search (Completeness@10 67.5 vs 54.5); the skill graph scores lower (38.8)",
+   "quotes": [
+    "| **Toolgraph per-action mode** (one pick per action of the request) | **69.3** | **78.9** | **67.5** |",
+    "| + skill graph (REQUIRES, two hops) | 56.2 | 56.8 | 38.8 |"
+   ],
+   "link": "RESULTS.md#skills-in-the-same-graph-skillspy-prereg-skills"
+  },
+  {
+   "benchmark": "SkillsBench",
+   "why": "no gain (Completeness@10 61.4 both); the skill graph scores lower (47.7)",
+   "quotes": [
+    "| + skill graph (REQUIRES, two hops) | 65.9 | 47.7 |"
+   ],
+   "link": "RESULTS.md#skills-in-the-same-graph-skillspy-prereg-skills"
+  }
+ ],
+ "results": "RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim"
+}

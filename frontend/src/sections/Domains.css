@@ -1,0 +1,45 @@
+/* Where it works: two calm tables, thin rules, no panels; stacks into one block per row on narrow screens. */
+.domains { padding: 64px 0; }
+.dm-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: end; }
+.dm-head p { margin: 0; font-size: 15px; text-wrap: pretty; }
+.dm-head p a { white-space: nowrap; }
+
+.dm-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 14px; line-height: 1.45; }
+.dm-table th, .dm-table td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-top: 1px solid var(--line); }
+.dm-table thead th { padding-top: 0; padding-bottom: 8px; border-top: 0; font-weight: 400; font-size: 13px; color: var(--label); }
+.dm-table tbody th { font-weight: 400; width: 17em; }
+.dm-table tr > :last-child { padding-right: 0; }
+.dm-name { display: block; color: var(--text); font-size: 15px; }
+.dm-verdict { display: block; margin-top: 2px; font-size: 13px; color: var(--label); }
+.dm-v-Toolgraph-ahead { color: var(--violet); }
+.dm-trap { color: var(--mute); }
+.dm-meta { font-size: 13px; color: var(--label); white-space: nowrap; }
+.dm-meta + .dm-meta, .dm-table-b .dm-meta { white-space: normal; }
+.dm-table-b .dm-meta { display: block; margin-top: 2px; }
+.dm-meta + .dm-meta { display: block; margin-top: 2px; }
+.dm-n { width: 6.5em; text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--mute); }
+.dm-table td.dm-n { font-size: 15px; }
+.dm-strong { color: var(--text); }
+.dm-inc { display: block; font-size: 12px; color: var(--label); }
+
+.dm-bench { margin-top: 28px; }
+.dm-bench h3 { font-size: 17px; font-weight: 400; color: var(--text); }
+.dm-table-b { margin-top: 12px; }
+.dm-table-b .dm-n { width: 8.5em; }
+.dm-left { margin: 12px 0 0; max-width: none; font-size: 13px; color: var(--label); }
+.dm-left a { white-space: nowrap; }
+
+@media (max-width: 860px) {
+  .domains { padding: 64px 0; }
+  .dm-head { grid-template-columns: 1fr; gap: 16px; }
+  .dm-table thead { display: none; }
+  .dm-table, .dm-table tbody, .dm-table tr { display: block; width: 100%; }
+  .dm-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .dm-table-b tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dm-table th, .dm-table td { display: block; border-top: 0; padding: 0; width: auto; }
+  .dm-table tbody th, .dm-table .dm-trap { grid-column: 1 / -1; }
+  .dm-table .dm-trap { margin: 6px 0 12px; }
+  .dm-meta { display: block; margin-top: 2px; white-space: normal; }
+  .dm-table td.dm-n { text-align: left !important; white-space: normal; }
+  .dm-table td.dm-n::before { content: attr(data-label); display: block; font-size: 12px; color: var(--label); }
+}

@@ -46,10 +46,10 @@
   "traps": {
     "note": "Each failed run gets the first pattern in this order that its recorded calls match. Unlike the domains, sets and verdict rule above, the patterns and sentences were written after reading the failed runs and edited after the first count (two sentences made exact); descriptive only.",
     "order": ["new_table", "guessed_name", "no_checkout", "missing_entity", "absent_tool", "stopped"],
-    "new_table": "created a new table of its own and wrote there; the shop's table stayed unchanged",
-    "guessed_name": "wrote to a table or column it guessed; the database answered that it does not exist",
-    "no_checkout": "created the branch but never checked it out, so the commit went to main",
-    "missing_entity": "added a fact to a memory entity that did not exist, and never created it",
+    "new_table": "created a table of its own and wrote there; the shop's table is unchanged",
+    "guessed_name": "wrote to a table or column it guessed, which does not exist",
+    "no_checkout": "created the branch, never checked it out: the commit went to main",
+    "missing_entity": "added a fact to a memory entity it never created",
     "absent_tool": "reached for a tool the host does not run",
     "stopped": "stopped before the task was done"
   }

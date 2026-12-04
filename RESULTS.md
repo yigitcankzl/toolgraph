@@ -1240,3 +1240,41 @@ tools 5 of 5 next to it (all 8 on the SKU-named entities) and the 30-of-30 hand-
 gives the summary and three examples by the PREREG rule: the cold open, held-out `git_edit_commit` (gpt-oss: "committed
 with the message 'Rename shop'" after every write failed) and held-out `git_changed` (gpt-oss: "changed.txt now
 contains data.csv" after only `git_log` and `git_show`).
+
+## Where it works: the recorded runs by domain (eval/domains_eval.py; after the fact, no new claim)
+
+A breakdown after the fact of the pre-registered real-server runs above; no new run, no new claim. Each task gets
+one domain from the servers its end-state check depends on, by the fixed mapping in `data/domains-map.json`
+(committed before the count): the server whose state the check reads plus the server the checked value comes from,
+the first of time, git, memory, database, files when there are two; the long tasks are their own domain. Pooled: the
+current product on the 126 tools, the three pre-registered sets with all three arms (first 8 tasks second run, 8
+held-out tasks, 2 long tasks). Trap: the most common pattern in the 10-nearest arm's failed runs, matched on the
+recorded calls (patterns written after reading those runs). Said done: not-done runs whose final reply the cached
+judge read as done (the long tasks were not judged). Verdict by the mapping's rule, written before the count.
+
+| Domain | Tasks | 10 nearest tools | Toolgraph | All 126 tools | Verdict | Trap in the 10-nearest failures | Said done |
+|---|---|---|---|---|---|---|---|
+| Database | sqlite_insert, sqlite_update, sqlite_count, sqlite_stock | 7/24 | 23/24 | 24/24 | Toolgraph ahead | wrote to a table or column it guessed, which does not exist (7 of 17; a table of its own: 6) | 6 of 17 |
+| Software and git | git_branch, git_to_file, git_edit_commit, git_changed | 3/24 | 23/24 | 24/24 | Toolgraph ahead | reached for a tool the host does not run: `push_files`, `create_or_update_file` (15 of 21) | 8 of 21 |
+| Files and documents | fs_nested, fs_move, fs_copy_nested | 18/18 | 18/18 | 18/18 | search alone is enough | none failed | - |
+| Knowledge memory | memory_obs, memory_relation, memory_from_db | 6/18 | 17/18 | 13/18 | Toolgraph ahead | added a fact to a memory entity it never created (6 of 12) | 0 of 12 |
+| Time and dates | time_to_db, time_to_file | 10/12 | 12/12 | 12/12 | mixed | created a table of its own and wrote there (2 of 2) | 2 of 2 |
+| Long tasks across four servers | restock, acme | 0/10 (2 incomplete) | 2/12 | 3/12 | not solved | reached for a tool the host does not run: `exec`, `push_files` (6 of 10) | - |
+
+Read with it: "Toolgraph ahead" is against the 10 nearest tools only. All 126 tools in the prompt finishes as many
+or more in every domain but memory (13/18, the SKU-named entities of `memory_from_db`, a strict check), at 3.7 to
+5.3 times the prompt tokens (long, first 8, held-out). Files is where search alone already finishes every run. The time domain has 12 runs per arm and a
+2-run gap. On the long tasks Toolgraph's own misses are mostly the git step (5 of 10 created the branch, never checked
+it out). Per set, including the first run and the two 1,003-tool runs, the same counts are in `results/domains.json`
+(`per_set`); post hoc runs are left out.
+
+External benchmarks as domains (only where the measured Toolgraph setting uses the graph and beats embedding search):
+ToolLinkOS, 573 tools across 15 industries (all needed tools among 15 returned, 786 test requests: embedding 5.0%,
+Toolgraph no labels 59.2%, best 80.0%; [Current numbers](#current-numbers); agent test 5.0-5.5% vs 63.0-67.0%,
+[fifth run](#agent-test-fifth-run-code-mode-on-graph-o5e-15-tools-thirteenth-test-look)) and ToolSandbox, a phone
+assistant (complete@10 on 30 test requests: embedding 0.400, graph v5 0.600, graph + per-action 0.633, per-action
+without a graph 0.433; [Generalization](#generalization-other-benchmarks-benchpy-decomp_evalpy-first-test-look-on-them-tenth-on-toollinkos)).
+Left out: TaskBench dailylifeapis (per-action without a graph 0.942 beats the graph mode 0.929), TaskBench
+huggingface (the label-free graph has 0 edges there), TaskBench multimedia and NESTFUL (the graph hurts; the chosen
+mode drops it), SkillRet and SkillsBench (the gain is per-action search; the skill graph scores lower).
+`.venv/bin/python eval/domains_eval.py` re-checks `results/domains.json` and every quoted number against this file.

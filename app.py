@@ -130,6 +130,11 @@ def falsedone():
     return {k: a[k] for k in ("pooled", "pooled_by_model", "rows", "agreement", "examples", "note")}
 
 
+def domains():
+    """eval/domains_eval.py: the recorded real-server runs by domain, and the external benchmarks where the graph helps."""
+    return json.load(open(ROOT / "results/domains.json"))
+
+
 VOTES = ROOT / "stores/toollinkos-o5v4.rl"  # four builder graphs merged on ToolLinkOS, each edge with its votes
 
 
@@ -306,6 +311,8 @@ def main(store, port=8000):
                 return self.send(callpath())
             if url.path == "/api/falsedone":
                 return self.send(falsedone())
+            if url.path == "/api/domains":
+                return self.send(domains())
             if url.path == "/api/drift":
                 return self.send(drift(stores))
             if url.path == "/api/skilldrift":
