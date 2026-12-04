@@ -39,7 +39,7 @@ class Server:
     """One serve.py session over MCP stdio (one run in the memory store); its stderr goes to <box>/serve.log."""
 
     def __init__(self, box, graph, env=None):
-        self.log, self.i = box / "serve.log", 0
+        self.log, self.i, self.warm = box / "serve.log", 0, False
         with open(self.log, "a") as err:
             self.p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(box / "servers.json"), str(graph)],
                                       env={**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "on",
@@ -54,13 +54,15 @@ class Server:
             self.p.stdin.flush()
         except BrokenPipeError:
             pass
-        ready = select.select([self.p.stdout], [], [], 300)[0]  # the first call may wait for uvx to fetch mcp-server-git
+        # the first call may wait for uvx to fetch mcp-server-git; later calls answer in seconds
+        ready = select.select([self.p.stdout], [], [], 60 if self.warm else 300)[0]
         line = self.p.stdout.readline() if ready else ""
         if not line:
             self.p.kill()
             tail = [s for s in self.log.read_text().splitlines() if s.strip()][-1:] or [f"no answer, exit code {self.p.poll()}"]
             raise RuntimeError(f"serve.py stopped ({tail[0].strip()[:200]})")
         r = json.loads(line)
+        self.warm = self.warm or method == "tools/call"
         if "error" in r:
             raise RuntimeError(r["error"].get("message", "serve.py error")[:200])
         return r["result"]
