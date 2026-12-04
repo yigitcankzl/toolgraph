@@ -21,11 +21,12 @@ jobs:
         run: |
           .venv/bin/python eval/keyless_eval.py test | grep -q "D both           25/40"
           .venv/bin/python eval/keyless_eval.py shown | grep -q "test (40): find_tools main tool 25, main tool or other_matches 34"
-      - name: Agent runs re-scored from the committed logs (README 25/48, 48/48, 38/48, 44/48)
+      - name: Agent runs re-scored from the committed logs (README 25/48, 48/48, 38/48, 44/48, 19/48, 45/48)
         run: |
           .venv/bin/python eval/large_agent.py score v2 | grep -E "^all models +(flat +25/48|toolgraph +48/48|all +48/48)" | wc -l | grep -qx 3
           .venv/bin/python eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
           .venv/bin/python eval/large_agent.py score 1k-host2 | grep -qE "^all models +toolgraph +44/48"
+          .venv/bin/python eval/large_agent.py score v3 | grep -E "^all models +(flat +19/48|toolgraph +45/48)" | wc -l | grep -qx 2
       - run: .venv/bin/python test_steps.py && .venv/bin/python eval/test_dataflow.py && .venv/bin/python test_drift.py
       - run: |
           .venv/bin/python serve.py 2>&1 | grep -q "serve: ok"

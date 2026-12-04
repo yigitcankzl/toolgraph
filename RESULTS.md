@@ -37,6 +37,8 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
 - **126 real tools** (`large_agent.py`, real servers, pre-registered): second run, after the call_tool and
   per-action fixes: 10 nearest tools 25/48 done, Toolgraph 48/48 (0.19 tool errors per run, 13.6k prompt tokens),
   all 126 tools 48/48 (0.33, 71.2k). First run: 24 / 45 / 48. [Details](#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run).
+- **126 real tools, eight held-out tasks** (`large_agent.py v3`, written before the run, graph untouched): 10 nearest
+  tools 19/48, Toolgraph 45/48. [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
   task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
 - **Runtime pre-flight** (the server runs read-only, no-argument prerequisites itself): no gain on dev, off by default.
@@ -884,6 +886,34 @@ pre-registered run: 12.8k; 1.2x). The 4 lost runs: gpt-oss on the shop insert 0/
 miss above), and one gpt-oss branch run (`git_checkout` called without `branch_name` three times). Same caveat: 66
 tools offered would fit in the prompt. Raw runs: `results/large-agent-1k-host2-<model>.jsonl`; table:
 `.venv/bin/python eval/large_agent.py score 1k-host2`.
+
+## Large real catalog, held-out tasks (large_agent.py v3; PREREG "Large real catalog, held-out tasks")
+
+Eight new tasks on the same 126 tools and real servers, written before the run and without looking at large.rl's
+edges for them; the v2 harness, product and graph unchanged; 2 models x 3 repeats; arms flat (10 nearest tools) and
+Toolgraph (the all-tools arm left out for time, as pre-registered). Each run is checked on the real end state
+(`done_v3`). Eight runs hit an API read timeout and were redone from a fresh reset; once the harness gave up after
+four tries on one flat run and was restarted, keeping the 88 finished runs (the restarted run then finished).
+
+| | flat (10 nearest) | Toolgraph |
+|---|---|---|
+| **done, all models** | 19/48 | **45/48** |
+| gpt-oss-120b | 10/24 | 23/24 |
+| qwen3.6-35b-a3b | 9/24 | 22/24 |
+| tool errors per run | 2.19 | 0.42 |
+| turns | 6.9 | 7.4 |
+| prompt tokens per run | 11.9k | 17.9k |
+
+Per task (done of 6, flat / Toolgraph): price update 1 / 6, product count to a file 0 / 6, stock column 6 / 5,
+products into the memory graph 0 / 5, edit + commit 0 / 6, files of the latest commit 0 / 5, copy into missing folders
+6 / 6, London time to a file 6 / 6. Flat fails where the request doesn't name the prerequisite: the table and column
+names, `git_add` before `git_commit`, `git_show` for a commit's files. Of its 29 failed runs, 11 replies still sound
+like success. Toolgraph's three misses: twice `find_tools` answered "no tool in this catalog can do this task" on the
+whole request (the LLM's no-match check, a false negative; stock column, files of the latest commit) and the agent
+ran out of its 15 turns searching; once qwen named the memory entities by SKU (`A-100`, the label as an observation)
+where the check wants the product names. As in v2, in some runs the model
+called tools directly instead of through `call_tool` (28 calls, 1 failed), which a strict host would refuse.
+`results/large-agent-v3-<model>.jsonl`; `.venv/bin/python eval/large_agent.py score v3` (no key).
 
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
 
