@@ -72,6 +72,32 @@ except ValueError as e:
 undo = next(t for t in serve.find_tools(db, "undo the staging of my files") if t["role"] == "main")
 assert "git.git_reset" in undo["other_matches"], undo
 big.close()
+# contracts.py enrich writes as one transaction (memory.atomic): a failure on its last statement (PRODUCES) leaves the old ones
+import shutil, tempfile, contracts
+class FailsOn:  # a connection whose PRODUCES write fails
+    def __init__(self, c):
+        object.__setattr__(self, "c", c)
+    def __getattr__(self, k):
+        return getattr(self.c, k)
+    def __setattr__(self, k, v):
+        setattr(self.c, k, v)
+    def execute(self, q, p=None):
+        if "[:PRODUCES {via" in q:
+            raise RuntimeError("halfway")
+        return self.c.execute(q, p or {})
+with tempfile.TemporaryDirectory() as d:
+    shutil.copy("demo.rl", f"{d}/c.rl")
+    count = lambda: list(relate.connect(f"{d}/c.rl", read_only=True).execute("MATCH ()-[r:PRODUCES]->() RETURN count(r) AS n"))[0]["n"]
+    before, real = count(), contracts.relate.connect
+    contracts.relate.connect = lambda path, **kw: FailsOn(real(path, **kw))
+    try:
+        contracts.enrich(f"{d}/c.rl")
+        raise AssertionError("enrich should have failed")
+    except RuntimeError:
+        pass
+    finally:
+        contracts.relate.connect = real
+    assert count() == before > 0, (count(), before)
 os.environ["OPENAI_API_KEY"] = key
 db.close()
 print("steps: ok")

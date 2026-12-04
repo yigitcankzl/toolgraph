@@ -27,6 +27,8 @@ import sys
 
 import relate
 
+import memory  # atomic: multi-statement writes as one Relate transaction
+
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, schema :: STRING,
              parameters :: STRING, words :: STRING, asks :: STRING, emb :: LIST<FLOAT NOT NULL>, labelled :: BOOLEAN,
@@ -168,9 +170,6 @@ def enrich(store):
     # ponytail: a type is an input name; FITS links names whose words nest and whose JSON types agree (no full subtyping)
     db = relate.connect(str(store))
     db.execute(GRAPH_TYPE)
-    db.execute("MATCH (:Tool)-[r:CONSUMES|PRODUCES]->(:Type) DELETE r")
-    db.execute("MATCH (:Type)-[r:FITS]->(:Type) DELETE r")
-    db.execute("MATCH (v:Type) DELETE v")
     tools, consumes, types = {}, [], {}
     for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d, coalesce(t.schema, t.parameters) AS s"):
         props, req = inputs(r["s"])
@@ -178,11 +177,7 @@ def enrich(store):
         consumes += [{"t": r["n"], "v": p.lower(), "req": p in req} for p in props]
         for p in props:
             types.setdefault(p.lower(), (p, jtype(props[p])))
-    db.execute("UNWIND $v AS v CREATE (:Type {name: v.name, json: v.json})", {"v": [{"name": k, "json": j} for k, (_, j) in types.items()]})
-    db.execute("UNWIND $c AS c MATCH (v:Type {name: c.v}), (t:Tool {name: c.t}) "
-               "CREATE (t)-[:CONSUMES {required: c.req}]->(v)", {"c": consumes})
     fit = [(a, b) for a in types for b in types if a < b and fits(types[a], types[b])]
-    db.execute("UNWIND $f AS f MATCH (a:Type {name: f[0]}), (b:Type {name: f[1]}) CREATE (a)-[:FITS]->(b)", {"f": [list(x) for x in fit]})
     edges = list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.kind = 'parameter' RETURN a.name AS a, b.name AS b, d.reason AS why"))
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(8) as pool:
@@ -192,8 +187,18 @@ def enrich(store):
         for v in ins:
             if v in tools[e["a"]]["inputs"]:
                 produces.setdefault((e["b"], v.lower()), e["a"])
-    db.execute("UNWIND $p AS p MATCH (b:Tool {name: p.b}), (v:Type {name: p.v}) CREATE (b)-[:PRODUCES {via: p.a}]->(v)",
-               {"p": [{"b": b, "v": v, "a": a} for (b, v), a in produces.items()]})
+
+    def write(db):  # the model calls are done: old types out, new ones in, as one transaction
+        db.execute("MATCH (:Tool)-[r:CONSUMES|PRODUCES]->(:Type) DELETE r")
+        db.execute("MATCH (:Type)-[r:FITS]->(:Type) DELETE r")
+        db.execute("MATCH (v:Type) DELETE v")
+        db.execute("UNWIND $v AS v CREATE (:Type {name: v.name, json: v.json})", {"v": [{"name": k, "json": j} for k, (_, j) in types.items()]})
+        db.execute("UNWIND $c AS c MATCH (v:Type {name: c.v}), (t:Tool {name: c.t}) "
+                   "CREATE (t)-[:CONSUMES {required: c.req}]->(v)", {"c": consumes})
+        db.execute("UNWIND $f AS f MATCH (a:Type {name: f[0]}), (b:Type {name: f[1]}) CREATE (a)-[:FITS]->(b)", {"f": [list(x) for x in fit]})
+        db.execute("UNWIND $p AS p MATCH (b:Tool {name: p.b}), (v:Type {name: p.v}) CREATE (b)-[:PRODUCES {via: p.a}]->(v)",
+                   {"p": [{"b": b, "v": v, "a": a} for (b, v), a in produces.items()]})
+    memory.atomic(db, write)
     print(f"{store}: {len(types)} types ({len(fit)} FITS pairs), {len(consumes)} CONSUMES, "
           f"{len(produces)} PRODUCES from {len(edges)} parameter edges")
     db.close()
@@ -225,13 +230,16 @@ def mine(store, logs):
                     pairs[(b, a)] = pairs.get((b, a), False) or not failed
             n.update(pairs.keys())
             ok.update(k for k, v in pairs.items() if v)
+    def write(db):  # one transaction: the old mined edges and chains are replaced together
+        db.execute("MATCH (:Tool)-[c:CALLED_AFTER]->(:Tool) DELETE c")
+        made = list(db.execute("UNWIND $p AS p MATCH (a:Tool {name: p.a}), (b:Tool {name: p.b}) "
+                               "CREATE (a)-[:CALLED_AFTER {n: p.n, ok: p.ok}]->(b) RETURN count(*) AS k",  # pairs of tools in this store
+                               {"p": [{"a": a, "b": b, "n": c, "ok": ok[(a, b)]} for (a, b), c in n.items()]}))[0]["k"]
+        db.execute("MATCH (c:Chain) DETACH DELETE c")
+        db.execute("UNWIND $c AS c CREATE (:Chain {tools: c.t, n: c.n})", {"c": [{"t": list(t), "n": k} for t, k in chains.items() if len(t) > 1]})
+        return made
     db = relate.connect(str(store))
-    db.execute("MATCH (:Tool)-[c:CALLED_AFTER]->(:Tool) DELETE c")
-    made = list(db.execute("UNWIND $p AS p MATCH (a:Tool {name: p.a}), (b:Tool {name: p.b}) "
-                           "CREATE (a)-[:CALLED_AFTER {n: p.n, ok: p.ok}]->(b) RETURN count(*) AS k",  # pairs of tools in this store
-                           {"p": [{"a": a, "b": b, "n": c, "ok": ok[(a, b)]} for (a, b), c in n.items()]}))[0]["k"]
-    db.execute("MATCH (c:Chain) DETACH DELETE c")
-    db.execute("UNWIND $c AS c CREATE (:Chain {tools: c.t, n: c.n})", {"c": [{"t": list(t), "n": k} for t, k in chains.items() if len(t) > 1]})
+    made = memory.atomic(db, write)
     db.close()
     print(f"{store}: {made} CALLED_AFTER edges ({len(n) - made} pairs name tools not in the store), {sum(len(t) > 1 for t in chains)} chains "
           f"from {sum(len(r) for p in logs for r in runs(p))} calls")
