@@ -6,6 +6,8 @@
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
                                                         # (servers.json: also of skills served over MCP, SEP-2640)
   .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
+  .venv/bin/python toolgraph.py plan "<task>" [store.rl] [--mcpfs[=/tmp/mcp]] [--main=server.tool]   # the chain in run
+                                                        # order as shell commands (mcp_tools.py call, or mcpfs paths)
 """
 import hashlib
 import json
@@ -849,6 +851,54 @@ def skill_drift(servers_path, store_path, dry_run=False):
     return out
 
 
+def plan(task, store="demo.rl", mcpfs=None, main=None):
+    """find_tools for a shell agent: the chain in run order as commands, each after the reasons it runs there.
+    Default: mcp_tools.py call on the store's servers.<name>.json; mcpfs: the tool's executable in an mcpfs mount
+    (<mount>/<server>/tools/<tool> --arg value), skills read from <mount>/<server>/skills/. main: as in find_tools."""
+    import shlex
+    import serve
+    db = relate.connect(str(store), read_only=True)
+    found = serve.find_tools(db, task, main)
+    out = [f"# Toolgraph plan for: {' '.join(task.split())}  ({store}; run the steps in order, replace each <...>)"]
+    tools = [t for t in found if t.get("kind") != "skill" and t["step"] is not None]
+    if not tools:
+        out.append(f"# {serve.no_match(db, task)}")
+    db.close()
+    if not tools:
+        return "\n".join(out)
+    servers = Path(store).with_name(f"servers.{Path(store).stem}.json")
+    for k in (t for t in found if t.get("kind") == "skill"):
+        uri = k["path"].split("://", 1)[-1]
+        out.append(f"# skill {k['name']}: read it first. " + (f"cat {mcpfs}/{k['server']}/skills/{uri}" if mcpfs and k.get("server")
+                                                                else f"(server {k['server']}) {k['path']}" if k.get("server") else f"cat {k['path']}"))
+    main = next(t for t in tools if t["role"] == "main")
+    for key in ("weak_match", "confirm"):
+        if main.get(key):
+            out.append(f"# {main['name']}: {main[key]}")
+    if main.get("other_matches"):
+        out.append(f"# not the right main tool? other matches: {', '.join(main['other_matches'])} (plan again with --main=<one>)")
+    if main.get("weak_match"):  # as on the page: nothing to run until someone says which tool, if any
+        return "\n".join(out + ["# No plan: ask the user which tool does this, if any, then plan again with --main=<tool>."])
+
+    def command(t):
+        server, name = t["name"].split(".", 1)
+        props = t["input_schema"].get("properties", {})
+        need = {a: f"<{a}>" if props.get(a, {}).get("type", "string") == "string" else f"<{a}: JSON {props[a]['type']}>"
+                for a in t["input_schema"].get("required", [])}
+        if mcpfs:
+            return " ".join([shlex.quote(f"{mcpfs}/{server}/tools/{name}")] + [f"--{a} {shlex.quote(v)}" for a, v in need.items()])
+        return f".venv/bin/python mcp_tools.py call {shlex.quote(str(servers))} {t['name']} {shlex.quote(json.dumps(need))}"
+
+    for s in sorted({t["step"] for t in tools}):
+        group = [t for t in tools if t["step"] == s]
+        out += ["", f"# step {s}" + (" (main tool)" if main in group else "") + (": these don't depend on each other" if len(group) > 1 else "")]
+        for t in group:
+            out += [f"# {t['name']} needs {x['tool']} first ({x['kind']}{', stale' if x.get('stale') else ''}): {' '.join(str(x['reason']).split())}"
+                    for x in t["needs"] if x["tool"] in {u["name"] for u in tools} and x["kind"] != "fix"]
+            out.append(f"# only if {' or '.join(c.split()[0] for c in t['only_if'])} reports a problem: {command(t)}" if t.get("only_if") else command(t))
+    return "\n".join(out)
+
+
 def reindex(catalog_path, store_path):
     """After drift: rebuilds the tools whose definition changed and adds new ones (node properties, vector, then their
     own prerequisites: first pass, refine, cross-server check, asked again under a cache key holding the new
@@ -1167,5 +1217,8 @@ if __name__ == "__main__":
         reindex(sys.argv[2], sys.argv[3])
     elif cmd == "find":
         print(find(relate.connect(sys.argv[2], read_only=True), sys.argv[3]))
+    elif cmd == "plan":  # plan "<task>" [store.rl] [--mcpfs[=mount]] [--main=server.tool]
+        opt = lambda o, empty=None: next((a.partition("=")[2] or empty for a in sys.argv[3:] if a.split("=")[0] == o), None)
+        print(plan(sys.argv[2], next((a for a in sys.argv[3:] if not a.startswith("--")), "demo.rl"), opt("--mcpfs", "/tmp/mcp"), opt("--main")))
     else:
         {"build": build, "eval": evaluate}[cmd]()

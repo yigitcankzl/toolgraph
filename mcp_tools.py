@@ -1,6 +1,7 @@
 """Talk to real MCP servers over stdio JSON-RPC (stdlib only).
 
   .venv/bin/python mcp_tools.py servers.json > catalog.json     # list every server's tools
+  .venv/bin/python mcp_tools.py call servers.json git.git_status '{"repo_path": "."}'   # run one tool, print its text
 servers.json uses the usual {"mcpServers": {"name": {"command": ..., "args": [...], "env": {...}}}} shape.
 """
 import base64
@@ -85,6 +86,13 @@ def catalog_entry(server, t):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "call":  # call <servers.json> <server.tool> ['{json arguments}']
+        server, tool = sys.argv[3].split(".", 1)
+        s = Session(server, json.load(open(sys.argv[2]))["mcpServers"][server])
+        r = s.request("tools/call", {"name": tool, "arguments": json.loads(sys.argv[4]) if len(sys.argv) == 5 else {}})
+        s.close()
+        print("\n".join(c["text"] if c.get("type") == "text" else json.dumps(c) for c in r.get("content", [])))
+        sys.exit(1 if r.get("isError") else 0)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     out = []

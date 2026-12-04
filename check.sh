@@ -15,6 +15,9 @@ $P eval/large_agent.py score 1k-v3-host | grep -qE "^all models +toolgraph +46/4
 $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
+$P toolgraph.py plan "commit my changes to git" demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
+$P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call servers.demo.json git.git_commit "
+$P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
 $P test_site.py > /dev/null
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
