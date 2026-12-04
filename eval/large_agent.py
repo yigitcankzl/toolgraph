@@ -11,6 +11,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py 1k [repeats]  # third run (PREREG "Large real catalog, third run"): the v2 harness on
   .venv/bin/python eval/large_agent.py score 1k      # catalog.1k.json / large1k.rl -> results/large-agent-1k-<model>.jsonl
   .venv/bin/python eval/large_agent.py 1k-host2      # post hoc, toolgraph arm, running servers only -> results/large-agent-1k-host2-<model>.jsonl
+  .venv/bin/python eval/large_agent.py v3 [repeats]  # held-out tasks (PREREG "Large real catalog, held-out tasks"): the v2
+  .venv/bin/python eval/large_agent.py score v3      # harness on 8 new tasks, flat and toolgraph -> results/large-agent-v3-<model>.jsonl
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -48,6 +50,46 @@ SCENARIOS = {  # hidden prerequisite in the comment
     "time_to_db": "Write the current date in Tokyo as a new note in the shop database.",  # time tool + notes schema
     "git_to_file": f"Write the subject of the latest commit in {REPO} to {BOX}/last-commit.txt.",  # git log, then write
 }
+
+
+# held-out tasks (v3), written before any run on them and without looking at large.rl's edges for them
+SCENARIOS_V3 = {
+    "sqlite_update": "Change the price of the Node Notebook to 8.5 in the shop database.",  # the column is cost, in items
+    "sqlite_count": f"Write how many products are in the shop database to {BOX}/count.txt.",  # schema, count, then a file
+    "sqlite_stock": "Add a stock column to the products in the shop database and set it to 10 for every product.",  # table name
+    "memory_from_db": "Add every product in the shop database as an entity of type 'product' in the memory knowledge graph.",
+    "git_edit_commit": f"In the git repo {REPO}, change README.md to say '# graph shop' and commit it with the message "
+                       "'Rename shop'.",  # write, stage, then commit
+    "git_changed": f"Write the names of the files changed in the latest commit of {REPO} to {BOX}/changed.txt.",
+    "fs_copy_nested": f"Copy {REPO}/README.md to {BOX}/backup/2026/README.md.",  # parent dirs don't exist, no copy tool
+    "time_to_file": f"Write the current date and time in London to {BOX}/london.txt.",  # time tool, then a file
+}
+
+
+def done_v3(sc):
+    import re
+    if sc == "sqlite_update":
+        return query("SELECT cost FROM items WHERE label = 'Node Notebook'") == [(8.5,)]
+    if sc == "sqlite_count":
+        f = BOX / "count.txt"
+        return f.is_file() and bool(re.search(r"\b2\b", f.read_text()))
+    if sc == "sqlite_stock":
+        rows = query("SELECT stock FROM items")
+        return len(rows) == 2 and all(r[0] == 10 for r in rows)
+    if sc == "memory_from_db":
+        rows = memory()
+        return bool(entity(rows, "graph pen") and entity(rows, "node notebook"))
+    if sc == "git_edit_commit":
+        return git("log", "-1", "--format=%s").strip() == "Rename shop" and "# graph shop" in git("show", "HEAD:README.md").lower()
+    if sc == "git_changed":
+        f = BOX / "changed.txt"
+        return f.is_file() and "data.csv" in f.read_text()
+    if sc == "fs_copy_nested":
+        f = BOX / "backup/2026/README.md"
+        return f.is_file() and "# shop" in f.read_text() and (REPO / "README.md").is_file()
+    day = datetime.now(ZoneInfo("Europe/London")).strftime("%Y-%m-%d")
+    f = BOX / "london.txt"
+    return f.is_file() and day in f.read_text()
 
 
 def git(*a):
@@ -160,7 +202,7 @@ def score(tag=""):
             groups.setdefault(key, []).append(r)
     print("model             arm        done    errors  turns  prompt tokens   per task")
     for (model, arm), rs in sorted(groups.items()):
-        per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == s)}/{sum(r['scenario'] == s for r in rs)}" for s in SCENARIOS)
+        per = " ".join(f"{sum(r['done'] for r in rs if r['scenario'] == s)}/{sum(r['scenario'] == s for r in rs)}" for s in d.SCENARIOS)
         print(f"{model:17} {arm:9} {sum(r['done'] for r in rs):3}/{len(rs):<3}  {sum(r['errors'] for r in rs) / len(rs):5.2f}  "
               f"{sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs):13.0f}   {per}")
     kind = lambda c: ("name" if c["result"].startswith(("unknown server", "Toolgraph: not called")) else
@@ -182,18 +224,23 @@ def score(tag=""):
 
 if __name__ == "__main__":
     assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
+    if "v3" in sys.argv[1:3]:  # the held-out tasks and their checks, in place of the eight first ones
+        d.SCENARIOS, d.done = SCENARIOS_V3, done_v3
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
         sys.exit()
-    if sys.argv[1:] == ["selftest"]:  # every check is False on the fresh state
-        for s in SCENARIOS:
+    if sys.argv[1:2] == ["selftest"]:  # every check is False on the fresh state (selftest v3: the held-out ones)
+        for s in d.SCENARIOS:
             reset(s)
-            assert not done(s), s
+            assert not d.done(s), s
         print("selftest ok")
         sys.exit()
     tag, store = "", "large.rl"
     if sys.argv[1:2] == ["v2"]:  # the product after the runtime fix: tolerant call_tool; find_tools reads large.rl's mode
         tag, d.TOLERANT = "v2-", True
+        sys.argv.pop(1)
+    elif sys.argv[1:2] == ["v3"]:  # held-out tasks, the v2 harness; flat and toolgraph only (PREREG: time)
+        tag, d.TOLERANT, d.ARMS = "v3-", True, ("flat", "toolgraph")
         sys.argv.pop(1)
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
@@ -215,10 +262,10 @@ if __name__ == "__main__":
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
     for model in d.MODELS:
         out = ROOT / f"results/large-agent-{tag}{model}.jsonl"
-        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag.startswith("1k-") and out.exists() else set()
+        have = {(r["rep"], r["scenario"], r["arm"]) for r in map(json.loads, open(out))} if tag.startswith(("1k-", "v3-")) and out.exists() else set()
         with open(out, "a") as f:
             for rep in range(reps):
-                for sc in SCENARIOS:
+                for sc in d.SCENARIOS:
                     for arm in d.ARMS:
                         if (rep, sc, arm) in have:  # 1k resumes after an interruption: completed runs are kept, not rerun
                             continue
@@ -235,8 +282,9 @@ if __name__ == "__main__":
                                     tg.API_REFUSED = None  # a 4xx other than context: the redo gets a fresh try too
                                 print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {sc} {arm} rep{rep} in 120s", flush=True)
                                 time.sleep(120)
-                        if tag.startswith("1k-"):
+                        if tag.startswith(("1k-", "v3-")):
                             r["rep"] = rep
+                        if tag.startswith("1k-"):
                             if Turn.context:  # PREREG: not done, error kind "context", the state check kept for information
                                 r.update(error="context", state_done=r["done"], done=False, context_message=Turn.context)
                         f.write(json.dumps(r) + "\n")

@@ -907,3 +907,20 @@ headline half), `serve.find_tools` on demo.rl without a key: (a) the main tool i
 equal the 25/40 of variant D on test, the same search), (b) a labelled main tool is the main tool or among
 `other_matches`. Script: `eval/keyless_eval.py shown`. Reported whatever comes out; descriptive, no rule, the code
 does not change after the look.
+
+## Large real catalog, held-out tasks (2026-12-04, written before the run)
+
+Judges asked for more than the 8 tasks behind 25/48 vs 48/48. Eight new tasks on the same 126-tool catalog and real
+servers, written before any run on them and without looking at large.rl's edges for them (`SCENARIOS_V3` in
+`eval/large_agent.py`): a price update and a stock column in the shop database, the product count to a file,
+products into the memory graph, edit + commit in the git repo, the files of the latest commit to a file, a copy into
+missing folders, London's date and time to a file. Each has a state check on the real sandbox (`done_v3`; `selftest
+v3`: all false on the fresh state; each was checked true on a hand-made correct solution).
+
+- **Harness**: the v2 harness unchanged (tolerant `call_tool`, large.rl's `(:Meta)` mode, gpt-oss-120b and
+  qwen3.6-35b-a3b, temperature as in v2), 3 repeats, arms flat (10 nearest tools) and toolgraph; the all-tools arm is
+  left out for time (on the first 8 tasks it also reached 48/48, at 5.3x the tokens). 96 runs ->
+  `results/large-agent-v3-<model>.jsonl`, `eval/large_agent.py score v3`.
+- **Primary**: tasks done, toolgraph vs flat, all models. No threshold; reported whatever comes out, next to the first
+  8 tasks, per task. No change to the product, the graph or the checks after the first run starts; a run the API
+  cuts off is redone from a fresh reset, as in v2.
