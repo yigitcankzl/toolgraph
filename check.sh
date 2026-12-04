@@ -29,6 +29,7 @@ $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through To
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
 $P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
 $P eval/domains_agent.py score new > /tmp/tg-domains-new.txt; grep -E "^all models (flat +6/44|toolgraph +47/48|all +36/48)" /tmp/tg-domains-new.txt | wc -l | grep -qx 3; grep -q "said done, was not flat 7 of 38  toolgraph 1 of 1  all 1 of 12" /tmp/tg-domains-new.txt  # new domains, re-scored from the logs and the cached judge (RESULTS)
+$P eval/neo4j_agent.py | grep -q "neo4j: ok"  # Neo4j's MCP servers on Relate, re-scored from the logs and the cached judge (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
 $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ecosystem.txt  # what the 1,003 tools depend on: Cypher over large1k-checked.rl and large1k.rl, flagged edges left out, the hand checks (RESULTS)

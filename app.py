@@ -95,6 +95,9 @@ def runs():
               da.SCENARIOS_CAT) for n in da.SIZES]
     sets += [("catsize-host", "8 held-out tasks, Toolgraph with the host's running-servers filter (pre-registered)", "catsize-host",
               da.SCENARIOS_CAT)]
+    import neo4j_agent as na
+    sets += [("neo4j", "8 tasks on Neo4j's own MCP servers on Relate over Bolt, 157 tools (pre-registered, traps fixed before the runs)",
+              "neo4j", na.SCENARIOS)]
     out = []
     for key, title, tag, tasks in sets:  # one file per model (a glob on long-* would also take long-learned-*)
         files = [ROOT / "results" / f"large-agent-{tag}-{m}.jsonl" for m in ("gpt-oss-120b", "qwen3.6-35b-a3b")]

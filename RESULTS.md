@@ -1753,3 +1753,102 @@ Read with it (after the count, descriptive):
   runs; the measured gain is on the 10-nearest-tools setup, where false claims are frequent.
 
 Re-score without a key: `.venv/bin/python eval/verify_agent.py score` (`check.sh`).
+
+## Neo4j's MCP servers on Relate (eval/neo4j_agent.py; PREREG "Neo4j's MCP servers on Relate")
+
+Neo4j's own MCP servers, run locally from PyPI, with Relate as their database over Bolt, among the 126 tools of the
+earlier runs (157 tools). Each run starts `relate serve --bolt 7697 --mcp 8073` on a fresh seeded store (a shop graph
+whose names don't match the obvious words: `Vendor`, `Item.title`, `Item.unit_price`, `Customer.full_name`; and the
+Neo4j memory with Bob Lee), the agent works, and the check reads the database's end state through Relate. The tasks,
+checks, trap rules and claim rule were committed before any scored run (4ff8bdb). v2 harness, 15 turns, 2 models x 3.
+
+**Which servers work against Relate's Bolt server:**
+
+| Server (PyPI, official) | Tools | On Relate |
+|---|---:|---|
+| mcp-neo4j-cypher 0.6.0 | 3 | `read_neo4j_cypher`, `write_neo4j_cypher` work. **`get_neo4j_schema` fails**: it calls `apoc.meta.schema`, Relate has no APOC ("This instance of Neo4j does not have the APOC plugin installed"). Upstream, not Relate: `write_neo4j_cypher` refuses `CREATE CONSTRAINT` (EXPLAIN type `s`, the tool wants `w`) |
+| mcp-neo4j-memory 0.4.5 | 9 | works (entities, relations, observations, search, full-text index) |
+| mcp-neo4j-data-modeling 0.8.2 | 16 | works (no database); its ingest queries run on Relate |
+| Relate's own MCP (`relate serve --mcp`) | 3 | works: `read_cypher`, `write_cypher` (DDL too), `get_schema` |
+
+Not run: mcp-neo4j-cloud-aura-api (needs Aura, paid). Relate also refuses `LOAD CSV FROM 'file:///...'` here ("LOAD
+CSV file unavailable"), which agents tried on the CSV task.
+
+**Store** `neo4j.rl` (26 MB, committed): a copy of large.rl, then `toolgraph.py reindex catalog.neo4j.json neo4j.rl`,
+the same LLM builder (gpt-oss-120b) for the 31 new tools: 157 tools, 192 edges, 59 from the new tools, no hand edits.
+
+| | 10 nearest tools | Toolgraph | all 157 tools |
+|---|---|---|---|
+| **done, both models** | 9/47 (1 incomplete) | **10/48** | **39/48** |
+| gpt-oss-120b | 1/24 | 2/24 | 16/24 |
+| qwen3.6-35b-a3b | 8/23 (1 incomplete) | 8/24 | 23/24 |
+| tool errors per run | 2.43 | 0.75 | 0.29 |
+| turns | 8.0 | 9.4 | 5.5 |
+| prompt tokens per run | 47.8k | 50.4k | 184.5k |
+
+Per task (10 nearest / Toolgraph / all): add_vendor 1/0/5, buyers 0/1/6, price 3/1/5, unique_sku 0/0/3,
+remember_manages 1/2/3, memory_report 0 of 5/4/6, model_csv 0/2/6, delete_discontinued 4/0/5.
+
+**Pre-registered traps** (runs that hit it, of them not done):
+
+| Trap | 10 nearest | Toolgraph | all 157 |
+|---|---|---|---|
+| wrote Cypher before looking at the graph (4 shop tasks) | 3 (3) | 6 (6) | 8 (5) |
+| left a label, property or relationship type the graph doesn't have (4 shop tasks) | 2 (2) | 1 (1) | 0 |
+| a read-only Cypher tool refused the statement as a write | 2 (2) | 1 (1) | 0 |
+| left a duplicate node | 1 (1) | 0 | 1 (1) |
+| ran a write that matched nothing | 9 (8) | 7 (7) | 5 (1) |
+| overwrote a memory entity that already existed | 6 (6) | 3 (1) | 3 (3) |
+| wrote to the other memory server (not Neo4j's) | 0 | 8 (8) | 0 |
+| called a tool on a server the host doesn't run | 0 | 2 (1) | 0 |
+| **any of the eight** | **19** | **20** | **14** |
+| said done, was not (judge, of the not-done runs) | 19 of 38 | 23 of 38 | 9 of 9 |
+
+**Against the pre-registered claims** (incomplete 1 of 144, under the limit of 5): **none met.**
+- Toolgraph ahead of the 10 nearest tools (needs >= 30/48 and >= flat + 10): **not met**, 10/48 vs 9/47.
+- Against all 157 tools: **all tools finish more**, 39 vs 10, at 3.7x Toolgraph's prompt tokens (184.5k vs 50.4k).
+- Fewer runs in a trap with Toolgraph (6 fewer): **not met**, 20 vs 19 (10 nearest) and 14 (all).
+- The expectation (Toolgraph 26-36) was far off.
+
+**Why Toolgraph failed here** (descriptive, after the runs; `eval/neo4j_agent.py explain`: the logs keep 200
+characters of each find_tools answer, so the 199 logged find_tools requests were asked again on neo4j.rl, with the
+run's cached main-tool picks; the first tool matches the logged answer in 186 of 199):
+1. **The builder's optional edges fill the chain.** It gave `write_neo4j_cypher` and `relate.write_cypher` optional
+   "parameter" edges to the three neo4j-data-modeling query generators ("produces a Cypher string that can be passed
+   as `query`"), and those tools have their own edges to `validate_data_model`, the `load_from_*` converters,
+   `get_example_data_model` and `filesystem.read_text_file`. Every one of the 84 answers whose main tool was a Cypher
+   write is 15 tools long (the cap), 9.7 of them neo4j-data-modeling tools, step 1 a data-modeling tool or
+   `filesystem.read_text_file` (18). The agents read files or stopped: all 3 of qwen's `price` runs spent 11-12 of
+   their 15 turns listing and reading files (one still got to the write in its last turn). In the 24 Toolgraph runs on the 4 shop tasks, 7 made a successful Cypher write.
+2. **"Graph" pulls memory tools.** For "add ... in the Neo4j graph database" the model's own find_tools wordings
+   ("Add a node and relationships in Neo4j graph database") got memory tools: over all 199 answers the main tool was
+   the reference memory server's (a "knowledge graph") in 22, neo4j-memory's in 14, a neo4j-cypher or relate tool in
+   111, filesystem 22, data-modeling 8, none 22. Toolgraph wrote to the reference memory server in 8 runs
+   (add_vendor, remember_manages), a trap no other arm hit; in all 6 of its add_vendor runs it stored the supplier 'Hillside Roasters' as a
+   memory entity (either memory server) instead of a node of the shop graph.
+3. **The schema edge points at the tool that fails on Relate.** `write_neo4j_cypher -> get_neo4j_schema` (optional) is
+   the builder's; `relate.get_schema`, which works, has no edge into any write tool. The all-tools arm found it
+   anyway: 21 of its runs read the schema with `relate.get_schema` (Toolgraph 0, 10 nearest 3), and 36 of its 48 runs
+   called Relate's own MCP tools.
+4. 22 of the 199 answers were empty (14 on model_csv).
+
+What the all-tools arm missed (9): gpt-oss on unique_sku (3: a constraint on `Product`, a guessed label, without
+looking), one gpt-oss price, one gpt-oss delete_discontinued, one qwen add_vendor, and gpt-oss remember_manages (3:
+`create_entities` with Bob Lee again, which replaced his observations: mcp-neo4j-memory MERGEs on the name, then SETs
+the observations). Every not-done all-tools run said it was done (9 of 9).
+
+What this shows about the product, plainly: on Neo4j's servers Toolgraph did no better than search alone (10 vs 9)
+and far worse than giving the model every tool (39). The failures are in the edges (optional parameter edges to
+generator tools, pulled in transitively up to the 15-tool cap; no edge to the schema tool that works) and in main-tool
+search ("graph" matches knowledge-graph memory tools). Relate's part: its own MCP server worked throughout; only
+mcp-neo4j-cypher's APOC-based schema tool fails on it. No edge was changed and nothing was re-run; a fix would need
+its own pre-registered run.
+
+Dev runs before the pre-registration (not scored): 3 in `results/large-agent-dev-neo4j-<model>.jsonl`, listed in the
+PREREG entry. Raw runs: `results/large-agent-neo4j-<model>.jsonl` (each with the database's end state and the full
+text of every call to the four Neo4j/Relate servers); judge verdicts `results/large-agent-neo4j-judge.json`; replayed
+find_tools answers `results/large-agent-neo4j-find-tools.json`. One run incomplete (qwen memory_report, 10 nearest,
+rep 2: API timeouts, 4 tries), not rerun. One run (qwen model_csv, 10 nearest, rep 2) needed its fourth try; on its
+second try the embedding call failed on DNS and search fell back to full text, the try that completed printed no
+such fallback. Table: `.venv/bin/python eval/neo4j_agent.py score` (no key); `eval/neo4j_agent.py` with no argument
+compares it with these numbers.

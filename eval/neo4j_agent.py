@@ -14,6 +14,7 @@ turns), arms flat (10 nearest) / toolgraph / all (157 tools), checked on the dat
   .venv/bin/python eval/neo4j_agent.py run [reps]           # the scored runs -> results/large-agent-neo4j-<model>.jsonl
   .venv/bin/python eval/neo4j_agent.py judge                # false-done judge on the not-done runs (cached)
   .venv/bin/python eval/neo4j_agent.py score                # keyless re-score of the committed logs
+  .venv/bin/python eval/neo4j_agent.py explain [--replay]   # what find_tools returned to the toolgraph arm (replay needs the key)
   .venv/bin/python eval/neo4j_agent.py                      # keyless: re-score and compare with the committed numbers -> "neo4j: ok"
 """
 import sys  # noqa: E402
@@ -608,7 +609,58 @@ def score():
           f"vs all {'met' if anyt['toolgraph'] <= anyt['all'] - 6 else 'not met'} ({anyt['toolgraph']} / {anyt['flat']} / {anyt['all']})")
 
 
-COMMITTED = []  # filled in after the run: lines `score` must print
+FT_CACHE = ROOT / "results/large-agent-neo4j-find-tools.json"
+
+
+def explain(replay=False):
+    """Descriptive, after the runs: what find_tools returned to the toolgraph arm. The logs keep 200 characters of each
+    answer, so (replay) every logged find_tools request is asked again on neo4j.rl (the main-tool picks come from the
+    run's cache, so the same picks) -> FT_CACHE; then (keyless) the share of answers holding each kind of tool."""
+    if replay:
+        import relate
+        import serve
+        db = relate.connect(str(STORE), read_only=True)
+        out = []
+        for r in dom.rows(TAG):
+            for i, c in enumerate(x for x in r["calls"] if x["tool"] == "find_tools"):
+                a = c["arguments"] if isinstance(c["arguments"], dict) else {}
+                got = serve.find_tools(db, a.get("task", ""))  # as the harness calls it (run_one passes the task only)
+                out.append({"key": r["key"], "scenario": r["scenario"], "model": r["model"], "done": r["done"], "task": a.get("task"),
+                            "main_arg": a.get("main"), "main": next((t["name"] for t in got if t.get("role") == "main"), None),
+                            "tools": [t["name"] for t in got], "logged": c["result"][:200]})
+        json.dump(out, open(FT_CACHE, "w"), indent=1)
+    out = json.load(open(FT_CACHE))
+    has = lambda e, ts: any(t in ts for t in e["tools"])
+    print(f"find_tools answers to the toolgraph arm: {len(out)} in {len({e['key'] for e in out})} runs")
+    for sc in list(SCENARIOS) + [None]:
+        es = [e for e in out if sc in (None, e["scenario"])]
+        if es:
+            print(f"  {sc or 'all':20} {len(es):3} answers; empty {sum(not e['tools'] for e in es)}; holding a Cypher write tool "
+                  f"{sum(has(e, WRITE) for e in es)}, a Cypher read tool {sum(has(e, READ) for e in es)}, a schema tool "
+                  f"{sum(has(e, SCHEMA) for e in es)}, a neo4j-memory tool {sum(any(t.startswith('neo4j-memory.') for t in e['tools']) for e in es)}, "
+                  f"a reference memory tool {sum(any(t.startswith('memory.') for t in e['tools']) for e in es)}")
+    mains = {}
+    for e in out:
+        s = (e["main"] or "none").split(".")[0]
+        mains[s] = mains.get(s, 0) + 1
+    print("  main tool by server: " + ", ".join(f"{k} {v}" for k, v in sorted(mains.items(), key=lambda x: -x[1])))
+    w = [e for e in out if e["main"] in WRITE]
+    print(f"  answers whose main tool is a Cypher write tool: {len(w)}; their length " + ", ".join(
+        f"{n} tools {sum(len(e['tools']) == n for e in w)}" for n in sorted({len(e["tools"]) for e in w})) +
+        f"; neo4j-data-modeling tools in them {sum(sum(t.startswith('neo4j-data-modeling.') for t in e['tools']) for e in w) / max(len(w), 1):.1f} "
+        f"on average; first tool filesystem.read_text_file {sum(e['tools'][:1] == ['filesystem.read_text_file'] for e in w)}")
+    first = lambda e: None if e["logged"].startswith("[]") else (re.search(r'"name": "([^"]+)"', e["logged"]) or [None, None])[1]
+    print(f"  replay vs the run: same first tool in {sum(first(e) == (e['tools'][0] if e['tools'] else None) for e in out)} of {len(out)} answers")
+
+
+COMMITTED = [  # the numbers in RESULTS ("Neo4j's MCP servers on Relate"): lines `score` must print
+    "all models flat                                9/47  (1 incomplete)",
+    "all models toolgraph                          10/48 ",
+    "all models all                                39/48 ",
+    "any trap           flat 19  toolgraph 20  all 14",
+    "said done, was not flat 19 of 38  toolgraph 23 of 38  all 9 of 9",
+    "ahead of 10 nearest (toolgraph >= 30 and >= flat + 10): not met (10/48 vs 9/47); against all tools: all tools finish more (10 vs 39)",
+]
 
 
 def check_committed():
@@ -631,6 +683,8 @@ if __name__ == "__main__":
         score()
     elif cmd == "judge":
         judge()
+    elif cmd == "explain":
+        explain(replay="--replay" in sys.argv)
     elif cmd in ("run", "dev"):
         import relate
         setup()
