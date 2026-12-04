@@ -10,7 +10,8 @@ before it, in run order, with the reason for each.**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
 > 2. `.venv/bin/python app.py demo.rl`, open http://127.0.0.1:8000, try "commit my changes to git": four steps,
->    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason. Click an arrow to see why.
+>    git_status -> git_add -> git_diff_staged -> git_commit, each with its reason (git_add is required, the dashed
+>    ones optional). Click an arrow to see why.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
 > 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge
 >    from failed calls on the real git server; then `.venv/bin/python app.py /tmp/tg-learn/graph.rl` and "switch
@@ -23,7 +24,7 @@ before it, in run order, with the reason for each.**
 >
 > Agent runs need a key; CI re-scores their committed logs. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
-![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) asks which tool does it](docs/demo.gif)
+![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) draws nothing and asks which tool does it, if any](docs/demo.gif)
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* ([both runs, verbatim](results/coldopen/); CI replays their calls on the real sqlite server)

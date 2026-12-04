@@ -227,7 +227,7 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   // a weak keyless match: ask for the tool first, the chain of the top hit stays folded
   const unsure = html => main && main.weak_match ? `<div class="unsure"><b>No confident match</b> (without a key, search matches words). Which tool does it? ` +
     [main.name, ...(main.other_matches || [])].map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") +
-    `</div><details class="cands"><summary>chain of the top search hit, ${esc(short(main.name))} (unconfirmed)</summary>${html}</details>` :
+    ` — or none of them: the catalog may have no tool for this.</div><details class="cands"><summary>chain of the top search hit, ${esc(short(main.name))} (unconfirmed)</summary>${html}</details>` :
     main && main.confirm ? `<div class="unsure">⚠ <b>${esc(short(main.name))}</b> deletes or overwrites data, and word search picked it (no key). Is it the tool? ` +
     [main.name, ...(main.other_matches || [])].map(m => `<a class="mainlink" style="margin:0 6px 0 0" data-m="${esc(m)}">${esc(m)}</a>`).join(" ") + `</div>` + html : html;
   // tools with the same step don't depend on each other: they can run at the same time
@@ -245,7 +245,8 @@ async function find(chosen) {  // chosen: a candidate the user made the main too
   cy.elements().removeClass("faded main pre skillon on");
   const chain = cy.nodes().filter(n => tools.some(t => t.name === n.id() && t.step != null));
   const sk = cy.nodes().filter(n => skills.some(k => k.name === n.id()));
-  if (!chain.length && !sk.length) return;
+  $("detail").innerHTML = "";
+  if ((!chain.length && !sk.length) || (main && main.weak_match)) return;  // weak: nothing drawn until a tool is picked
   const shown = chain.union(sk), names = new Set(shown.map(n => n.id()));
   cy.elements().addClass("faded");
   chain.removeClass("faded").forEach(n => n.addClass(n.id() === mainTool ? "main" : "pre"));
