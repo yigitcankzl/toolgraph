@@ -301,21 +301,18 @@ Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
 Toolgraph is the procedural part of an agent's knowledge layer: which tools, in what order, and why.
 
-- **Explainable.** Every edge carries a kind, a one-line reason and its source (the builder model's first pass,
-  Claude Opus, the refine pass, a hand label, a learned edge with its runs, or a vote across builder graphs), and
-  `find_tools` returns them with each prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST`
-  path, and `contracts.py provenance` counts the graph by source (demo.rl: 75 edges from Opus, 4 from refine).
-- **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
-  edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
-  and `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
-- **Governable.** The graph is a committed file that changes through review, never during use: memory goes to a
-  separate store, and a learned edge reaches the graph only through `memory.py accept`. The `.rl` file is binary, so
-  `demo.edges.txt` and `large.edges.txt` list every edge as a line with its reason, and CI fails when a store and its
-  list differ: a pull request that changes the graph shows a readable diff. A graph type makes
-  Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
-  change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
-  run, and every call is logged.
-- **Measured.** The results below follow a pre-registered protocol; RESULTS.md logs every look at a test split.
+- **Explainable.** Every edge has a kind, a one-line reason and its source (first pass, Claude Opus, refine, hand
+  label, learned with its runs, or a builder vote), returned with each prerequisite. `contracts.py why` answers "why
+  does A need B?" with a `SHORTEST` path; `contracts.py provenance` counts edges by source (demo.rl: 75 Opus, 4 refine).
+- **Notices when a tool changes.** Each tool's definition hash is stored at index time. `toolgraph.py drift` marks the
+  edges of a changed or removed tool `stale`, `find_tools` flags them, `contracts.py check --fail-stale` fails CI, and
+  `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
+- **Governable.** The graph changes through review, never during use: memory is a separate store and a learned edge
+  enters the graph only through `memory.py accept`. `demo.edges.txt` / `large.edges.txt` list every edge as a line,
+  and CI fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
+  malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
+  MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
+- **Measured.** The results follow a pre-registered protocol; RESULTS.md logs every look at a test split.
 
 ## Experience memory
 
