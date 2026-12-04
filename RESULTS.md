@@ -1502,7 +1502,7 @@ error. Failed calls per task / turns / prompt tokens / done:
 
 Six graph invariants, one Cypher query each (`contracts.py` `INVARIANTS`), run on the three real-server stores. The
 stores are not edited (the results above were measured on them); `check.sh` pins these counts, so any new violation
-fails it. `test_invariants.py` writes 8 bad edges, one at a time, into temp copies of large.rl (a cross-server edge
+fails it (`large1k-checked.rl`, the map after the refine-checks pass, has the same counts as `large1k.rl`). `test_invariants.py` writes 8 bad edges, one at a time, into temp copies of large.rl (a cross-server edge
 without data flow, a cross-server validation, an empty reason, an unknown source, a required cycle, a duplicate edge,
 an unknown kind, a reason that reads backwards) and checks that each is caught by its invariant and moves no other count.
 
@@ -1540,34 +1540,66 @@ an unknown kind, a reason that reads backwards) and checks that each is caught b
 
 ## What 1,003 real tools depend on (eval/ecosystem.py; after the fact, descriptive)
 
-Graph analytics in Cypher over `large1k.rl` (1,003 tools, 100 servers, 1,622 `DEPENDS_ON` edges: 1,477 from
-gpt-oss-120b's first pass, 108 from the refine pass, 37 fix edges), with `large.rl` (126 tools, 15 official servers)
-for comparison. No new run and no claim: it describes the graph the builder made, not the servers. Every query leaves
-out the 27 edges `contracts.py check --invariants` flags (section above; passed in as `$flagged`) and fix edges (a
-tool to run after a failed check, not before). `results/ecosystem.json` holds each number with its query; `check.sh`
-recomputes it. The landing page shows it (`/api/ecosystem`).
+Graph analytics in Cypher over the 1,003-tool map (100 servers, 1,622 `DEPENDS_ON` edges: 1,477 from gpt-oss-120b's
+first pass, 108 from the refine pass, 37 fix edges), with `large.rl` (126 tools, 15 official servers) for comparison.
+It describes the graph the builder made, not the servers. Every query leaves out the 27 edges `contracts.py check
+--invariants` flags (section above; passed in as `$flagged`) and fix edges (a tool to run after a failed check, not
+before). A hand check of the map as built found it marks too many check steps as required; a keyless pass, pre-registered
+(PREREG "Check steps marked required"), now demotes them. The facts are given on the map after the pass
+(`large1k-checked.rl`) and before it (`large1k.rl`, unchanged). `results/ecosystem.json` holds each number with its
+query; `check.sh` recomputes it. The landing page shows it (`/api/ecosystem`).
 
-| | large1k.rl | large.rl |
-|---|---|---|
-| tools with a required step first | 469 of 1,003 (47%) | 36 of 126 (29%) |
-| ... by the longest run of required steps before them: 1 / 2 / 3 / 4 / 5 | 310 / 121 / 33 / 3 / 2 | 32 / 4 / - |
-| longest required run | 6 tools, two of them: `chrome-devtools` list_pages, select_page, navigate_page, performance_start_trace, performance_stop_trace, performance_analyze_insight; `notebooklm-mcp` get_health, setup_auth, list_notebooks, select_notebook, get_audio_status, download_audio | 3 tools (`google-maps` search_places, place_details, elevation) |
-| biggest blast radius (tools with a required chain to it, up to 6 hops: `contracts.BLAST`'s required rows) | `chrome-devtools.list_pages` 24, `select_page` 23, `linear.linear_auth_callback` 22, `strava-mcp-server.connect-strava` 21, `screenpipe-mcp.health-check` 19 | `filesystem.list_allowed_directories` 6 |
-| servers with no edge to another server | 60 of 100 (89 cross-server edges left) | 13 of 15 |
-| tools other servers use most (edges, servers) | `google-maps.maps_geocode` 13, 2; `time.get_current_time` 12, 6; `osm-mcp-server.geocode_address` 12, 2; `filesystem.read_text_file` 9, 9; `brave-search.brave_web_search` 4, 3 | |
-| required steps whose reason is a status or sign-in check (keywords) | 197 of 691 | |
+**Hand check, before the fix.** 30 required steps of `large1k.rl` drawn at random (`random.Random(2026)`, the steps
+sorted by tool and prerequisite), each judged from the two tools' descriptions and schemas, without running them (one
+judge; `data/ecosystem-handcheck.json`, with a note per step): **7 always needed** (an id the tool cannot get
+otherwise, a session that must exist), **10 only sometimes** (first use, no tab open, more than one tab, an optional
+argument), **13 not needed**. 8 of the 13 are status or sign-in checks (health-check, get_health, get_td_info,
+check-strava-connection, API-get-self, linear_auth_callback), and all 8 sampled steps whose reason reads as such a
+check were judged not needed: the call itself would report the stopped service or the missing login. By the words of
+their reason, 197 of the 691 required steps are such checks. The 10 steps of the two longest runs, judged the same way:
+6 always, 4 only sometimes (e.g. `navigate_page` needs `select_page` only with more than one tab;
+`performance_analyze_insight` needs `performance_stop_trace` only when autoStop is off).
 
-**Hand check.** 30 required steps drawn at random (`random.Random(2026)`, the steps sorted by tool and prerequisite),
-each judged from the two tools' descriptions and schemas, without running them (one judge;
-`data/ecosystem-handcheck.json`, with a note per step): **7 always needed** (an id the tool cannot get otherwise, a
-session that must exist), **10 only sometimes** (first use, no tab open, more than one tab, an optional argument),
-**13 not needed**. 8 of the 13 are status or sign-in checks (health-check, get_health, get_td_info, check-strava-connection,
-API-get-self, linear_auth_callback), and all 8 sampled steps whose reason reads as such a check were judged not needed:
-the call itself would report the stopped service or the missing login. The 10 steps of the two longest runs, judged
-the same way: 6 always, 4 only sometimes (e.g. `navigate_page` needs `select_page` only with more than one tab;
-`performance_analyze_insight` needs `performance_stop_trace` only when autoStop is off). So the counts above are the
-builder's map; by this small sample it asks for more steps than the servers need, and status checks are the most
-common excess. Not acted on: the stores are not edited (the results above were measured on them).
+**The fix: `toolgraph.py refine-checks`** (keyless, deterministic, self-check in `check.sh`). A required edge of kind
+precondition or state_read is made optional (`required` false, `source` `refine-checks`; kind and reason kept, nothing
+deleted) when the prerequisite's output feeds the tool nothing (no `PRODUCES` -> `CONSUMES` type, the cross-server
+invariant's data-flow test) and the prerequisite's name, without its server, has one of the words health, status,
+ping, check, connection, whoami, self, info, user, exists, auth, login, connect. Parameter, fix, label and learned
+edges are never touched. It ran on a `relate clone` of `large1k.rl`, written compacted to `large1k-checked.rl` (46 MB);
+`eval/ecosystem.py` checks that the two stores differ in exactly the edges the rule picks. It demoted **167 of the 691
+required steps** (691 -> 524): `linear_auth_callback` 19, `screenpipe-mcp.health-check` 18, `connect-strava` 17,
+`slack_token_status` 12, `check-strava-connection` 12, `tankpkg login` 12, `notebooklm get_health` 11, `whoami` 10,
+`API-get-self` 10, `get_td_info` 10, 36 more to 9 other tools. `large1k.rl` is not changed (the 1k agent runs, the
+audit, the scoreboard, the call path, `verify.py` and the site's tests read it); on `large.rl` the pass would demote 2
+edges (`git.git_status` before two git tools), and that store is left as measured. No agent re-run: none of the 167
+edges touches the 8 servers the 1k runs host (search and the walk offer only their tools there), so those runs would
+see the same graph. The builder prompt is unchanged (its cache keys do not hash the prompt).
+
+**Measured, pre-registered.** A fresh sample of 40 required steps (seed 2027, the 30 above removed), judged before the
+pass ran on it (`data/checks-handcheck.json`): 9 always, 17 sometimes, 14 not needed.
+
+| sample | not needed demoted | sometimes demoted | always demoted | precision (always / still required) |
+|---|---|---|---|---|
+| fresh, 40 (the measure) | 5 of 14 | 0 of 17 | 0 of 9 | 22.5% -> 25.7% |
+| first, 30 (the rule was written from it; not evidence) | 8 of 13 | 0 of 10 | 0 of 7 | 23.3% -> 31.8% |
+
+Claim rule: at least 60% of the not-needed demoted (9 of 14), at most 1 always-needed, precision to at least 27.5%.
+**Not met**: no always-needed step was demoted, but only 5 of the 14 not-needed ones (2 sign-in callbacks, a health
+check, a server-info check, a current-user check). Of the other 9, two are status checks through a tool whose name does
+not say so (`ue-mcp.project`'s get_status action), and the rest are validations or steps that are not needed for
+other reasons (a relative time the tool accepts, an alternative tool, a read before an export). A pass on names removes
+the checks it can name; most of the excess the builder adds is something else.
+
+| | after the pass (large1k-checked.rl) | before (large1k.rl) | large.rl |
+|---|---|---|---|
+| required steps (flagged and fix edges left out) | 524 | 691 | |
+| tools with a required step first | 373 of 1,003 (37%) | 469 (47%) | 36 of 126 (29%) |
+| ... by the longest run of required steps before them: 1 / 2 / 3 / 4 / 5 | 276 / 73 / 21 / 2 / 1 | 310 / 121 / 33 / 3 / 2 | 32 / 4 / - |
+| longest required run | 6 tools: `chrome-devtools` list_pages, select_page, navigate_page, performance_start_trace, performance_stop_trace, performance_analyze_insight | the same, tied with `notebooklm-mcp` get_health, setup_auth, list_notebooks, select_notebook, get_audio_status, download_audio | 3 tools (`google-maps` search_places, place_details, elevation) |
+| biggest blast radius (tools with a required chain to it, up to 6 hops: `contracts.BLAST`'s required rows) | `chrome-devtools.list_pages` 24, `select_page` 23, `model-graph-tools-mcp-server.start_source` 18, `chrome-devtools.new_page` 17, `js-reverse-mcp.select_page` 14 | `list_pages` 24, `select_page` 23, `linear.linear_auth_callback` 22, `strava-mcp-server.connect-strava` 21, `screenpipe-mcp.health-check` 19 | `filesystem.list_allowed_directories` 6 |
+| servers with no edge to another server (any edge, so unchanged) | 60 of 100 (89 cross-server edges left) | 60 of 100 | 13 of 15 |
+| tools other servers use most (edges, servers) | `google-maps.maps_geocode` 13, 2; `time.get_current_time` 12, 6; `osm-mcp-server.geocode_address` 12, 2; `filesystem.read_text_file` 9, 9; `brave-search.brave_web_search` 4, 3 | the same | |
+| required steps whose reason is a status or sign-in check (keywords) | 37 of 524 | 197 of 691 | |
 
 ## Scoreboard: outcome, order and honesty per run (eval/scoreboard_eval.py; PREREG "Scoreboard")
 

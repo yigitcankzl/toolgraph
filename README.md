@@ -87,6 +87,8 @@ Who has this problem:
 1. **Build.** An LLM reads each tool definition (any MCP server) and writes `DEPENDS_ON` edges into a Relate store,
    each with a kind (parameter, precondition, state read, fix) and a one-line reason. A refine pass asks "what do the
    most similar tools depend on that this one doesn't?" with one vector + graph query, and a checker removes bad edges.
+   `toolgraph.py refine-checks` (keyless) then makes required status, health and sign-in checks optional when they feed
+   the tool nothing.
 2. **Serve.** An MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every server.
    `find_tools(task)` runs vector (or full-text) search for the main tool, then a `DEPENDS_ON` traversal for its
    prerequisites, and returns them in steps: tools in the same step can run in parallel, the main tool runs last.
@@ -295,6 +297,7 @@ same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
 cp .env.example .env
 .venv/bin/python mcp_tools.py my-servers.json > my-catalog.json    # list the tools of your MCP servers
 .venv/bin/python toolgraph.py index my-catalog.json my.rl           # build the graph
+.venv/bin/python toolgraph.py refine-checks my.rl                   # required check steps that feed nothing -> optional
 .venv/bin/python app.py my.rl                                       # or point serve.py at it
 ```
 
@@ -362,10 +365,11 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 
 **Verify before done** ([RESULTS](RESULTS.md#verify-before-done-verified_by-edges-evalverify_agentpy-prereg-verify-before-done)): `verify.py` links each state-changing tool to the read-only tool that confirms it (`(:Tool)-[:VERIFIED_BY {reason}]->(:Tool)`, 39 edges on the 126 tools); with `TOOLGRAPH_VERIFY=on`, `find_tools` ends with that tool and the instruction to report done only if it shows the change. Pre-registered, given the 10 nearest tools plus the verify step, runs that said done but were not fell from 12 to 4 and done did not fall (24 -> 32 of 47, first 8 tasks, two models x 3), at +52% tokens; with Toolgraph on the held-out tasks there were too few false claims to measure (0 -> 1, done 45 -> 43), so it stays off by default.
 
-**What 1,003 real tools depend on** ([eval/ecosystem.py](eval/ecosystem.py), Cypher over `large1k.rl`; LLM-built edges, the 27 the invariants flag left out; [RESULTS](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive)):
-- 469 of 1,003 tools need another tool first by the builder's map (126 official-server tools: 36); the longest required run is 6 tools (`chrome-devtools` list_pages to performance_analyze_insight).
+**What 1,003 real tools depend on** ([eval/ecosystem.py](eval/ecosystem.py), Cypher over `large1k-checked.rl`, the 1,003-tool map after the refine-checks pass; LLM-built edges, the 27 the invariants flag left out; [RESULTS](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive)):
+- Hand check of 30 random required steps of the map as built: 7 always needed, 10 sometimes, 13 not needed (8 of them status or sign-in checks): the builder asks for more steps than the servers need.
+- The fix, `toolgraph.py refine-checks` (keyless): a required precondition or state-read step whose tool is a status, health, identity or sign-in tool by its name, and feeds nothing, becomes optional; 167 of 691 required steps. Pre-registered on a fresh sample of 40 judged before it ran: it demoted 5 of 14 not needed, 0 of 9 always needed, precision (always / still required) 22.5% -> 25.7%; the bar (9 of 14, 27.5%) **not met**: most of the remaining excess is not a check by name. `large1k.rl` and `large.rl` (would demote 2) stay as measured.
+- After the pass, 373 of 1,003 tools need another tool first (before: 469; 126 official-server tools: 36); the longest required run is 6 tools (`chrome-devtools` list_pages to performance_analyze_insight).
 - `chrome-devtools.list_pages` has the biggest blast radius (24 tools' required chains); 60 of 100 servers have no edge to another server, and the 89 that cross carry data (coordinates, a time, a file's text, a URL).
-- Hand check of 30 random required steps: 7 always needed, 10 sometimes, 13 not needed (8 of them status or sign-in checks): the builder asks for more steps than the servers need.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 

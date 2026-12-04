@@ -30,7 +30,9 @@ $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose fin
 $P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
 $P eval/domains_agent.py score new > /tmp/tg-domains-new.txt; grep -E "^all models (flat +6/44|toolgraph +47/48|all +36/48)" /tmp/tg-domains-new.txt | wc -l | grep -qx 3; grep -q "said done, was not flat 7 of 38  toolgraph 1 of 1  all 1 of 12" /tmp/tg-domains-new.txt  # new domains, re-scored from the logs and the cached judge (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
-$P eval/ecosystem.py | grep -q "ecosystem: ok"  # what the 1,003 tools depend on: Cypher over large1k.rl, flagged edges left out, the hand check (RESULTS)
+$P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
+$P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ecosystem.txt  # what the 1,003 tools depend on: Cypher over large1k-checked.rl and large1k.rl, flagged edges left out, the hand checks (RESULTS)
+grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
@@ -40,10 +42,11 @@ $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
 $P test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
 $P export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
-$P contracts.py check --invariants demo.rl large.rl large1k.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
+$P contracts.py check --invariants demo.rl large.rl large1k.rl large1k-checked.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
 for n in "demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \
          "large.rl: invariants required-acyclic 0, cross-server-dataflow 1, reason-and-source 0, one-known-kind 0, reason-direction 1, server-prefix 0" \
-         "large1k.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0"; do
+         "large1k.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0" \
+         "large1k-checked.rl: invariants required-acyclic 2, cross-server-dataflow 18, reason-and-source 0, one-known-kind 4, reason-direction 3, server-prefix 0"; do
   grep -qxF "$n" /tmp/tg-invariants.txt; done  # pinned per store: a new violation fails
 $P test_invariants.py | grep -q "invariants: ok"  # mutation test: each bad edge in a temp copy is caught by its invariant
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt

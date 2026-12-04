@@ -1,5 +1,11 @@
-"""What 1,003 real MCP tools depend on: graph analytics in Cypher over large1k.rl (large.rl, the 126 tools of the 15
-official servers, for comparison). Keyless, deterministic, read-only; after the fact, descriptive, no claim.
+"""What 1,003 real MCP tools depend on: graph analytics in Cypher over large1k-checked.rl, the 1,003-tool store after
+the refine-checks pass, with the same facts on large1k.rl (before the pass) and large.rl (the 126 tools of the 15
+official servers) for comparison. Keyless, deterministic, read-only; after the fact, descriptive.
+
+The pass (toolgraph.py refine-checks, PREREG "Check steps marked required") demotes required check and sign-in steps
+that feed the tool nothing to optional. This script checks that large1k-checked.rl is large1k.rl with exactly those
+edges demoted, and scores the pass on a fresh hand-checked sample (data/checks-handcheck.json) by the claim rule
+written before the pass ran on it; the first sample (data/ecosystem-handcheck.json) is the one the rule was designed on.
 
 The edges were written by an LLM (gpt-oss-120b, its refine pass and the check-then-fix pass), not by the servers'
 authors: this describes the graph the builder made, not ground truth. Every query skips the edges that
@@ -22,9 +28,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import contracts  # noqa: E402
 
-OUT, HAND = ROOT / "results/ecosystem.json", ROOT / "data/ecosystem-handcheck.json"
-STORES = {"large1k": "large1k.rl", "large": "large.rl"}
+import toolgraph  # noqa: E402
+
+OUT, HAND, FRESH = ROOT / "results/ecosystem.json", ROOT / "data/ecosystem-handcheck.json", ROOT / "data/checks-handcheck.json"
+STORES = {"large1k": "large1k-checked.rl", "before": "large1k.rl", "large": "large.rl"}
 SEED, SAMPLE = 2026, 30
+FRESH_SEED, FRESH_N = 2027, 40
 
 # one required step that must run first: required, not a fix, not flagged by an invariant
 REQ = "r.required AND r.kind <> 'fix' AND NOT [startNode(r).name, endNode(r).name] IN $flagged"
@@ -114,10 +123,64 @@ def handcheck(required):
             "rule": hand["rule"], "sample": rows}, {(x["tool"], x["needs"]): x for x in hand["chain"]}
 
 
+EDGES = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, d.kind AS kind, d.required AS req, d.reason AS reason, d.source AS source"
+
+
+def demoted():
+    """The edges the pass demoted; fails unless large1k-checked.rl is large1k.rl with exactly the edges the rule picks
+    (toolgraph.check_edges on large1k.rl) set to required false, source refine-checks, and nothing else changed."""
+    def edges(store):
+        db = relate.connect(str(ROOT / store), read_only=True)
+        out = {(r["a"], r["b"]): (r["kind"], r["req"], r["reason"], r["source"]) for r in db.execute(EDGES, {})}
+        db.close()
+        return out
+    db = relate.connect(str(ROOT / STORES["before"]), read_only=True)
+    rule = toolgraph.check_edges(db)
+    db.close()
+    old, new = edges(STORES["before"]), edges(STORES["large1k"])
+    picked = {(r["tool"], r["needs"]) for r in rule}
+    want = {e: (v[0], False, v[2], "refine-checks") if e in picked else v for e, v in old.items()}
+    if new != want:
+        sys.exit(f"ecosystem: {STORES['large1k']} is not {STORES['before']} after toolgraph.py refine-checks")
+    db = relate.connect(str(ROOT / STORES["large"]), read_only=True)
+    small = toolgraph.check_edges(db)
+    db.close()
+    return rule, small
+
+
+def fresh(required, picked):
+    """The fresh sample (PREREG "Check steps marked required"), and the pass scored on it and on the design sample."""
+    hand, design = json.load(open(FRESH)), json.load(open(HAND))["sample"]
+    old = {(x["tool"], x["needs"]) for x in design}
+    edges = [(x["tool"], x["needs"]) for x in required if (x["tool"], x["needs"]) not in old]
+    if [(x["tool"], x["needs"]) for x in hand["sample"]] != random.Random(FRESH_SEED).sample(edges, FRESH_N):
+        sys.exit(f"ecosystem: the fresh sample is not the seed-{FRESH_SEED} sample of the required steps less the first sample")
+
+    def score(rows):
+        cut = [x for x in rows if (x["tool"], x["needs"]) in picked]
+        n = {v: sum(x["verdict"] == v for x in rows) for v in ("always", "sometimes", "no")}
+        d = {v: sum(x["verdict"] == v for x in cut) for v in ("always", "sometimes", "no")}
+        kept = len(rows) - len(cut)
+        return {"n": len(rows), **n, "demoted": d, "precision_before": round(n["always"] / len(rows), 3),
+                "precision_after": round((n["always"] - d["always"]) / kept, 3),
+                "demoted_steps": [{k: x[k] for k in ("tool", "needs", "verdict", "note")} for x in cut]}
+    f, g = score(hand["sample"]), score(design)
+    claim = {"no_demoted": f["demoted"]["no"] >= 0.6 * f["no"], "always_demoted": f["demoted"]["always"] <= 1,
+             "precision": f["precision_after"] >= 0.275}
+    return {**f, "seed": FRESH_SEED, "claim": claim, "met": all(claim.values()),
+            "claim_rule": "of the not-needed steps >= 60% demoted, of the always-needed at most 1, precision (always / "
+                          "still required) from 22.5% to >= 27.5% (PREREG \"Check steps marked required\")",
+            "sample": hand["sample"]}, g
+
+
 def compute():
     big, pairs, by = run(STORES["large1k"])
+    pre, pre_pairs, pre_by = run(STORES["before"])
     small, _, _ = run(STORES["large"])
-    hand, chain_hand = handcheck(big["required"])
+    hand, chain_hand = handcheck(pre["required"])  # drawn from the required steps before the pass
+    rule, small_rule = demoted()
+    picked = {(r["tool"], r["needs"]) for r in rule}
+    fr, design = fresh(pre["required"], picked)
     tot = big["totals"][0]
 
     def need(r):
@@ -137,10 +200,14 @@ def compute():
             s.update(verdict=h["verdict"], note=h["note"])
         chains.append({"run_order": c["run_order"], "steps": steps})
 
-    ck = big["checks"][0]
+    ck, pck = big["checks"][0], pre["checks"][0]
+    by_needs = {}
+    for r in rule:
+        by_needs[r["needs"]] = by_needs.get(r["needs"], 0) + 1
     out = {
-        "about": "eval/ecosystem.py: graph analytics in Cypher over large1k.rl (1,003 real MCP tools), large.rl for "
-                 "comparison. Descriptive, after the fact; the edges are LLM-built, not ground truth.",
+        "about": "eval/ecosystem.py: graph analytics in Cypher over large1k-checked.rl (1,003 real MCP tools after the "
+                 "refine-checks pass), large1k.rl (before the pass) and large.rl for comparison. Descriptive, after the "
+                 "fact; the edges are LLM-built, not ground truth.",
         "store": STORES["large1k"], "tools": tot["tools"], "servers": tot["servers"], "edges": tot["edges"],
         "sources": big["sources"],
         "flagged": {"edges": len(pairs), "by_invariant": {k: v for k, v in by.items() if v},
@@ -154,6 +221,16 @@ def compute():
         "bridges": big["bridges"],
         "checks": {"steps": ck["steps"], "checks": ck["checks"], "pattern": CHECK},
         "handcheck": hand,
+        "fix": {"pass": "toolgraph.py refine-checks", "words": sorted(toolgraph.CHECK_WORDS), "cypher": toolgraph.CHECK_EDGES,
+                "demoted": len(rule), "required_before": len(pre["required"]), "required_after": len(big["required"]),
+                "by_needs": [{"tool": t, "edges": e} for t, e in sorted(by_needs.items(), key=lambda x: (-x[1], x[0]))],
+                "large_would_demote": [[r["tool"], r["needs"]] for r in small_rule],
+                "fresh": fr, "design": design},
+        "before": {"store": STORES["before"], "edges": pre["totals"][0]["edges"], "flagged": len(pre_pairs),
+                   "need_first": need(pre),
+                   "longest_tools": max(len(c["run_order"]) for c in pre["longest"]),
+                   "longest": [c["run_order"] for c in pre["longest"]],
+                   "blast": pre["blast"], "checks": {"steps": pck["steps"], "checks": pck["checks"]}},
         "large": {"store": STORES["large"], "need_first": need(small),
                   "longest_tools": max(len(c["run_order"]) for c in small["longest"]),
                   "longest": small["longest"][0]["run_order"],
@@ -171,8 +248,20 @@ def main():
     have = json.loads(OUT.read_text()) if OUT.exists() else None
     if have != json.loads(json.dumps(out, ensure_ascii=False)):
         sys.exit("ecosystem: results/ecosystem.json differs from the stores (run with write)")
-    n, s = out["need_first"], out["large"]["need_first"]
-    h = out["handcheck"]
+    n, s, b = out["need_first"], out["large"]["need_first"], out["before"]["need_first"]
+    h, fx = out["handcheck"], out["fix"]
+    f, g = fx["fresh"], fx["design"]
+    print(f"refine-checks: demoted {fx['demoted']} of {fx['required_before']} required steps of {out['before']['store']} "
+          f"(now {fx['required_after']}); large.rl: would demote {len(fx['large_would_demote'])}, not changed")
+    for name, x in (("fresh sample", f), ("design sample", g)):
+        print(f"{name}, {x['n']} steps (always {x['always']}, sometimes {x['sometimes']}, not needed {x['no']}): demoted "
+              f"not needed {x['demoted']['no']} of {x['no']}, sometimes {x['demoted']['sometimes']} of {x['sometimes']}, "
+              f"always {x['demoted']['always']} of {x['always']}; precision {x['precision_before']:.1%} -> {x['precision_after']:.1%}")
+    c = f["claim"]
+    print(f"refine-checks claim (>= 60% of not-needed demoted: {'yes' if c['no_demoted'] else 'no'}, at most 1 always: "
+          f"{'yes' if c['always_demoted'] else 'no'}, precision >= 27.5%: {'yes' if c['precision'] else 'no'}): {'met' if f['met'] else 'not met'}")
+    print(f"before the pass: need a step first {b['need_first']} of {b['tools']} ({b['share']:.0%}), longest run "
+          f"{out['before']['longest_tools']} tools, {out['before']['checks']['checks']} of {out['before']['checks']['steps']} required steps read as checks")
     print(f"{out['tools']} tools, {out['servers']} servers, {out['edges']} edges; {out['flagged']['edges']} flagged by the invariants, left out")
     print(f"need a step first: {n['need_first']} of {n['tools']} ({n['share']:.0%}); large.rl {s['need_first']} of {s['tools']} ({s['share']:.0%})")
     print(f"longest required chain: {out['longest']['tools']} tools: " + "; ".join(" -> ".join(c["run_order"]) for c in out["longest"]["chains"]))
