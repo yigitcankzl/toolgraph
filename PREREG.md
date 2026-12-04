@@ -937,3 +937,5 @@ the 80 requests of `data/keyless-requests.demo.json`, demo.rl, keyless, top full
 - **Rule**: adopt only if dev (even indices) rises by at least 3 over the current 27/40; then test (odd indices) is
   measured once and reported whatever it is, and the product (toolgraph.search and site/find.js) changes. Otherwise
   rejected and listed with the three earlier keyless trials; test is not looked at.
+
+Result (2026-12-04): dev 28/40 against 27, under the rule's 30. Rejected; test not looked at.

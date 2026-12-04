@@ -939,7 +939,7 @@ and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchange
 1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
 says "git"), "remember that Ada likes graphs" -> `fetch` (flagged weak). With a key, vector search is used instead.
 
-Three dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), all
+Four dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), all
 rejected, no test look:
 
 - **A local embedder for keyless vector search** (fastembed: bge-small-en-v1.5, snowflake-arctic-embed-xs; each
@@ -954,6 +954,10 @@ rejected, no test look:
 - **Contrastive doc2query**: one LLM call per server writes 10 requests per tool that need it "and not one of the
   others listed", naming the app allowed (`git_commit`'s 8 requests never say "git", so "git commit" goes to
   `git_branch`). Dev top-1: 25/40 in place of the current requests, 26/40 added to them, against 27.
+- **Query expansion with a verb table** (PREREG "Keyless query expansion with a verb table";
+  `experiments/verb_expansion.py`): 26 everyday verbs mapped to the words tool names use (remember -> create add
+  store, forget -> delete remove, undo -> reset, ...), appended before the full-text search. Dev top-1: 28/40 against
+  27; the rule asked for 30.
 
 **With a key but without the store's embedder** (PREREG "Keyless search, then the LLM's pick"; `eval/keyless_eval.py
 pick`): another provider's key gives `find_tools` an LLM but not qwen3-embedding-8b, so it searches full-text and the
