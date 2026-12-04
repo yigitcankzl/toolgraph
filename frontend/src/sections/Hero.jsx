@@ -65,15 +65,26 @@ function Steps({ res, stage, active, setActive }) {
   );
 }
 
-// a weak word match, or no tool at all: no chain is drawn; the reader picks the tool, if any
+// a weak word match, or no tool at all: no chain is drawn; the reader picks the tool, if any (by server when the
+// answer groups its matches: word search could not tell the servers apart)
 function Pick({ data, onPick }) {
   const main = data.tools.find((t) => t.role === "main");
+  const groups = main?.by_server ? Object.entries(main.by_server) : null;
   const names = main ? [main.name, ...(main.other_matches || [])] : data.near || [];
+  const chip = (n, label = n) => <button key={n} type="button" className="tgh-chip" onClick={() => onPick(n)}><code>{label}</code></button>;
   return (
     <div className="tgh-side" aria-live="polite">
       <p className="tgh-side-head">{main ? "No confident match." : "No tool in this catalog can do this task."}</p>
-      <p className="tgh-note">{main ? "Few of the request's words match a tool. Which one does it, if any?" : "The nearest tools, if one of them fits:"}</p>
-      <div className="tgh-picks">{names.map((n) => <button key={n} type="button" className="tgh-chip" onClick={() => onPick(n)}><code>{n}</code></button>)}</div>
+      <p className="tgh-note">{main ? "Without an API key the search matches words, and these words fit more than one tool. Which one does it, if any?"
+                                    : "The nearest tools, if one of them fits:"}</p>
+      {groups
+        ? groups.map(([server, ns]) => (
+            <div className="tgh-pick-group" key={server}>
+              <span className="tgh-pick-srv">{server}</span>
+              <div className="tgh-picks">{ns.map((n) => chip(n, short(n)))}</div>
+            </div>
+          ))
+        : <div className="tgh-picks">{names.map((n) => chip(n))}</div>}
     </div>
   );
 }

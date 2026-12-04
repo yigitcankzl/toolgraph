@@ -32,6 +32,9 @@
 .tgh-chip { background: none; color: var(--mute); border: 1px solid var(--line); border-radius: 3px; padding: 5px 10px; font: 400 14px var(--sans); cursor: pointer; text-align: left; }
 .tgh-chip code { font-size: 12px; overflow-wrap: anywhere; }
 .tgh-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tgh-pick-group { margin-top: 12px; }
+.tgh-pick-srv { display: block; margin-bottom: 6px; color: var(--mute); font-size: 13px; }
+.tgh-pick-group .tgh-chip { padding: 3px 8px; }
 .tgh-chip:hover { color: var(--text); border-color: var(--mute); }
 .tgh-chip.on { color: var(--text); border-color: var(--violet); }
 
