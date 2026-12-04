@@ -3,19 +3,25 @@
   .venv/bin/python mcp_tools.py servers.json > catalog.json     # list every server's tools
 servers.json uses the usual {"mcpServers": {"name": {"command": ..., "args": [...], "env": {...}}}} shape.
 """
+import base64
+import hashlib
 import json
 import os
 import subprocess
 import sys
 
 
+SKILLS_EXT = "io.modelcontextprotocol/skills"  # Skills over MCP (SEP-2640)
+
+
 class Session:
-    def __init__(self, name, spec):
+    def __init__(self, name, spec, skills=False):
         self.name, self.next_id = name, 1
         self.p = subprocess.Popen([spec["command"], *spec.get("args", [])], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True, env={**os.environ, **spec.get("env", {})})
-        self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                    "clientInfo": {"name": "toolgraph", "version": "0.1"}})
+        self.info = self.request("initialize", {"protocolVersion": "2025-06-18",
+                                                "capabilities": {"extensions": {SKILLS_EXT: {}}} if skills else {},
+                                                "clientInfo": {"name": "toolgraph", "version": "0.1"}})
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def send(self, msg):
@@ -43,6 +49,28 @@ class Session:
             cursor = r.get("nextCursor")
             if not cursor:
                 return tools
+
+    def skills(self):
+        """skills/list entries (SEP-2640), [] when the server doesn't declare the extension."""
+        if SKILLS_EXT not in (self.info.get("capabilities") or {}).get("extensions", {}):
+            return []
+        out, cursor = [], None
+        while True:
+            r = self.request("skills/list", {"cursor": cursor} if cursor else {})
+            out += r["skills"]
+            cursor = r.get("nextCursor")
+            if not cursor:
+                return out
+
+    def read_skill(self, uri):
+        """(skills/get entry, SKILL.md text), the text checked against the entry's sha256 digest and size."""
+        entry = self.request("skills/get", {"uri": uri})["skill"]
+        c = self.request("resources/read", {"uri": uri})["contents"][0]
+        data = c["text"].encode() if "text" in c else base64.b64decode(c["blob"])
+        want = next((r for r in entry["resources"] if r["uri"] == uri), None) if isinstance(entry["resources"], list) else None
+        if want and (want["size"] != len(data) or want["digest"] != "sha256:" + hashlib.sha256(data).hexdigest()):
+            raise RuntimeError(f"{self.name}: {uri} does not match its digest")
+        return entry, data.decode()
 
     def close(self):
         self.p.kill()

@@ -185,8 +185,9 @@ def report(name, rows):
     print(f"  {name:28} NDCG@10 {m[0]:5.1f}  Recall@10 {m[1]:5.1f}  Completeness@10 {m[2]:5.1f}")
 
 
-def frontmatter(text):
-    """(fields, body) of a Markdown file with a YAML front matter: name and description, including folded (>, |) values."""
+def frontmatter(text, keys=("name", "description")):
+    """(fields, body) of a Markdown file with a YAML front matter: name and description (keys=None: every top-level
+    field, as text), including folded (>, |) values."""
     if not text.startswith("---"):
         return {}, text
     head, _, body = text[3:].partition("\n---")
@@ -194,7 +195,7 @@ def frontmatter(text):
     for line in head.splitlines():
         k, _, v = line.partition(":")
         if not line.startswith((" ", "\t")) and k.strip():
-            key = k.strip() if k.strip() in ("name", "description") else None
+            key = k.strip() if keys is None or k.strip() in keys else None
             if key:
                 v = v.strip()
                 meta[key] = "" if v in (">", "|", ">-", "|-") else v.strip('"').strip("'")

@@ -6,19 +6,26 @@
   run_code(code)              -> runs such a program; its call("server.tool", {...}) goes to the real MCP servers
   call_tool(name, arguments)  -> runs "server.tool" on the real MCP server
 
+It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
+skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
+
   .venv/bin/python serve.py servers.json demo.rl
 """
 import ast
+import base64
 import builtins
 import difflib
+import hashlib
 import io
 import json
+import mimetypes
 import os
 import sys
 import threading
 import time
 import traceback
 from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
 
 import relate
 
@@ -56,6 +63,56 @@ RUN = {"name": "run_code", "description": (
 CALL = {"name": "call_tool", "description": "Run a tool returned by find_tools, by its full name (server.tool).",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
                         "required": ["name"]}}
+
+SKILLS_EXT = "io.modelcontextprotocol/skills"  # Skills over MCP (SEP-2640)
+SKILLS = Path(os.environ.get("TOOLGRAPH_SKILLS") or Path(__file__).resolve().parent / "skills")
+INSTRUCTIONS = "Read skill://toolgraph/SKILL.md first: call find_tools before any other tool, then run its steps in order."
+
+
+class InvalidParams(ValueError):
+    code = -32602  # SEP-2640: an unknown skill or resource
+
+
+def skill_listing(root=None):
+    """{SKILL.md uri: skills/list entry} for every <root>/<path>/SKILL.md: its frontmatter, and every file of the skill
+    with its sha256 digest and size. Read from disk on each request, so an edit is a new version at once."""
+    import skills as sk
+    root, out = Path(root or SKILLS), {}
+    for md in sorted(root.rglob("SKILL.md")):
+        rel = md.parent.relative_to(root).as_posix()
+        if rel == ".":
+            continue
+        files = [f for f in sorted(md.parent.rglob("*")) if f.is_file()]
+        out[f"skill://{rel}/SKILL.md"] = {
+            "uri": f"skill://{rel}/SKILL.md", "frontmatter": sk.frontmatter(md.read_text(), keys=None)[0],
+            "resources": [{"uri": f"skill://{rel}/{f.relative_to(md.parent).as_posix()}",
+                           "digest": "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest(), "size": f.stat().st_size} for f in files]}
+    return out
+
+
+def skill_method(m, p, root=None):
+    """skills/list, skills/get, resources/list and resources/read over the served skills (only listed files are read)."""
+    root, entries = Path(root or SKILLS), skill_listing(root)
+    files = {r["uri"]: e for e in entries.values() for r in e["resources"]}
+    mime = lambda uri: "text/markdown" if uri.endswith(".md") else mimetypes.guess_type(uri)[0] or "application/octet-stream"
+    if m == "skills/list":
+        return {"resultType": "complete", "skills": list(entries.values())}
+    if m == "skills/get":
+        if p.get("uri") not in entries:
+            raise InvalidParams(f"no skill {p.get('uri')} on this server")
+        return {"resultType": "complete", "skill": entries[p["uri"]]}
+    if m == "resources/list":
+        return {"resources": [{"uri": u, "mimeType": mime(u), "size": next(r["size"] for r in e["resources"] if r["uri"] == u),
+                               **({"name": e["frontmatter"].get("name"), "description": e["frontmatter"].get("description")}
+                                  if u == e["uri"] else {"name": u.rsplit("/", 1)[-1]})} for u, e in files.items()]}
+    if p.get("uri") not in files:  # resources/read
+        raise InvalidParams(f"no resource {p.get('uri')} on this server")
+    data = (root / p["uri"][len("skill://"):]).read_bytes()
+    try:
+        body = {"text": data.decode()}
+    except UnicodeDecodeError:
+        body = {"blob": base64.b64encode(data).decode()}
+    return {"contents": [{"uri": p["uri"], "mimeType": mime(p["uri"]), **body}]}
 
 
 def levels(ordered, needs, after):
@@ -677,8 +734,11 @@ def main(servers_path, store):
             m, p = msg["method"], msg.get("params") or {}
             a = p.get("arguments") or {}
             if m == "initialize":
-                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "instructions": INSTRUCTIONS,
+                          "capabilities": {"tools": {}, "resources": {}, "extensions": {SKILLS_EXT: {}}},
                           "serverInfo": {"name": "toolgraph", "version": "0.1"}}
+            elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
+                result = skill_method(m, p)
             elif m == "tools/list":
                 result = {"tools": [FIND, PLAN, RUN, CALL]}
             elif m == "tools/call" and p["name"] == "find_tools":
@@ -712,7 +772,7 @@ def main(servers_path, store):
                 raise ValueError(f"unknown method {m}")
             reply = {"jsonrpc": "2.0", "id": msg["id"], "result": result}
         except (Exception, SystemExit) as e:  # one bad request never stops the server
-            reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": str(e)[:500]}}
+            reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": e.code if isinstance(e, InvalidParams) else -32000, "message": str(e)[:500]}}
         print(json.dumps(reply), flush=True)
 
 
@@ -782,6 +842,19 @@ if __name__ == "__main__":
         ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
     assert error_producers(edb, "memory.add_observations", "") == []
     GATE = saved_gate
+    own = Path(__file__).resolve().parent / "skills"  # Toolgraph's own skill as SEP-2640 serves it (test_skills_mcp.py: over stdio)
+    sk = skill_method("skills/get", {"uri": "skill://toolgraph/SKILL.md"}, own)["skill"]
+    md = (own / "toolgraph/SKILL.md").read_bytes()
+    assert sk["frontmatter"]["name"] == "toolgraph" and sk["resources"] == [
+        {"uri": sk["uri"], "digest": "sha256:" + hashlib.sha256(md).hexdigest(), "size": len(md)}], sk
+    assert sk in skill_method("skills/list", {}, own)["skills"]
+    assert skill_method("resources/read", {"uri": sk["uri"]}, own)["contents"][0]["text"].encode() == md
+    for m, uri in (("skills/get", "skill://nope/SKILL.md"), ("resources/read", "skill://toolgraph/../../serve.py")):
+        try:
+            skill_method(m, {"uri": uri}, own)
+            raise AssertionError(uri)
+        except InvalidParams:
+            pass
     print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)

@@ -14,6 +14,7 @@ $P eval/large_agent.py score v3 | grep -E "^all models +(flat +19/48|toolgraph +
 $P eval/large_agent.py score 1k-v3-host | grep -qE "^all models +toolgraph +46/48"
 $P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
+$P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P test_site.py > /dev/null
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
