@@ -94,3 +94,13 @@
   .eco-table td { margin-top: 2px; }
   .eco-q pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* the fix: steps demoted by verdict, precision before and after */
+.eco-side-cap { margin: 0 0 10px; font-size: 13px; color: var(--label); }
+.eco-fixbars { padding: 0 0 18px; }
+.eco-fixbars li { grid-template-columns: 9.5em minmax(0, 1fr) 4.5em; }
+.eco-fixbars .eco-v { display: inline; margin: 0; font-size: 13px; color: var(--mute); }
+.eco-cut { font-weight: 500; font-size: 12px; color: var(--violet); }
+@media (max-width: 480px) {
+  .eco-fixbars li { grid-template-columns: 8.5em minmax(0, 1fr) 4em; }
+}
