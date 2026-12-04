@@ -22,13 +22,13 @@ On a 573-tool benchmark (held-out, pre-registered), embedding search's top 15 ho
 the time; Toolgraph's, from a graph an LLM built from plain tool definitions, 59.2% with no labels and 80.0% with 20
 labelled tools and Claude Opus as a builder. Connected context makes the agent more reliable.
 
-![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
-
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
 > `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", click an arrow in the graph to see why that tool is needed) and
 > `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+
+![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
 ## Use case
 
