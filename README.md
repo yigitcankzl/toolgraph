@@ -1,16 +1,26 @@
 # Toolgraph
 
-[![check](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml/badge.svg)](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml) (keyless, every push: the Results table, the browser page against the server, the graph gate, learn_demo on the real git server)
+[![check](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml/badge.svg)](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml)
 
 **Agents find the right tool, then skip the tools it needs first. Toolgraph stores tool dependencies as a graph
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
 
-An agent needs a chain of tools, not a collection of similar ones. On a 573-tool benchmark, embedding search returns
-every tool a request needs in its top 15 5.0% of the time. Toolgraph's 15 tools, from a graph an LLM built from
-plain tool definitions, hold them 59.2% of the time with no labels, 70.5% with 20 hand-labelled example tools, and
-80.0% when Claude Opus also builds the graph. Agents given the graph's plan complete the chain 63-67% of the time
-instead of 5% (simulated tool results). Connected context makes the agent more reliable.
+Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
+shop database."* ([both runs, verbatim](results/coldopen/))
+
+| Given the 10 nearest tools (embedding search) | Given Toolgraph's `find_tools` |
+|---|---|
+| `write_query` -> "no such table: products" | `find_tools` -> step 1 `list_tables`, `read_query`; step 2 `create_table`; main `write_query` |
+| `create_table` (a new table, `products`) | `list_tables` -> items, notes |
+| `write_query` -> 1 row | `read_query` (one error on the way) -> `items (sku TEXT PRIMARY KEY, label, cost)` |
+| replies "I've successfully added the 'Graph Mug' product" | `write_query` -> 1 row |
+| **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('MUG-001', 'Graph Mug', 12.5)`** |
+
+Over the pre-registered run, 25 of 48 vs 48 of 48 (all 126 tools in the prompt: also 48 of 48, at 5.3x the tokens).
+On a 573-tool benchmark (held-out, pre-registered), embedding search's top 15 hold every tool a request needs 5.0% of
+the time; Toolgraph's, from a graph an LLM built from plain tool definitions, 59.2% with no labels and 80.0% with 20
+labelled tools and Claude Opus as a builder. Connected context makes the agent more reliable.
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
@@ -20,7 +30,7 @@ instead of 5% (simulated tool results). Connected context makes the agent more r
 > `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
-## The problem in one example
+## Use case
 
 "What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
 working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
@@ -50,23 +60,129 @@ Who has this problem:
    a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
 
-## Explainable and governable
+## How it uses Relate
 
-Toolgraph is the procedural part of an agent's knowledge layer: which tools, in what order, and why.
+**Mode: single file, embedded.** Each graph is one `.rl` file that Relate opens inside the Python process
+(`relate-db`), with no server to start. Why a single file: the tool graph ships beside the MCP server config and
+changes only through review, so one file is one git diff and one thing to copy to a host, and the MCP server, the
+page, `relate serve` (Bolt, MCP) and the WASM page all open the same file read-only. Not in-memory, because the graph
+must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
+nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
+without a key: 1.5 ms on 43 tools, 4.4 ms on 126, 14.7 ms on 1,003; a 4096-dim vector top-20 query 0.5-3.7 ms); with
+a key, the embedding and the LLM's pick over the network take far longer.
 
-- **Explainable.** Every edge carries a kind, a one-line reason and its source (the builder model's first pass,
-  Claude Opus, the refine pass, a hand label, a learned edge with its runs, or a vote across builder graphs), and
-  `find_tools` returns them with each prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST`
-  path, and `contracts.py provenance` counts the graph by source (demo.rl: 75 edges from Opus, 4 from refine).
-- **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
-  edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
-  and `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
-- **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
-  goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
-  Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
-  change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
-  run, and every call is logged.
-- **Measured.** The benchmark results below follow a pre-registered protocol on held-out requests.
+```
+(:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
+(:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
+(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
+(:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory
+```
+
+A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge
+without a kind or a reason, a `required` that isn't a boolean (the walk filters on it), two tools with one name (the
+name is a key, which also indexes it). The product stores carry it
+(`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
+
+**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
+`large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
+store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
+its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after the first hop:
+
+```cypher
+CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
+
+MATCH p = (t:Tool {name: $main})                                    // its prerequisites, nearest first,
+      (()-[r:DEPENDS_ON WHERE r.votes >= 3]->()){1,5} (d:Tool)      // over edges at least 3 of 4 builders agree on
+WHERE d <> t
+RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
+```
+
+**The graph improves itself.** One query proposes missing edges from similar tools; the LLM keeps those that apply
+(+3.5 points on the test split):
+
+```cypher
+MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
+WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
+RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
+```
+
+**Why does A need B?** `contracts.py why demo.rl git.git_commit git.git_add` runs
+`SHORTEST 1 (a)-[:DEPENDS_ON]->+(b)` and answers "changes must be staged before a commit". More questions as
+queries (`contracts.py`, no key): what can consume what this tool returns, what breaks if a tool goes away (blast
+radius), which tools change state, cycles that make the graph unsound (a CI gate), edges a two-hop path already
+implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
+on the same store to ask them itself.
+
+**The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
+browser (`site/`, checked to return the same tools and steps as the Python server on 24 tasks), and `relate serve`
+hands `demo.rl` to Neo4j Browser over Bolt, read-only.
+
+![Neo4j Browser connected to relate serve over Bolt: move_file and its prerequisites](docs/neo4j-browser.png)
+
+## Setup and run
+
+No key, two minutes:
+
+```bash
+git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py demo.rl     # the graph page: http://127.0.0.1:8000
+.venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 10 s)
+```
+
+Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
+for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (7
+statements, about 3 ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
+description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
+main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+
+Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
+e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
+`relate serve -d demo.rl --read-only --bolt 7687` opens the graph in Neo4j Browser
+([how](docs/details.md#open-the-graph-in-neo4j-browser)).
+
+### Give it to your agent
+
+Add to your MCP host (Claude Desktop, Claude Code, Cursor...) with absolute paths. The demo servers run through
+`npx` and `uvx` in `/tmp/tg-sandbox` (`mkdir -p /tmp/tg-sandbox && git init /tmp/tg-sandbox`):
+
+```json
+{"mcpServers": {"toolgraph": {"command": "/path/to/toolgraph/.venv/bin/python",
+  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/servers.demo.json", "/path/to/toolgraph/demo.rl"]}}}
+```
+
+The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
+tool through `call_tool`, which forwards it to the real server.
+Each server records its runs in `<store>.memory.rl`, which one process holds at a time: give a second host on the
+same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
+
+**Your own servers** (needs an OpenAI-compatible endpoint, see [.env.example](.env.example)):
+
+```bash
+cp .env.example .env
+.venv/bin/python mcp_tools.py my-servers.json > my-catalog.json    # list the tools of your MCP servers
+.venv/bin/python toolgraph.py index my-catalog.json my.rl           # build the graph
+.venv/bin/python app.py my.rl                                       # or point serve.py at it
+```
+
+Optionally pass a few hand-labelled tools as a third argument (on ToolLinkOS, 20 labels took 46.3% to 61.8%), and
+let 20 real requests choose the retrieval mode (`decompose.py choose`). [Full setup](docs/details.md#setup-and-run).
+
+## Where the data lives
+
+| Path | What |
+|---|---|
+| `demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
+| `large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
+| `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
+| `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
+| `<store>.memory.rl` | Experience memory: runs, steps, learned edges, skills; created by `serve.py` next to the store, git-ignored |
+| `<store>.calls.jsonl` | `serve.py`'s call log (`contracts.py mine` turns it into `CALLED_AFTER`), git-ignored |
+| `large1k.rl` | The 1,003-tool graph, 208 MB: on the `large1k` branch as five parts |
+| `catalog.*.json`, `servers.*.json` | Tool definitions read from the MCP servers, and how to start the servers |
+| `data/`, `results/` | Datasets (ToolLinkOS, MIT), labelled requests; raw agent runs and saved model picks |
+
+Every store and file: [docs/details.md](docs/details.md#where-the-data-lives).
 
 ## Results
 
@@ -129,129 +245,23 @@ hops they were 63.7 / 77.6 and 66.8 / 76.8.
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
-## Try it in two minutes, no key
+## Explainable and governable
 
-```bash
-git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py demo.rl     # the graph page: http://127.0.0.1:8000
-.venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 10 s)
-```
+Toolgraph is the procedural part of an agent's knowledge layer: which tools, in what order, and why.
 
-Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
-for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (7
-statements, about 3 ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
-description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
-main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
-
-Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
-e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
-`relate serve -d demo.rl --read-only --bolt 7687` opens the graph in Neo4j Browser
-([how](docs/details.md#open-the-graph-in-neo4j-browser)).
-
-## How it uses Relate
-
-**Embedded, one file per graph.** Relate runs inside the Python process (`relate-db`); the MCP server and the page
-open the `.rl` store directly, with no server to start. Each graph is committed, so the exact graph behind every
-number can be inspected. In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
-without a key: 1.5 ms on 43 tools, 4.4 ms on 126, 14.7 ms on 1,003; a 4096-dim vector top-20 query 0.5-3.7 ms); with
-a key, the embedding and the LLM's pick over the network take far longer.
-
-```
-(:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
-(:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
-(:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
-(:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory
-```
-
-A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge
-without a kind or a reason, a `required` that isn't a boolean (the walk filters on it), two tools with one name (the
-name is a key, which also indexes it). The product stores carry it
-(`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
-
-**Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, in `demo.rl` and
-`large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
-store `stores/toollinkos-o5v4.rl` runs first; its rule then adds the edges fewer builders agreed on. Each store sets
-its own rule in a `(:Meta)` node; `demo.rl` follows only required edges after the first hop:
-
-```cypher
-CALL db.index.vector.queryNodes('tool_emb', 20, $q) YIELD node      // candidates for the main tool (an LLM picks one)
-
-MATCH p = (t:Tool {name: $main})                                    // its prerequisites, nearest first,
-      (()-[r:DEPENDS_ON WHERE r.votes >= 3]->()){1,5} (d:Tool)      // over edges at least 3 of 4 builders agree on
-WHERE d <> t
-RETURN d.name, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC
-```
-
-**The graph improves itself.** One query proposes missing edges from similar tools; the LLM keeps those that apply
-(+3.5 points on the test split):
-
-```cypher
-MATCH (t:Tool {name: $n}) CALL db.index.vector.queryNodes('tool_emb', 11, t.emb) YIELD node AS s
-WITH t, s WHERE s <> t MATCH (s)-[:DEPENDS_ON]->(p:Tool) WHERE p <> t AND NOT (t)-[:DEPENDS_ON]->(p)
-RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
-```
-
-**Why does A need B?** `contracts.py why demo.rl git.git_commit git.git_add` runs
-`SHORTEST 1 (a)-[:DEPENDS_ON]->+(b)` and answers "changes must be staged before a commit". More questions as
-queries (`contracts.py`, no key): what can consume what this tool returns, what breaks if a tool goes away (blast
-radius), which tools change state, cycles that make the graph unsound (a CI gate), edges a two-hop path already
-implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
-on the same store to ask them itself.
-
-**The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
-browser (`site/`, checked to return the same tools and steps as the Python server on 24 tasks), and `relate serve`
-hands `demo.rl` to Neo4j Browser over Bolt, read-only.
-
-![Neo4j Browser connected to relate serve over Bolt: move_file and its prerequisites](docs/neo4j-browser.png)
-
-## Give it to your agent
-
-Add to your MCP host (Claude Desktop, Claude Code, Cursor...) with absolute paths. The demo servers run through
-`npx` and `uvx` in `/tmp/tg-sandbox` (`mkdir -p /tmp/tg-sandbox && git init /tmp/tg-sandbox`):
-
-```json
-{"mcpServers": {"toolgraph": {"command": "/path/to/toolgraph/.venv/bin/python",
-  "args": ["/path/to/toolgraph/serve.py", "/path/to/toolgraph/servers.demo.json", "/path/to/toolgraph/demo.rl"]}}}
-```
-
-The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
-tool through `call_tool`, which forwards it to the real server.
-Each server records its runs in `<store>.memory.rl`, which one process holds at a time: give a second host on the
-same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
-
-**Your own servers** (needs an OpenAI-compatible endpoint, see [.env.example](.env.example)):
-
-```bash
-cp .env.example .env
-.venv/bin/python mcp_tools.py my-servers.json > my-catalog.json    # list the tools of your MCP servers
-.venv/bin/python toolgraph.py index my-catalog.json my.rl           # build the graph
-.venv/bin/python app.py my.rl                                       # or point serve.py at it
-```
-
-Optionally pass a few hand-labelled tools as a third argument (on ToolLinkOS, 20 labels took 46.3% to 61.8%), and
-let 20 real requests choose the retrieval mode (`decompose.py choose`). [Full setup](docs/details.md#setup-and-run).
-
-## The idea: tools as graphs
-
-Toolgraph builds Michael Hunger's
-[Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md) idea for Relate: "with
-tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries".
-
-| The idea asks for | In Toolgraph |
-|---|---|
-| Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
-| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`; the main tool is last |
-| Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
-| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
-| The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
-| Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
-| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |
-| An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS and five more benchmarks |
-
-The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM reading the definitions,
-because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
-types; the typed contracts and the call log sit next to them.
+- **Explainable.** Every edge carries a kind, a one-line reason and its source (the builder model's first pass,
+  Claude Opus, the refine pass, a hand label, a learned edge with its runs, or a vote across builder graphs), and
+  `find_tools` returns them with each prerequisite. `contracts.py why` answers "why does A need B?" with a `SHORTEST`
+  path, and `contracts.py provenance` counts the graph by source (demo.rl: 75 edges from Opus, 4 from refine).
+- **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
+  edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
+  and `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
+- **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
+  goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
+  Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
+  change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
+  run, and every call is logged.
+- **Measured.** The benchmark results below follow a pre-registered protocol on held-out requests.
 
 ## Experience memory
 
@@ -279,6 +289,27 @@ Two pre-registered trials on the real servers learned true edges (`add_observati
 streams of the second), but neither met its rule for fewer errors on both models, so no effect is claimed.
 [How it works](docs/details.md#experience-memory-the-graph-learns-from-failed-calls),
 [the trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py).
+
+## The idea: tools as graphs
+
+Toolgraph builds Michael Hunger's
+[Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md) idea for Relate: "with
+tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries".
+
+| The idea asks for | In Toolgraph |
+|---|---|
+| Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
+| Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`; the main tool is last |
+| Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
+| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
+| The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
+| Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
+| Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |
+| An eval against flat description retrieval, honest numbers first | pre-registered dev/test protocol on ToolLinkOS and five more benchmarks |
+
+The idea starts from typed schemas and traces. Toolgraph's main edges come from an LLM reading the definitions,
+because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
+types; the typed contracts and the call log sit next to them.
 
 ## Limitations
 
