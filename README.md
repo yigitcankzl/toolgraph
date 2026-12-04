@@ -54,7 +54,7 @@ doesn't, loading everything is not an option and the graph decides what to load 
 working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
 fails or guesses. Loading the whole catalog doesn't fix it: shown all 573 tools and asked which ones a request needs,
 models name the main tool and skip its prerequisites (their picks hold every needed tool 2-5% of the time, on a 300-request sample). And it costs context: the 573 definitions take 60,554 tokens, the 15
-tools Toolgraph returns take 942.
+tools Toolgraph returns take 942 on average (`eval/tokens.py`).
 
 Who has this problem:
 
