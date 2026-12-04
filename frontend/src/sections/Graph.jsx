@@ -39,8 +39,8 @@ export function litFromFind(data) {
   const tools = data?.tools || [];
   const chain = tools.filter((t) => t.step != null && t.kind !== "skill");
   const byName = new Map(chain.map((t) => [t.name, t]));
-  const main = chain.find((t) => t.role === "main");
-  const req = new Set(main ? [main.name] : []), queue = [...req];
+  // every main tool (with a key, one per action of the request) and what it needs over required edges
+  const req = new Set(chain.filter((t) => t.role === "main").map((t) => t.name)), queue = [...req];
   while (queue.length)
     for (const x of byName.get(queue.shift()).needs || [])
       if (x.required !== false && x.kind !== "fix" && byName.has(x.tool) && !req.has(x.tool)) { req.add(x.tool); queue.push(x.tool); }
