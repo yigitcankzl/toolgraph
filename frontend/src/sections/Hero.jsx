@@ -4,12 +4,12 @@ import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
 const STORE = "large";
-// each one checked on the 126-tool store with and without a key: a confident main tool, and search alone (word match
-// without a key, embeddings with one) misses a required step
+// each one checked on the 126-tool store without a key: a confident main tool, and search alone misses a required
+// step whose reason holds (a channel id, a pull request number, the allowed folders, a clean working tree)
 const EXAMPLES = [
   "Reply to the latest message in a Slack thread",
   "Show the files changed in a pull request",
-  "Open a pull request on GitHub",
+  "Merge my branch into main",
   "Read the README file",
 ];
 const find = (t, main) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}${main ? `&main=${encodeURIComponent(main)}` : ""}`);

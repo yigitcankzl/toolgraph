@@ -12,8 +12,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Top to bottom, the page is:
 
-1. **The graph.** 126 real tools from 15 official MCP servers. Type a task ("commit my changes") and the tools it
-   needs light up in run order. The Cypher that ran and its time are under the box.
+1. **The graph.** 126 real tools from 15 official MCP servers. Type a task ("Reply to the latest message in a Slack
+   thread") and the tools it needs light up in run order. The Cypher that ran and its time are under the box.
 2. **The demo.** The same model on the same shop database, recorded on real MCP servers: without Toolgraph it makes a
    new table and says it succeeded; with Toolgraph it reads the schema and writes to the real table.
 3. **The scoreboard.** Every recorded run, passing only if it finished, ran the steps in order and did not claim a
