@@ -84,12 +84,13 @@ def runs():
     import large_agent as la
     sets = [("held-out", "8 held-out tasks, 126 tools (pre-registered)", "v3", la.SCENARIOS_V3),
             ("first", "first 8 tasks, 126 tools (second run)", "v2", la.SCENARIOS),
-            ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3)]
+            ("1k", "8 held-out tasks, 1,003 tools (pre-registered)", "1k-v3-host", la.SCENARIOS_V3),
+            ("long", "2 long tasks across 4 servers, 126 tools (pre-registered)", "long", la.SCENARIOS_LONG)]
     out = []
     for key, title, tag, tasks in sets:
         rs = [dict(json.loads(line), set=key) for f in sorted((ROOT / "results").glob(f"large-agent-{tag}-*.jsonl")) for line in open(f)]
         out.append({"id": key, "title": title, "tasks": tasks,
-                    "runs": [{k: r.get(k) for k in ("model", "arm", "scenario", "rep", "done", "turns", "errors", "prompt_tokens", "calls", "reply")}
+                    "runs": [{k: r.get(k) for k in ("model", "arm", "scenario", "rep", "done", "turns", "errors", "prompt_tokens", "calls", "reply", "parts")}
                              for r in rs]})
     return out
 
