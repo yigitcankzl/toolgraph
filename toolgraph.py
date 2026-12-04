@@ -6,6 +6,8 @@
   .venv/bin/python toolgraph.py drift <catalog.json|servers.json> <store.rl> [--dry-run]  # mark edges of changed tools stale
                                                         # (servers.json: also of skills served over MCP, SEP-2640)
   .venv/bin/python toolgraph.py reindex <catalog.json|servers.json> <store.rl>   # rebuild changed and new tools
+  .venv/bin/python toolgraph.py impact <store.rl> <old tools.json> <new tools.json>  # a server author's change: stale and
+                                                        # broken edges, lost data flow, dependents, chains; exit 1 if one breaks
   .venv/bin/python toolgraph.py plan "<task>" [store.rl] [--mcpfs[=/tmp/mcp]] [--main=server.tool]   # the chain in run
                                                         # order as shell commands (mcp_tools.py call, or mcpfs paths)
 """
@@ -851,6 +853,62 @@ def skill_drift(servers_path, store_path, dry_run=False):
     return out
 
 
+LOST_FLOW = """UNWIND $v AS v MATCH (x:Tool)-[p:PRODUCES]->(:Type {name: v[1]}) WHERE p.via = v[0]
+RETURN x.name AS from_tool, v[0] AS tool, v[1] AS arg ORDER BY tool, arg, from_tool"""
+CHAINS = "MATCH (c:Chain) WHERE any(t IN c.tools WHERE t IN $n) RETURN c.tools AS tools, c.n AS runs ORDER BY runs DESC, tools LIMIT 10"
+
+
+def impact(store_path, old_path, new_path):
+    """For a server author's CI: the tools of old_path vs new_path (catalog files, or servers.json), and what that does
+    to the graph: the edges that turn stale, the required ones that break (into a removed tool, or one with a removed or
+    renamed argument or a new required argument), the data flow (PRODUCES) into a lost argument, what depends on each changed
+    tool (contracts.py blast) and the recorded agent chains through them. Read-only."""
+    import contracts
+    old, new = ({t["name"]: t for t in catalog(p)} for p in (old_path, new_path))
+    out = {"changed": {}, "added": sorted(set(new) - set(old))}
+    for n, t in old.items():
+        if n not in new:
+            out["changed"][n] = ["tool removed"]
+            continue
+        (po, ro), (pn, rn) = (contracts.inputs(json.dumps(x.get("input_schema") or {})) for x in (t, new[n]))
+        added, c = [a for a in pn if a not in po], []
+        for a in (a for a in po if a not in pn):  # a gone argument and a new one of the same JSON type: a rename
+            b = next((b for b in added if contracts.jtype(pn[b]) == contracts.jtype(po[a])), None)
+            c.append(f"argument '{a}' renamed to '{b}'" if b else f"argument '{a}' removed")
+            added = [x for x in added if x != b]
+        c += [f"argument '{a}' added" + (" (required)" if a in rn else "") for a in added]
+        c += [f"argument '{a}' now required" for a in pn if a in po and a in rn and a not in ro]
+        c += ["description changed"] * (t["description"] != new[n]["description"])
+        if c:
+            out["changed"][n] = c
+    breaking = [n for n, c in out["changed"].items() if any(x != "description changed" and not x.endswith("added") for x in c)]
+    lost = [[n, x.split("'")[1].lower()] for n, c in out["changed"].items() for x in c if x.startswith("argument") and ("renamed" in x or x.endswith("removed"))]
+    db = relate.connect(str(store_path), read_only=True)
+    rows = db.execute(TOUCHING + "RETURN a.name AS a, b.name AS b, d.kind AS kind, d.required AS required, d.reason AS reason "
+                      "ORDER BY a, b", {"n": list(out["changed"])})
+    out["stale"] = [dict(r, broken=r["required"] is not False and r["b"] in breaking) for r in rows]  # a required tool broke its interface
+    out["lost_flow"] = list(db.execute(LOST_FLOW, {"v": lost})) + [  # PRODUCES via a removed tool: what fed it
+        r for r in db.execute("MATCH (x:Tool)-[p:PRODUCES]->(v:Type) WHERE p.via IN $n RETURN x.name AS from_tool, p.via AS tool, "
+                              "v.name AS arg ORDER BY tool, arg", {"n": [n for n, c in out["changed"].items() if c == ["tool removed"]]})]
+    out["dependents"] = {n: list(db.execute(contracts.BLAST, {"n": n})) for n in out["changed"]}
+    out["chains"] = list(db.execute(CHAINS, {"n": list(out["changed"])}))
+    db.close()
+    broken = [e for e in out["stale"] if e["broken"]]
+    print(f"{store_path}: {old_path} ({len(old)} tools) -> {new_path} ({len(new)} tools)")
+    print("changed:" + "".join(f"\n  {n}: {'; '.join(c)}" for n, c in out["changed"].items()) + (" none" if not out["changed"] else "")
+          + (f"\nnew, not indexed: {', '.join(out['added'])}" if out["added"] else ""))
+    print(f"edges that turn stale: {len(out['stale'])}, required and broken: {len(broken)}" + "".join(
+        f"\n  {'BROKEN' if e['broken'] else 'stale '} {e['a']} -> {e['b']} [{e['kind']}{', required' if e['required'] else ''}]: "
+        f"{' '.join(str(e['reason']).split())[:120]}" for e in out["stale"]))
+    print("data flow lost:" + ("".join(f"\n  {r['from_tool']} output -> {r['tool']} '{r['arg']}'" for r in out["lost_flow"]) or " none"))
+    print("what depends on them (contracts.py blast):" + "".join(
+        f"\n  {n}: " + (", ".join(f"{r['tool']} ({r['hops']} hop{'s' * (r['hops'] > 1)}{', required' if r['required'] else ''})" for r in rs) or "nothing")
+        for n, rs in out["dependents"].items()))
+    print("recorded agent chains through them:" + ("".join(f"\n  {r['runs']} runs: {' -> '.join(r['tools'])}" for r in out["chains"]) or " none"))
+    print(f"impact: {len(broken)} required edge(s) break" if broken else "impact: no required edge breaks")
+    return out
+
+
 def plan(task, store="demo.rl", mcpfs=None, main=None):
     """find_tools for a shell agent: the chain in run order as commands, each after the reasons it runs there.
     Default: mcp_tools.py call on the store's servers.<name>.json; mcpfs: the tool's executable in an mcpfs mount
@@ -1213,6 +1271,8 @@ if __name__ == "__main__":
         index(*sys.argv[2:5])
     elif cmd == "drift":  # drift <catalog.json|servers.json> <store.rl> [--dry-run]
         drift(sys.argv[2], sys.argv[3], "--dry-run" in sys.argv)
+    elif cmd == "impact":  # impact <store.rl> <old tools.json> <new tools.json>: exit 1 if a required edge breaks
+        sys.exit(any(e["broken"] for e in impact(*sys.argv[2:5])["stale"]))
     elif cmd == "reindex":  # reindex <catalog.json|servers.json> <store.rl>
         reindex(sys.argv[2], sys.argv[3])
     elif cmd == "find":

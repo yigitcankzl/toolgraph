@@ -54,4 +54,11 @@ with tempfile.TemporaryDirectory() as d:
             contracts.check([store], fail)
         except SystemExit as e:
             assert (e.code or 0) == code, (fail, e.code)
+# impact: a server author renames git_add's 'files' to 'paths' and removes git_diff_staged (data/git-tools*.json)
+got = tg.impact("demo.rl", "data/git-tools.json", "data/git-tools.changed.json")
+assert got["changed"] == {"git.git_diff_staged": ["tool removed"], "git.git_add": ["argument 'files' renamed to 'paths'"]}, got["changed"]
+assert [(e["a"], e["b"]) for e in got["stale"] if e["broken"]] == [("git.git_commit", "git.git_add")], got["stale"]
+assert len(got["stale"]) == 7 and got["lost_flow"] == [{"from_tool": "git.git_status", "tool": "git.git_add", "arg": "files"}]
+assert ["git.git_status", "git.git_add", "git.git_commit"] in [c["tools"] for c in got["chains"]]
+assert not tg.impact("demo.rl", "data/git-tools.json", "data/git-tools.json")["stale"]
 print("drift: ok")
