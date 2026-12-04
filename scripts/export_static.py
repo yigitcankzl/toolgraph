@@ -74,7 +74,7 @@ def store_export(path):
 
 
 class Server:
-    """app.py on a free port in this process, keyless, its drift demo in a temp dir (not /tmp/tg-drift)."""
+    """app.py on a free port in this process, keyless, its drift demo in this temp dir."""
     def __enter__(self):
         import socket
         import app
@@ -182,5 +182,7 @@ if __name__ == "__main__":
         record_skillloop()
     else:
         if arg != "--data":
+            if not (ROOT / "frontend/node_modules/.bin/vite").exists():
+                sys.exit("export_static: run `npm ci` in frontend/ once first (needs Node 18+), then this again")
             subprocess.run(["npm", "run", "build:static"], cwd=ROOT / "frontend", check=True)
         export()
