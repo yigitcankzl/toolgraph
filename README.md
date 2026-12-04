@@ -226,44 +226,16 @@ because a chain cut off after 10 is still a failed chain. The hop limit of the l
 the dev split from a failure analysis (a fix tool one hop past the old limit of 4) and is stored in each graph; at 4
 hops they were 63.7 / 77.6 and 66.8 / 76.8.
 
-- **Against the paper that made the benchmark.** [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)
-  retrieves the same way (vector search, then a walk over a dependency graph in Neo4j) but over the **hand-made**
-  graph. On its metrics (all 1569 requests), its graph gets recall@10 0.943 / mAP@10 0.856; Toolgraph's graph, built
-  by an LLM from 20 labelled tools, gets 0.885 / 0.804, without the hand labelling (the paper's own numbers; the
-  hand-made graph run through Toolgraph's pipeline scores 0.958 / 0.892).
-- **Agent test.** 200 held-out requests, a real tool-calling loop, simulated tool results, same model in every arm:
-  with the 10 nearest tools the agent finishes 5.0-5.5% of chains; with Toolgraph's 15 tools and its plan as a code
-  template, 67.0% (qwen3.6-35b) and 63.0% (gpt-oss-120b). A chain counts as finished when the main tool and every
-  required prerequisite were called; the simulated results never fail, and a prerequisite's output reached the later
-  call's arguments in only 22-27% of chains (RESULTS.md). (Graph o5e at its earlier 4-hop setting.)
-- **Five more benchmarks** (Apple's ToolSandbox, three TaskBench catalogs, IBM's NESTFUL): Toolgraph removes 30-67%
-  of embedding search's misses. The graph alone helps where preconditions are hidden (ToolSandbox: 40% to 60%); on
-  the four catalogs whose requests spell out their steps it is flat or worse, and the gain comes from splitting the
-  request into actions and finding a tool for each. 20 labelled requests choose the mode per catalog
-  (on multimedia and NESTFUL they chose per-action search with no graph).
-- **Skills in the same graph.** Agent skills (SKILL.md files) sit next to the tools, linked by `USES` and
-  `REQUIRES`, so one walk returns the skill and the tools its job needs. On SkillRet (6,006 skills), splitting the
-  request into actions lifts Completeness@10 from 54.5 to 67.5 on a 600-request sample, above the best off-the-shelf retriever the paper
-  reports on its full test set.
-  The skill-to-skill edges the LLM wrote hurt on both skill benchmarks (SkillRet: 54.5 to 38.8); we report that as
-  measured.
-- **On 126 real tools** (`large.rl`: definitions from 15 official MCP servers, 8 of them running; 8 tasks, 2 models, 3 repeats,
-  success checked on the real state afterwards, pre-registered): with the 10 nearest tools the agent finishes 25 of 48
-  runs, often claiming success on a wrong end state (it creates a new table instead of using the existing one). With
-  Toolgraph (and a key) it finishes 48 of 48, and so does loading all 126 tools, at 5.3x Toolgraph's prompt tokens
-  (71k vs 13.6k per run); Toolgraph takes more turns (6.0 vs 4.5). This is a second run, after two fixes partly chosen
-  on these tasks (the first got 45/48), and in 10 of the 48 Toolgraph runs the model also called tools directly, which
-  a strict MCP host would refuse
-  ([RESULTS.md](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run)).
-- **On 1,003 real tools, more than any model's context** (the 126 plus 85 third-party servers, 290k tokens of
-  definitions; pre-registered before the graph was built): with every tool in the prompt the API refuses all 48 runs;
-  with the 10 nearest tools the agent finishes 25 of 48; with Toolgraph, 38 of 48 (qwen 23/24, gpt-oss 15/24). That
-  misses the pre-registered bar of 40 by 2, at 2.2x flat's prompt tokens (28.6k vs 12.8k per run, 8.3 vs 4.4 turns).
-  Only 8 of the 100 servers run in the test, and each of the 10 lost runs called a look-alike that isn't running
-  (`postgres-mcp-server` for the sqlite shop, `git-mcp` for `git`). After that run, `find_tools` searches only the
-  servers the host runs (`servers.json`), in the search and in the walk; rerun post hoc, 44 of 48 at 15.4k tokens
-  (1.2x flat), 3 of the 4 losses a graph miss (`write_query` with no prerequisites). The 208 MB graph is on the `large1k` branch
-  ([RESULTS.md](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run)).
+Beyond that table (all pre-registered; the runs on real tools check the end state on the real servers):
+
+| Test | Without Toolgraph | With Toolgraph | Read with it |
+|---|---|---|---|
+| [126 real MCP tools](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run): 15 servers, 8 running; 8 tasks x 2 models x 3 | 10 nearest tools 25/48 (wrong end states reported as success); all 126 tools 48/48 at 71k tokens a run | **48/48** at 13.6k tokens, 6.0 turns (all tools: 4.5) | second run, after two fixes partly chosen on these tasks (first: 45/48); in 10 runs the model also called tools directly, which a strict host would refuse |
+| [1,003 real MCP tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run): 100 servers, 290k tokens of definitions, same tasks | all tools: the API refuses 48/48; 10 nearest 25/48 at 12.8k | **38/48** (bar: 40, missed) at 28.6k, 8.3 turns | each loss called a look-alike server that wasn't running; post hoc, searching and walking only the running servers: 44/48 at 15.4k (66 tools offered, which would fit). The 208 MB graph is on the `large1k` branch |
+| Agent test: 200 held-out ToolLinkOS requests, simulated tool results | 10 nearest tools: 5.0-5.5% of chains finished | **67.0%** (qwen3.6-35b), **63.0%** (gpt-oss-120b), with the plan as a code template | finished = main tool and every required prerequisite called; a prerequisite's output reached the later call in 22-27% (graph o5e, 4 hops) |
+| [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)'s metrics, all 1569 requests | the paper's hand-made graph in Neo4j: recall@10 0.943, mAP@10 0.856 | 0.885 / 0.804 from a graph an LLM built from 20 labelled tools | the same hand-made graph through Toolgraph's pipeline: 0.958 / 0.892 |
+| Five more benchmarks: ToolSandbox, three TaskBench catalogs, NESTFUL | embedding search | removes 30-67% of its misses | the graph helps where preconditions are hidden (ToolSandbox 40% to 60%); where requests spell out their steps the gain is per-action search, chosen per catalog by 20 labelled requests |
+| Skills in the same graph: SkillRet, 6,006 skills, 600-request sample | Completeness@10 54.5 | **67.5** (the request split into actions) | above the best retriever the paper reports; the skill-to-skill edges the LLM wrote hurt (38.8) |
 
 Every table, the rejected variants and each test look: [RESULTS.md](RESULTS.md).
 
