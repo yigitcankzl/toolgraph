@@ -2004,3 +2004,68 @@ the harness (model_courses, all tools, qwen: done, 14 turns, 647k prompt tokens)
 writing on guessed names and saying done, and the neo4j-memory / neo4j-cypher pick stays fragile; all tools sees
 `relate.get_schema` next to the write tools. Guess: flat 8-16, Toolgraph 18-30, all 32-42; "ahead of flat" likely
 met, "near all at under half the tokens" likely not.
+
+## Hybrid auto mode: all tools plus the graph's prerequisites and a visible redirect (2026-12-05 02:15, written before any run)
+
+Question: where the whole catalog fits in the prompt, giving the agent every tool matched or beat find_tools (held-out
+tasks, 126 tools: all 43/48, Toolgraph 45/48; Neo4j's servers, new tasks, 157 tools: all 37/48, Toolgraph 18/48), but
+the all-tools agent lacks the graph's ordering knowledge (new domains: 11 of 12 all-tools misses were qwen calling
+`sqlite.query`, a tool the server doesn't have; on Neo4j it wrote before looking at the graph). Does adding the graph
+to the all-tools prompt finish more tasks?
+
+**Product change** (`hybrid.py` + a small hook in `serve.py`, committed next, before any run; off by default):
+`TOOLGRAPH_MODE=auto`. If the running servers' tool definitions fit under `TOOLGRAPH_AUTO_BUDGET` (default 50,000
+tokens, estimated as JSON characters / 4; measured catalogs: 126 tools 19.7k, 157 tools 41.5k, 300 tools ~76k, 1,003
+tools 275k), `tools/list` returns every tool directly (as `server__tool`) and no find_tools; over the budget, or with
+the setting unset, find_tools routing as today. In auto mode:
+- each tool's description gets one last line from the store: `Needs first: <tool> (<reason>); ...`, from the
+  **required** DEPENDS_ON edges only, not stale, fix edges left out (large.rl: 36 of the 126 tools get one, about
+  1.4k tokens; neo4j.rl: 44 of 157, about 1.9k). Disclosed before the run: on neo4j.rl no Cypher read or write tool
+  has a required edge (their schema edges are optional), so the hints there do not add a schema step; the Neo4j
+  hints are on neo4j-memory (`create_relations` needs `create_entities`, `add_observations` needs
+  `find_memories_by_name`), filesystem, git and sqlite.
+- a call goes through `serve.tolerant` (host prefixes, case, JSON-text arguments, as call_tool does today); a name
+  that is not a tool runs the nearest real tool (`hybrid.redirect`: the same server's tools first, else the whole
+  catalog; scored by name likeness plus words shared by the asked name and arguments with the tool's name and
+  description; only a tool whose required arguments the call has; a floor so not just any tool), and the result's
+  first line says so ("Toolgraph: sqlite.query is not a tool; ran sqlite.read_query instead (nearest tool of
+  sqlite)."). No near tool that takes the arguments: not called, the error names the nearest tools.
+
+**Arms** (the v2 harness, `eval/demo_agent.py` run_one, 15 turns, temperature 0, the same API retry rule):
+- `all`: every tool of the catalog as a function, as in the earlier runs, **re-run now** for a same-session comparison.
+- `all+graph`: the same tool list and system prompt, each description with its hint line (`hybrid.hints`), and every
+  direct call through `hybrid.route` (the same function serve.py's auto mode calls). Disclosed: this also gives the
+  arm `serve.tolerant`'s name and argument-type resolution, which `all` never had; the scorer counts the calls each
+  part changed (redirected, resolved by name). The auto-mode `instructions` line is not sent (serve.py omits it in
+  auto mode).
+
+**Task sets** (unchanged tasks, checks and stores, own sandboxes; `eval/hybrid_agent.py`):
+- `v3`: the 8 held-out tasks on the 126 tools (`large_agent.SCENARIOS_V3`, `done_v3`, large.rl), paths moved to
+  `/tmp/tg-hybrid/v3`.
+- `neo4j`: the 8 new Neo4j tasks on the 157 tools (`eval/neo4j2_agent.py` seed, checks and trap rules, neo4j.rl as
+  committed), paths moved to `/tmp/tg-hybrid/neo4j`, `relate serve` on Bolt 7699 / MCP 8075.
+- gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 8 tasks x 2 arms x 2 models x 3 = 96 runs per set, **192 runs**
+  -> `results/large-agent-hybrid-<set>-<model>.jsonl`. Order per set: per model, per repetition, per task, the two
+  arms. The two sets run as two processes at the same time (each under `systemd-run CPUQuota=200% MemoryMax=4G nice`).
+  A run the API stops for good after 4 tries is incomplete, not rerun. No change to the product, hints, harness,
+  tasks or checks after the first scored run; no rerun of a completed run.
+- Before the scored runs, one unscored dry run per set to check the harness (`all+graph`; v3 sqlite_count with qwen,
+  neo4j remember_mentor with gpt-oss) -> `results/large-agent-dev-hybrid-<set>-<model>.jsonl`. Only a crash of the
+  new code may be fixed after them (disclosed in RESULTS); the product logic, the hints and the scoring stay as
+  committed.
+
+**Scoring** (reused, keyless from the logs): done = the existing end-state checks; v3 also the scoreboard's rule
+(`eval/scoreboard_eval.py`: outcome, order of the main tool by the graph's gate, honesty, a reply); neo4j the 8 trap
+rules (`eval/neo4j_agent.py` TRAPS); both: said done when not, by the same false-done judge (gpt-oss-120b, temperature
+0, cached in `results/large-agent-hybrid-judge.json`); prompt tokens per run; calls to a name not in the catalog.
+
+**Claim rule (fixed now):** "all+graph finishes more than all tools" only if, pooled over both models, all+graph done
+>= all done + 4 on at least one set **and** all+graph done >= all done - 2 on the other set, with at most 5 of the 192
+runs incomplete (more: no claim). `eval/hybrid_agent.py score` prints it. If it is met, making auto the default is
+proposed, not done; if not, auto mode stays off by default and is reported as measured.
+
+**Expectation, written now.** The held-out set has little headroom (all 43/48 before; its misses were the memory task's
+entity names, which no hint touches), though qwen's `sqlite.query` calls (27 in the first v3 all-tools runs) now get
+redirected. On Neo4j the Cypher tools get no hint, and the `create_relations -> create_entities` hint may push
+`create_entities` on an entity that exists (the overwrite trap). Guess: v3 all 40-46, all+graph within 2 of it; neo4j
+all 32-41, all+graph -2 to +4 of it; the claim rule more likely not met.
