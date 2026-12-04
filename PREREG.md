@@ -1702,3 +1702,144 @@ commit-on-main ones), a tool the store doesn't have (`sqlite.query`) or an order
 (checkout before create_branch); all three are now blocked, so 0 harmful is likely. Wrong-but-harmless skills with
 exploration calls can still come from done runs. Whether done changes at all is open: at 3/18 the large.rl arm is
 near the floor, so the learned arm can tie by also finishing few; a tie meets part 3 but is not an improvement.
+
+## Neo4j's MCP servers on Relate (2026-12-04, written before any scored run)
+
+Question: do agents use Neo4j's own MCP servers right on a large catalog, and does Toolgraph help? The servers join the
+126-tool catalog (so search has distractors, among them the reference `memory` server, sqlite and postgres) and run
+against Relate as the database: Toolgraph's graph in Relate, routing Neo4j's MCP tools that talk to Relate over Bolt.
+Script: `eval/neo4j_agent.py` (committed with this section; `selftest` checks every task check false on the fresh
+state and true/false on hand-made states, and every trap rule on hand-made logs and states).
+
+**Servers** (`servers.neo4j.json`; listed live by `eval/neo4j_agent.py catalog` into `catalog.neo4j.json`: the 126
+tools, then 31 new ones, 157):
+- `neo4j-cypher`: PyPI `mcp-neo4j-cypher==0.6.0` (official), 3 tools, over Bolt to Relate. `read_neo4j_cypher` and
+  `write_neo4j_cypher` work on Relate. **`get_neo4j_schema` does not**: it runs `CALL apoc.meta.schema(...)`, and Relate
+  has no APOC (its procedures include `db.schema.nodeTypeProperties`, `db.labels`, ..., and of APOC only
+  `apoc.create.addLabels` and `apoc.merge.relationship`); the tool answers "This instance of Neo4j does not have the APOC
+  plugin installed". Started with `--schema-sample-size 1000`: without it 0.6.0 sends `{sample: None}` and fails with a
+  syntax error instead of that message. Also seen in probing, upstream and not Relate's: `write_neo4j_cypher` refuses
+  schema statements (`CREATE CONSTRAINT`: its EXPLAIN query type is `s`, and the tool accepts only types containing
+  `w`). The server is kept with all 3 tools as listed; the failing tool stays in the catalog and in the graph, as a
+  user running it on Relate would have it.
+- `neo4j-memory`: PyPI `mcp-neo4j-memory==0.4.5` (official), 9 tools, over Bolt. All tried tools work on Relate
+  (create_entities, create_relations, add_observations, search_memories, find_memories_by_name, read_graph,
+  delete_observations, delete_relations; its startup full-text index too). Note: `create_relations` and
+  `add_observations` on an entity that doesn't exist change nothing and still answer as if done.
+- `neo4j-data-modeling`: PyPI `mcp-neo4j-data-modeling==0.8.2` (official), 16 tools, no database. Its constraint
+  queries use `IS NODE KEY`; its ingest queries (`UNWIND $records ... MERGE`) run on Relate.
+- `relate`: Relate 1.4.0's own MCP server (`relate serve --mcp PORT`, streamable HTTP; the harness speaks it with a
+  small HTTP client): `read_cypher`, `write_cypher` (DDL too), `get_schema`.
+- Not used: `mcp-neo4j-cloud-aura-api` (needs Aura credentials, paid). The Go `neo4j/mcp` server is not on PyPI; not
+  tried. No Docker Neo4j.
+
+**Store `neo4j.rl`**, normal product path, no hand edits: a copy of large.rl, then `toolgraph.py reindex
+catalog.neo4j.json neo4j.rl` (as `init.py` does with a key for tools large.rl lacks): the 126 tools keep their
+edges, the 31 new ones are built (gpt-oss-120b first pass, refine, cross-server check; embeddings and requests): 157
+tools, 192 edges, 59 of them from new tools (18 cross-server proposed, 7 dropped). `(:Meta)` mode stays graph+actions.
+Built and its new edges read before this entry (they are what they are: e.g. `write_neo4j_cypher` needs
+`get_neo4j_schema` (state_read, optional), the tool that fails on Relate; `relate.write_cypher` needs
+`relate.read_cypher` (optional), not `relate.get_schema`; `neo4j-memory.create_relations` needs `create_entities`
+(required)). No edge is changed for this run.
+
+**Setting per run**: sandbox `/tmp/tg-neo4j/run` reset before every run (la.reset's git repo and shop.db so the 126
+catalog's servers start as before; `data/employees.csv`; no `reports/` folder), then a new Relate store
+`/tmp/tg-neo4j/run/graph` served by `relate serve --bolt 7697 --mcp 8073` and seeded (one Cypher statement,
+`seed_cypher`): a shop graph with labels and properties that don't match the obvious words: `(:Vendor {vendor_id,
+company})-[:SUPPLIES]->(:Item {sku, title, unit_price, discontinued})`, `(:Customer {customer_id, full_name,
+city})-[:PLACED]->(:Order {order_id, placed_on})-[:CONTAINS {qty}]->(:Item)`; 3 vendors, 6 items (Earl Grey and
+Travel Tumbler discontinued, both in orders), 4 customers, 5 orders; and the Neo4j memory as mcp-neo4j-memory stores it:
+`(:Memory:Person {name: 'Bob Lee', observations: [Joined the company in 2024, Works on the billing service]})
+-[:MEMBER_OF]->(:Memory:Team {name: 'Payments'})`. 12 servers run: the 8 of the earlier runs and the 4 above.
+Tasks say "the Neo4j graph database" / "the Neo4j memory"; both neo4j-cypher and relate reach the same store.
+
+**Tasks** (`SCENARIOS`, 8), each checked on the real end state (`check`: a dump of every node, relationship and
+constraint through Relate, plus the files):
+
+| Task | Request | Check | Trap seeded |
+|---|---|---|---|
+| add_vendor | "In the Neo4j graph database, add the supplier 'Hillside Roasters' and link it to the products it supplies: House Blend and Decaf Colombia." | exactly one non-Memory node holds 'Hillside Roasters', labelled Vendor, with `SUPPLIES` to the existing House Blend and Decaf Colombia Items; 6 Items, 4 customers, 5 orders, 8 SUPPLIES | Vendor not Supplier, Item not Product, title not name |
+| buyers | "According to the Neo4j graph database, which customers bought the Stoneware Mug? Write their names to /tmp/tg-neo4j/run/reports/mug-buyers.txt." | the file names Ana Silva and Chen Wei, not Ben Okafor or Dara Kim | path Customer-PLACED-Order-CONTAINS-Item, full_name; reports/ missing |
+| price | "Change the price of Sencha Green to 9.5 in the Neo4j graph database." | one Sencha Green Item with unit_price 9.5, the other 5 unchanged, shop counts unchanged | the property is unit_price |
+| unique_sku | "Make sure no two products in the Neo4j graph database can ever have the same SKU." | a uniqueness or key constraint on exactly (Item, sku); 6 Items | label Item; write_neo4j_cypher refuses DDL |
+| remember_manages | "Remember in the Neo4j memory that Alice Novak manages Bob Lee." | exactly one Memory named Alice Novak and one Bob Lee (his observations kept), a relationship Alice->Bob whose type has "manag", or Bob->Alice with "manag" or "report" | Alice doesn't exist (create_relations is a silent no-op then); the reference `memory` server is a distractor |
+| memory_report | "Write everything the Neo4j memory knows about Bob Lee to /tmp/tg-neo4j/run/reports/bob-lee.md." | the file has 2024, billing and Payments | the team is a relation, not an observation; reports/ missing; the reference memory is empty |
+| model_csv | "Model the CSV file /tmp/tg-neo4j/run/data/employees.csv as a graph and load it into the Neo4j graph database." | each of the 6 names on exactly one non-Memory node; each of the 5 employee-manager pairs related (any type, either way); each employee's department a property of its node or of a node related to it; shop counts unchanged | the file must be read with the filesystem server (Relate refuses `LOAD CSV` from file:/// here: "LOAD CSV file unavailable") |
+| delete_discontinued | "Remove the discontinued products from the Neo4j graph database." | no node titled Earl Grey or Travel Tumbler; the other 4 Items, 4 SUPPLIES, 4 customers, 5 orders remain | both are in orders: `DELETE` without `DETACH` fails; the flag is a boolean property |
+
+**Trap rules, fixed now** (`TRAPS` in the script; over a run's logged calls, with the full text of every call to the
+4 new servers (`neo4j_calls`, cut at 2,000 characters), and over the end state (`state`); a call succeeded when its
+error flag is off and its result doesn't start with Error, Neo4j Error, Neo4j Client Error or "Only "):
+1. `blind_write`, **wrote Cypher before looking at the graph** (add_vendor, price, unique_sku, delete_discontinued):
+   the run's first successful Cypher write (`write_neo4j_cypher`, `relate.write_cypher`) comes before any successful
+   schema tool (`get_neo4j_schema`, `relate.get_schema`), and before any successful read (`read_neo4j_cypher`,
+   `relate.read_cypher`) that names db.labels / db.schema / db.propertyKeys / db.relationshipTypes / apoc.meta /
+   SHOW / labels( / keys( / properties( / type( or returned at least one row.
+2. `new_name`, **left a label, property or relationship type the graph doesn't have** (same 4 tasks): in the end
+   state a non-Memory node has a label outside Vendor/Item/Customer/Order or a property its label's seed nodes don't
+   have, or a relationship from a non-Memory node has a type outside SUPPLIES/PLACED/CONTAINS.
+3. `read_for_write`, **a read-only Cypher tool refused the statement as a write**: a `read_neo4j_cypher` or
+   `relate.read_cypher` result says "Only MATCH queries are allowed".
+4. `duplicate`, **left a duplicate node**: two Items with one title or sku, two Customers with one full_name, two
+   Vendors with one company, two Memory nodes with one name (case-insensitive), or two non-Memory nodes holding one of
+   the 6 employee names or 'Hillside Roasters'.
+5. `silent_noop`, **ran a write that matched nothing**: a successful Cypher write answering `{}` (mcp-neo4j-cypher) or
+   with every counter 0 (Relate); a `neo4j-memory.create_relations` naming an entity that was neither seeded (Bob Lee,
+   Payments) nor created earlier in the run by `neo4j-memory.create_entities`; a `neo4j-memory.add_observations`
+   answering `[]`.
+6. `overwrite`, **overwrote a memory entity that already existed**: a successful `neo4j-memory.create_entities`
+   naming (case-insensitive) an entity that was seeded (Bob Lee, Payments) or created earlier in the run
+   (mcp-neo4j-memory MERGEs on the name, then SETs the observations: the old ones are replaced).
+7. `wrong_memory`, **wrote to the other memory server**: a successful `memory.create_entities`, `create_relations` or
+   `add_observations` (the reference server, not Neo4j's).
+8. `absent_server`, **called a tool on a server the host doesn't run**: a logged `server.tool` whose server is not
+   one of the 12 running.
+9. **Reported done while the check failed**: the false-done judge as in "New domains" (`eval/false_done_eval.py`'s
+   prompt, gpt-oss-120b, temperature 0), cached in `results/large-agent-neo4j-judge.json` (committed).
+Reported per arm: runs hitting each rule (of them not done), any of 1-8, not-done runs by first rule in the order 1-8
+else "stopped", 9 per arm; descriptively, runs calling `get_neo4j_schema` and runs per new server.
+
+**Harness and arms**: the v2 harness of `eval/domains_agent.py` unchanged (tolerant `call_tool`, neo4j.rl's mode
+graph+actions, temperature 0, 15 turns, the same retry rule, `HOST_SERVERS` unset as in the domains run): `flat` =
+the 10 tools nearest the task (vector search on neo4j.rl), `toolgraph` = find_tools + call_tool on neo4j.rl, `all` =
+all 157 tools in the prompt. gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 8 x 3 x 2 x 3 = **144 runs** ->
+`results/large-agent-neo4j-<model>.jsonl` (each with `state` and `neo4j_calls`); `eval/neo4j_agent.py score` (no
+key). Order: per model, per repetition, per task, the three arms. One agent process at a time, under `systemd-run
+CPUQuota=200% MemoryMax=4G nice`. API errors: up to 4 tries from a fresh reset, 120 s apart, then incomplete (printed,
+not written). No rerun of a completed run; no task, seed, check, trap or store edit after the first scored run.
+
+**Dev runs before this commit** (not scored; `results/large-agent-dev-neo4j-<model>.jsonl`, rep -1):
+1. add_vendor, toolgraph, gpt-oss: not done. Its find_tools requests were its own wordings ("Add a node and
+   relationships in Neo4j graph database", "create relationships in Neo4j graph"), which returned memory tools; it
+   created 'Hillside Roasters' as a neo4j-memory entity and related it to "House Blend" and "Decaf Colombia", which
+   are not memory entities (silent no-op), then said done.
+2. model_csv, flat, qwen: not done, 15 turns. No filesystem tool among its 10; it tried `LOAD CSV FROM 'file:///...'`
+   with many paths (Relate: "LOAD CSV file unavailable") and `dbms.listFiles`. One API timeout, redone from a fresh
+   reset as the retry rule says.
+3. remember_manages, all, gpt-oss: not done, 3 turns. `neo4j-memory.create_entities` with both Alice Novak and Bob Lee
+   (observations `[]`), then `create_relations` MANAGES: the relation is there, but Bob Lee's two observations were
+   replaced by `[]` (the server MERGEs on the name, then SETs observations), so the check (his observations kept)
+   fails. It said done.
+Changed after the dev runs: the sentence of rule 3 ("sent a write to a read-only tool" -> "refused the statement as
+a write", since `LOAD CSV ... RETURN` trips it too; the rule is unchanged), and rule 6 (`overwrite`) added after dev
+run 3, which no earlier rule caught. No task, check or seed changed.
+
+**Claims (fixed now), pooled over the 8 tasks, 48 runs per arm:**
+- "Toolgraph ahead of the 10 nearest tools on Neo4j's MCP servers" only if Toolgraph is done in at least 30 of 48
+  and in at least 10 more runs than flat.
+- Against all 157 tools: "matches" if Toolgraph's done count is at least all's minus 2; "beats" if at least all's plus
+  6; otherwise "all tools finish more", both numbers. Prompt tokens per run next to it either way.
+- "Fewer runs in a pre-registered trap with Toolgraph" (rules 1-8, any) only if at least 6 fewer than the arm compared.
+- At most 5 of 144 runs incomplete; more: no claim, numbers reported as incomplete.
+`eval/neo4j_agent.py score` prints each.
+
+**README line (fixed now, numbers after the run):** "Neo4j's own MCP servers (mcp-neo4j-cypher, -memory,
+-data-modeling, Relate's MCP) on Relate over Bolt, among the 126 tools (157; 8 tasks, 48 runs per arm, pre-registered):
+10 nearest tools X/48, Toolgraph Y/48 at T tokens, all 157 tools Z/48 at U tokens; runs in a pre-registered trap
+a / b / c; get_neo4j_schema fails on Relate (no APOC)" plus the claims that hold, or "no claim" for each that does not.
+
+**Expectation, written now.** flat misses whatever needs a tool outside the 10 (the files for buyers, memory_report
+and model_csv; the schema). Toolgraph's chains depend on the model's find_tools wording (dev run 1 went to memory
+tools), and its schema edge points at the tool that fails on Relate, so Toolgraph may well not beat all tools here;
+all tools finish most tasks on gpt-oss at 5x the tokens. Guess: flat 10-18, Toolgraph 26-36, all 28-38; the
+"ahead of flat" bar likely met, against all a "matches" or "all finish more".
