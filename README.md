@@ -26,7 +26,7 @@ reliable.
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
 > `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", click an arrow in the graph to see why that tool is needed) and
-> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The agent runs need a
+> `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 15 s). The agent runs need a
 > key to re-run; their committed logs are re-scored keyless in CI (`eval/large_agent.py score v2`). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
@@ -135,7 +135,7 @@ No key, two minutes:
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py demo.rl     # the graph page: http://127.0.0.1:8000
-.venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 10 s)
+.venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 15 s)
 ```
 
 Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
