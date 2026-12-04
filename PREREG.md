@@ -885,3 +885,12 @@ running server (`all(x IN nodes(p) WHERE x.server IN $s)`), checked in test_step
 Expected: the shop insert still fails for gpt-oss (the 1k graph has no prerequisites for `sqlite.write_query`, which
 this change can't add). Reported next to both earlier numbers, labelled post hoc, same caveat (66 tools would fit),
 whatever comes out.
+
+## Keyless search, then the LLM's pick: a key whose provider lacks the store's embedder (2026-12-04, written before the run)
+
+A judge's own key (say OpenAI) has an LLM but not qwen3-embedding-8b, so `find_tools` searches full-text and the
+LLM picks the main tool among the top 10 hits (`toolgraph.find`). Measured, no tuning: on the 80 requests of
+`data/keyless-requests.demo.json`, both halves, (a) a labelled main tool among the top 10 full-text hits, (b) the
+LLM's pick (gpt-oss-120b, `pick_main`, temperature 0) is a labelled main tool, against (c) the top full-text hit
+(25/40 on test). Script: `eval/keyless_eval.py pick`. Reported whatever comes out; no rule, it describes what a judge
+with another provider's key gets.

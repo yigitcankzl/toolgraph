@@ -4,6 +4,7 @@ odd test. Variants: A as indexed (name words + description), B the query's _ . -
 holds the doc2query requests (t.asks, stored in demo.rl at index time; no key), D both.
 
   .venv/bin/python eval/keyless_eval.py dev|test
+  .venv/bin/python eval/keyless_eval.py pick     # needs a key: the LLM's pick among the top 10 full-text hits (both halves)
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -18,7 +19,21 @@ import relate
 import toolgraph as tg
 
 part = sys.argv[1]
-qs = json.load(open(tg.ROOT / "data/keyless-requests.demo.json"))[0 if part == "dev" else 1::2]
+qs = json.load(open(tg.ROOT / "data/keyless-requests.demo.json"))
+if part == "pick":  # PREREG "Keyless search, then the LLM's pick": full-text hits as without a key, then pick_main
+    import os
+    key, os.environ["OPENAI_API_KEY"] = os.environ.get("OPENAI_API_KEY"), ""  # search() goes full-text
+    db = relate.connect(str(tg.ROOT / "demo.rl"), read_only=True)
+    hits = [list(tg.search(db, q["request"]).items()) for q in qs]
+    os.environ["OPENAI_API_KEY"] = key or sys.exit("pick needs a key")
+    for name, half in (("dev", slice(0, None, 2)), ("test", slice(1, None, 2))):
+        rows = list(zip(qs[half], hits[half]))
+        top = sum(bool(h) and h[0][0] in q["main"] for q, h in rows)
+        in10 = sum(any(n in q["main"] for n, _ in h[:10]) for q, h in rows)
+        pick = sum(bool(h) and tg.pick_main(q["request"], [n for n, _ in h[:10]], dict(h)) in q["main"] for q, h in rows)
+        print(f"{name} ({len(rows)}): top full-text hit {top}, labelled main in top 10 {in10}, LLM pick among top 10 {pick}")
+    sys.exit()
+qs = qs[0 if part == "dev" else 1::2]
 tmp = Path(tempfile.mkdtemp())
 
 

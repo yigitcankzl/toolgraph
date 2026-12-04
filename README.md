@@ -152,8 +152,10 @@ e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://re
 is git-ignored). The models: `LLM_MODEL`, gpt-oss-120b in our runs (qwen3.6-35b-a3b as the second agent model), picks
 the main tool, answers "no tool in this catalog can do this task", splits requests into actions and builds graphs;
 `EMBED_MODEL`, qwen3-embedding-8b, embeds the request for vector search (the committed stores hold its 4096-dim
-vectors; with another embedder `find_tools` uses full-text and says so until you re-index). Everything above works
-without a key.
+vectors; with another embedder `find_tools` uses full-text and says so until you re-index). With any provider's key the
+LLM picks the main tool among the full-text hits: right on 35 of the 40 held-out requests, up from 25 without a key
+([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+Everything above works without a key.
 
 ### Give it to your agent
 
@@ -347,7 +349,7 @@ host that runs only some servers gets chains made only of tools it can call.
   `git_branch`; a request with two actions ("create a branch and switch to it") gets only the first one's chain
   (splitting a request into actions needs the LLM). A keyless miss can be a tool that changes state ("save a note that Alice prefers dark mode" ->
   `memory.delete_observations`); a weak match on such a tool tells the agent to ask the user before calling it, but
-  `call_tool` doesn't block it: without a key, treat the main tool as a suggestion. Three dev trials to fix this without a key (a local embedder, a stricter flag, contrastive doc2query) were rejected
+  `call_tool` doesn't block it: without a key, treat the main tool as a suggestion (any key fixes most of these: 35 of 40 right with the LLM's pick). Three dev trials to fix this without a key (a local embedder, a stricter flag, contrastive doc2query) were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.

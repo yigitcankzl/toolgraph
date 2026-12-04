@@ -922,4 +922,14 @@ rejected, no test look:
   others listed", naming the app allowed (`git_commit`'s 8 requests never say "git", so "git commit" goes to
   `git_branch`). Dev top-1: 25/40 in place of the current requests, 26/40 added to them, against 27.
 
+**With a key but without the store's embedder** (PREREG "Keyless search, then the LLM's pick"; `eval/keyless_eval.py
+pick`): another provider's key gives `find_tools` an LLM but not qwen3-embedding-8b, so it searches full-text and the
+LLM picks among the top 10 hits. Measured, no tuning, gpt-oss-120b as the LLM:
+
+| | dev (40) | test (40) |
+|---|---|---|
+| top full-text hit (no key) | 27 | 25 |
+| a labelled main tool among the top 10 hits | 37 | 37 |
+| **the LLM's pick among the top 10** | **37** | **35** |
+
 Keyless wrong picks stay a limitation (README); with a key the main tool comes from vector search and the LLM's pick.
