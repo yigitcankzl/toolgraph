@@ -61,6 +61,9 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - Learns: learn_demo.py deletes one true edge (git_checkout needs git_create_branch) from a copy; two sessions on the
   real git MCP server fail and recover; the memory store promotes the edge; find_tools returns it tagged "learned".
 - Changes (drift): git_add's argument "files" renamed to "paths" upstream: 4 edges marked stale, the check exits 1.
+- Not on the page: what the 1,003 tools depend on (eval/ecosystem.py, /api/ecosystem). The hand check found only about a
+  quarter of the 1,003-tool map's required edges always needed (precision 22.5% -> 25.7% after the check-step pass), so
+  it stays in RESULTS, README and the explorer.
 
 ## API (app.py, Python; in dev Vite proxies /api to http://127.0.0.1:8000, which is running)
 - GET /api/coldopen -> {runs: {flat, toolgraph}: {model, arm, request, calls: [{tool, error, result, arguments}], reply,
