@@ -56,7 +56,7 @@ function Learn() {
     }
   }
 
-  const p = status === "idle" ? 3 : phase(lines);
+  const p = phase(lines);
   const box = (i, cls) => `dg-box ${cls}${p < i ? " dg-dim" : ""}`;
   const shown = lines.filter((l) => !HIDDEN.some((h) => l.startsWith(h))).join("\n").trimEnd().split("\n");
 
@@ -64,10 +64,10 @@ function Learn() {
     <div className="row sc-row">
       <div>
         <h3 className="hw-title">It learns from mistakes</h3>
-        <p>An agent's call fails, and a different call fixes it. Toolgraph's memory notices the same pattern across runs
-          and adds the step that was missing. The new step is kept apart until someone accepts it.</p>
-        <p className="sc-small">Live: a step is deleted from a copy of the map, then two sessions run on the real git
-          MCP server. About 10 seconds.</p>
+        <p>A call fails, and a different call fixes it. When the memory store sees the same pattern across runs, it
+          proposes the missing step, kept apart until someone accepts it.</p>
+        <p className="sc-small">Live: one step is deleted from a copy of the map, then two scripted sessions run on the
+          real git MCP server. About 10 seconds.</p>
         <button className="btn btn-primary" onClick={run} disabled={status === "running"}>
           {status === "running" ? "Running" : status === "idle" ? "Run it live" : "Run it again"}
         </button>
@@ -80,7 +80,7 @@ function Learn() {
           <i className="dg-arrow" />
           <div className={box(2, "dg-ok")}><span className="dg-faint">fix works</span>git_create_branch<br />git_checkout</div>
           <i className="dg-arrow" />
-          <div className={box(3, "dg-violet")}><span className="dg-faint">step added</span>git_checkout<span className="dg-faint">needs first</span>git_create_branch</div>
+          <div className={box(3, "dg-violet")}><span className="dg-faint">step learned</span>git_create_branch<span className="dg-faint">runs before</span>git_checkout</div>
           </div>
           <span className="dg-label dg-label-end">kept apart until someone accepts it</span>
         </div>
@@ -114,15 +114,18 @@ function Drift() {
     getJSON("/api/drift").then((d) => { setData(d); setStatus("done"); }).catch(() => setStatus("failed"));
   }
 
-  const edges = data ? data.stale.map(([a, b]) => [short(a), short(b)]) : EDGES;
+  // stored as [tool, what it needs]; drawn in run order, the step that runs first on the left
+  const edges = (data ? data.stale.map(([a, b]) => [short(a), short(b)]) : EDGES).map(([a, b]) => [b, a]);
   const stale = status === "done";
 
   return (
     <div className="row sc-row">
       <div>
         <h3 className="hw-title">It notices when a tool changes</h3>
-        <p>A server renames an argument of <code>git_add</code>. Every step built on the old version is flagged, and the
-          check that guards the map fails until the map is rebuilt, so a stale map never ships quietly.</p>
+        <p>Rename an argument of <code>git_add</code> in a copy of the git server's tool list. Every step built on the old
+          version is flagged, and the check that guards the map exits 1 until the map is rebuilt.</p>
+        <p className="sc-small">Server authors run the same check before a release: <code>toolgraph.py impact</code> also
+          lists the required steps that break and the recorded runs that used them.</p>
         <button className="btn btn-ghost" onClick={run} disabled={status === "running"}>Change git_add upstream</button>
       </div>
       <div className="sc-visual">

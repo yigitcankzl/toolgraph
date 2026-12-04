@@ -4,14 +4,15 @@ import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
 const STORE = "large";
-// each one checked on the keyless 126-tool store: a confident main tool and a chain of at least two steps
+// each one checked on the 126-tool store with and without a key: a confident main tool, and search alone (word match
+// without a key, embeddings with one) misses a required step
 const EXAMPLES = [
   "Reply to the latest message in a Slack thread",
-  "Commit my changes to git",
-  "Get the elevation of the Eiffel Tower",
-  "Comment on a GitHub issue",
+  "Show the files changed in a pull request",
+  "Open a pull request on GitHub",
+  "Read the README file",
 ];
-const find = (t) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}`);
+const find = (t, main) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}${main ? `&main=${encodeURIComponent(main)}` : ""}`);
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // reasons written by the graph builder quote argument names in backticks
@@ -20,31 +21,30 @@ const Text = ({ s }) => String(s || "").split("`").map((p, i) => (i % 2 ? <code 
 function Steps({ res, stage, active, setActive }) {
   const { lit } = res;
   const flat = new Set(lit.flat);
-  const shown = lit.steps.filter((s) => s.step <= stage);
-  const missed = lit.steps.filter((s) => !flat.has(s.name));
+  const shown = lit.steps.filter((s) => s.step <= stage).sort((a, b) => a.opt - b.opt || a.step - b.step);
+  const needed = lit.steps.filter((s) => !s.opt);
+  const missed = needed.filter((s) => !flat.has(s.name));
   const done = stage >= Math.max(...lit.steps.map((s) => s.step));
   return (
     <div className="tgh-side" aria-live="polite">
       <p className="tgh-side-head">Steps for this task, in run order</p>
       <ol className="tgh-steps">
         {shown.map((s) => {
-          const why = lit.edges.filter((e) => e.to === s.name);
+          const why = lit.edges.filter((e) => e.to === s.name && !s.opt && e.required);
           return (
-            <li key={s.name} className={s.main ? "main" : ""}>
-              <span className="tgh-num" aria-hidden="true">{s.step}</span>
+            <li key={s.name} className={(s.main ? "main" : "") + (s.opt ? " opt" : "")}>
+              {s.opt ? <span className="tgh-num opt" aria-hidden="true" /> : <span className="tgh-num" aria-hidden="true">{s.num}</span>}
               <div>
-                <span className="sr-only">Step {s.step}: </span>
+                <span className="sr-only">{s.opt ? "Optional: " : `Step ${s.num}: `}</span>
                 <code className="tgh-tool">{short(s.name)}</code>
-                <span className="tgh-srv">{s.name.split(".")[0]}</span>
-                {!flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
+                {s.opt ? <span className="tgh-srv">optional</span> : <span className="tgh-srv">{s.name.split(".")[0]}</span>}
+                {!s.opt && !flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
                 {why.length > 0 && (
                   <ul className="tgh-why">
                     {why.map((e) => (
-                      <li key={edgeKey(e)} className={(active === edgeKey(e) ? "active " : "") + (e.required === false ? "opt" : "")} title={e.reason}
+                      <li key={edgeKey(e)} className={active === edgeKey(e) ? "active" : ""} title={e.reason}
                           onMouseEnter={() => setActive(edgeKey(e))} onMouseLeave={() => setActive(null)}>
-                        {e.required === false
-                          ? <>can use <code>{short(e.from)}</code> first</>
-                          : <>needs <code>{short(e.from)}</code>{e.reason && <>: <Text s={e.reason} /></>}</>}
+                        after <code>{short(e.from)}</code>{e.reason && <>: <Text s={e.reason} /></>}
                       </li>
                     ))}
                   </ul>
@@ -57,10 +57,23 @@ function Steps({ res, stage, active, setActive }) {
       {done && (
         <p className="tgh-verdict">
           {missed.length
-            ? <>Search alone returns the 10 ringed tools and misses {missed.length} of these {lit.steps.length} steps.</>
-            : <>Search alone returns {lit.steps.length === 2 ? "both steps" : `all ${lit.steps.length} steps`} among its 10 ringed tools, but not the order or the reasons.</>}
+            ? <>Search alone returns the 10 ringed tools and misses {missed.length} of the {needed.length} required steps.</>
+            : <>Search alone returns all {needed.length} required steps among its 10 ringed tools, but not the order or the reasons.</>}
         </p>
       )}
+    </div>
+  );
+}
+
+// a weak word match, or no tool at all: no chain is drawn; the reader picks the tool, if any
+function Pick({ data, onPick }) {
+  const main = data.tools.find((t) => t.role === "main");
+  const names = main ? [main.name, ...(main.other_matches || [])] : data.near || [];
+  return (
+    <div className="tgh-side" aria-live="polite">
+      <p className="tgh-side-head">{main ? "No confident match." : "No tool in this catalog can do this task."}</p>
+      <p className="tgh-note">{main ? "Few of the request's words match a tool. Which one does it, if any?" : "The nearest tools, if one of them fits:"}</p>
+      <div className="tgh-picks">{names.map((n) => <button key={n} type="button" className="tgh-chip" onClick={() => onPick(n)}><code>{n}</code></button>)}</div>
     </div>
   );
 }
@@ -70,7 +83,7 @@ function Cypher({ qs }) {
   const ms = qs.reduce((s, q) => s + q.ms, 0);
   return (
     <details className="tgh-cypher">
-      <summary>The Cypher that found it <span>{qs.length} statements on Relate, {ms.toFixed(1)} ms</span></summary>
+      <summary>The Cypher that found it <span>{qs.length} statements, {ms.toFixed(1)} ms Relate query time</span></summary>
       <pre className="log">{qs.map((q, i) => `// ${i + 1}: ${q.rows} ${q.rows === 1 ? "row" : "rows"}, ${q.ms} ms\n${q.cypher.trim()}`).join("\n\n")}</pre>
     </details>
   );
@@ -95,7 +108,7 @@ function HeroGraph() {
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => stop, []);
 
-  async function run(t, pending) {
+  async function run(t, pending, main) {
     t = t.trim();
     if (!t) return;
     stop();
@@ -103,7 +116,7 @@ function HeroGraph() {
     setStatus("loading");
     let data;
     try {
-      data = await (pending || find(t));
+      data = await (pending || find(t, main));
     } catch {
       if (id === runId.current) setStatus("error");
       return;
@@ -112,13 +125,14 @@ function HeroGraph() {
     const lit = litFromFind(data);
     setRes({ task: t, data, lit });
     setActive(null);
-    if (!lit.steps.length) { setStatus("none"); return; }
+    const top = data.tools.find((x) => x.role === "main");
+    if (!top || (top.weak_match && !main)) { setStatus(top || data.near?.length ? "weak" : "none"); return; }
     setStatus("ok");
     const last = Math.max(...lit.steps.map((s) => s.step));
     if (reduced()) { setStage(Infinity); return; }
     // search's picks first, then the route one step at a time
     setStage(0);
-    for (let k = 1; k <= last; k++) later(() => setStage(k), 700 + k * 700);
+    for (let k = 1; k <= last; k++) later(() => setStage(k), 500 + k * 550);
   }
 
   // the first screen moves once: type the first example, then light its route
@@ -129,8 +143,8 @@ function HeroGraph() {
     const pending = find(ex); // asked while the words appear
     pending.catch(() => {});
     if (reduced()) { setTask(ex); run(ex, pending); return; }
-    for (let i = 1; i <= ex.length; i++) later(() => setTask(ex.slice(0, i)), 600 + i * 28);
-    later(() => run(ex, pending), 800 + ex.length * 28);
+    for (let i = 1; i <= ex.length; i++) later(() => setTask(ex.slice(0, i)), 300 + i * 22);
+    later(() => run(ex, pending), 450 + ex.length * 22);
   }, [graph, seen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (t) => { stop(); setTask(t); run(t); };
@@ -138,8 +152,8 @@ function HeroGraph() {
   const servers = new Set(tools.map((n) => n.server)).size;
   const edges = graph && !graph.error ? graph.edges.length : 0;
   const lit = status === "ok" ? res.lit : null;
-  const summary = `The tool graph: ${tools.length} tools from ${servers} MCP servers, grouped by server, with ${edges} lines from a tool to one it needs first.` +
-    (lit ? ` Lit for "${res.task}": ${lit.steps.map((s) => `step ${s.step}, ${short(s.name)}`).join("; ")}.` : "");
+  const summary = `The tool graph: ${tools.length} tools from ${servers} MCP servers, grouped by server, with ${edges} lines from a tool to one that runs after it.` +
+    (lit ? ` Lit for "${res.task}": ${lit.steps.map((s) => (s.opt ? `optional, ${short(s.name)}` : `step ${s.num}, ${short(s.name)}`)).join("; ")}.` : "");
 
   return (
     <figure className="tgh panel" ref={fig}>
@@ -158,26 +172,21 @@ function HeroGraph() {
         <div className="tgh-graph">
           <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} />
           <ul className="tgh-legend" aria-hidden="true">
-            <li><span className="k-step">1</span>Toolgraph's steps, in order</li>
+            <li><span className="k-step">1</span>required steps, in run order</li>
+            <li><span className="k-opt" />optional</li>
             <li><span className="k-ring" />what search alone returns</li>
-            <li><span className="k-line" />needed first by the tool it points to</li>
-            <li><span className="k-line opt" />optional</li>
+            <li><span className="k-line" />runs before the tool it points to</li>
           </ul>
         </div>
         {status === "ok" && <Steps res={res} stage={stage} active={active} setActive={setActive} />}
-        {status === "none" && (
-          <div className="tgh-side" aria-live="polite">
-            <p className="tgh-side-head">No tool matched those words.</p>
-            {res?.data?.near?.length > 0 && <p className="tgh-note">Closest: {res.data.near.map((n, i) => <span key={n}>{i > 0 && ", "}<code>{short(n)}</code></span>)}. Without a model key the search matches words, not meaning; try one of the examples.</p>}
-          </div>
-        )}
+        {(status === "weak" || status === "none") && <Pick data={res.data} onPick={(n) => { stop(); run(res.task, null, n); }} />}
         {status === "error" && <div className="tgh-side"><p className="tgh-note">The search needs the local server (app.py).</p></div>}
         {status === "loading" && <div className="tgh-side" aria-live="polite"><p className="tgh-note">Finding the steps in the graph</p></div>}
         {status === "idle" && (
           <div className="tgh-side">
             <p className="tgh-note">
               {tools.length || 126} real tools from {servers || 15} official MCP servers, kept as a graph in Neo4j Relate. A line joins a tool
-              to one it needs first.
+              to one that runs after it.
             </p>
           </div>
         )}
@@ -185,7 +194,7 @@ function HeroGraph() {
       <figcaption className="tgh-foot">
         {status === "ok" ? <Cypher qs={res.data.cypher} /> : <span />}
         <a href={status === "ok" ? `/explorer?scene=find&store=${STORE}&task=${encodeURIComponent(res.task)}` : "/explorer"}>
-          {status === "ok" ? "Open this in the explorer" : "Open the full explorer"}
+          {status === "ok" ? "Open in explorer" : "Open the explorer"}
         </a>
       </figcaption>
     </figure>
@@ -197,15 +206,11 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">One MCP server between your agent and every tool.</h1>
+        <h1 id="hero-title">Agents pick the right tool, then skip the steps it needs first.</h1>
         <p className="hero-sub">
-          Every call runs through it: it finds the tools a task needs, runs them in the right order, fixes the calls
-          models get wrong, and learns from every run. Stored as a graph in Neo4j Relate.
+          Toolgraph returns every step a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
+          Your agent connects to one MCP server.
         </p>
-        <div className="hero-actions">
-          <a className="btn btn-primary" href="#demo">Watch an agent get it wrong</a>
-          <a className="btn btn-ghost" href="#try-it">Try a task</a>
-        </div>
         <HeroGraph />
       </div>
     </section>

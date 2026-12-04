@@ -8,7 +8,7 @@ import "./Graph.css";
 // Reuse in any section:
 //   const graph = useGraph("large");
 //   <ToolGraph graph={graph} lit={lightRoute(["sqlite.list_tables", "sqlite.read_query", "sqlite.write_query"])} />
-// lit: { steps: [{name, step, main?}], edges: [{from, to, reason?, required?}], flat: [names] }
+// lit: { steps: [{name, step, main?, opt?, num?}], edges: [{from, to, reason?, required?}], flat: [names] }
 
 const cache = new Map();
 export function useGraph(store = "large") {
@@ -33,14 +33,24 @@ export function lightRoute(names) {
 }
 
 // A /api/find answer as a lit route: the chain in run order, the needs-first edges inside it, and plain search's picks.
+// Steps the main tool reaches over required edges are numbered 1..n; steps reached only over optional edges are
+// kept, unnumbered (opt), so the reader sees what the task cannot do without.
 export function litFromFind(data) {
-  const chain = (data?.tools || []).filter((t) => t.step != null && t.kind !== "skill");
-  const inChain = new Set(chain.map((t) => t.name));
+  const tools = data?.tools || [];
+  const chain = tools.filter((t) => t.step != null && t.kind !== "skill");
+  const byName = new Map(chain.map((t) => [t.name, t]));
+  const main = chain.find((t) => t.role === "main");
+  const req = new Set(main ? [main.name] : []), queue = [...req];
+  while (queue.length)
+    for (const x of byName.get(queue.shift()).needs || [])
+      if (x.required !== false && x.kind !== "fix" && byName.has(x.tool) && !req.has(x.tool)) { req.add(x.tool); queue.push(x.tool); }
+  const levels = [...new Set(chain.filter((t) => req.has(t.name)).map((t) => t.step))].sort((a, b) => a - b);
   const edges = [];
   for (const t of chain)
     for (const x of t.needs || [])
-      if (inChain.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: x.required !== false });
-  return { steps: chain.map((t) => ({ name: t.name, step: t.step, main: t.role === "main" })), edges, flat: data?.flat || [] };
+      if (byName.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: x.required !== false && req.has(t.name) });
+  const steps = chain.map((t) => ({ name: t.name, step: t.step, main: t.role === "main", opt: !req.has(t.name), num: req.has(t.name) ? levels.indexOf(t.step) + 1 : null }));
+  return { steps, edges, flat: data?.flat || [] };
 }
 
 export const edgeKey = (e) => `${e.from}>${e.to}`;
@@ -326,7 +336,7 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
             const x1 = a.x + ux * 10, y1 = a.y + uy * 10, x2 = b.x - ux * 11, y2 = b.y - uy * 11;
             return (
               <g key={k} className={"tg-link" + (e.required === false ? " opt" : "") + (active === k ? " active" : "")}
-                 onMouseEnter={() => { onActive?.(k); if (e.reason) setTip({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, title: `${short(e.to)} needs ${short(e.from)} first`, body: e.reason }); }}
+                 onMouseEnter={() => { onActive?.(k); if (e.reason) setTip({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, title: `${short(e.from)} runs before ${short(e.to)}${e.required === false ? " (optional)" : ""}`, body: e.reason }); }}
                  onMouseLeave={() => { onActive?.(null); setTip(null); }}>
                 <line className="tg-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
                 <line className="tg-line" x1={x1} y1={y1} x2={x2} y2={y2} pathLength={e.required === false ? undefined : 1} />
@@ -337,9 +347,9 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
           {shownSteps.map((s) => {
             const p = at.get(s.name), lb = labels.get(s.name);
             return (
-              <g key={s.name} className={"tg-step" + (s.main ? " main" : "")} onMouseEnter={hoverNode(s.name)} onMouseLeave={() => setTip(null)}>
-                <circle className="tg-dot" cx={p.x} cy={p.y} r={s.main ? 8.5 : 7.5} />
-                <text className="tg-num" x={p.x} y={p.y + 3.5} textAnchor="middle">{s.step}</text>
+              <g key={s.name} className={"tg-step" + (s.main ? " main" : "") + (s.opt ? " opt" : "")} onMouseEnter={hoverNode(s.name)} onMouseLeave={() => setTip(null)}>
+                <circle className="tg-dot" cx={p.x} cy={p.y} r={s.opt ? 5 : s.main ? 8.5 : 7.5} />
+                {!s.opt && <text className="tg-num" x={p.x} y={p.y + 3.5} textAnchor="middle">{s.num ?? s.step}</text>}
                 {lb && <text className="tg-name" x={p.x + lb[0]} y={p.y + lb[1]} textAnchor={lb[2]}>{short(s.name)}</text>}
               </g>
             );

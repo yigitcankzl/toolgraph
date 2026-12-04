@@ -74,3 +74,4 @@
   .tr-pairs .tr-bar-name { grid-column: auto; }
   .tr-facts dt { font-size: 36px; }
 }
+.tr-intro { margin-bottom: 40px; }

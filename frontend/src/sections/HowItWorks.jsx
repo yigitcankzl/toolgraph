@@ -9,22 +9,28 @@ const SERVERS = [
   ["filesystem", "read_file", "write_file"],
 ];
 
-// Real edges from large.rl (large.edges.txt / contracts.py why), reasons verbatim.
+// Real edges from large.rl (large.edges.txt), reasons verbatim; drawn in run order: the step that runs first on the left.
 const EDGES = [
-  ["write_query", "list_tables", "Read the list of existing tables to confirm the table referenced in the query"],
-  ["git_commit", "git_add", "changes must be staged before a commit"],
-  ["slack_get_channel_history", "slack_list_channels", "Provides channel IDs needed for the required 'channel_id' parameter"],
+  ["slack_list_channels", "slack_get_channel_history", true, "Provides channel IDs needed for the required 'channel_id' parameter"],
+  ["git_add", "git_commit", true, "Changes must be staged before a commit can succeed"],
+  ["list_tables", "write_query", false, "Read the list of existing tables to confirm the table referenced in the query"],
 ];
 
+// The recorded find_tools answer in the Graph Mug run (results/coldopen, /api/coldopen chain), and what the agent ran.
 const STEPS = [
-  ["list_tables", "which tables exist: items, notes"],
-  ["read_query", "the table's real column names: sku, label, cost"],
-  ["write_query", "the main tool runs last, into items"],
+  [1, "list_tables, read_query", "optional: confirm the table referenced in the query; fetch current rows"],
+  [2, "create_table", "optional: the target table must exist"],
+  [3, "write_query", "the tool that does the task"],
 ];
+const CONFIG = `{"mcpServers": {"toolgraph": {
+  "command": "/path/to/toolgraph/.venv/bin/python",
+  "args": ["/path/to/toolgraph/serve.py",
+           "/path/to/toolgraph/servers.demo.json",
+           "/path/to/toolgraph/demo.rl"]}}}`;
 
 function ReadDiagram() {
   return (
-    <div className="dg dg-flow" role="img" aria-label="Your MCP servers, such as git, sqlite, slack, github and filesystem, with up to 1,003 tools, are read once by Toolgraph.">
+    <div className="dg dg-flow" role="img" aria-label="Your MCP servers, such as git, sqlite, slack, github and filesystem, are read once by Toolgraph.">
       <div className="dg-frame">
         <span className="dg-label">your MCP servers</span>
         {SERVERS.map(([server, ...tools]) => (
@@ -33,7 +39,7 @@ function ReadDiagram() {
             <span>{tools.join("  ")} …</span>
           </div>
         ))}
-        <span className="dg-label dg-label-end">up to 1,003 tools</span>
+        <span className="dg-label dg-label-end">126 tools from 15 servers here</span>
       </div>
       <i className="dg-arrow" />
       <div className="dg-box dg-violet dg-tg">
@@ -50,16 +56,16 @@ function ReadDiagram() {
 
 function MapDiagram() {
   return (
-    <div className="dg dg-frame dg-frame-violet" role="img" aria-label="Three tools and what each needs first, with the reason, stored in one Neo4j Relate file.">
+    <div className="dg dg-frame dg-frame-violet" role="img" aria-label="Three steps from the map, each in run order with its reason: slack_list_channels before slack_get_channel_history, git_add before git_commit, both required; list_tables before write_query, optional.">
       <span className="dg-label">large.rl, one file in Neo4j Relate</span>
-      {EDGES.map(([a, b, why]) => (
-        <div className="dg-edge" key={a}>
+      {EDGES.map(([a, b, req, why]) => (
+        <div className="dg-edge" key={b}>
           <div className="dg-pair">
-            <span className="dg-box dg-violet">{a}</span>
-            <i className="dg-arrow" />
-            <span className="dg-box">{b}</span>
+            <span className="dg-box">{a}</span>
+            <i className={"dg-arrow" + (req ? "" : " dg-arrow-opt")} />
+            <span className="dg-box dg-violet">{b}</span>
           </div>
-          <div className="dg-box dg-sunk dg-why"><span className="dg-faint">needs first, because</span>{why}</div>
+          <div className="dg-box dg-sunk dg-why"><span className="dg-faint">{req ? "required, because" : "optional, because"}</span>{why}</div>
         </div>
       ))}
     </div>
@@ -68,23 +74,23 @@ function MapDiagram() {
 
 function CallDiagram() {
   return (
-    <div className="dg dg-stack" role="img" aria-label="The agent calls find_tools once and gets three steps in order: list_tables, read_query, write_query. The row lands in the items table.">
+    <div className="dg dg-stack" role="img" aria-label="The agent calls find_tools once. In the Graph Mug run it got: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
       <div className="dg-box">
-        <span className="dg-faint">your agent</span>
-        find_tools("Add the Graph Mug to the shop")
+        <span className="dg-faint">your agent, in the Graph Mug run</span>
+        find_tools("Add a product called 'Graph Mug' that costs 12.5 to the shop database.")
       </div>
       <i className="dg-arrow dg-down" />
       <div className="dg-box dg-violet dg-steps">
         <span className="dg-faint">Toolgraph returns, in run order</span>
         <ol>
-          {STEPS.map(([tool, why]) => (
-            <li key={tool}><code>{tool}</code><span>{why}</span></li>
+          {STEPS.map(([n, tool, why]) => (
+            <li key={n} value={n}><code>{tool}</code><span>{why}</span></li>
           ))}
         </ol>
       </div>
       <i className="dg-arrow dg-down" />
       <div className="dg-box dg-ok">
-        <span className="dg-faint">shop.db, items</span>
+        <span className="dg-faint">the agent ran list_tables, read_query, write_query; shop.db, items</span>
         ('GRAPH-MUG-001', 'Graph Mug', 12.5)
       </div>
     </div>
@@ -101,8 +107,7 @@ export default function HowItWorks() {
           <div>
             <span className="hw-num">1</span>
             <h3 className="hw-title">Read every tool once</h3>
-            <p>Toolgraph reads the description of every tool on your MCP servers: git, sqlite, slack, github, filesystem
-              and the rest, up to 1,003 real tools.</p>
+            <p>Toolgraph reads the name, description and arguments of every tool on your MCP servers.</p>
           </div>
           <ReadDiagram />
         </div>
@@ -110,10 +115,9 @@ export default function HowItWorks() {
         <div className="row hw-step">
           <div>
             <span className="hw-num">2</span>
-            <h3 className="hw-title">Write down what has to run first, and why</h3>
-            <p>For each tool, an LLM notes which tools must run before it and the reason. Writing a row needs the
-              table's real column names, so reading the table comes first.</p>
-            <p>The map is a graph stored in Neo4j Relate: one file you can read, review and commit with your code.</p>
+            <h3 className="hw-title">Write down what runs first, and why</h3>
+            <p>For each tool, an LLM notes which tools run before it, the reason, and whether the step is required. The
+              map is a graph in Neo4j Relate: one file you review and commit with your code.</p>
           </div>
           <MapDiagram />
         </div>
@@ -122,8 +126,10 @@ export default function HowItWorks() {
           <div>
             <span className="hw-num">3</span>
             <h3 className="hw-title">One call, every step in order</h3>
-            <p>Your agent asks once, in plain words, and gets every step it needs in the order they have to run, each
-              with its reason. It no longer guesses a table name or skips the lookup.</p>
+            <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason.</p>
+            <p className="hw-small">Connect it once: one entry in your MCP config. The agent gets <code>find_tools</code>,
+              and <code>call_tool</code>, which forwards each call to the real server.</p>
+            <pre className="log hw-config">{CONFIG}</pre>
           </div>
           <CallDiagram />
         </div>

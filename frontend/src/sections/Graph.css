@@ -27,6 +27,8 @@
 .tg-step { animation: tg-fade .35s ease-out both; }
 .tg-step .tg-dot { fill: var(--violet); stroke: var(--ink); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: tg-pop .4s ease-out both; }
 .tg-step.main .tg-dot { stroke: var(--violet); stroke-width: 1.5; stroke-opacity: .5; paint-order: stroke; }
+.tg-step.opt .tg-dot { fill: var(--sunk); stroke: var(--violet); stroke-width: 1.25; stroke-opacity: .7; }
+.tg-step.opt .tg-name { fill: var(--mute); }
 .tg-num { font: 600 10px var(--sans); fill: var(--ink); pointer-events: none; }
 .tg-name { font: 12px var(--mono); fill: var(--text); paint-order: stroke; stroke: var(--sunk); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 

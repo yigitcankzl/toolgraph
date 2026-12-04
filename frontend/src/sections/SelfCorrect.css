@@ -1,5 +1,5 @@
 /* It keeps itself right: the two live demos. Diagram boxes come from HowItWorks.css (.dg-*). */
-.sc-row + .sc-row { margin-top: 128px; }
+.sc-row + .sc-row { margin-top: 80px; }
 .sc-row .btn { margin-top: 8px; }
 .sc-small { font-size: var(--small); color: var(--label); }
 .sc-visual { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
@@ -13,6 +13,6 @@
 .sc-log .ok, .sc-ok { color: var(--ok); }
 .sc-faint { color: var(--label); }
 .sc-foot { padding: 12px 14px; border-top: 1px solid var(--line); font-size: 15px; }
-@media (max-width: 860px) { .sc-row + .sc-row { margin-top: 88px; } }
+@media (max-width: 860px) { .sc-row + .sc-row { margin-top: 64px; } }
 .sc-loop .dg-arrow { width: 24px; }
 .sc-loop .dg-box { padding: 9px 10px; overflow-wrap: normal; }

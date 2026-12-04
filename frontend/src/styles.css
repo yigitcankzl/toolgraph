@@ -90,7 +90,7 @@ p { margin: 0 0 1em; max-width: 62ch; color: var(--mute); }
 code, .mono { font-family: var(--mono); font-size: 0.88em; }
 
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 28px; }
-.section { padding: 120px 0; }
+.section { padding: 96px 0; }
 .lead { font-size: 19px; color: var(--mute); max-width: 60ch; }
 
 /* buttons: the primary action is violet, the other is a plain outline */
@@ -108,4 +108,4 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 
 /* two-column text + visual rows (How it works, Self-correct) */
 .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
-@media (max-width: 860px) { .row { grid-template-columns: 1fr; gap: 32px; } .section { padding: 80px 0; } }
+@media (max-width: 860px) { .row { grid-template-columns: 1fr; gap: 32px; } .section { padding: 64px 0; } }

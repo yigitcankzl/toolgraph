@@ -129,7 +129,7 @@ export default function Demo() {
   const [list, setList] = useState(null);
   const [failedLoad, setFailedLoad] = useState(false);
   const [key, setKey] = useState("cold");
-  const [t, setT] = useState(Infinity); // Infinity: the full picture, readable without playing
+  const [t, setT] = useState(0); // opens unresolved: Play reveals what each agent did and what the database holds
   const [playing, setPlaying] = useState(false);
   const [mark, setMark] = useState(null); // the step last clicked, to scroll the log to it
   const logRef = useRef(null);
@@ -177,10 +177,10 @@ export default function Demo() {
     <section id="demo" className="section demo">
       <div className="wrap">
         <div className="demo-intro">
-          <h2>Watch an agent get it wrong, then right</h2>
+          <h2>The agent says “added”. Was it?</h2>
           <p className="lead">
-            The same AI model, the same request, real MCP servers. First the agent gets the 10 tools a search finds; then
-            the same agent gets Toolgraph. These are recorded runs, replayed as they happened.
+            Same model, same request, real MCP servers, recorded and replayed: first with the 10 nearest tools from
+            search, then with Toolgraph.
           </p>
         </div>
 
@@ -243,9 +243,10 @@ export default function Demo() {
                            outcome={now >= end ? s.tg.done : null} />
                     <p className="demo-legend">
                       <i className="ok" /> call worked <i className="bad" /> call failed
+                      {newTables(s).length > 0 && now > nf && <><i className="odd" /> worked, on a made-up table</>}
                     </p>
-                    <Reasons s={s} now={now} nf={nf} end={end} />
                     {s.key === "cold" && <Shop s={s} now={now} nf={nf} end={end} />}
+                    <Reasons s={s} now={now} nf={nf} end={end} />
                   </div>
                 </div>
               </div>
@@ -259,7 +260,7 @@ export default function Demo() {
 
 function caption(s, step, finished) {
   const bad = (r) => r.calls.filter(failed).length;
-  if (step === 0) return "Search hands the agent the 10 tools that best match the words of the request. It calls them one by one.";
+  if (step === 0) return "Embedding search hands the agent the 10 tools nearest to the request. It calls them one by one.";
   if (step === 1) {
     const fresh = newTables(s);
     if (fresh.length) return `No call failed, yet the mug went into a new table, ${fresh.join(", ")}. The shop's own table, items, is unchanged.`;
@@ -320,7 +321,7 @@ function Track({ name, calls, shown, outcome, review, odd = () => null }) {
   const bad = calls.filter(failed).length;
   const seen = calls.slice(0, shown).filter(failed).length;
   return (
-    <div className={`track${review ? " is-review" : ""}`}>
+    <div className={`track${review ? " is-review" : ""}${outcome != null ? " is-out" : ""}`}>
       <div className="track-name">
         {name}
         <span>{shown < calls.length ? `${shown} of ${calls.length}` : calls.length} calls{seen ? `, ${seen} failed` : ""}</span>

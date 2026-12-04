@@ -8,7 +8,8 @@ temporal_io*.png). Near-black page, thin large headlines (weight 300), one viole
 Hackathon judges (Relate by Neo4j) and developers who have never heard of Toolgraph. In 10 seconds they must get:
 "AI agents pick the right tool but skip the steps that have to run before it. Toolgraph is a map of those steps,
 stored in Neo4j Relate; the agent asks once and gets every step in order, with the reason." Then: proof (real runs,
-numbers), how it works (3 steps), it keeps itself right (learns, notices changes), try it, built on Relate.
+numbers), how it works (3 steps), built on Relate, it keeps itself right (learns, notices changes), what else the
+agent gets, provenance. The hero is the "try it" box. Arrows on every diagram point in run order.
 
 ## Tokens
 Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel, .panel-head, .log, .row, .wrap,
@@ -33,7 +34,11 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   10 nearest tools (search) 19/48 done; Toolgraph 45/48 at 17.9k prompt tokens a run; all 126 tools in the prompt 43/48
   at 87.8k tokens a run (an addendum arm). So: about the same result as loading everything, at a fifth of the tokens.
 - Same 8 tasks on 1,003 real tools (290k tokens of tool descriptions; loading them all is refused by the API):
-  Toolgraph 46/48 (pre-registered, bar 40).
+  Toolgraph 46/48 (pre-registered, bar 40) only when searching the servers the host runs (66 tools, which would fit in
+  the prompt); the pre-registered run without that filter got 38/48 (bar missed). Not shown on the page.
+- On the held-out tasks the all-tools arm made fewer failed calls than Toolgraph (3 vs 20 in 48 runs; 5.5 vs 7.4 turns).
+- Not claims: argument repair (no measured effect), "every call goes through it" (78 of 777 calls bypassed call_tool),
+  the TaskBench / NESTFUL / SkillRet gains (per-action search, not the graph).
 - First 8 tasks, 126 tools (second run): 10 nearest 25/48, all tools 48/48, Toolgraph 48/48.
 - 573-tool benchmark (ToolLinkOS), 786 test requests: the 15 tools returned hold every tool the request needs: embedding
   search 5.0% -> Toolgraph 59% (no labels) to 80% (20 hand-labelled tools, three builder models).

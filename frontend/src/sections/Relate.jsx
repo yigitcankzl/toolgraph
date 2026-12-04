@@ -2,32 +2,49 @@
 import "./Relate.css";
 
 const ITEMS = [
-  ["Finds the main tool by meaning and by words, in one query",
-    <>Cypher 25 <code>SEARCH</code> over a vector and a full-text index, filtered to the servers you run before the <code>LIMIT</code>.</>],
+  ["Finds the main tool by meaning, or by words without a key",
+    <>Cypher 25 <code>SEARCH</code> over a vector index with a key, a full-text index without; the filter to the servers you run sits inside the <code>SEARCH</code>.</>],
   ["Works out the run order inside the graph",
-    <>Quantified path patterns walk back over the steps that must run first and rank them in the same query.</>],
+    <>Quantified path patterns walk back over the steps that run first and rank them in the same query.</>],
   ["Answers “why does A need B?”",
     <>A <code>SHORTEST</code> path between the two tools, with the reason stored on each step.</>],
-  ["Learns from agent runs",
-    <>A separate memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix.</>],
+  ["Learns missing steps from failed runs",
+    <>A separate memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix. A learned step waits until someone accepts it.</>],
   ["Refuses broken maps",
     <>Graph types with <code>KEY</code> constraints: Relate rejects a step without a reason, or two tools with one name.</>],
   ["One file that ships with your tools",
     <>The embedded single-file store, also served over Bolt and MCP, and run in the browser via WebAssembly.</>],
 ];
 
-// The walk from README.md "Search, then traverse", without its inline comments.
-const WALK = `MATCH (c:Tool)
-  SEARCH c IN (VECTOR INDEX tool_emb FOR $q LIMIT 20)
-  SCORE AS score WHERE c.server IN $running
+// The first two statements find_tools ran for the hero's Slack example on large.rl without a key (from /api/find),
+// whitespace reformatted. With a key the first is the same SEARCH over VECTOR INDEX tool_emb.
+const QUERY = `MATCH (node:Tool)
+  SEARCH node IN (FULLTEXT INDEX tool_text FOR $q LIMIT $k)
+  SCORE AS score WHERE $s IS NULL OR node.server IN $s
+RETURN node.name AS n, node.description AS d ORDER BY score DESC
 
-MATCH p = (t:Tool {name: $main})
-  (()-[r:DEPENDS_ON WHERE r.votes >= 3]->()){1,5} (d:Tool)
-WHERE d <> t
-RETURN d.name, min(length(p)) AS hops, count(p) AS paths
-ORDER BY hops, paths DESC`;
+UNWIND $ns AS n MATCH (t:Tool {name: n})
+CALL (t) {
+  OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON]->()){1,4}(d:Tool)
+  WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s))
+  WITH d, p, $tiered AND all(r IN relationships(p) WHERE r.votes >= 3) AS strong
+  WITH d, min(CASE WHEN strong THEN length(p) END) AS sh,
+       sum(CASE WHEN strong THEN 1 ELSE 0 END) AS sp,
+       min(length(p)) AS h, count(p) AS c
+  WITH d ORDER BY sh IS NULL, coalesce(sh, h),
+       CASE WHEN sh IS NULL THEN c ELSE sp END DESC, d.name
+  RETURN collect(d.name) AS pre }
+RETURN t.name AS n, pre`;
 
-const KEYWORDS = /\b(MATCH|SEARCH|IN|VECTOR|INDEX|FOR|LIMIT|SCORE|AS|WHERE|RETURN|ORDER|BY|DESC)\b/;
+// Recorded on a copy of demo.rl (Relate's answers), and contracts.py check on large.rl.
+const REFUSED = [
+  ["A step without a reason", "CREATE (a)-[:DEPENDS_ON {kind: 'precondition', required: true}]->(b)",
+    "IntegrityError semantic error: ConstraintValidationFailed: `constraint_63c8a346` requires properties"],
+  ["A second tool with the same name", "CREATE (:Tool {name: 'git.git_add', server: 'git', description: 'x'})",
+    "IntegrityError semantic error: ConstraintValidationFailed: `constraint_429da409` uniqueness"],
+];
+
+const KEYWORDS = /\b(MATCH|OPTIONAL|SEARCH|IN|FULLTEXT|INDEX|FOR|LIMIT|SCORE|AS|WHERE|RETURN|ORDER|BY|DESC|UNWIND|CALL|WITH|CASE|WHEN|THEN|ELSE|END|AND|OR|IS|NULL|CREATE)\b/;
 const cypher = (src) => src.split(KEYWORDS).map((part, i) => (i % 2 ? <span key={i} className="rl-kw">{part}</span> : part));
 
 export default function Relate() {
@@ -36,7 +53,7 @@ export default function Relate() {
       <div className="wrap">
         <h2>Built on Neo4j Relate</h2>
         <p className="lead rl-lead">The map is one Relate file that opens inside the Toolgraph process. Every answer the
-          agent gets is a Cypher query over it.</p>
+          agent gets comes from Cypher queries over it.</p>
         <div className="rl-grid">
           {ITEMS.map(([plain, feature]) => (
             <div className="rl-cell" key={plain}>
@@ -45,16 +62,31 @@ export default function Relate() {
             </div>
           ))}
         </div>
-        <div className="row rl-walk">
-          <div>
-            <h3 className="rl-title">Search, then walk</h3>
-            <p>One store holds both. The first match finds the main tool for the request; the second walks back over the
-              steps that must run before it, nearest first, keeping steps most of the models that built the map agree on.</p>
-            <a href="/explorer">Open the full explorer</a>
-          </div>
+        <div className="rl-pair">
           <div className="panel">
-            <div className="panel-head"><code>toolgraph.walk</code>, Cypher 25</div>
-            <pre className="log rl-code">{cypher(WALK)}</pre>
+            <div className="panel-head">Search, then walk: the first two statements for the Slack example above, as Relate ran them</div>
+            <pre className="log rl-code">{cypher(QUERY)}</pre>
+          </div>
+          <div className="rl-side">
+            <p>The search finds the tool that does the task; the walk goes back up to four steps over <code>DEPENDS_ON</code>,
+              nearest first. The graph stores each step from a tool to what it needs; this page draws arrows in run order.</p>
+            <div className="panel">
+              <div className="panel-head">What Relate answers</div>
+              <div className="log rl-log">
+                {REFUSED.map(([plain, q, err]) => (
+                  <div className="rl-block" key={plain}>
+                    <div className="rl-plain">{plain}</div>
+                    <div>{cypher(q)}</div>
+                    <div className="rl-bad">{err}</div>
+                  </div>
+                ))}
+                <div className="rl-block">
+                  <div className="rl-plain">The check on the 126-tool map</div>
+                  <div><span className="rl-plain">$</span> contracts.py check large.rl</div>
+                  <div className="rl-ok">large.rl: 0 cycles, 0 edges without a reason, 0 stale edges (a tool or skill changed since index)</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

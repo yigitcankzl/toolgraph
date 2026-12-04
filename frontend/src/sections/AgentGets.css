@@ -1,23 +1,10 @@
-/* What your agent gets. Diagram boxes come from HowItWorks.css (.dg-*). */
-.ag-small { font-size: var(--small); color: var(--label); }
-.ag-why { font-family: var(--sans); font-size: 13px; color: var(--mute); }
-.ag-gap { margin-top: 6px; }
-
-/* numbered run order; a step's tools stacked */
-.ag-steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
-.ag-steps li { counter-increment: s; display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; padding: 7px 0;
-               border-top: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); }
-.ag-steps li:first-child { border-top: 0; }
-.ag-steps li::before { content: counter(s); color: var(--violet); grid-row: span 3; }
-.ag-steps li span { grid-column: 2; overflow-wrap: anywhere; }
-.ag-steps-why em { grid-column: 2; font: normal 13px var(--sans); color: var(--mute); }
-.ag-steps .ag-risk em { color: var(--bad); }
-.ag-confirm { margin-top: 8px; }
-.ag-gate { margin-top: 20px; }
-
-/* the program */
-.ag-panel { overflow: hidden; min-width: 0; }
-.ag-code { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
-.ag-comment { color: var(--label); }
-@media (max-width: 860px) { .ag-code { max-height: 520px; } }
-.ag-code:focus-visible { outline-offset: -2px; }
+/* What else your agent gets: three cells, each a short text, a real snippet and one fact. */
+.ag-intro { margin-bottom: 40px; }
+.ag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.ag-cell { display: flex; flex-direction: column; min-width: 0; }
+.ag-cell h3 { font-size: 20px; margin-bottom: 10px; }
+.ag-cell > p { font-size: 15px; }
+.ag-code { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 3px; font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-small { margin: 0; font-size: var(--small); color: var(--label); }
+.ag-small code { color: var(--mute); }
+@media (max-width: 960px) { .ag-grid { grid-template-columns: 1fr; gap: 40px; } }

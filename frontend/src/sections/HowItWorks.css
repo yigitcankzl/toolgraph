@@ -1,6 +1,8 @@
 /* How it works. The .dg-* diagram primitives are shared with SelfCorrect.jsx. */
-.hw-intro { margin-bottom: 72px; }
-.hw-step + .hw-step { margin-top: 128px; }
+.hw-intro { margin-bottom: 48px; }
+.hw-step + .hw-step { margin-top: 80px; }
+.hw-small { font-size: var(--small); color: var(--label); }
+.hw-config { margin: 0; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hw-num { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-bottom: 20px;
           border: 1px solid var(--violet); color: var(--violet); font: 400 14px var(--mono); }
 .hw-title { font-size: clamp(28px, 3.2vw, 38px); font-weight: 300; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 20px; }
@@ -24,6 +26,8 @@
 .dg-arrow { position: relative; flex: 0 0 auto; align-self: center; width: 40px; height: 1px; background: var(--mute); }
 .dg-arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 4.5px solid transparent; border-left: 7px solid var(--mute); border-right: 0; }
 .dg-down { width: 1px; height: 28px; }
+.dg-arrow-opt { background: none; border-top: 1px dashed var(--mute); height: 0; }
+.dg-arrow-opt::after { top: -5px; }
 .dg-down::after { right: auto; top: auto; left: -4px; bottom: -1px; border: 4.5px solid transparent; border-top: 7px solid var(--mute); border-bottom: 0; }
 
 /* step 1: servers frame, then Toolgraph */
@@ -46,8 +50,9 @@
 .dg-stack { display: flex; flex-direction: column; align-items: stretch; }
 .dg-stack > .dg-arrow { align-self: center; }
 .dg-steps ol { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: s; }
-.dg-steps li { counter-increment: s; display: grid; grid-template-columns: 22px 104px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); }
+.dg-steps li { counter-increment: s; display: grid; grid-template-columns: 22px 150px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); }
 .dg-steps li::before { content: counter(s); color: var(--violet); }
+.dg-steps li[value]::before { content: attr(value); }
 .dg-steps code { font-size: 12px; color: var(--text); }
 .dg-steps li span { font-family: var(--sans); font-size: 13px; color: var(--mute); }
 
@@ -58,4 +63,4 @@
   .dg-steps li { grid-template-columns: 22px 1fr; }
   .dg-steps li span { grid-column: 2; }
 }
-@media (max-width: 860px) { .hw-intro { margin-bottom: 48px; } .hw-step + .hw-step { margin-top: 88px; } }
+@media (max-width: 860px) { .hw-intro { margin-bottom: 36px; } .hw-step + .hw-step { margin-top: 64px; } }
