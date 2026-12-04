@@ -26,7 +26,7 @@ labelled tools and Claude Opus as a builder. Connected context makes the agent m
 
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
-> `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, try "commit my changes to git", click an arrow) and
+> `.venv/bin/python app.py demo.rl` (open http://127.0.0.1:8000, or pass a port: `app.py demo.rl 8077`; try "commit my changes to git", click an arrow in the graph to see why that tool is needed) and
 > `.venv/bin/python reproduce.py` (the Results table from the committed graphs, about 10 s). The graph and every
 > query live in one embedded Relate store; [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
@@ -335,7 +335,10 @@ types; the typed contracts and the call log sit next to them.
   sets the threshold was set on); the chain is still returned. Keyless misses on demo.rl: "undo my last commit"
   gets the commit chain, "delete a file" a memory tool (the filesystem server has no delete tool), "git commit"
   `git_branch`; a request with two actions ("create a branch and switch to it") gets only the first one's chain
-  (splitting a request into actions needs the LLM).
+  (splitting a request into actions needs the LLM). A keyless miss can be a tool that changes state ("save a note that Alice prefers dark mode" ->
+  `memory.delete_observations`, flagged weak), and `call_tool` doesn't stop it: without a key, treat the main tool as a
+  suggestion. Two dev trials to fix this without a key (a local embedder, a stricter flag) were rejected
+  ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before

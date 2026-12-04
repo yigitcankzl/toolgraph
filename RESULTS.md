@@ -877,3 +877,17 @@ The keyless `weak_match` flag still reads only the tool's name and description (
 and 4 of 8 off-catalog requests instead of 7 and 7), and its counts are unchanged: 7/8 off-catalog on each store,
 1/24 and 7/54 in-catalog. Still wrong after the change, for example: "git commit" -> `git_branch` (every git tool
 says "git"), "remember that Ada likes graphs" -> `fetch` (flagged weak). With a key, vector search is used instead.
+
+Two dev-only trials after a judge walkthrough found 7 of 15 keyless picks wrong (destructive tools among them), both
+rejected, no test look:
+
+- **A local embedder for keyless vector search** (fastembed: bge-small-en-v1.5, snowflake-arctic-embed-xs; each
+  tool embedded as its name + description and as each of its 8 doc2query requests, max over them; scripts outside
+  the repo). Dev top-1: full-text D 27/40; bge-small alone 26, fused with full-text by RRF 28; arctic-xs 22 and 27.
+  One request more is not worth a ~100 MB model download on first use, onnxruntime, and a WASM page that would no
+  longer match the server.
+- **Flag a state-changing main tool whose name shares no word with the request** (`weak_match` for mutating tools):
+  on dev it caught none of the 7 unflagged wrong picks and flagged 4 right ones (`save this text to notes.md` ->
+  `write_file`, `rename old.txt to new.txt` -> `move_file`).
+
+Keyless wrong picks stay a limitation (README); with a key the main tool comes from vector search and the LLM's pick.
