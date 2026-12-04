@@ -769,6 +769,13 @@ def def_hash(t):
 TOUCHING = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE (a.name IN $n OR b.name IN $n) AND d.stale IS NULL "
 
 
+# each tool of the catalog against the hash stored at index time, and the indexed tools the catalog no longer has
+DRIFT = """UNWIND $now AS d OPTIONAL MATCH (t:Tool {name: d.n})
+RETURN d.n AS n, CASE WHEN t IS NULL THEN 'new' WHEN t.def_hash IS NULL THEN 'no_hash' WHEN t.def_hash <> d.h THEN 'changed' END AS state
+UNION ALL
+MATCH (t:Tool) WHERE NOT t.name IN [d IN $now | d.n] RETURN t.name AS n, 'removed' AS state"""
+
+
 def drift(catalog_path, store_path, dry_run=False):
     """Compares the tool definitions in a catalog (or live servers) with the hashes stored at index time. The
     DEPENDS_ON edges from and to a changed or removed tool get stale = true, stale_since = today; new tools are listed
@@ -776,16 +783,18 @@ def drift(catalog_path, store_path, dry_run=False):
     import datetime
     now = {t["name"]: def_hash(t) for t in catalog(catalog_path)}
     db = relate.connect(str(store_path), read_only=dry_run)
-    had = {r["n"]: r["h"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h", {})}
-    out = {"changed": sorted(n for n, h in had.items() if h and n in now and h != now[n]),
-           "removed": sorted(set(had) - set(now)), "new": sorted(set(now) - set(had)),
-           "no_hash": sorted(n for n, h in had.items() if not h and n in now)}
+    out = {k: [] for k in ("changed", "removed", "new", "no_hash")}
+    for r in db.execute(DRIFT, {"now": [{"n": n, "h": h} for n, h in now.items()]}):  # the comparison is one query
+        if r["state"]:
+            out[r["state"]].append(r["n"])
+    out = {k: sorted(v) for k, v in out.items()}
+    had = next(iter(db.execute("MATCH (t:Tool) RETURN count(t) AS c", {})))["c"]
     names, since = out["changed"] + out["removed"], datetime.date.today().isoformat()
     out["stale"] = [(r["a"], r["b"]) for r in db.execute(TOUCHING + "RETURN a.name AS a, b.name AS b ORDER BY a, b", {"n": names})]
     if not dry_run:
         db.execute(TOUCHING + "SET d.stale = true, d.stale_since = $s", {"n": names, "s": since})
     db.close()
-    print(f"{store_path} vs {catalog_path}: {len(had)} tools indexed, {len(now)} now")
+    print(f"{store_path} vs {catalog_path}: {had} tools indexed, {len(now)} now")
     for k, label in [("changed", "changed since index"), ("removed", "removed"), ("new", "new, not indexed (run reindex)"),
                      ("no_hash", "indexed without a definition hash, not compared")]:
         print(f"  {label}: {', '.join(out[k]) or '-'}")

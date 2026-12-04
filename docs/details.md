@@ -630,9 +630,9 @@ $ .venv/bin/python toolgraph.py drift /tmp/drift-demo/catalog.json /tmp/drift-de
 
 $ find_tools "commit my changes to git" (keyless), the main tool's needs
 {"main": "git.git_commit", "needs": [
-  {"tool": "git.git_diff_staged", "kind": "state_read", "reason": "reads what will be committed", "source": "opus", "stale": true},
-  {"tool": "git.git_status", "kind": "precondition", "reason": "checks that staged changes exist", "source": "opus", "stale": true},
-  {"tool": "git.git_add", "kind": "precondition", "reason": "changes must be staged before a commit", "source": "opus", "stale": true}]}
+  {"tool": "git.git_diff_staged", "kind": "state_read", "reason": "reads what will be committed", "source": "opus", "stale": true, "required": false},
+  {"tool": "git.git_status", "kind": "precondition", "reason": "checks that staged changes exist", "source": "opus", "stale": true, "required": false},
+  {"tool": "git.git_add", "kind": "precondition", "reason": "changes must be staged before a commit", "source": "opus", "stale": true, "required": true}]}
 
 $ .venv/bin/python contracts.py check /tmp/drift-demo/demo.rl
 /tmp/drift-demo/demo.rl: 0 cycles, 0 edges without a reason, 3 stale edges (a tool's definition changed since index)
