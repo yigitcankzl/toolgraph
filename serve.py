@@ -453,6 +453,19 @@ def checked_call(db, call, name, arguments, done, mem=None):
     return out
 
 
+SCOPE = os.environ.get("TOOLGRAPH_SCOPE", "off")  # "plan": call_tool / run_code run only tools of the last find_tools answer
+
+
+def out_of_scope(plan, name):
+    """TOOLGRAPH_SCOPE=plan: the refusal for a tool outside the last find_tools answer (chain and candidates), or None.
+    Nothing is fenced before find_tools has answered (or after an answer with no tools)."""
+    scope = {t["name"] for t in plan if t.get("kind") != "skill"}
+    if SCOPE != "plan" or not scope or name in scope:
+        return None
+    return (f"Toolgraph: not called. {name} is outside the {len(scope)} tools find_tools gave for this task "
+            "(TOOLGRAPH_SCOPE=plan). To widen it, call find_tools again for the new task.")
+
+
 PREFLIGHT = os.environ.get("TOOLGRAPH_PREFLIGHT", "off") == "on"  # off by default (PREREG: not claimed on dev); on: run them
 
 
@@ -755,7 +768,8 @@ def main(servers_path, store):
                 result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":
                 warn, ran = preflight_covered(db, check_plan(db, a["code"]), a["code"]), []
-                out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], lambda n, x: ran.extend(preflight(pdb, call, n, done)) or call(n, x))}
+                fenced = lambda n, x: {**text(no), "isError": True} if (no := out_of_scope(plan[0], n)) else ran.extend(preflight(pdb, call, n, done)) or call(n, x)
+                out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], fenced)}
                 out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
             elif m == "tools/call" and p["name"] == "call_tool":
@@ -767,6 +781,8 @@ def main(servers_path, store):
                         args = coerce({}, args)
                     else:
                         result = {**text(f"Toolgraph: not called. {e}"), "isError": True}
+                if result is None and (no := out_of_scope(plan[0], name)):
+                    result = {**text(no), "isError": True}
                 if result is None:
                     with mlock:
                         ran = preflight(db, call, name, done)
@@ -847,6 +863,13 @@ if __name__ == "__main__":
         ("memory.create_entities", "creates entity"), ("memory.search_nodes", "returns entitynames")], error_producers(edb, "memory.add_observations", "Entity with name Ada not found")
     assert error_producers(edb, "memory.add_observations", "") == []
     GATE = saved_gate
+    saved, SCOPE = SCOPE, "plan"  # the scope: only the last find_tools answer's tools, nothing fenced before one
+    plan = [{"name": "s.a", "role": "prerequisite"}, {"name": "s.b", "role": "main"}, {"name": "s.c", "role": "candidate"}]
+    assert out_of_scope(plan, "s.c") is None and out_of_scope([], "s.x") is None
+    assert "s.x is outside the 3 tools" in out_of_scope(plan, "s.x") and "call find_tools again" in out_of_scope(plan, "s.x")
+    SCOPE = "off"
+    assert out_of_scope(plan, "s.x") is None
+    SCOPE = saved
     own = Path(__file__).resolve().parent / "skills"  # Toolgraph's own skill as SEP-2640 serves it (test_skills_mcp.py: over stdio)
     sk = skill_method("skills/get", {"uri": "skill://toolgraph/SKILL.md"}, own)["skill"]
     md = (own / "toolgraph/SKILL.md").read_bytes()
