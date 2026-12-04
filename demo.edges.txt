@@ -1,0 +1,79 @@
+filesystem.append_file -> filesystem.create_directory  [precondition, required, refine]  Ensures the target directory in the given path exists before appending; append_file does not create missing directories.
+filesystem.append_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.append_file -> filesystem.read_text_file  [state_read, opus]  reads current content, e.g. whether it ends with a newline
+filesystem.copy_file -> filesystem.create_directory  [precondition, opus]  the destination's parent directory must exist
+filesystem.copy_file -> filesystem.get_file_info  [precondition, opus]  the destination must not exist; the source must be a regular file
+filesystem.copy_file -> filesystem.list_allowed_directories  [parameter, opus]  both paths must be inside allowed directories
+filesystem.copy_file -> filesystem.search_files  [parameter, opus]  finds the source file path
+filesystem.create_directory -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.create_directory -> filesystem.list_directory  [state_read, opus]  shows the directories that already exist
+filesystem.directory_tree -> filesystem.list_allowed_directories  [parameter, opus]  gives the root directories
+filesystem.edit_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.edit_file -> filesystem.read_text_file  [parameter, required, opus]  oldText must match the file's current text exactly
+filesystem.edit_file -> filesystem.search_files  [parameter, opus]  finds the file path
+filesystem.get_file_info -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.get_file_info -> filesystem.search_files  [parameter, opus]  finds the path
+filesystem.list_directory -> filesystem.list_allowed_directories  [parameter, opus]  gives the root directories that can be listed
+filesystem.list_directory_with_sizes -> filesystem.list_allowed_directories  [parameter, opus]  gives the root directories that can be listed
+filesystem.move_file -> filesystem.create_directory  [precondition, opus]  the destination's parent directory must exist
+filesystem.move_file -> filesystem.get_file_info  [precondition, opus]  the destination must not exist yet
+filesystem.move_file -> filesystem.list_allowed_directories  [parameter, opus]  both paths must be inside allowed directories
+filesystem.move_file -> filesystem.search_files  [parameter, opus]  finds the source path
+filesystem.read_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.read_file -> filesystem.list_directory  [parameter, opus]  finds the file path
+filesystem.read_file -> filesystem.search_files  [parameter, opus]  finds the file path
+filesystem.read_media_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.read_media_file -> filesystem.list_directory  [parameter, opus]  finds the file path
+filesystem.read_media_file -> filesystem.search_files  [parameter, opus]  finds the file path
+filesystem.read_multiple_files -> filesystem.list_allowed_directories  [parameter, opus]  paths must be inside allowed directories
+filesystem.read_multiple_files -> filesystem.list_directory  [parameter, opus]  finds the file paths
+filesystem.read_multiple_files -> filesystem.search_files  [parameter, opus]  finds the file paths
+filesystem.read_text_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.read_text_file -> filesystem.list_directory  [parameter, opus]  finds the file path
+filesystem.read_text_file -> filesystem.search_files  [parameter, opus]  finds the file path
+filesystem.search_files -> filesystem.list_allowed_directories  [parameter, opus]  gives the root directory to search under
+filesystem.write_file -> filesystem.create_directory  [precondition, opus]  parent directory must exist
+filesystem.write_file -> filesystem.get_file_info  [precondition, opus]  checks whether a file would be overwritten
+filesystem.write_file -> filesystem.list_allowed_directories  [parameter, opus]  path must resolve inside an allowed directory
+filesystem.write_file -> filesystem.read_text_file  [state_read, opus]  reads current content before overwriting
+git.git_add -> git.git_diff_unstaged  [state_read, opus]  Shows the unstaged changes that would be staged
+git.git_add -> git.git_status  [parameter, opus]  Lists the modified and untracked file paths that go into 'files'
+git.git_branch -> git.git_log  [parameter, opus]  Provides the commit SHA for contains/not_contains
+git.git_checkout -> git.git_branch  [parameter, required, opus]  Gives the name of an existing branch to switch to
+git.git_checkout -> git.git_create_branch  [precondition, opus]  The target branch must exist; creates it if it does not
+git.git_checkout -> git.git_status  [state_read, opus]  Reads the current branch and whether there are uncommitted changes
+git.git_commit -> git.git_add  [precondition, required, opus]  changes must be staged before a commit
+git.git_commit -> git.git_diff_staged  [state_read, opus]  reads what will be committed
+git.git_commit -> git.git_status  [precondition, opus]  checks that staged changes exist
+git.git_create_branch -> git.git_branch  [parameter, opus]  Lists existing branches for base_branch and avoids a duplicate branch_name
+git.git_create_branch -> git.git_log  [parameter, opus]  Provides a commit SHA to use as base_branch
+git.git_diff -> git.git_branch  [parameter, opus]  gives the branch names for the target
+git.git_diff -> git.git_log  [parameter, opus]  gives the commit hashes for the target
+git.git_diff -> git.git_status  [precondition, required, refine]  Validates that the given repo_path is a reachable Git repository before computing a diff
+git.git_diff_staged -> git.git_add  [precondition, opus]  shows something only when changes are staged
+git.git_diff_staged -> git.git_status  [precondition, required, refine]  Validates that the given repo_path is a Git repository and can be accessed before diffing staged changes
+git.git_diff_unstaged -> git.git_status  [precondition, required, refine]  Ensures the given repo_path is a valid Git repository before diffing
+git.git_log -> time.get_time_ago  [parameter, opus]  Can produce an absolute timestamp for start_timestamp/end_timestamp; relative dates are also accepted
+git.git_merge -> git.git_branch  [parameter, required, opus]  Gives the name of an existing source_branch
+git.git_merge -> git.git_checkout  [precondition, opus]  Switches to the target branch the merge goes into
+git.git_merge -> git.git_log  [state_read, opus]  Reads the current branch's commit history before the merge changes it
+git.git_merge -> git.git_status  [precondition, opus]  Checks that the working tree is clean and which branch is current
+git.git_reset -> git.git_diff_staged  [state_read, opus]  Shows the staged changes that will be discarded from the index
+git.git_reset -> git.git_status  [state_read, opus]  Reads what is currently staged before unstaging it
+git.git_show -> git.git_log  [parameter, required, opus]  Provides the commit SHA used as revision
+memory.add_observations -> memory.create_entities  [precondition, opus]  the entity must already exist
+memory.add_observations -> memory.open_nodes  [state_read, opus]  reads the current observations
+memory.add_observations -> memory.search_nodes  [parameter, opus]  finds the exact entity name
+memory.create_entities -> memory.open_nodes  [state_read, opus]  checks whether the exact names already exist
+memory.create_entities -> memory.search_nodes  [state_read, opus]  checks whether the names already exist; existing ones are skipped
+memory.create_relations -> memory.create_entities  [precondition, opus]  both ends must be existing entities
+memory.create_relations -> memory.open_nodes  [state_read, opus]  reads the entities' existing relations
+memory.create_relations -> memory.search_nodes  [parameter, opus]  finds the exact entity names
+memory.delete_entities -> memory.open_nodes  [state_read, opus]  reads the entity and its relations before an irreversible delete
+memory.delete_entities -> memory.search_nodes  [parameter, opus]  finds the exact entity names
+memory.delete_observations -> memory.open_nodes  [parameter, required, opus]  observations are matched by their exact stored text
+memory.delete_observations -> memory.search_nodes  [parameter, opus]  finds the entity and its observation text
+memory.delete_relations -> memory.open_nodes  [parameter, opus]  gives the exact stored from/to/relationType
+memory.delete_relations -> memory.search_nodes  [parameter, opus]  finds the relation's exact fields
+memory.open_nodes -> memory.read_graph  [parameter, opus]  lists the entity names
+memory.open_nodes -> memory.search_nodes  [parameter, opus]  finds the exact entity names

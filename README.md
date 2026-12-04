@@ -66,7 +66,8 @@ Who has this problem:
 
 **Mode: single file, embedded.** Each graph is one `.rl` file that Relate opens inside the Python process
 (`relate-db`), with no server to start. Why a single file: the tool graph ships beside the MCP server config and
-changes only through review, so one file is one git diff and one thing to copy to a host, and the MCP server, the
+changes only through review, so one file is one commit (read as text in `demo.edges.txt`) and one thing to copy to
+a host, and the MCP server, the
 page, `relate serve` (Bolt, MCP) and the WASM page all open the same file read-only. Not in-memory, because the graph
 must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
 nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
@@ -191,6 +192,7 @@ let 20 real requests choose the retrieval mode (`decompose.py choose`). [Full se
 |---|---|
 | `demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
 | `large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
+| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; CI checks they match |
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl` | Experience memory: runs, steps, learned edges, skills; created by `serve.py` next to the store, git-ignored |
@@ -275,8 +277,10 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
 - **Notices when a tool changes.** Indexing stores a hash of each tool definition. `toolgraph.py drift` marks the
   edges of a changed or removed tool `stale`; `find_tools` flags them, `contracts.py check --fail-stale` fails CI,
   and `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
-- **Governable.** The graph is a committed file that changes through review (a git diff), never during use: memory
-  goes to a separate store, and a learned edge reaches the graph only through `memory.py accept`. A graph type makes
+- **Governable.** The graph is a committed file that changes through review, never during use: memory goes to a
+  separate store, and a learned edge reaches the graph only through `memory.py accept`. The `.rl` file is binary, so
+  `demo.edges.txt` and `large.edges.txt` list every edge as a line with its reason, and CI fails when a store and its
+  list differ: a pull request that changes the graph shows a readable diff. A graph type makes
   Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
   change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
   run, and every call is logged.

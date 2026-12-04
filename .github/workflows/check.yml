@@ -30,6 +30,10 @@ jobs:
           .venv/bin/python memory.py | grep -q "memory: ok"
       - run: .venv/bin/python test_site.py
       - run: .venv/bin/python contracts.py check demo.rl && .venv/bin/python contracts.py check large.rl
+      - name: The stores match their reviewable edge lists
+        run: |
+          .venv/bin/python contracts.py edges demo.rl | diff - demo.edges.txt
+          .venv/bin/python contracts.py edges large.rl | diff - large.edges.txt
       - run: .venv/bin/python learn_demo.py
       - name: Cold open replayed on the real sqlite server (README first table)
         run: |

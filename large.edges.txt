@@ -1,0 +1,133 @@
+everything.get-resource-reference -> everything.get-resource-links  [parameter, required, llm:gpt-oss-120b]  Provides existing resource IDs (and types) that can be passed as resourceId/resourceType to everything.get-resource-reference
+everything.trigger-resource-update -> everything.get-resource-links  [parameter, llm:gpt-oss-120b]  Returns a list of resource URIs that can be used as the required 'uri' argument
+everything.trigger-resource-update -> everything.get-resource-reference  [parameter, llm:gpt-oss-120b]  Produces a resource URI that can be passed to trigger-resource-update
+filesystem.append_file -> filesystem.create_directory  [precondition, llm:gpt-oss-120b]  Creates the target directory if it does not exist; append_file will not create missing directories.
+filesystem.append_file -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  Provides the set of allowed base directories so the caller can verify that the supplied path resolves inside an allowed location.
+filesystem.append_file -> filesystem.list_directory  [state_read, llm:gpt-oss-120b]  Reads the current contents of the directory after create_directory runs to confirm the directory now exists.
+filesystem.copy_file -> filesystem.create_directory  [precondition, required, refine]  Destination's parent directory must exist before copying the file
+filesystem.copy_file -> filesystem.get_file_info  [state_read, llm:gpt-oss-120b]  Reads metadata of the newly created file to confirm the copy succeeded
+filesystem.copy_file -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  Ensures both source and destination are within the server‑defined allowed directories
+filesystem.create_directory -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  provides the set of allowed base directories so the 'path' argument can be validated against them
+filesystem.create_directory -> filesystem.list_directory  [state_read, llm:gpt-oss-120b]  reads the current contents of a directory to determine whether the target directory already exists before creation
+filesystem.directory_tree -> filesystem.get_file_info  [parameter, llm:gpt-oss-120b]  Provides metadata to confirm that the supplied `path` exists and is a directory before building the tree.
+filesystem.directory_tree -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  Returns the set of root directories the server permits; useful to validate that the given `path` resolves inside an allowed location.
+filesystem.edit_file -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  provides the list of allowed directories so the 'path' argument can be validated against them
+filesystem.edit_file -> filesystem.read_text_file  [state_read, llm:gpt-oss-120b]  reads the current file content so the caller can verify that the 'oldText' patterns exist before applying edits
+filesystem.get_file_info -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  Provides the list of allowed directories so the caller can validate that the 'path' argument is within an allowed location
+filesystem.list_directory -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  provides the list of allowed directories so the caller can validate the 'path' argument before calling list_directory
+filesystem.list_directory_with_sizes -> filesystem.get_file_info  [parameter, llm:gpt-oss-120b]  can be used to confirm that the supplied 'path' exists and is a directory before listing
+filesystem.list_directory_with_sizes -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  provides the set of allowed base directories so the 'path' argument can be validated against them
+filesystem.move_file -> filesystem.create_directory  [precondition, llm:gpt-oss-120b]  Create the destination parent directory if it is missing
+filesystem.move_file -> filesystem.get_file_info  [state_read, llm:gpt-oss-120b]  Read metadata to confirm that the source exists and the destination does not yet exist
+filesystem.move_file -> filesystem.list_allowed_directories  [parameter, required, refine]  move_file must verify that both source and destination resolve inside the server's allowed directories
+filesystem.move_file -> filesystem.list_directory  [precondition, llm:gpt-oss-120b]  Check that the destination's parent directory is present before moving
+filesystem.read_file -> filesystem.list_allowed_directories  [precondition, required, refine]  Validate that the provided path resolves within the server's allowed directories
+filesystem.read_media_file -> filesystem.list_allowed_directories  [precondition, required, refine]  Need the allowed directories to validate that the provided path resolves inside them before reading the file
+filesystem.read_multiple_files -> filesystem.list_allowed_directories  [precondition, required, refine]  Validate that each requested path lies within the server's allowed directories before reading files
+filesystem.read_text_file -> filesystem.list_allowed_directories  [precondition, required, refine]  Need the list of allowed directories to validate that the requested path is within the server's permitted access area
+filesystem.search_files -> filesystem.create_directory  [precondition, llm:gpt-oss-120b]  Creates the target directory if it does not exist, satisfying the precondition for a successful search
+filesystem.search_files -> filesystem.list_allowed_directories  [parameter, required, llm:gpt-oss-120b]  Provides the set of allowed root directories so the 'path' argument can be validated against them
+filesystem.search_files -> filesystem.list_directory  [precondition, llm:gpt-oss-120b]  Checks that the target 'path' exists and is a directory before attempting a search
+filesystem.write_file -> filesystem.create_directory  [precondition, llm:gpt-oss-120b]  Ensures the parent directory of the target path exists before attempting to write the file
+filesystem.write_file -> filesystem.get_file_info  [state_read, llm:gpt-oss-120b]  Reads metadata of the target file (if it exists) before overwriting, useful for confirming overwrite intent
+filesystem.write_file -> filesystem.list_allowed_directories  [parameter, llm:gpt-oss-120b]  Provides the list of allowed base directories so the given path can be validated against the server's access policy
+git.git_add -> git.git_status  [state_read, llm:gpt-oss-120b]  Can be used after git_add to read the updated staging area (shows which files are now staged).
+git.git_checkout -> git.git_branch  [parameter, llm:gpt-oss-120b]  Provides the list of existing branches so the `branch_name` argument can be validated before checkout.
+git.git_checkout -> git.git_reset  [precondition, llm:gpt-oss-120b]  Unstages any staged changes, ensuring a clean state before switching branches.
+git.git_checkout -> git.git_status  [state_read, llm:gpt-oss-120b]  Reads the current staging/working‑tree state after `git.git_reset` to confirm the repository is clean.
+git.git_commit -> git.git_add  [precondition, required, llm:gpt-oss-120b]  Changes must be staged before a commit can succeed
+git.git_commit -> git.git_log  [state_read, llm:gpt-oss-120b]  Reads the current commit history; not required but can be used to verify the latest commit before creating a new one
+git.git_commit -> git.git_status  [state_read, llm:gpt-oss-120b]  Reads the current repository state (clean/dirty) which may be useful before committing
+git.git_create_branch -> git.git_status  [precondition, required, refine]  Verifies that the given repo_path is a valid, accessible Git repository before creating a new branch
+git.git_diff -> git.git_branch  [state_read, llm:gpt-oss-120b]  reads the current branch, which may be needed to resolve ambiguous target references
+git.git_diff -> git.git_status  [precondition, llm:gpt-oss-120b]  confirms the path is a Git repository and can reveal a dirty state that may affect diff output
+git.git_diff_unstaged -> git.git_status  [parameter, llm:gpt-oss-120b]  Validates that the provided repo_path points to a Git repository before diffing
+git.git_log -> filesystem.list_allowed_directories  [precondition, llm:gpt-oss-120b]  Ensures the repo_path is within the set of directories the git server is permitted to access
+git.git_merge -> git.git_branch  [parameter, llm:gpt-oss-120b]  Provides the list of existing branches/tags/commits to validate the `source_branch` argument
+git.git_merge -> git.git_log  [state_read, llm:gpt-oss-120b]  Reads the current commit history (e.g., HEAD) so the caller can know the repository state before the merge
+git.git_merge -> git.git_reset  [precondition, llm:gpt-oss-120b]  Can be run to unstage any staged changes before merging, helping satisfy the clean‑tree precondition
+git.git_merge -> git.git_status  [precondition, required, llm:gpt-oss-120b]  Checks that the working tree is clean; git_merge aborts if the repository is dirty
+git.git_remote -> git.git_status  [precondition, llm:gpt-oss-120b]  Confirms that the given repo_path is a valid Git repository (a clean or dirty working tree) before attempting to read its remote configuration.
+git.git_reset -> git.git_diff_staged  [state_read, llm:gpt-oss-120b]  Reads the current set of staged changes that git_reset will unstage; not required for the operation to succeed.
+git.git_reset -> git.git_status  [parameter, required, llm:gpt-oss-120b]  Validates that the provided repo_path points to an existing Git repository; git_reset will fail otherwise.
+github.add_issue_comment -> github.get_issue  [precondition, llm:gpt-oss-120b]  Validates that the given owner/repo/issue_number refer to an existing issue before commenting
+github.add_issue_comment -> github.list_issues  [parameter, llm:gpt-oss-120b]  Can be used to discover a valid issue_number for the target repository
+github.create_branch -> github.search_repositories  [parameter, required, llm:gpt-oss-120b]  Validates that the specified owner/repo exists before attempting to create a new branch
+github.create_or_update_file -> filesystem.read_text_file  [parameter, llm:gpt-oss-120b]  Can produce the `content` parameter by reading a local file
+github.create_or_update_file -> github.create_branch  [precondition, llm:gpt-oss-120b]  Ensures the target `branch` exists before creating/updating the file
+github.create_or_update_file -> github.search_repositories  [parameter, llm:gpt-oss-120b]  Can produce the `owner` and `repo` values needed as parameters
+github.create_pull_request -> github.search_repositories  [precondition, required, refine]  Validate that the specified repository (owner/repo) exists before creating a pull request
+github.create_pull_request_review -> github.get_pull_request  [parameter, required, llm:gpt-oss-120b]  Provides the commit SHA (head) needed for the `commit_id` parameter and validates that the PR exists
+github.create_pull_request_review -> github.get_pull_request_reviews  [state_read, llm:gpt-oss-120b]  Reads existing reviews so the agent can decide whether a new review is needed or avoid duplicate actions
+github.fork_repository -> github.search_repositories  [parameter, llm:gpt-oss-120b]  Produces owner and repo identifiers that can be passed to github.fork_repository
+github.get_pull_request_comments -> github.get_pull_request  [parameter, llm:gpt-oss-120b]  Validates that a specific pull_number exists for the given owner/repo before fetching comments.
+github.get_pull_request_comments -> github.list_pull_requests  [parameter, llm:gpt-oss-120b]  Provides a list of pull request numbers (pull_number) for the given owner/repo, which can be used as input.
+github.get_pull_request_files -> github.get_pull_request  [parameter, llm:gpt-oss-120b]  Validates that the provided owner, repo, and pull_number refer to an existing pull request
+github.get_pull_request_files -> github.list_pull_requests  [parameter, required, refine]  Provides the pull_number (and optionally owner/repo) needed by github.get_pull_request_files
+github.get_pull_request_reviews -> github.get_pull_request  [parameter, llm:gpt-oss-120b]  Validates that the given owner/repo/pull_number refer to an existing PR
+github.get_pull_request_reviews -> github.list_pull_requests  [parameter, llm:gpt-oss-120b]  Can provide a pull_number (and owner/repo) for the target PR
+github.get_pull_request_reviews -> github.search_issues  [parameter, llm:gpt-oss-120b]  Can locate PRs (as issues) and return their numbers, owners, and repos
+github.list_commits -> github.create_repository  [parameter, llm:gpt-oss-120b]  Creates a new repository and returns its owner and name for list_commits
+github.list_commits -> github.fork_repository  [parameter, llm:gpt-oss-120b]  Forks a repo and yields the fork's owner/repo which can be fed to list_commits
+github.list_commits -> github.search_repositories  [parameter, llm:gpt-oss-120b]  Can discover the owner and repo identifiers needed by list_commits
+github.list_pull_requests -> github.search_repositories  [parameter, llm:gpt-oss-120b]  Provides owner and repo values that can be passed to list_pull_requests
+github.merge_pull_request -> github.get_pull_request  [parameter, llm:gpt-oss-120b]  Validates that the specified owner/repo/pull_number refer to an existing pull request
+github.merge_pull_request -> github.get_pull_request_status  [precondition, llm:gpt-oss-120b]  Checks that all required status checks have passed before a merge can succeed
+github.merge_pull_request -> github.list_pull_requests  [parameter, llm:gpt-oss-120b]  Provides pull request numbers that can be used for the required pull_number parameter
+github.merge_pull_request -> github.update_pull_request_branch  [precondition, llm:gpt-oss-120b]  Ensures the PR branch is up‑to‑date with the base branch, a common prerequisite for a clean merge
+github.update_issue -> github.get_issue  [state_read, required, llm:gpt-oss-120b]  Reads the current state of the issue (title, body, labels, etc.) before it is updated
+github.update_pull_request_branch -> github.get_pull_request  [state_read, llm:gpt-oss-120b]  reads the current pull request state (e.g., head SHA) before performing the update
+gitlab.create_merge_request -> gitlab.create_branch  [precondition, llm:gpt-oss-120b]  A merge request needs a source branch (and optionally a target branch); creating the branch beforehand guarantees the MR has a valid source.
+gitlab.create_merge_request -> gitlab.create_repository  [precondition, llm:gpt-oss-120b]  A merge request must target an existing GitLab project; creating the project first ensures the MR can be created.
+gitlab.create_merge_request -> gitlab.push_files  [precondition, llm:gpt-oss-120b]  The source branch should contain commits that differ from the target branch; pushing files/commits ensures there is something to merge.
+google-maps.maps_directions -> google-maps.maps_geocode  [parameter, llm:gpt-oss-120b]  Can convert an address string into latitude/longitude coordinates that may be used as the origin or destination
+google-maps.maps_directions -> google-maps.maps_reverse_geocode  [parameter, llm:gpt-oss-120b]  Can convert latitude/longitude coordinates into a human‑readable address if the caller supplies coordinates instead of an address
+google-maps.maps_distance_matrix -> google-maps.maps_geocode  [parameter, llm:gpt-oss-120b]  Can convert address strings into latitude/longitude coordinates that can be used as origins or destinations
+google-maps.maps_distance_matrix -> google-maps.maps_reverse_geocode  [parameter, llm:gpt-oss-120b]  Can convert latitude/longitude coordinates into address strings that can be used as origins or destinations
+google-maps.maps_elevation -> google-maps.maps_geocode  [parameter, required, llm:gpt-oss-120b]  Produces latitude/longitude from an address to feed into elevation
+google-maps.maps_elevation -> google-maps.maps_place_details  [parameter, required, llm:gpt-oss-120b]  Provides detailed place info including coordinates needed for elevation
+google-maps.maps_elevation -> google-maps.maps_search_places  [parameter, required, llm:gpt-oss-120b]  Returns place objects that include latitude/longitude for elevation
+google-maps.maps_place_details -> google-maps.maps_search_places  [parameter, required, llm:gpt-oss-120b]  Provides the `place_id` needed as input for google-maps.maps_place_details
+google-maps.maps_reverse_geocode -> google-maps.maps_geocode  [parameter, llm:gpt-oss-120b]  produces latitude and longitude from an address, which can be passed to reverse_geocode
+google-maps.maps_reverse_geocode -> google-maps.maps_place_details  [parameter, llm:gpt-oss-120b]  provides detailed place information, including its latitude and longitude
+google-maps.maps_reverse_geocode -> google-maps.maps_search_places  [parameter, llm:gpt-oss-120b]  returns place objects that include location coordinates usable as latitude/longitude
+memory.add_observations -> memory.create_entities  [parameter, llm:gpt-oss-120b]  Creates the entities whose names are required by `memory.add_observations`
+memory.add_observations -> memory.open_nodes  [state_read, llm:gpt-oss-120b]  Reads existing entities to confirm they are present before adding observations
+memory.add_observations -> memory.search_nodes  [precondition, required, refine]  Validates that each entityName in observations exists and checks for duplicate observations before adding
+memory.create_relations -> memory.create_entities  [parameter, required, llm:gpt-oss-120b]  Relations need existing entity names; this tool creates the entities referenced by the 'from' and 'to' fields.
+memory.create_relations -> memory.open_nodes  [parameter, required, refine]  Validates that the 'from' and 'to' entity names in each relation actually exist before creating them
+memory.create_relations -> memory.read_graph  [state_read, llm:gpt-oss-120b]  Creates_relations modifies the graph; reading the current graph first lets the caller avoid adding duplicate relations.
+memory.delete_entities -> memory.open_nodes  [parameter, required, llm:gpt-oss-120b]  Retrieves specific entities by name to confirm they exist before deletion
+memory.delete_entities -> memory.read_graph  [state_read, llm:gpt-oss-120b]  Reads the current knowledge‑graph state so the caller can see what will be removed
+memory.delete_entities -> memory.search_nodes  [parameter, required, llm:gpt-oss-120b]  Provides entity names that can be passed to the required entityNames parameter
+memory.delete_observations -> memory.open_nodes  [state_read, llm:gpt-oss-120b]  Reads current entities and their observations to know what can be deleted
+memory.delete_observations -> memory.read_graph  [state_read, llm:gpt-oss-120b]  Provides a full view of the graph so the caller can verify observations exist before deletion
+memory.delete_relations -> memory.open_nodes  [parameter, required, llm:gpt-oss-120b]  Retrieves the exact entities and their relations so the `relations` parameter can be populated with valid `from`, `to`, and `relationType` values.
+memory.delete_relations -> memory.read_graph  [state_read, required, llm:gpt-oss-120b]  Reads the current knowledge‑graph state to confirm that the specified relations exist before they are deleted.
+memory.delete_relations -> memory.search_nodes  [parameter, llm:gpt-oss-120b]  Can be used to locate entities or relation types when the exact names are unknown, helping to construct valid parameters.
+puppeteer.puppeteer_click -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  A page must be loaded in the browser before an element can be clicked
+puppeteer.puppeteer_evaluate -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  A page must be loaded in the browser before JavaScript can be evaluated
+puppeteer.puppeteer_fill -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  A page must be loaded before an input field can be filled; navigation changes the browser state to the target URL.
+puppeteer.puppeteer_hover -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  A page must be loaded/navigated to before an element can be hovered
+puppeteer.puppeteer_screenshot -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  A page must be loaded (navigation performed) before a screenshot can be taken
+puppeteer.puppeteer_select -> puppeteer.puppeteer_navigate  [precondition, required, llm:gpt-oss-120b]  must navigate to the page that contains the target <select> element before attempting to select a value
+slack.slack_add_reaction -> slack.slack_get_channel_history  [parameter, llm:gpt-oss-120b]  Returns recent messages with timestamps that can be used as the required timestamp parameter
+slack.slack_add_reaction -> slack.slack_list_channels  [parameter, llm:gpt-oss-120b]  Provides possible channel_id values needed for the reaction
+slack.slack_get_channel_history -> slack.slack_list_channels  [parameter, required, llm:gpt-oss-120b]  Provides channel IDs needed for the required 'channel_id' parameter
+slack.slack_get_thread_replies -> slack.slack_get_channel_history  [parameter, required, llm:gpt-oss-120b]  returns messages with timestamps (thread_ts) needed to identify the parent thread
+slack.slack_get_thread_replies -> slack.slack_list_channels  [parameter, required, llm:gpt-oss-120b]  provides possible channel_id values that can be passed to slack_get_thread_replies
+slack.slack_get_user_profile -> slack.slack_get_users  [parameter, required, llm:gpt-oss-120b]  Provides the user_id values needed as input for slack.slack_get_user_profile
+slack.slack_post_message -> slack.slack_get_channel_history  [state_read, llm:gpt-oss-120b]  reads the current messages in the target channel before a new message is posted
+slack.slack_post_message -> slack.slack_list_channels  [parameter, llm:gpt-oss-120b]  produces channel_id values that can be used as input
+slack.slack_reply_to_thread -> slack.slack_get_channel_history  [parameter, required, refine]  Retrieves the thread_ts (parent message timestamp) for the reply
+slack.slack_reply_to_thread -> slack.slack_list_channels  [parameter, required, refine]  Provides the channel_id needed to target the thread
+sqlite.append_insight -> sqlite.create_table  [precondition, required, llm:gpt-oss-120b]  The memo table must exist in the SQLite database before an insight can be appended
+sqlite.create_table -> sqlite.list_tables  [precondition, required, refine]  check existing tables to ensure the new table does not already exist
+sqlite.describe_table -> sqlite.list_tables  [parameter, required, llm:gpt-oss-120b]  Produces the table_name value needed by sqlite.describe_table
+sqlite.list_tables -> sqlite.create_table  [fix, fix]  creates a new table, causing sqlite.list_tables to show the new table
+sqlite.list_tables -> sqlite.write_query  [fix, fix]  executes arbitrary SQL, including DDL (e.g., DROP TABLE, CREATE TABLE) that changes the set of tables reported by sqlite.list_tables
+sqlite.write_query -> sqlite.create_table  [precondition, llm:gpt-oss-120b]  The target table must exist before an INSERT/UPDATE/DELETE can succeed
+sqlite.write_query -> sqlite.list_tables  [state_read, llm:gpt-oss-120b]  Read the list of existing tables to confirm the table referenced in the query
+sqlite.write_query -> sqlite.read_query  [state_read, llm:gpt-oss-120b]  Optionally fetch current rows to decide how to modify them
+time.convert_time -> time.get_current_time  [parameter, llm:gpt-oss-120b]  produces a time string that can be used for the required "time" parameter
+time.convert_time -> time.get_time_ago  [parameter, llm:gpt-oss-120b]  produces a past time string that can be used for the required "time" parameter

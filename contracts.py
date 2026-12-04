@@ -14,6 +14,8 @@ the LLM (once; cached).
   contracts.py author <store.rl> [log.jsonl]...  # hubs, tools nothing needs / nothing called, optional-only, cross-server
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
+  contracts.py edges <store.rl>                  # every DEPENDS_ON edge as one sorted line: the store's reviewable diff
+                                                 # (demo.edges.txt, large.edges.txt; CI checks they match the stores)
 
 Call logs: serve.py appends one line per call to <store>.calls.jsonl ({"run", "tool", "error"}); agent-test
 records (results/agent-*.jsonl, a "trace" list per request) work too.
@@ -50,6 +52,10 @@ NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reaso
 STALE = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
 NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
+EDGES = """MATCH (a:Tool)-[r:DEPENDS_ON]->(b:Tool)
+RETURN a.name AS a, b.name AS b, r.kind AS kind, r.required AS req, r.source AS source, r.votes AS votes,
+       r.stale AS stale, r.reason AS reason ORDER BY a, b, kind"""
+
 WHY = """MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
 RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons, [r IN relationships(p) | r.source] AS sources"""
 PROVENANCE = """MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool)
@@ -370,6 +376,11 @@ if __name__ == "__main__":
         print(json.dumps(query(store, PROVENANCE), indent=1))
     elif cmd == "audit":
         audit(store, plans_for(store, DEMO_TASKS))
+    elif cmd == "edges":  # the .rl file is binary: this text is what a reviewer reads in a pull request
+        for r in query(store, EDGES):
+            tags = [r["kind"]] + ["required"] * bool(r["req"]) + [r["source"] or "no source"] + \
+                   [f"votes {r['votes']}"] * (r["votes"] is not None) + ["STALE"] * bool(r["stale"])
+            print(f"{r['a']} -> {r['b']}  [{', '.join(tags)}]  {r['reason']}")
     elif cmd == "hot":
         print(json.dumps(query(store, HOT, min=int(rest[0]) if rest else 2), indent=1))
     elif cmd == "learned":
