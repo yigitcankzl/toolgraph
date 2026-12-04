@@ -264,7 +264,9 @@ first and improves with every call. Toolgraph builds Michael Hunger's [Tools as 
 idea for Relate ("with tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries";
 [how each part maps](docs/features.md#the-idea-tools-as-graphs)). It adds prerequisite edges with reasons and the order
 to run them in, measured end to end on real MCP servers against search and all-tools baselines; drift checks when a
-tool changes; and agent skills in the same graph.
+tool changes; and agent skills in the same graph. Another project on Relate,
+[Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph), also routes tools with `SHORTEST` over their
+inputs and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers.
 
 ## Built with, AI tools and third parties
 
