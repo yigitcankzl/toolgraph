@@ -12,6 +12,8 @@ before it, in run order, with the reason for each.**
 > 2. `.venv/bin/python app.py demo.rl` (or `app.py demo.rl 8077`), open http://127.0.0.1:8000, try "commit my changes
 >    to git" or "merge a branch", click an arrow in the graph to see why that tool is needed.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
+> 4. Optional, needs `uvx`: `.venv/bin/python learn_demo.py` (a few seconds) watches the graph learn a missing edge from failed calls
+>    on the real git server ([Experience memory](#experience-memory)).
 >
 > Without a key, search matches words: the main tool is right about 25 of 40 times on our wordings, the right one is
 > among the five shown 34 of 40 (one click), and an unsure match asks you to pick. Agent runs need a key; CI re-scores
@@ -180,24 +182,13 @@ hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 
 ## Setup and run
 
-No key, two minutes:
-
-```bash
-git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py demo.rl     # the graph page: http://127.0.0.1:8000
-.venv/bin/python reproduce.py       # the Results table above, from the committed stores (about 15 s)
-```
-
-Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
-for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (after the
-first request has read the store's settings, three: the search, one walk for the chain, the tools' details; a few ms
-on demo.rl). Without a key, search uses Relate's full-text index over each tool's name, description and 8 requests an
-LLM wrote for it at index time (doc2query): on 80 requests written blind, the right main tool comes first 25 of 40
-times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
-When it's wrong, the next hits are listed (`other_matches`): one click on the page, or `find_tools(task, main=...)`
-for an agent, returns that tool's chain ("undo the staging of my files" picks `git_add`; `git_reset` is one click
-away). The right main tool is among the five shown 34 of 40 times ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+No key: the three steps in the judges box at the top. Type a task on the page to see the chain drawn in run order, with
+the reason for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time
+(three after the first request: the search, one walk for the chain, the tools' details; a few ms on demo.rl). Without
+a key, search uses Relate's full-text index over each tool's name, description and 8 requests an LLM wrote for it at
+index time (doc2query); when it's wrong, the next hits are listed (`other_matches`): one click on the page, or
+`find_tools(task, main=...)` for an agent ("undo the staging of my files" picks `git_add`; `git_reset` is one click
+away). Numbers: [RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording).
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
 e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),
@@ -315,7 +306,7 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   Relate reject malformed writes, `contracts.py check` is a CI gate for cycles and edges without reasons, tools that
   change state are marked from MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't
   run, and every call is logged.
-- **Measured.** The benchmark results below follow a pre-registered protocol on held-out requests.
+- **Measured.** The results below follow a pre-registered protocol; RESULTS.md logs every look at a test split.
 
 ## Experience memory
 
