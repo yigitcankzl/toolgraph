@@ -19,10 +19,13 @@ const EDGES = [
   ["list_tables", "write_query", false, "Read the list of existing tables to confirm the table referenced in the query"],
 ];
 
-// The recorded find_tools answer in the Graph Mug run (results/coldopen, /api/coldopen chain), and what the agent ran.
+// find_tools' steps for the Graph Mug request with its main tool, sqlite.write_query, recomputed keyless from large.rl
+// (/api/coldopen chain): the run's log keeps only the first 200 characters of the answer the agent got. Reasons verbatim
+// from stores/large.edges.txt; then what the agent ran (results/coldopen).
 const STEPS = [
-  [1, "list_tables, read_query", "optional: confirm the table referenced in the query; fetch current rows"],
-  [2, "create_table", "optional: the target table must exist"],
+  [1, "list_tables", "optional: Read the list of existing tables to confirm the table referenced in the query"],
+  [1, "read_query", "Optionally fetch current rows to decide how to modify them"],
+  [2, "create_table", "optional: The target table must exist before an INSERT/UPDATE/DELETE can succeed"],
   [3, "write_query", "the tool that does the task"],
 ];
 const CONFIG = `{"mcpServers": {"toolgraph": {
@@ -86,17 +89,17 @@ function MapDiagram() {
 function CallDiagram() {
   const [ref, draw] = useDraw();
   return (
-    <div ref={ref} className={`dg dg-stack ${draw}`} role="img" aria-label="The agent calls find_tools once. In the Graph Mug run it got: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
+    <div ref={ref} className={`dg dg-stack ${draw}`} role="img" aria-label="The agent calls find_tools once. Its steps for write_query, recomputed from large.rl: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
       <div className="dg-box">
         <span className="dg-faint">your agent, in the Graph Mug run</span>
         find_tools("Add a product called 'Graph Mug' that costs 12.5 to the shop database.")
       </div>
       <i className="dg-arrow dg-down" style={{ "--i": 0 }} />
       <div className="dg-box dg-violet dg-steps">
-        <span className="dg-faint">Toolgraph returns, in run order</span>
+        <span className="dg-faint">Toolgraph's steps for write_query, in run order, recomputed from large.rl</span>
         <ol>
           {STEPS.map(([n, tool, why]) => (
-            <li key={n} value={n}><code>{tool}</code><span>{why}</span></li>
+            <li key={tool} value={n}><code>{tool}</code><span>{why}</span></li>
           ))}
         </ol>
       </div>
