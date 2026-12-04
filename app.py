@@ -123,6 +123,21 @@ def callpath():
     return {"summary": a["summary"], "examples": a["examples"], "logs": a["logs"]}
 
 
+VOTES = ROOT / "stores/toollinkos-o5v4.rl"  # four builder graphs merged on ToolLinkOS, each edge with its votes
+
+
+def provenance(db):
+    """contracts.py provenance (edges by source), one edge in full, and how many builders agree on each edge of VOTES."""
+    v = relate.connect(str(VOTES), read_only=True)
+    try:
+        votes = list(v.execute("MATCH ()-[d:DEPENDS_ON]->() RETURN d.votes AS votes, count(*) AS edges ORDER BY votes DESC", {}))
+    finally:
+        v.close()
+    edge = list(db.execute("MATCH (a:Tool {name: 'git.git_commit'})-[d:DEPENDS_ON]->(b:Tool {name: 'git.git_add'}) RETURN a.name AS a, "
+                           "b.name AS b, d.kind AS kind, d.required AS required, d.reason AS reason, d.source AS source, d.votes AS votes", {}))
+    return {"sources": list(db.execute(contracts.PROVENANCE, {})), "edge": edge[0] if edge else None, "votes": votes, "votes_store": VOTES.name}
+
+
 def scope(db, task):
     """TOOLGRAPH_SCOPE=plan for a task: the tools find_tools allows, the catalog, and what a call would be refused for."""
     plan = serve.find_tools(db, task) if task.strip() else []
@@ -271,6 +286,8 @@ def main(store, port=8000):
             if url.path == "/api/why":  # contracts.py why: the shortest chain of reasons from a tool to a prerequisite
                 rows = list(db.execute(contracts.WHY, {"a": q.get("a", ""), "b": q.get("b", "")}))
                 return self.send({"query": contracts.WHY, "path": rows[0] if rows else None})
+            if url.path == "/api/provenance":
+                return self.send(provenance(db))
             if url.path == "/api/scope":
                 return self.send(scope(db, task))
             if url.path == "/api/code":

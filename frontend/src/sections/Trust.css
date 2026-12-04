@@ -1,0 +1,76 @@
+/* Why you can trust the map. Diagram boxes come from HowItWorks.css (.dg-*); bars are thin, calm and labelled. */
+.tr-lead { margin: 20px 0 88px; }
+.tr-row + .tr-row, .tr-row + .tr-bench, .tr-bench + .tr-row { margin-top: 128px; }
+.tr-row > *, .tr-visual > * { min-width: 0; }
+.tr-row { align-items: start; }
+.tr-visual { display: flex; flex-direction: column; gap: 32px; }
+.tr-small { font-size: var(--small); color: var(--label); }
+.tr-small code { color: var(--mute); }
+.tr-faint { color: var(--label); }
+.tr-bad { color: var(--bad); }
+.tr-ok { color: var(--ok); }
+.tr-h4 { margin: 0 0 14px; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--text); max-width: 46ch; }
+.tr-under { margin: 12px 0 0; }
+
+/* one edge in full */
+.tr-edge { gap: 10px; padding: 16px 18px; }
+.tr-edge code { font-size: 13px; color: var(--text); }
+.tr-reason { font: 16px/1.5 var(--sans); color: var(--text); }
+.tr-props { display: grid; gap: 4px; margin: 0; font: 13px var(--sans); }
+.tr-props > div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; }
+.tr-props dt { color: var(--label); }
+.tr-props dd { margin: 0; color: var(--mute); overflow-wrap: anywhere; }
+.tr-props code { font-size: 12px; }
+
+/* bars: name, a thin line, the value */
+.tr-bars { display: grid; gap: 10px; }
+.tr-bar { display: grid; grid-template-columns: minmax(0, 15em) minmax(40px, 1fr) 4.2em; align-items: center; gap: 14px; font-size: 14px; }
+.tr-bar-name { color: var(--mute); line-height: 1.35; }
+.tr-bar-track { height: 6px; background: color-mix(in srgb, var(--line) 55%, transparent); border-radius: 3px; overflow: hidden; }
+.tr-bar-track i { display: block; height: 100%; min-width: 2px; background: var(--violet); border-radius: 3px; }
+.tr-bar-v { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.tr-mute .tr-bar-track i { background: var(--label); }
+.tr-ghost .tr-bar-track i { background: none; border: 1px dashed var(--label); }
+.tr-ghost .tr-bar-v, .tr-ghost .tr-bar-name { color: var(--label); }
+
+/* panels */
+.tr-panel { overflow: hidden; }
+.tr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.tr-head code { overflow-wrap: anywhere; }
+.tr-head > span { white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+.tr-log { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0 0 var(--radius) var(--radius); }
+.tr-block + .tr-block { margin-top: 14px; }
+.tr-plain { font: 13px var(--sans); color: var(--label); margin-bottom: 2px; }
+.tr-term .tr-text, .tr-term .tr-dim { color: var(--mute); }
+.tr-gap { margin-top: 10px; }
+
+/* impact: three facts under the text */
+.tr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 28px 0 0; border-top: 1px solid var(--line); }
+.tr-facts > div { padding: 18px 16px 0 0; }
+.tr-facts > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+.tr-facts dt { font-size: 44px; font-weight: 200; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tr-facts dd { margin: 8px 0 0; font-size: var(--small); color: var(--mute); max-width: 14ch; }
+
+/* benchmarks: text on top, three columns of bars */
+.tr-bench-head p { margin: 0; }
+.tr-bench-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 56px 64px; margin-top: 48px;
+                 padding-top: 36px; border-top: 1px solid var(--line); }
+.tr-lat { margin-top: 56px; }
+.tr-pairs { display: grid; gap: 18px; }
+.tr-pairs .tr-bars { gap: 6px; }
+.tr-pairs .tr-bar { grid-template-columns: 6.5em minmax(40px, 1fr) 4.2em; font-size: 13px; }
+.tr-pair-name { font-size: 14px; color: var(--text); margin-bottom: 6px; }
+.tr-pair-name .tr-faint { font-size: 13px; margin-left: 6px; }
+
+@media (max-width: 960px) { .tr-bench-grid { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .tr-row + .tr-row, .tr-row + .tr-bench, .tr-bench + .tr-row { margin-top: 88px; }
+  .tr-lead { margin-bottom: 56px; }
+}
+@media (max-width: 560px) {
+  .tr-bar { grid-template-columns: minmax(0, 1fr) 4.2em; gap: 4px 12px; }
+  .tr-bar-name { grid-column: 1 / -1; }
+  .tr-pairs .tr-bar { grid-template-columns: 5.5em minmax(0, 1fr) 4em; }
+  .tr-pairs .tr-bar-name { grid-column: auto; }
+  .tr-facts dt { font-size: 36px; }
+}

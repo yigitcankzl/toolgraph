@@ -5,6 +5,7 @@ import Numbers from "./sections/Numbers.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import AgentGets from "./sections/AgentGets.jsx";
 import SelfCorrect from "./sections/SelfCorrect.jsx";
+import Trust from "./sections/Trust.jsx";
 import TryIt from "./sections/TryIt.jsx";
 import Relate from "./sections/Relate.jsx";
 import Footer from "./sections/Footer.jsx";
@@ -20,6 +21,7 @@ export default function App() {
         <HowItWorks />
         <AgentGets />
         <SelfCorrect />
+        <Trust />
         <TryIt />
         <Relate />
       </main>
