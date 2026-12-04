@@ -63,7 +63,14 @@ big = serve.served(relate.connect("large.rl", read_only=True))
 mug = "Add a product called 'Graph Mug' that costs 12.5 to the shop database."
 got = {t["name"]: t["step"] for t in serve.find_tools(big, mug, "sqlite.write_query") if t["step"]}
 assert got == {"sqlite.list_tables": 1, "sqlite.read_query": 1, "sqlite.create_table": 2, "sqlite.write_query": 3}, got
-assert serve.find_tools(big, mug, "no.such_tool") == []
+try:
+    serve.find_tools(big, mug, "no.such_tool")
+    raise AssertionError("an unknown main tool must be an error")
+except ValueError as e:
+    assert "no.such_tool" in str(e)
+# keyless, the main tool lists the next search hits to choose from (demo.rl's store returns the chain only)
+undo = next(t for t in serve.find_tools(db, "undo the staging of my files") if t["role"] == "main")
+assert "git.git_reset" in undo["other_matches"], undo
 big.close()
 os.environ["OPENAI_API_KEY"] = key
 db.close()

@@ -37,7 +37,7 @@ FIND = {"name": "find_tools", "description": (
     "Find the tools needed for a task. Returns them in the order to run them: prerequisites (lookups, checks, "
     "validations) first, each with its input schema and why it is needed. Tools with the same step number don't "
     "depend on each other and can be called at the same time. Call this before call_tool. If the main tool is the "
-    "wrong one, call it again with main set to the right tool (a candidate's name) to get that tool's chain."),
+    "wrong one, call it again with main set to the right tool (a candidate or one of other_matches) to get its chain."),
         "inputSchema": {**TASK, "properties": {**TASK["properties"], "main": {
             "type": "string", "description": "Optional: the main tool (server.tool) to use instead of the search's pick"}}}}
 PLAN = {"name": "plan_code", "description": (
@@ -118,7 +118,7 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 
 
 WEAK = ("few of the request's words match this tool (no API key: word match only); it may not be able to do this task. "
-        "If a candidate fits better, call find_tools again with main set to it")
+        "If one of other_matches fits better, call find_tools again with main set to it")
 
 
 SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
@@ -150,10 +150,13 @@ class Once:
 
 
 def find_tools(db, task, main=None):
-    found = _find_tools(Once(db), task, main)
+    once = Once(db)
+    found = _find_tools(once, task, main)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     if main and not chosen and not os.environ.get("OPENAI_API_KEY") and tg.weak_match(task, f"{main['name']} {main.get('description', '')}"):
         main["weak_match"] = WEAK + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
+    if main and not os.environ.get("OPENAI_API_KEY"):  # keyless picks miss often: the next search hits (cached), for main=...
+        main["other_matches"] = [h for h in tg.search(once, task) if h not in {t["name"] for t in found}][:4]
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
     return found
@@ -163,7 +166,7 @@ def _find_tools(db, task, main=None):
     mains = []  # per-action mode: the main tool of the request and of each action
     if main:  # the caller chose the main tool (a candidate of an earlier answer): its chain, then the other search hits
         if not list(db.execute("MATCH (t:Tool {name: $n}) RETURN t.name", {"n": main})):
-            return []
+            raise ValueError(f"no tool named {main} in this catalog")
         names = tg.rank_tools(db, [main] + [h for h in tg.search(db, task) if h != main], 15, None, task)
     else:
         names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task

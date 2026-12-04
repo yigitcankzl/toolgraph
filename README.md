@@ -142,9 +142,10 @@ for each edge, the same plan as code, and every Cypher statement Relate ran for 
 first request has read the store's settings, three: the search, one walk for the chain, the tools' details; a few ms
 on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
 description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
-main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)). When the
-pick is wrong, "use as main tool" on another candidate (`find_tools(task, main=...)` for an agent) returns that tool's
-chain: keyless, the headline request lands on `memory.add_observations` on large.rl; with `main=sqlite.write_query`
+main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)). Keyless, the
+main tool lists the next search hits (`other_matches`); when the pick is wrong, clicking one (`find_tools(task,
+main=...)` for an agent) returns that tool's chain: "undo the staging of my files" picks `git_add`, `git_reset` is
+one click away; keyless, the headline request lands on `memory.add_observations` on large.rl; with `main=sqlite.write_query`
 it gets the keyed run's chain (test_steps.py).
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
@@ -331,7 +332,8 @@ host that runs only some servers gets chains made only of tools it can call.
   `call_tool` doesn't block it), and a request with two actions gets only the first one's chain. Any key fixes most:
   the LLM's pick is right on 35 of 40 held-out requests. Three dev trials to do better without a key were rejected
   ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
-  A wrong pick can be overridden: `find_tools(task, main=...)` or "use as main tool" on the page.
+  Keyless, the main tool lists the next search hits (`other_matches`); a wrong pick can be overridden with
+  `find_tools(task, main=...)` or one click on the page.
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
