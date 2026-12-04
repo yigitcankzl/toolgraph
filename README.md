@@ -150,7 +150,8 @@ on demo.rl). Without a key, search uses Relate's full-text index over each tool'
 LLM wrote for it at index time (doc2query): on 80 requests written blind, the right main tool comes first 25 of 40
 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 When it's wrong, the next hits are listed (`other_matches`): one click on the page, or `find_tools(task, main=...)`
-for an agent, returns that tool's chain ("undo the staging of my files" picks `git_add`; `git_reset` is one click away).
+for an agent, returns that tool's chain ("undo the staging of my files" picks `git_add`; `git_reset` is one click
+away). The right main tool is among the five shown 34 of 40 times ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 
 Without Python: `site/` runs Relate itself in the browser as WebAssembly (serve the folder with any static server,
 e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://relatedb.ai) (its own binary, not part of the pip package),

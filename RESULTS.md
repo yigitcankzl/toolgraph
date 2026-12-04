@@ -934,4 +934,14 @@ LLM picks among the top 10 hits. Measured, no tuning, gpt-oss-120b as the LLM:
 | with the store's embedder (the configured key): top vector hit | 28 | 27 |
 | with the store's embedder: the LLM's pick among the top 10 vector hits (`pick-vector`, PREREG addendum) | 40 | 36 |
 
-Keyless wrong picks stay a limitation (README); with a key the main tool comes from vector search and the LLM's pick.
+**Keyless, one click away** (PREREG "Keyless: is the right main tool among the five find_tools shows?";
+`eval/keyless_eval.py shown`, no key): keyless `find_tools` lists the next search hits under the main tool
+(`other_matches`, up to 4), and the page or `find_tools(task, main=...)` turns one into the main tool. Measured once:
+
+| | dev (40) | test (40) |
+|---|---|---|
+| `find_tools`' main tool (no key) | 27 | 25 |
+| **the main tool or one of `other_matches`** | **35** | **34** |
+
+Keyless wrong picks stay a limitation (README): someone has to click, and an agent has to notice; with a key the main
+tool comes from vector search and the LLM's pick.
