@@ -108,6 +108,14 @@ The idea starts from typed schemas and traces. Toolgraph's main edges come from 
 because most "needs X first" relations (log in, check connectivity, read the current value) are not visible in the
 types; the typed contracts and the call log sit next to them.
 
+**Prior work.** A graph of tools is not new. Jonathan Giffard (Neo4j) presented "Smarter MCP Servers: Using a Graph to
+Solve the Context Window Problem" at NODES AI 2026 (Apr 23, 2026,
+[video](https://neo4j.com/videos/nodes-ai-2026-smarter-mcp-servers-using-a-graph-to-solve-the-context-window-problem/)):
+a graph-backed tool registry on Neo4j Aura, with usage weights, co-occurrence edges and categories, that ranks the
+most relevant tools first and improves with every call. Toolgraph adds prerequisite edges, each with a reason, and the
+order to run them in; measures that end to end on real MCP servers against search and all-tools baselines; checks
+edges for drift when a tool changes; and keeps agent skills in the same graph.
+
 What Toolgraph adds that the idea doesn't ask for: several builder models vote on each edge and the walk follows the
 edges most of them agree on first (the best test row); a failed call followed by a fix becomes a learned edge, kept
 apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails `contracts.py check --fail-stale`; and a
