@@ -79,13 +79,18 @@ a key, the embedding and the LLM's pick over the network take far longer.
 (:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)        typed inputs and outputs, from each tool's JSON Schema
 (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)                  mined from call logs (demo.rl, large.rl: the real-server agent runs)
-(:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory
+(:Run)-[:STEP {i, ok, error}]->(:Tool),  (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)     experience memory,
+                                                          learned from the STEP edges by one Cypher query
 ```
 
 A **graph type** (`ALTER CURRENT GRAPH TYPE`) makes Relate reject bad writes: an edge to a non-tool, an edge
-without a kind or a reason, a `required` that isn't a boolean (the walk filters on it), two tools with one name (the
-name is a key, which also indexes it). The product stores carry it
-(`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
+without a kind or a reason, a `required` that isn't a boolean (the walk filters on it), a tool without a server or
+description, a vector that isn't a list of floats, a walk rule of the wrong type in `(:Meta)`, two tools with one name
+(the name is a key, which also indexes it); `contracts.py check` adds what a type can't say (an unknown kind, two
+edges between one pair). The product stores and the memory store carry one (`demo*.rl`, `skills/demo-skills.rl`,
+`large.rl`); the benchmark stores in `stores/` are research snapshots without one. Writes that replace several things
+at once (re-indexing a tool, the typed inputs, mined edges, a memory run and the edges relearned from it) run as one
+**transaction**: a failure halfway leaves the store as it was (tested).
 
 <img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: three statements (SEARCH, the walk, the details), each with rows and ms">
 
