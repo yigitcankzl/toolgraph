@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker>
+    <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4cc2ff"/></marker>
+  </defs>
+  <rect width="1200" height="640" rx="18" fill="#0e1116"/>
+
+  <text x="40" y="58" fill="#e6edf3" font-size="30" font-weight="700">How Tool<tspan fill="#ffb000">graph</tspan> works</text>
+  <text x="40" y="92" fill="#8b949e" font-size="18">AI agents find the right tool, but not what has to happen first. Toolgraph is that map.</text>
+
+  <!-- 1. servers -->
+  <circle cx="58" cy="146" r="16" fill="#ffb000"/><text x="58" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#000">1</text>
+  <text x="84" y="153" fill="#e6edf3" font-size="20" font-weight="600">Your MCP servers</text>
+  <rect x="40" y="176" width="300" height="250" rx="12" fill="#161b22" stroke="#2a313c"/>
+  <g font-size="15" fill="#e6edf3">
+    <rect x="60" y="196" width="78" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="99" y="218" text-anchor="middle">git</text>
+    <rect x="148" y="196" width="88" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="192" y="218" text-anchor="middle">sqlite</text>
+    <rect x="246" y="196" width="76" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="284" y="218" text-anchor="middle">slack</text>
+    <rect x="60" y="240" width="92" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="106" y="262" text-anchor="middle">github</text>
+    <rect x="162" y="240" width="160" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="242" y="262" text-anchor="middle">filesystem</text>
+    <rect x="60" y="284" width="96" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="108" y="306" text-anchor="middle">maps</text>
+    <rect x="166" y="284" width="156" height="34" rx="17" fill="#0e1116" stroke="#2a313c"/><text x="244" y="306" text-anchor="middle">browser …</text>
+  </g>
+  <text x="60" y="358" fill="#ffb000" font-size="26" font-weight="700">1,003 real tools</text>
+  <text x="60" y="386" fill="#8b949e" font-size="15">Too many to show an agent at once:</text>
+  <text x="60" y="406" fill="#8b949e" font-size="15">290,000 tokens of descriptions.</text>
+  <text x="40" y="460" fill="#8b949e" font-size="15">Toolgraph reads every tool once.</text>
+
+  <!-- arrow 1 -> 2 -->
+  <line x1="348" y1="300" x2="404" y2="300" stroke="#8b949e" stroke-width="2.5" marker-end="url(#ar)"/>
+
+  <!-- 2. the map -->
+  <circle cx="430" cy="146" r="16" fill="#ffb000"/><text x="430" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#000">2</text>
+  <text x="456" y="153" fill="#e6edf3" font-size="20" font-weight="600">The map, stored in Neo4j Relate</text>
+  <rect x="412" y="176" width="376" height="250" rx="12" fill="#161b22" stroke="#2a313c"/>
+  <g font-size="14.5">
+    <!-- chain: list tables <- read table <- write row -->
+    <rect x="428" y="200" width="110" height="36" rx="8" fill="#0e1116" stroke="#4cc2ff"/><text x="483" y="223" text-anchor="middle" fill="#e6edf3">list tables</text>
+    <rect x="556" y="200" width="104" height="36" rx="8" fill="#0e1116" stroke="#4cc2ff"/><text x="608" y="223" text-anchor="middle" fill="#e6edf3">read table</text>
+    <rect x="684" y="200" width="92" height="36" rx="8" fill="#ffb000"/><text x="730" y="223" text-anchor="middle" fill="#000" font-weight="600">write row</text>
+    <line x1="682" y1="218" x2="664" y2="218" stroke="#4cc2ff" stroke-width="2" marker-end="url(#arb)"/>
+    <line x1="554" y1="218" x2="542" y2="218" stroke="#4cc2ff" stroke-width="2" marker-end="url(#arb)"/>
+    <text x="600" y="258" text-anchor="middle" fill="#8b949e" font-size="13">"needs this first: the table's real column names"</text>
+    <!-- chain: stage <- commit -->
+    <rect x="428" y="282" width="110" height="36" rx="8" fill="#0e1116" stroke="#4cc2ff"/><text x="483" y="305" text-anchor="middle" fill="#e6edf3">stage files</text>
+    <rect x="684" y="282" width="92" height="36" rx="8" fill="#ffb000"/><text x="730" y="305" text-anchor="middle" fill="#000" font-weight="600">commit</text>
+    <line x1="682" y1="300" x2="542" y2="300" stroke="#4cc2ff" stroke-width="2" marker-end="url(#arb)"/>
+    <text x="612" y="292" text-anchor="middle" fill="#8b949e" font-size="13">needs first</text>
+    <!-- skill -->
+    <rect x="428" y="352" width="160" height="36" rx="8" fill="#0e1116" stroke="#f778ba"/><text x="508" y="375" text-anchor="middle" fill="#f778ba">Word report guide</text>
+    <line x1="590" y1="370" x2="682" y2="370" stroke="#f778ba" stroke-width="2" stroke-dasharray="5 4"/>
+    <rect x="684" y="352" width="92" height="36" rx="8" fill="#0e1116" stroke="#4cc2ff"/><text x="730" y="375" text-anchor="middle" fill="#e6edf3">write file</text>
+    <text x="600" y="410" text-anchor="middle" fill="#8b949e" font-size="13">skills: how-to guides, linked to their tools</text>
+  </g>
+  <text x="412" y="460" fill="#8b949e" font-size="15">An LLM writes down what each tool needs first, and why.</text>
+
+  <!-- arrow 2 <-> 3 -->
+  <line x1="796" y1="282" x2="852" y2="282" stroke="#8b949e" stroke-width="2.5" marker-start="url(#ar)"/>
+  <line x1="796" y1="322" x2="852" y2="322" stroke="#8b949e" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="824" y="272" text-anchor="middle" fill="#8b949e" font-size="12.5">asks</text>
+  <text x="824" y="342" text-anchor="middle" fill="#8b949e" font-size="12.5">steps</text>
+
+  <!-- 3. agent -->
+  <circle cx="878" cy="146" r="16" fill="#ffb000"/><text x="878" y="152" text-anchor="middle" font-size="17" font-weight="700" fill="#000">3</text>
+  <text x="904" y="153" fill="#e6edf3" font-size="20" font-weight="600">Your agent</text>
+  <rect x="860" y="176" width="300" height="250" rx="12" fill="#161b22" stroke="#2a313c"/>
+  <rect x="878" y="194" width="264" height="56" rx="10" fill="#0e1116" stroke="#2a313c"/>
+  <text x="894" y="218" fill="#e6edf3" font-size="15">"Add the Graph Mug, 12.50,</text>
+  <text x="894" y="238" fill="#e6edf3" font-size="15">to the shop database."</text>
+  <g font-size="15" fill="#e6edf3">
+    <text x="880" y="284" fill="#8b949e" font-size="13.5">One call to Toolgraph returns, in order:</text>
+    <text x="880" y="312">1. list the tables</text>
+    <text x="880" y="338">2. read the items table</text>
+    <text x="880" y="364">3. write the row <tspan fill="#7ee787">✓ right table</tspan></text>
+  </g>
+  <text x="880" y="402" fill="#8b949e" font-size="13.5">Without it: a new table, "done!" ✗</text>
+  <text x="860" y="460" fill="#8b949e" font-size="15">One call: the tools it needs, in order, with why.</text>
+
+  <!-- loops -->
+  <rect x="40" y="500" width="548" height="96" rx="12" fill="#161b22" stroke="#2a313c"/>
+  <text x="64" y="536" fill="#7ee787" font-size="19" font-weight="600">↻ Learns from mistakes</text>
+  <text x="64" y="566" fill="#8b949e" font-size="15">An agent's call fails, the fix works: that becomes a new step</text>
+  <text x="64" y="586" fill="#8b949e" font-size="15">in the map, kept apart until someone accepts it.</text>
+  <rect x="612" y="500" width="548" height="96" rx="12" fill="#161b22" stroke="#2a313c"/>
+  <text x="636" y="536" fill="#ff7b72" font-size="19" font-weight="600">⚠ Notices when a tool changes</text>
+  <text x="636" y="566" fill="#8b949e" font-size="15">A server updates a tool: every step built on the old version</text>
+  <text x="636" y="586" fill="#8b949e" font-size="15">is flagged, and the build check fails until it is rebuilt.</text>
+</svg>

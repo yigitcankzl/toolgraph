@@ -93,6 +93,21 @@ def runs():
     return out
 
 
+def coldopen(stores):
+    """The README's cold open: one recorded run per arm (results/coldopen), and the chain find_tools gives for it."""
+    runs = {}
+    for arm in ("flat", "toolgraph"):
+        f = ROOT / f"results/coldopen/qwen3.6-35b-a3b-{arm}-0.json"
+        if f.exists():
+            runs[arm] = json.load(open(f))
+    chain = []
+    if "large" in stores.paths and runs:  # the logged find_tools answer is cut at 200 characters: the same main tool's chain, keyless
+        db = stores.get("large")[0]
+        chain = [{"name": t["name"], "step": t["step"]} for t in serve.find_tools(db, runs["toolgraph"]["request"], "sqlite.write_query")
+                 if t.get("step") is not None and not t.get("only_if")]
+    return {"runs": runs, "chain": chain}
+
+
 def learn(write):
     """learn_demo.py, live: its output line by line, then the learned copy of demo.rl becomes the "learned" store."""
     p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -143,6 +158,10 @@ def main(store, port=8000):
                 return self.send((ROOT / "site/scoreboard.json").read_bytes())
             if url.path == "/api/stores":
                 return self.send(stores.info())
+            if url.path == "/how-it-works.svg":
+                return self.send((ROOT / "docs/how-it-works.svg").read_bytes(), "image/svg+xml")
+            if url.path == "/api/coldopen":
+                return self.send(coldopen(stores))
             if url.path == "/api/runs":
                 return self.send(runs())
             if url.path == "/api/learn":  # streamed: one line of learn_demo.py at a time

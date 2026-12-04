@@ -4,19 +4,22 @@
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
 
+![How Toolgraph works: 1. your MCP servers (1,003 real tools), 2. the map of what each tool needs first, stored in Neo4j Relate, 3. your agent asks once and gets the steps in order; the map learns from mistakes and notices when a tool changes](docs/how-it-works.svg)
+
 > **For judges, 2 minutes, no key:**
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
-> 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). Five tabs:
->    - **Agents**: recorded runs of the same model on real MCP servers, replayed side by side, call by call, with what
+> 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). Six tabs:
+>    - **Overview**: the cold open below in plain words, the three headline numbers and the diagram above.
+>    - **Real runs**: recorded runs of the same model on real MCP servers, replayed side by side, call by call, with what
 >      the servers held afterwards (held-out task "change the price of the Node Notebook": 10 nearest tools 1/6 done,
 >      Toolgraph 6/6).
->    - **Find**: a task on 43 or 126 real tools: the chain in run order next to what search alone returns, and the
+>    - **Try it**: a task on 43 or 126 real tools: the chain in run order next to what search alone returns, and the
 >      required tools search leaves out, with the edge's reason (try "get the elevation of the Eiffel Tower").
 >    - **Skills**: SKILL.md files and tools in one graph ("write a docx report of the git history").
 >    - **Learns** (needs `uvx`): live, the real git MCP server fails on a deleted edge, the memory store learns it back
 >      from the runs, and `find_tools` returns it tagged `learned` (`learn_demo.py`, about 10 s).
->    - **Drift**: live, a tool definition changes upstream, its edges turn stale and the CI gate exits 1.
+>    - **Changes**: live, a tool definition changes upstream, its edges turn stale and the CI gate exits 1.
 > 3. `.venv/bin/python reproduce.py`: the Results table from the committed graphs, about 15 s.
 >
 > Without a key, search matches words:
