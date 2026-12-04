@@ -6,7 +6,7 @@ before it, in run order, with the reason for each.**
 
 ![How Toolgraph works: 1. your MCP servers (1,003 real tools), 2. the map of what each tool needs first, stored in Neo4j Relate, 3. your agent asks once and gets the steps in order; the map learns from mistakes and notices when a tool changes](docs/how-it-works.svg)
 
-> **For judges, 2 minutes, no key:**
+> **For judges, 2 minutes, no key** ([JUDGES.md](JUDGES.md): the page in 60 seconds, each criterion, each number and the check that re-computes it):
 > 1. `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv &&
 >    .venv/bin/pip install -r requirements.txt`
 > 2. `.venv/bin/python app.py`, open http://127.0.0.1:8000 (another port: `app.py demo.rl 8011`). One page:
