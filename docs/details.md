@@ -539,7 +539,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `skills.py` | Skill graphs: SkillRet / SkillsBench evaluation, `combined` (`skills/demo-skills.rl`), `mcp-import` (skills served over MCP) |
 | `test_skills_mcp.py` | Skills over MCP end to end against `serve.py`: the extension, digests, `mcp-import`, skill drift and the gate (keyless, `check.sh`) |
 | `memory.py`, `eval/memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
-| `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, /tmp/tg-learn) |
+| `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, needs uvx, a new /tmp/tg-learn-* per run) |
 | `eval/skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |

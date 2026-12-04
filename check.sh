@@ -3,6 +3,7 @@
 # in-browser page against the server, the graph gate, the learned-edge demo (needs uvx) and the cold open on sqlite.
 set -e  # no pipefail: grep -q closes the pipe early
 cd "$(dirname "$0")"; P=.venv/bin/python; export OPENAI_API_KEY=
+command -v uvx > /dev/null || { echo "check: needs uvx (from uv: https://docs.astral.sh/uv/) for the git and sqlite MCP servers"; exit 1; }
 $P reproduce.py > /tmp/tg-reproduce.txt
 for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" /tmp/tg-reproduce.txt; done
 $P eval/keyless_eval.py test | grep -q "D both           25/40"
@@ -25,6 +26,6 @@ $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
 $P test_site.py > /dev/null
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
 $P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
-$P learn_demo.py > /dev/null 2>&1
+L=$(mktemp -d); $P learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"
 echo "check: ok"

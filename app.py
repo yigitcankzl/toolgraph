@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -21,7 +22,6 @@ import toolgraph as tg
 ROOT = Path(__file__).resolve().parent
 PAGE = ROOT / "web/index.html"  # the explorer (graph, chains, skills, live learn and drift)
 HOME = ROOT / "web/home"  # the landing page, built from frontend/ (npm run build)
-LEARN = Path("/tmp/tg-learn/graph.rl")  # learn_demo.py's copy of demo.rl
 DRIFT = Path("/tmp/tg-drift")
 
 
@@ -150,12 +150,22 @@ def scope(db, task):
             "example": serve.out_of_scope(plan, (bad or refused)[0], "plan") if refused else None}
 
 
-def learn(write):
-    """learn_demo.py, live: its output line by line, then the learned copy of demo.rl becomes the "learned" store."""
-    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+def learn(write, stores):
+    """learn_demo.py, live, in a new directory per run: its output line by line, then its copy of demo.rl becomes the
+    "learned" store (the previous run's directory is removed). On failure it prints one plain line, not a traceback."""
+    box = Path(tempfile.mkdtemp(prefix="tg-learn-"))
+    p = subprocess.Popen([sys.executable, "-u", str(ROOT / "learn_demo.py"), str(box)], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
     for line in p.stdout:
         write(line)
-    return p.wait() == 0
+    if p.wait():
+        shutil.rmtree(box, ignore_errors=True)
+        return False
+    old = stores.paths.get("learned")
+    stores.put("learned", box / "graph.rl")
+    if old and old.parent.name.startswith("tg-learn-"):
+        shutil.rmtree(old.parent, ignore_errors=True)
+    return True
 
 
 def drift(stores):
@@ -252,9 +262,7 @@ def main(store, port=8000):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
                 self.end_headers()
-                ok = learn(lambda line: (self.wfile.write(line.encode()), self.wfile.flush()))
-                if ok:
-                    stores.put("learned", LEARN)
+                ok = learn(lambda line: (self.wfile.write(line.encode()), self.wfile.flush()), stores)
                 self.wfile.write(f"\n__done__ {'ok' if ok else 'failed'}\n".encode())
                 return
             if url.path == "/api/guard":
