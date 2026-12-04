@@ -347,24 +347,21 @@ streams of the second), but neither met its rule for fewer errors on both models
 
 - ToolLinkOS was built so that prerequisites are semantically far from the request, which favours graphs, and its
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
-- With a key, `find_tools` answers "no tool in this catalog can do this task" when the LLM's main-tool pick finds
-  none among the search hits: 7 of 8 off-catalog requests on each of demo.rl and large.rl, and wrongly on 1 of 24 and
-  2 of 32 in-catalog ones (`eval/nomatch.py`, results/no-match.json; on the held-out tasks it wrongly answered so twice).
-  The answer names the five nearest tools, so an agent can still ask for one with `main=...`. Without a key search matches words, so an off-catalog
-  request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
-  126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
-  request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
-  sets the threshold was set on; on 15 near-catalog dev requests no tool does, such as "Make deploy.sh executable", 10);
-  the chain is still returned, folded on the page. An unflagged pick that deletes or overwrites data gets `confirm`
-  (ask the user first) instead. Keyless misses on demo.rl: "undo my last commit"
-  gets the commit chain, "git commit" `git_branch`, "save a note that Alice prefers dark mode"
-  `memory.delete_observations` (a weak match on a tool that changes state tells the agent to ask the user first;
-  `call_tool` doesn't block it), and a request with two actions gets only the first one's chain. Any key fixes most:
-  the LLM's pick is right on 35 of 40 held-out requests. Five dev trials to do better without a key were rejected
-  ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
-  Keyless, the main tool lists the next search hits (`other_matches`); a wrong pick can be overridden with
-  `find_tools(task, main=...)` or one click on the page, when the right tool is among them (34 of 40; "remember that
-  Bob works at Acme" lists no memory write tool).
+- **No-match answer (with a key).** `find_tools` answers "no tool in this catalog can do this task" when the LLM's
+  main-tool pick finds none among the search hits: 7 of 8 off-catalog requests on each of demo.rl and large.rl,
+  wrongly 1 of 24 and 2 of 32 in-catalog ones (`eval/nomatch.py`), and wrongly twice on the held-out tasks. The
+  answer names the five nearest tools, so an agent can still ask for one with `main=...`.
+- **Without a key, search matches words.**
+  - Main tool right 25 of 40 times (35 with any key); the right one among the five shown 34 of 40, one click or
+    `find_tools(task, main=...)` away ("remember that Bob works at Acme" lists no memory write tool). Five dev
+    trials to do better without a key were rejected ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+  - Misses on demo.rl: "undo my last commit" gets the commit chain, "git commit" `git_branch`, "save a note that
+    Alice prefers dark mode" `memory.delete_observations`; a request with two actions gets only the first one's chain.
+    On large.rl some real tasks land on the wrong server: the 126-tool results need a key.
+  - `weak_match` (under a fifth of the request's words shared) flags 7 of 8 off-catalog requests on each store and
+    10 of 15 near-catalog ones ("Make deploy.sh executable"), and wrongly 1 of 24 and 7 of 54 in-catalog ones (the
+    sets the threshold was set on). The page then draws nothing and asks which tool, if any; an agent is told to ask
+    the user. An unflagged pick that deletes or overwrites data gets `confirm`. `call_tool` blocks neither.
 - The builder can over-link. On real servers a cross-server edge is kept only if the other tool produces one of the
   inputs; every edge carries its reason and is one Cypher `DELETE` away.
 - A hand-made graph still scores higher (76.2% vs 66.4% with 10 tools, 98.1% vs 80.0% with 15), mostly on optional dependencies (the weather before
