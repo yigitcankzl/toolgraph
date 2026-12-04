@@ -272,17 +272,17 @@ for the agent to fill. The output for "write a file", shortened:
 r = {}  # tool name -> result text
 
 # Step 1
-# write_file needs list_allowed_directories: path must resolve inside an allowed directory
+# write_file may use list_allowed_directories (optional): path must resolve inside an allowed directory
 r["filesystem.list_allowed_directories"] = call("filesystem.list_allowed_directories", {})
 
 # Step 2, in parallel
 with ThreadPoolExecutor() as ex:
     jobs = {
-        # write_file needs create_directory: parent directory must exist
+        # write_file may use create_directory (optional): parent directory must exist
         "filesystem.create_directory": ex.submit(call, "filesystem.create_directory", {"path": ARG("path")}),
-        # write_file needs get_file_info: checks whether a file would be overwritten
+        # write_file may use get_file_info (optional): checks whether a file would be overwritten
         "filesystem.get_file_info": ex.submit(call, "filesystem.get_file_info", {"path": ARG("path")}),
-        # write_file needs read_text_file: reads current content before overwriting
+        # write_file may use read_text_file (optional): reads current content before overwriting
         "filesystem.read_text_file": ex.submit(call, "filesystem.read_text_file", {"path": ARG("path")}),
     }
 r.update({name: job.result() for name, job in jobs.items()})
