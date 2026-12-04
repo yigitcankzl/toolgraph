@@ -22,6 +22,11 @@ graph on exit, and a directory store adds nothing for a file this size.
 (the current value of what the tool changes) or `fix` (what to run when a check fails, e.g. `get_wifi_status ->
 set_wifi_status`). `reason` is the builder's one-line explanation, shown to the agent.
 
+**Only the servers the host runs.** A graph can describe more servers than one host starts (the 1,003-tool graph:
+100 servers, 8 running in the test). serve.py sets `toolgraph.HOST_SERVERS` from its servers.json; the main-tool
+search filters inside the index query (`YIELD node WITH node WHERE $s IS NULL OR node.server IN $s`) and the walk
+keeps only paths whose every tool runs (`all(x IN nodes(p) WHERE x.server IN $s)`). The graph itself is unchanged.
+
 `contracts.py` adds three more relations to a store (done for `demo.rl` and `demo-gptoss.rl`), and a graph type that
 Relate enforces on every write (a `DEPENDS_ON` edge to a non-`Tool`, an edge without a kind or a reason, a `required` that
 isn't a boolean, a second tool with the same name: all rejected):
