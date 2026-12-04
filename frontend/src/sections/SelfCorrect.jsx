@@ -30,7 +30,7 @@ function Drift() {
         <button className="btn btn-ghost" onClick={run} disabled={status === "running"}>Change git_add upstream</button>
       </div>
       <div className="sc-visual">
-        <div className="dg dg-stack" role="img" aria-label={stale
+        <div className={`dg dg-stack${stale ? " sc-flip" : ""}`} role="img" aria-label={stale
           ? `git_add changed upstream; ${edges.length} steps built on it are flagged.`
           : "git_add and the four steps built on it."}>
           <div className={`dg-box ${stale ? "dg-bad" : "dg-violet"}`}>
@@ -41,8 +41,8 @@ function Drift() {
           <i className="dg-arrow dg-down" />
           <div className="dg-frame">
             <span className="dg-label">{stale ? `${edges.length} steps flagged in the map` : "steps in the map built on it"}</span>
-            {edges.map(([a, b]) => (
-              <div className="dg-pair" key={a + b}>
+            {edges.map(([a, b], i) => (
+              <div className="dg-pair" key={a + b} style={{ "--i": i + 1 }}>
                 <span className={`dg-box${stale ? " dg-bad" : ""}`}>{a}</span>
                 <i className="dg-arrow" />
                 <span className={`dg-box${stale ? " dg-bad" : ""}`}>{b}</span>

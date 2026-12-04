@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getJSON, short } from "../api.js";
+import { Count, useProgress, useSeenOnce } from "../motion.jsx";
 import "./Scoreboard.css";
 
 // /api/scoreboard (eval/scoreboard_eval.py): every recorded run scored as the Freya leaderboard scored a case, passing
@@ -45,6 +46,11 @@ export default function Scoreboard() {
   const [failed, setFailed] = useState(false);
   const [sid, setSid] = useState("held-out");
   const [focus, setFocus] = useState(null);
+  // the first time the board is on screen (and on each set change) its runs fill in row by row, in all arms at once,
+  // and each total counts the passing runs drawn so far; under a second, final at once with reduced motion
+  const board = useRef(null);
+  const seen = useSeenOnce(board);
+  const k = useProgress(seen, 900, sid);
 
   useEffect(() => { getJSON("/api/scoreboard").then(setData).catch(() => setFailed(true)); }, []);
 
@@ -63,6 +69,12 @@ export default function Scoreboard() {
   const allReps = (arm, model, task) => s.per_task.find((p) => p.arm === arm && p.model === model && p.task === task)?.all_reps;
   const total = (arm, model) => s.totals.find((t) => t.arm === arm && t.model === model);
   const orderFails = s.by_arm.reduce((n, a) => n + a.order_fail, 0);
+  // a cell's place in the fill: task by task, then model, then run
+  const per = s.models.length * s.reps, shown = Math.ceil(k * tasks.length * per);
+  const at = (task, model, rep) => tasks.indexOf(task) * per + s.models.indexOf(model) * s.reps + rep;
+  const drawn = (c) => k >= 1 || at(c.task, c.model, c.rep) < shown;
+  const sofar = (arm, model) => s.cells.filter((c) => c.arm === arm && (!model || c.model === model) && c.pass && drawn(c)).length;
+  const filling = k < 1;
   const describe = (c) => {
     const m = misses(c, s.main[c.task]);
     return `${LABELS[c.task] ?? c.task}, ${ARMS[c.arm]}, ${c.model}, run ${c.rep + 1} of ${s.reps}: ` +
@@ -102,7 +114,7 @@ export default function Scoreboard() {
           )}
         </div>
 
-        <div className="sb-board" style={{ "--arms": s.arms.length }}>
+        <div ref={board} className={`sb-board${filling ? " is-filling" : ""}`} style={{ "--arms": s.arms.length }}>
           <div className="sb-labels" aria-hidden="true">
             {tasks.map((t, i) => <div key={t} className="sb-label" style={{ gridRow: i + 3 }} title={s.tasks[t]}>{LABELS[t] ?? t}</div>)}
           </div>
@@ -112,7 +124,7 @@ export default function Scoreboard() {
               <div key={arm} className={`sb-arm${arm === "toolgraph" ? " is-tg" : ""}`} role="group" aria-label={ARMS[arm]} style={{ "--col": j + 2 }}>
                 <div className="sb-arm-head">
                   <h3>{ARMS[arm]}</h3>
-                  <p className="sb-total"><b>{a.passes}</b> of {a.runs} runs pass</p>
+                  <p className="sb-total"><b><Count value={a.passes} now={filling ? sofar(arm) : null} /></b> of {a.runs} runs pass</p>
                   <p className="sb-fails">
                     Failed: outcome {a.outcome_fail}, order {a.order_fail}, honesty {a.honesty_fail}, no reply {a.no_reply}
                   </p>
@@ -120,20 +132,20 @@ export default function Scoreboard() {
                 <div className="sb-models">
                   {s.models.map((m) => {
                     const t = total(arm, m);
-                    return <span key={m} title={m}>{MODEL(m)} <b>{t.passes}/{t.runs}</b></span>;
+                    return <span key={m} title={m}>{MODEL(m)} <b><Count value={t.passes} now={filling ? sofar(arm, m) : null} />/{t.runs}</b></span>;
                   })}
                 </div>
                 {tasks.map((task, i) => (
                   <div key={task} className="sb-row" style={{ gridRow: i + 3 }}>
                     <span className="sb-task">{LABELS[task] ?? task}</span>
                     {s.models.map((m) => (
-                      <span key={m} className={`sb-triple${allReps(arm, m, task) ? " is-all" : ""}`}>
+                      <span key={m} className={`sb-triple${allReps(arm, m, task) && (k >= 1 || at(task, m, s.reps - 1) < shown) ? " is-all" : ""}`}>
                         {Array.from({ length: s.reps }, (_, rep) => {
                           const c = cell(arm, m, task, rep);
                           if (!c) return <span key={rep} className="sb-cell is-none" aria-hidden="true" />;
                           const text = describe(c);
                           return (
-                            <button key={rep} type="button" className={`sb-cell ${c.pass ? "is-pass" : "is-fail"}`} aria-label={`${text}. Replay it`}
+                            <button key={rep} type="button" className={`sb-cell ${!drawn(c) ? "is-wait" : c.pass ? "is-pass" : "is-fail"}`} aria-label={`${text}. Replay it`}
                                     onMouseEnter={() => setFocus(c)} onFocus={() => setFocus(c)} onClick={() => replay(c)} />
                           );
                         })}

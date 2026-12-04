@@ -27,7 +27,7 @@
 .sb-total b { font-size: 30px; font-weight: 300; color: var(--text); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-right: 4px; }
 .sb-fails { margin: 2px 0 0; font-size: 12px; color: var(--label); max-width: 21em; line-height: 1.4; }
 .sb-models { grid-row: 2; display: flex; gap: 14px; padding-bottom: 6px; font-size: 12px; color: var(--label); white-space: nowrap; }
-.sb-models span { width: 82px; }
+.sb-models > span { width: 82px; }
 .sb-models b { font-weight: 400; color: var(--mute); font-variant-numeric: tabular-nums; }
 .sb-row { display: flex; align-items: center; gap: 14px; height: 34px; }
 .sb-task { display: none; }
@@ -76,3 +76,9 @@ button.sb-cell:focus-visible { outline: 2px solid var(--violet); outline-offset:
   .sb-sets { width: 100%; }
   .sb-sets button { flex: 1 1 0; }
 }
+
+/* the fill (Scoreboard.jsx): a run not drawn yet is an empty outline of the same size; each one pops in as it is drawn */
+.sb-cell.is-wait { border: 1px solid var(--line); background: none; }
+.sb-board.is-filling .sb-cell.is-pass, .sb-board.is-filling .sb-cell.is-fail { animation: sb-in .22s cubic-bezier(.2, .8, .3, 1) both; }
+.sb-board.is-filling .sb-triple { transition: border-color .2s; }
+@keyframes sb-in { from { transform: scale(.5); opacity: .3; } }

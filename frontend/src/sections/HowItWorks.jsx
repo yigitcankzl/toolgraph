@@ -1,4 +1,6 @@
 // How it works: three real steps, each a text column and a thin-lined box diagram (see frontend/DESIGN.md).
+import { useRef } from "react";
+import { useSeenOnce } from "../motion.jsx";
 import "./HowItWorks.css";
 
 const SERVERS = [
@@ -28,9 +30,16 @@ const CONFIG = `{"mcpServers": {"toolgraph": {
            "/path/to/toolgraph/servers.demo.json",
            "/path/to/toolgraph/demo.rl"]}}}`;
 
+// each diagram's arrows draw once, in run order, the first time it is on screen; the boxes never wait
+function useDraw() {
+  const ref = useRef(null);
+  return [ref, "dg-draw" + (useSeenOnce(ref) ? " dg-seen" : "")];
+}
+
 function ReadDiagram() {
+  const [ref, draw] = useDraw();
   return (
-    <div className="dg dg-flow" role="img" aria-label="Your MCP servers, such as git, sqlite, slack, github and filesystem, are read once by Toolgraph.">
+    <div ref={ref} className={`dg dg-flow ${draw}`} role="img" aria-label="Your MCP servers, such as git, sqlite, slack, github and filesystem, are read once by Toolgraph.">
       <div className="dg-frame">
         <span className="dg-label">your MCP servers</span>
         {SERVERS.map(([server, ...tools]) => (
@@ -41,7 +50,7 @@ function ReadDiagram() {
         ))}
         <span className="dg-label dg-label-end">126 tools from 15 servers here</span>
       </div>
-      <i className="dg-arrow" />
+      <i className="dg-arrow" style={{ "--i": 0 }} />
       <div className="dg-box dg-violet dg-tg">
         <b>Toolgraph</b>
         <div className="dg-box dg-sunk">
@@ -55,14 +64,15 @@ function ReadDiagram() {
 }
 
 function MapDiagram() {
+  const [ref, draw] = useDraw();
   return (
-    <div className="dg dg-frame dg-frame-violet" role="img" aria-label="Three steps from the map, each in run order with its reason: slack_list_channels before slack_get_channel_history, git_add before git_commit, both required; list_tables before write_query, optional.">
+    <div ref={ref} className={`dg dg-frame dg-frame-violet ${draw}`} role="img" aria-label="Three steps from the map, each in run order with its reason: slack_list_channels before slack_get_channel_history, git_add before git_commit, both required; list_tables before write_query, optional.">
       <span className="dg-label">large.rl, one file in Neo4j Relate</span>
-      {EDGES.map(([a, b, req, why]) => (
+      {EDGES.map(([a, b, req, why], i) => (
         <div className="dg-edge" key={b}>
           <div className="dg-pair">
             <span className="dg-box">{a}</span>
-            <i className={"dg-arrow" + (req ? "" : " dg-arrow-opt")} />
+            <i className={"dg-arrow" + (req ? "" : " dg-arrow-opt")} style={{ "--i": i }} />
             <span className="dg-box dg-violet">{b}</span>
           </div>
           <div className="dg-box dg-sunk dg-why"><span className="dg-faint">{req ? "required, because" : "optional, because"}</span>{why}</div>
@@ -73,13 +83,14 @@ function MapDiagram() {
 }
 
 function CallDiagram() {
+  const [ref, draw] = useDraw();
   return (
-    <div className="dg dg-stack" role="img" aria-label="The agent calls find_tools once. In the Graph Mug run it got: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
+    <div ref={ref} className={`dg dg-stack ${draw}`} role="img" aria-label="The agent calls find_tools once. In the Graph Mug run it got: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
       <div className="dg-box">
         <span className="dg-faint">your agent, in the Graph Mug run</span>
         find_tools("Add a product called 'Graph Mug' that costs 12.5 to the shop database.")
       </div>
-      <i className="dg-arrow dg-down" />
+      <i className="dg-arrow dg-down" style={{ "--i": 0 }} />
       <div className="dg-box dg-violet dg-steps">
         <span className="dg-faint">Toolgraph returns, in run order</span>
         <ol>
@@ -88,7 +99,7 @@ function CallDiagram() {
           ))}
         </ol>
       </div>
-      <i className="dg-arrow dg-down" />
+      <i className="dg-arrow dg-down" style={{ "--i": 2 }} />
       <div className="dg-box dg-ok">
         <span className="dg-faint">the agent ran list_tables, read_query, write_query; shop.db, items</span>
         ('GRAPH-MUG-001', 'Graph Mug', 12.5)

@@ -170,7 +170,7 @@ function HeroGraph() {
       </div>
       <div className="tgh-body">
         <div className="tgh-graph">
-          <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} />
+          <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} className="tg-intro" />
           <ul className="tgh-legend" aria-hidden="true">
             <li><span className="k-step">1</span>required steps, in run order</li>
             <li><span className="k-opt" />optional</li>

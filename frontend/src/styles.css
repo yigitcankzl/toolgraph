@@ -95,8 +95,9 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 
 /* buttons: the primary action is violet, the other is a plain outline */
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 3px; font: 500 15px var(--sans);
-       border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s; }
+       border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s, transform .08s; }
 .btn:hover { text-decoration: none; }
+.btn:active:not([disabled]) { transform: translateY(1px); }
 .btn-primary { background: var(--violet-deep); color: #fff; } .btn-primary:hover { background: color-mix(in srgb, var(--violet-deep) 88%, var(--text)); }
 .btn-ghost { background: none; color: var(--text); border-color: var(--line); } .btn-ghost:hover { border-color: var(--mute); }
 .btn[disabled] { opacity: .5; cursor: default; }
@@ -109,3 +110,14 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 /* two-column text + visual rows (How it works, Self-correct) */
 .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
 @media (max-width: 860px) { .row { grid-template-columns: 1fr; gap: 32px; } .section { padding: 64px 0; } }
+
+/* motion helpers (src/motion.jsx): a count drawn over its final value, so the layout never moves */
+.count { display: inline-grid; }
+.count > * { grid-area: 1 / 1; }
+.count-final { color: transparent; }
+.count-now { justify-self: end; }
+
+/* a <details> panel opens and closes smoothly where the browser can animate to auto height */
+details { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; overflow: clip; transition: block-size .22s ease-out, content-visibility .22s allow-discrete; }
+details[open]::details-content { block-size: auto; }

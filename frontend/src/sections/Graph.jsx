@@ -150,7 +150,8 @@ export function layoutGraph(graph, width, aspect) {
     c.ids.forEach((id, i) => pos.set(id, { x: cx + c.shape.pts[i][0] * unit * s, y: cy + c.shape.pts[i][1] * unit * s, server: c.server }));
     regions.push({ server: c.server, x: cx, y: cy, r: c.shape.r * unit * s + 12, n: c.ids.length });
   }
-  return { pos, regions, edges, width, height: P.h * s + pad * 2, tools: tools.length, desc: new Map(tools.map((t) => [t.id, t.description])) };
+  const rank = new Map(regions.map((r, i) => [r.server, i])); // largest server first: the intro grows from the middle out
+  return { pos, regions, rank, edges, width, height: P.h * s + pad * 2, tools: tools.length, desc: new Map(tools.map((t) => [t.id, t.description])) };
 }
 
 // lit tools get a name label; each takes the free side (right, left, above, below) that collides least.
@@ -255,6 +256,8 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
   const litEdges = (lit?.edges || []).filter((e) => shown.has(e.from) && shown.has(e.to));
   const on = lit && (lit.steps?.length || lit.flat?.length);
   const canZoom = shownSteps.length > 0;
+  const done = canZoom && shownSteps.length === (lit.steps || []).filter((s) => L?.pos.has(s.name)).length;
+  const numOf = new Map(shownSteps.map((s) => [s.name, s.opt ? null : (s.num ?? s.step)]));
 
   const target = useMemo(() => (L ? (canZoom && !wide ? fitView(L, lit.steps.map((s) => s.name), narrow) : home(L)) : null),
     [L, canZoom, wide, routeKey, narrow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -294,11 +297,11 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
       <svg width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`} role="img" aria-label={label}
            onMouseLeave={() => { setTip(null); onActive?.(null); }}>
         <g className="tg-regions" aria-hidden="true">
-          {L.regions.map((r) => {
+          {L.regions.map((r, i) => {
             const c = P(r), rr = r.r * view.z, hw = (r.server.length * 6.6) / 2, ty = c.y - rr - 5;
             const named = c.x - hw > 0 && c.x + hw < L.width && ty > 12 && ty < L.height; // a name cut by the edge is left out
             return (
-              <g key={r.server}>
+              <g key={r.server} style={{ "--i": i }}>
                 <circle className="tg-region" cx={c.x} cy={c.y} r={rr} />
                 {named && <text className="tg-server" x={c.x} y={ty} textAnchor="middle">{r.server}</text>}
               </g>
@@ -313,7 +316,7 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
         </g>
         <g className="tg-nodes" aria-hidden="true">
           {[...at].map(([id, p]) => (
-            <circle key={id} className={flat.has(id) && full >= 0 ? "tg-node tg-near" : "tg-node"} cx={p.x} cy={p.y} r="3"
+            <circle key={id} className={flat.has(id) && full >= 0 ? "tg-node tg-near" : "tg-node"} cx={p.x} cy={p.y} r="3" style={{ "--i": L.rank.get(L.pos.get(id).server) }}
                     onMouseEnter={hoverNode(id)} onMouseLeave={() => setTip(null)} />
           ))}
         </g>
@@ -340,6 +343,8 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
                  onMouseLeave={() => { onActive?.(null); setTip(null); }}>
                 <line className="tg-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
                 <line className="tg-line" x1={x1} y1={y1} x2={x2} y2={y2} pathLength={e.required === false ? undefined : 1} />
+                {done && e.required !== false && numOf.get(e.to) > 1 &&
+                  <line className="tg-flow" x1={x1} y1={y1} x2={x2} y2={y2} pathLength={1} style={{ "--k": numOf.get(e.to) - 2 }} />}
                 <path className="tg-head" d={`M${x2 - ux * 6 - uy * 3.5} ${y2 - uy * 6 + ux * 3.5}L${x2} ${y2}L${x2 - ux * 6 + uy * 3.5} ${y2 - uy * 6 - ux * 3.5}`} />
               </g>
             );

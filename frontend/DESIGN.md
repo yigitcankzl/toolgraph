@@ -22,8 +22,12 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   no " · " joined meta strings, no emoji, no exclamation marks.
 - No identical rounded card grids with shadows, no gradient washes as decoration. Panels are flat (--raise, 1px --line).
 - Numbered markers only where the content is a real sequence (the 3 steps of how it works, the demo stepper).
-- Motion: only the hero's single load animation, and motion that answers a click (play, expand). Respect
-  prefers-reduced-motion. No fade-in-on-scroll per section.
+- Motion: only motion that shows order, flow or a tally, once: the hero graph's load (servers appear middle out), its
+  route drawn step by step with a short dash running each required line in run order; the scoreboard filling run by
+  run on first view as its totals count the passes drawn; How it works' arrows drawing tail to head on first view; the
+  drift flag spreading from git_add to each step; plus click answers (play, expand, press). Helpers in src/motion.jsx
+  (IntersectionObserver, no library); nothing waits more than ~1 s; reduced motion shows the final state at once.
+  No fade-in-on-scroll per section, no hover bounce, no count-up for its own sake.
 - Left-align body text; headings may center only in the hero and the demo intro.
 - Accessible: buttons are <button>, visible focus, alt text on images/SVG (role="img" + aria-label), contrast >= 4.5.
 - Responsive down to 375 px wide.

@@ -9,3 +9,11 @@
 .sc-log .bad, .sc-bad { color: var(--bad); }
 .sc-faint { color: var(--label); }
 @media (max-width: 860px) { .sc-row + .sc-row { margin-top: 64px; } }
+
+/* after the click the flag spreads in order: git_add's definition first, then each step built on it (--i), then the
+   check's verdict; about 0.8 s in all */
+.sc-flip .dg-bad { animation: sc-flip .35s ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+.sc-flip .dg-pair .dg-bad + .dg-arrow + .dg-bad { animation-delay: calc(var(--i, 0) * 110ms + 50ms); }
+.sc-visual .sc-panel { animation: sc-in .3s ease-out .6s both; }
+@keyframes sc-flip { from { border-color: var(--line); background: var(--raise); } }
+@keyframes sc-in { from { opacity: 0; } }

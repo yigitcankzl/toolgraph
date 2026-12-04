@@ -64,3 +64,10 @@
   .dg-steps li span { grid-column: 2; }
 }
 @media (max-width: 860px) { .hw-intro { margin-bottom: 36px; } .hw-step + .hw-step { margin-top: 64px; } }
+
+/* .dg-draw (HowItWorks.jsx): arrows draw from tail to head once the diagram is on screen, in run order (--i); the clip
+   leaves room for the head, which sits outside the line's box */
+.dg-draw .dg-arrow { clip-path: inset(-6px calc(100% + 8px) -6px -2px); transition: clip-path .45s cubic-bezier(.4, 0, .2, 1) calc(.15s + var(--i, 0) * .3s); }
+.dg-draw .dg-down { clip-path: inset(-2px -6px calc(100% + 8px) -6px); }
+@media (max-width: 560px) { .dg-draw.dg-flow > .dg-arrow { clip-path: inset(-2px -6px calc(100% + 8px) -6px); } }
+.dg-draw.dg-seen .dg-arrow, .dg-draw.dg-seen.dg-flow > .dg-arrow { clip-path: inset(-6px -8px -8px -6px); }
