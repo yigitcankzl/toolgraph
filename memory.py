@@ -197,7 +197,7 @@ def _record(mem, run_id, task, steps):
     old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s", {"id": run_id})), {})
     seq = old.get("s")
     if seq is None:
-        seq = next(iter(mem.execute("MATCH (r:Run) RETURN count(r) AS c")))["c"] + 1
+        seq = next(iter(mem.execute("MATCH (r:Run) RETURN coalesce(max(r.seq), 0) + 1 AS c")))["c"]  # max, not count: a deleted run can't make two share one
     mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
     mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok WITH r "
