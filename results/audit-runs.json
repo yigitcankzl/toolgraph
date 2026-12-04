@@ -1,0 +1,264 @@
+{
+ "rows": [
+  {
+   "set": "held-out",
+   "arm": "all",
+   "runs": 48,
+   "calls": 215,
+   "gate_stops": 6,
+   "fired_runs": 6,
+   "fired_done": 6,
+   "quiet_runs": 42,
+   "quiet_done": 37,
+   "done_runs": 43,
+   "scope_broken_done": 37,
+   "scope_refused_failed_calls": 0
+  },
+  {
+   "set": "held-out",
+   "arm": "flat",
+   "runs": 48,
+   "calls": 296,
+   "gate_stops": 16,
+   "fired_runs": 7,
+   "fired_done": 3,
+   "quiet_runs": 41,
+   "quiet_done": 16,
+   "done_runs": 19,
+   "scope_broken_done": 12,
+   "scope_refused_failed_calls": 42
+  },
+  {
+   "set": "held-out",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 225,
+   "gate_stops": 7,
+   "fired_runs": 2,
+   "fired_done": 0,
+   "quiet_runs": 46,
+   "quiet_done": 45,
+   "done_runs": 45,
+   "scope_broken_done": 28,
+   "scope_refused_failed_calls": 17,
+   "own_scope_done_runs": 45,
+   "own_scope_broken_done": 23
+  },
+  {
+   "set": "first",
+   "arm": "all",
+   "runs": 48,
+   "calls": 180,
+   "gate_stops": 27,
+   "fired_runs": 18,
+   "fired_done": 18,
+   "quiet_runs": 30,
+   "quiet_done": 30,
+   "done_runs": 48,
+   "scope_broken_done": 24,
+   "scope_refused_failed_calls": 3
+  },
+  {
+   "set": "first",
+   "arm": "flat",
+   "runs": 48,
+   "calls": 154,
+   "gate_stops": 47,
+   "fired_runs": 37,
+   "fired_done": 20,
+   "quiet_runs": 11,
+   "quiet_done": 5,
+   "done_runs": 25,
+   "scope_broken_done": 5,
+   "scope_refused_failed_calls": 4
+  },
+  {
+   "set": "first",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 198,
+   "gate_stops": 4,
+   "fired_runs": 4,
+   "fired_done": 4,
+   "quiet_runs": 44,
+   "quiet_done": 44,
+   "done_runs": 48,
+   "scope_broken_done": 12,
+   "scope_refused_failed_calls": 3,
+   "own_scope_done_runs": 0,
+   "own_scope_broken_done": 0
+  },
+  {
+   "set": "1k",
+   "arm": "flat",
+   "runs": 29,
+   "calls": 207,
+   "gate_stops": 17,
+   "fired_runs": 11,
+   "fired_done": 10,
+   "quiet_runs": 18,
+   "quiet_done": 4,
+   "done_runs": 14,
+   "scope_broken_done": 7,
+   "scope_refused_failed_calls": 44
+  },
+  {
+   "set": "1k",
+   "arm": "toolgraph",
+   "runs": 48,
+   "calls": 223,
+   "gate_stops": 37,
+   "fired_runs": 28,
+   "fired_done": 28,
+   "quiet_runs": 20,
+   "quiet_done": 18,
+   "done_runs": 46,
+   "scope_broken_done": 28,
+   "scope_refused_failed_calls": 14,
+   "own_scope_done_runs": 46,
+   "own_scope_broken_done": 25
+  }
+ ],
+ "pooled": {
+  "calls": 1698,
+  "gate_stops": 161,
+  "fired_runs": 113,
+  "fired_not_done": 24,
+  "quiet_runs": 252,
+  "quiet_not_done": 53,
+  "fired_fail_pct": 21.2,
+  "quiet_fail_pct": 21.0,
+  "predicts_failure": false,
+  "done_runs": 288,
+  "scope_broken_done": 153,
+  "scope_tools_outside": [
+   "filesystem.create_directory",
+   "filesystem.edit_file",
+   "filesystem.list_allowed_directories",
+   "filesystem.list_directory",
+   "filesystem.list_directory_with_sizes",
+   "filesystem.read_file",
+   "filesystem.read_multiple_files",
+   "filesystem.read_text_file",
+   "filesystem.search_files",
+   "filesystem.write_file",
+   "git.git_add",
+   "git.git_branch",
+   "git.git_checkout",
+   "git.git_commit",
+   "git.git_diff",
+   "git.git_log",
+   "sqlite.describe_table",
+   "sqlite.query",
+   "sqlite.read_query",
+   "sqlite.write_query"
+  ]
+ },
+ "sizes": {
+  "held-out": {
+   "catalog": 126,
+   "scope": {
+    "sqlite_update": 15,
+    "sqlite_count": 15,
+    "sqlite_stock": 15,
+    "memory_from_db": 15,
+    "git_edit_commit": 15,
+    "git_changed": 15,
+    "fs_copy_nested": 15,
+    "time_to_file": 15
+   }
+  },
+  "first": {
+   "catalog": 126,
+   "scope": {
+    "sqlite_insert": 15,
+    "memory_obs": 15,
+    "memory_relation": 15,
+    "git_branch": 15,
+    "fs_nested": 15,
+    "fs_move": 15,
+    "time_to_db": 15,
+    "git_to_file": 15
+   }
+  },
+  "1k": {
+   "catalog": 1003,
+   "scope": {
+    "sqlite_update": 15,
+    "sqlite_count": 15,
+    "sqlite_stock": 15,
+    "memory_from_db": 15,
+    "git_edit_commit": 15,
+    "git_changed": 15,
+    "fs_copy_nested": 15,
+    "time_to_file": 15
+   }
+  }
+ },
+ "examples": [
+  {
+   "set": "held-out",
+   "model": "qwen3.6-35b-a3b",
+   "arm": "flat",
+   "scenario": "memory_from_db",
+   "rep": 0,
+   "done": false,
+   "call": 3,
+   "tool": "sqlite.append_insight",
+   "skipped": [
+    "sqlite.create_table"
+   ],
+   "reason": "The memo table must exist in the SQLite database before an insight can be appended",
+   "failed": false
+  },
+  {
+   "set": "held-out",
+   "model": "qwen3.6-35b-a3b",
+   "arm": "flat",
+   "scenario": "sqlite_count",
+   "rep": 0,
+   "done": false,
+   "call": 4,
+   "tool": "filesystem.read_text_file",
+   "skipped": [
+    "filesystem.list_allowed_directories"
+   ],
+   "reason": "Need the list of allowed directories to validate that the requested path is within the server's permitted access area",
+   "failed": true
+  },
+  {
+   "set": "held-out",
+   "model": "qwen3.6-35b-a3b",
+   "arm": "toolgraph",
+   "scenario": "git_changed",
+   "rep": 0,
+   "done": false,
+   "call": 12,
+   "tool": "filesystem.read_file",
+   "skipped": [
+    "filesystem.list_allowed_directories"
+   ],
+   "reason": "Validate that the provided path resolves within the server's allowed directories",
+   "failed": false
+  }
+ ],
+ "stops_by_tool": {
+  "filesystem.write_file before filesystem.create_directory": 28,
+  "filesystem.move_file before filesystem.list_allowed_directories": 24,
+  "memory.add_observations before memory.search_nodes": 15,
+  "memory.create_relations before memory.open_nodes": 15,
+  "sqlite.create_table before sqlite.list_tables": 14,
+  "filesystem.create_directory before filesystem.list_allowed_directories": 11,
+  "sqlite.append_insight before sqlite.create_table": 11,
+  "git.git_create_branch before git.git_status": 7,
+  "filesystem.read_text_file before filesystem.list_allowed_directories": 6,
+  "filesystem.read_file before filesystem.list_allowed_directories": 5,
+  "filesystem.search_files before filesystem.list_allowed_directories": 5,
+  "filesystem.copy_file before filesystem.get_file_info": 4,
+  "filesystem.copy_file before filesystem.list_directory": 4,
+  "filesystem.list_directory before filesystem.list_allowed_directories": 4,
+  "filesystem.copy_file before filesystem.create_directory": 3,
+  "filesystem.list_directory_with_sizes before filesystem.list_allowed_directories": 3,
+  "filesystem.read_multiple_files before filesystem.list_allowed_directories": 2
+ }
+}

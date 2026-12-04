@@ -1042,3 +1042,42 @@ part of the rule): 38 of the 47 misses are paths the agent built under a directo
 (`write_file`'s `path` = `/tmp/tg-large/...` from `list_allowed_directories`' `/tmp/tg-large`): the value comes from
 that output but is not equal to any part of it; the other 9 are a made-up table name (`products`), file contents and
 paths traced to `get_file_info`, which returns no path.
+
+## The gate and the scope on the recorded real-server runs (audit_runs.py; PREREG "Offline audit of the recorded real-server runs")
+
+Keyless replay of every recorded run on the real servers (126 tools: first 8 tasks v2, held-out tasks v3; 1,003
+tools: held-out tasks, running servers only), all arms. Those runs never went through the gate; the replay asks, call
+by call, what `TOOLGRAPH_GATE=block` (`serve.needs_first`) and `TOOLGRAPH_SCOPE=plan` would have done. Measured once,
+`results/audit-runs.json`, re-checked by `check.sh`.
+
+| set | arm | runs | calls | gate would stop | runs it fires on (done) | runs it doesn't (done) | done runs the scope breaks |
+|---|---|---|---|---|---|---|---|
+| held-out, 126 | all tools | 48 | 215 | 6 | 6 (6) | 42 (37) | 37 of 43 |
+| held-out, 126 | 10 nearest | 48 | 296 | 16 | 7 (3) | 41 (16) | 12 of 19 |
+| held-out, 126 | Toolgraph | 48 | 225 | 7 | 2 (0) | 46 (45) | 28 of 45 |
+| first 8, 126 | all tools | 48 | 180 | 27 | 18 (18) | 30 (30) | 24 of 48 |
+| first 8, 126 | 10 nearest | 48 | 154 | 47 | 37 (20) | 11 (5) | 5 of 25 |
+| first 8, 126 | Toolgraph | 48 | 198 | 4 | 4 (4) | 44 (44) | 12 of 48 |
+| held-out, 1,003 | 10 nearest (incomplete) | 29 | 207 | 17 | 11 (10) | 18 (4) | 7 of 14 |
+| held-out, 1,003 | Toolgraph | 48 | 223 | 37 | 28 (28) | 20 (18) | 28 of 46 |
+| **pooled** | | **365** | **1,698** | **161** | **113 (89)** | **252 (199)** | **153 of 288** |
+
+**Gate.** It would have stopped 161 of 1,698 calls, made before a required prerequisite. Runs it fires on fail 24 of
+113 (21.2%), runs it doesn't fire on fail 53 of 252 (21.0%). By the pre-registered rule (20 points apart) its firing
+does **not** predict a failed task: 89 of the 113 runs it fires on ended done. The stops are mostly edges that are
+true in general and unneeded in these runs: `write_file` before `create_directory` (28; the directory often exists),
+`move_file` / `read_file` / `create_directory` before `list_allowed_directories` (24 + 5 + 11; the agent was told
+the sandbox path), `add_observations` before `search_nodes` (15), `create_relations` before `open_nodes` (15). Where
+it does catch a real mistake: `sqlite.append_insight` before `create_table` (qwen, 10 nearest, held-out
+`memory_from_db`, not done). So block mode would have refused many calls of runs that succeeded; it stays off by
+default, and the README claims no score gain for it.
+
+**Scope.** The scope is the keyless `find_tools` answer for the task: 15 tools of 126 (or of 1,003), every task. It
+would have refused at least one successful call in 153 of the 288 done runs, so by the rule the README cannot say it
+breaks no done run. Secondary (Toolgraph arm, the run's own `find_tools` calls replayed keyless, last answer before
+each call): 23 of 45 (held-out, 126) and 25 of 46 (1,003) done runs broken; the first run (v2) did not log
+`find_tools`' arguments, so it can't be replayed. Why, descriptive: most tasks have two parts ("count the rows and
+write the number to a file") and the keyless answer for the whole request holds the first part's chain, not the
+second part's tool (own-scope replay: `filesystem.write_file` is 16 of the refused calls at 126 tools;
+`sqlite.read_query` 20 at 1,003, where the keyless main pick differs from the runs' keyed one). `TOOLGRAPH_SCOPE=plan` stays an opt-in for
+hosts that want one-action tasks fenced; it is not a default.
