@@ -114,17 +114,32 @@ LEARNED_SKILLS = "MATCH (s:Skill {status: 'accepted'})-[:USES]->(:Tool {name: $m
 WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task"
 
 
+SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
+            "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL")  # a store's settings: walk rule, vectors, skills
+SERVED = {}  # read-only stores being served (serve.main, app.main) -> their settings, read on the first call only
+
+
+def served(db):
+    SERVED[db] = {}
+    return db
+
+
 class Once:
-    """One find_tools call reads the graph only: a statement it runs twice with the same parameters (the store's
-    settings, the main tool's walk, read again when its steps are set) goes to Relate once."""
+    """One find_tools call reads the graph only: a statement it runs twice with the same parameters (the main tool's
+    walk, read again when its steps are set) goes to Relate once, and a served store's settings once per process."""
     def __init__(self, db):
         self.db, self.seen = db, {}
+        conn = db
+        while hasattr(conn, "db"):  # app.Recorder wraps the connection
+            conn = conn.db
+        self.settings = SERVED.get(conn, self.seen)
 
     def execute(self, q, p=None):
         key = (q, json.dumps(p or {}, sort_keys=True, default=str))
-        if key not in self.seen:
-            self.seen[key] = list(self.db.execute(q, p or {}))
-        return self.seen[key]
+        seen = self.settings if q.startswith(SETTINGS) else self.seen
+        if key not in seen:
+            seen[key] = list(self.db.execute(q, p or {}))
+        return seen[key]
 
 
 def find_tools(db, task):
@@ -579,7 +594,7 @@ def run_code(code, call_tool):
 
 
 def main(servers_path, store):
-    db = relate.connect(store, read_only=True)
+    db = served(relate.connect(store, read_only=True))
     specs = json.load(open(servers_path))["mcpServers"]
     tg.HOST_SERVERS = sorted(specs)  # the graph may describe more servers than this host runs: offer only callable tools
     tools = catalog(db)  # call_tool resolves names and argument types against the store's tools

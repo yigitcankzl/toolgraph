@@ -71,7 +71,7 @@ a host, and the MCP server, the
 page, `relate serve` (Bolt, MCP) and the WASM page all open the same file read-only. Not in-memory, because the graph
 must persist and be committed (the exact graph behind every number can be inspected); not a directory store, because
 nothing writes to it during use (experience memory goes to a separate `<store>.memory.rl`). In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
-without a key: 2.7 ms on 43 tools, 5.5 ms on 126, 14.2 ms on 1,003; a 4096-dim vector top-20 query 0.8-3.7 ms); with
+without a key: 1.9 ms on 43 tools, 4.6 ms on 126, 13.9 ms on 1,003; a 4096-dim vector top-20 query 0.6-3.3 ms); with
 a key, the embedding and the LLM's pick over the network take far longer.
 
 ```
@@ -86,7 +86,7 @@ without a kind or a reason, a `required` that isn't a boolean (the walk filters 
 name is a key, which also indexes it). The product stores carry it
 (`demo*.rl`, `skills/demo-skills.rl`, `large.rl`); the benchmark stores in `stores/` are research snapshots without one.
 
-<img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: seven statements, each with rows and ms">
+<img src="docs/cypher.png" width="420" alt="The page's Cypher Relate ran for this box for commit my changes to git: three statements (SEARCH, the walk, the details), each with rows and ms">
 
 **Search, then traverse,** in one store (vector index `tool_emb`, full-text index `tool_text`, both read with the
 Cypher 25 `SEARCH` clause, in `demo.rl` and `large.rl`; the benchmark stores re-score saved embedding rankings instead). The traversal is the one the benchmark
@@ -138,8 +138,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 Type a task on the page ("commit my changes", "merge a branch") to see the chain drawn in run order, with the reason
-for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (7
-statements, a few ms on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
+for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time (after the
+first request has read the store's settings, three: the search, one walk for the chain, the tools' details; a few ms
+on demo.rl). Without a key, search uses Relate's full-text index over each tool's name,
 description and 8 requests an LLM wrote for it at index time (doc2query): on 80 requests written blind, the right
 main tool comes first 25 of 40 times on the held-out half, up from 13 ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 

@@ -32,7 +32,7 @@ class Recorder:
 
 
 def main(store, port=8000):
-    db = relate.connect(store, read_only=True)  # one thread: HTTPServer handles requests one at a time
+    db = serve.served(relate.connect(store, read_only=True))  # one thread: HTTPServer handles requests one at a time
     graph = {"nodes": list(db.execute("MATCH (t:Tool) RETURN t.name AS id, t.server AS server, t.description AS description, t.labelled AS labelled "
                                  "ORDER BY id", {})),
              "edges": list(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS source, b.name AS target, "

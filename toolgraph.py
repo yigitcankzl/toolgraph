@@ -1007,14 +1007,38 @@ def walk(db, name, closure, hops, extra="", ok=()):
     return rows + [n for n in walk(db, name, rest, hops, extra, ok) if n not in rows] if rest else rows
 
 
+def walk_many(db, names, closure, hops):
+    """walk() for several tools in one statement: {tool: its prerequisites, nearest first}. rank_tools reads the chains
+    of all the hits it may need at once instead of one query per hit."""
+    edge = {"plain": "", "tier3": " WHERE r.votes >= 3", "min2": " WHERE r.votes >= 2", "tier3min2": " WHERE r.votes >= 3"}
+    if closure == "required_tail":
+        path = f"-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){{0,{hops - 1}}}"
+    else:
+        path = f"(()-[r:DEPENDS_ON{edge[closure]}]->()){{1,{hops}}}"
+    rows = {r["n"]: r["pre"] for r in db.execute(
+        "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
+        f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
+        "WITH d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d.name RETURN collect(d.name) AS pre } "
+        "RETURN t.name AS n, pre", {"ns": list(names), "s": HOST_SERVERS})}
+    rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # as walk(): then the edges fewer builders agree on
+    if rest:
+        more = walk_many(db, names, rest, hops)
+        rows = {n: pre + [x for x in more.get(n, []) if x not in pre] for n, pre in rows.items()}
+    return rows
+
+
 def rank_tools(db, ranking, k=15, cfg=None, task=None):
     """The tools find() returns for a ranking of candidate main tools (best first): each one followed by its
     prerequisites until k tools, or only the first one's chain when the store says fill=false. task: the request text,
     read only by the closures that match optional edges to the request (+ask, +hits)."""
     cfg = cfg or config(db)
-    out = []
-    for hit in ranking if cfg["fill"] else ranking[:1]:
-        for n in [hit] + prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20]):
+    hits = ranking if cfg["fill"] else ranking[:1]
+    batch = "+" not in cfg["closure"]  # closures that read the request (+ask, +hits, +conv: dev trials) walk per hit
+    pre, out = {}, []
+    for i, hit in enumerate(hits):
+        if batch and hit not in pre:  # the main tool's chain first; then, in one statement, as many next hits as slots left
+            pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"]))
+        for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20])):
             if n not in out:
                 out.append(n)
             if len(out) == k:
