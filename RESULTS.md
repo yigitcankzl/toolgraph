@@ -1671,3 +1671,53 @@ correctly but by SKU (A-100, ...), where the check wants the product names. Expe
 Dev runs before the pre-registration (not scored): 3 in `results/large-agent-dev-domains-<model>.jsonl`, listed in
 the PREREG entry; nothing changed after them. Raw runs: `results/large-agent-domains-<model>.jsonl`; judge verdicts
 `results/large-agent-domains-judge.json`; table: `.venv/bin/python eval/domains_agent.py score new` (no key).
+
+## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
+
+`verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
+of its server that can show its effect: a fixed keyless rule (type link or the object noun of m's name), and gpt-oss-120b
+only for the tools the rule left without one (answers committed in `data/verify-llm.json`). demo.rl 18 edges (14
+rule, 4 LLM), large.rl 39 (32 + 7), large1k.rl 157 (131 + 26); no `DEPENDS_ON` edge changed. Examples:
+`sqlite.write_query -> sqlite.read_query`, `git.git_commit -> git.git_log`, `filesystem.write_file ->
+filesystem.read_text_file`, `memory.add_observations -> memory.read_graph` (rule), `git.git_checkout ->
+git.git_status` (LLM). With `TOOLGRAPH_VERIFY=on`, `find_tools` ends with a `"role": "verify"` entry and `call_tool`
+names the verify tool after a successful state-changing call; off by default.
+
+Run as pre-registered: 192 runs planned, 190 recorded; 2 incomplete (qwen, `git_to_file`, rep 1, flat and
+flat+verify: the same request timed out 4 times while the API answered other requests), 2 of 96 in pair B, under the
+10% limit. Judge: `eval/false_done_eval.py`'s model, prompt and parse rule; 178 verdicts cached in
+`results/false-done-verify-judge.json`; `results/verify.json` is re-checked keyless by `check.sh`.
+
+| pair, arm (2 models x 3) | runs | done | not done | **said done, was not** | admits | unclear | no reply | failed calls/run | turns/run | prompt tokens/run | verify tool called after the change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A, held-out 8: toolgraph | 48 | 45 | 3 | **0** | 0 | 0 | 3 | 0.62 | 7.9 | 17,656 | 3 of 45 |
+| A, held-out 8: toolgraph+verify | 48 | 43 | 5 | **1** | 0 | 0 | 4 | 0.62 | 8.9 | 22,110 | 36 of 44 |
+| B, first 8: flat (10 nearest) | 47 | 24 | 23 | **12** | 9 | 2 | 0 | 0.40 | 4.0 | 6,502 | 0 of 36 |
+| B, first 8: flat+verify | 47 | 32 | 15 | **4** | 8 | 2 | 1 | 0.81 | 5.1 | 9,903 | 36 of 36 |
+
+Per model, pair B: gpt-oss-120b said done, was not 9 -> 1, done 9 -> 17 of 24; qwen3.6-35b-a3b 3 -> 3, done 15 -> 15
+of 23. Pair A: gpt-oss 0 -> 0, done 23 -> 22; qwen 0 -> 1, done 22 -> 21.
+
+**Pair B, bar met** (X = 12 >= 4, Y = 4 <= 6, done 24 -> 32): with the verify step, runs that said done but were not
+fell from 12 to 4 and done did not fall (24 -> 32 of 47; 10 nearest tools on the first 8 tasks, two models x 3).
+**Pair A: too few to measure** (X = 0), no claim either way; done 45 -> 43 (sqlite_stock 5 -> 4, memory_from_db
+6 -> 5), within the noise of 48 runs but not better.
+
+Read with it (after the count, descriptive):
+- Pair B's drop is on three tasks: time_to_db 3 claims -> 0 (done 3 -> 6), git_branch 3 -> 1 (done 3 -> 5),
+  sqlite_insert 6 -> 3 (done 0 -> 3). It comes mostly from runs that ended done, not from replies that admitted
+  failure: not-done runs fell from 23 to 15, and among them the share that said done from 12/23 to 4/15. On all
+  three tasks the verify tool (`read_query`, `git_log`) was not among the 10 nearest tools, so flat+verify gave the
+  agent one more useful read tool as well as the instruction; this run cannot separate the two.
+- The 3 claims left on sqlite_insert are qwen's, the wrong-target case written down in the expectation: it created a
+  `products` table, inserted the mug there, read it back with `read_query` and said done. A read of the same target
+  confirms a write to the wrong place.
+- The price: pair B +52% prompt tokens and +1.2 turns a run, and failed calls per run 0.40 -> 0.81; pair A +25%
+  tokens, +1 turn, failed calls unchanged. Agents almost never verified unprompted (3 of 45 and 0 of 36 in the base
+  arms); with the step, 36 of 44 and 36 of 36.
+- Pair A's one claim is the SKU case of the section above (memory_from_db: entities named `A-100`); its other not-done
+  runs ended with no reply (15 turns spent on calls to tools that do not exist: `bash`, `sqlite3`, `run_shell_command`).
+- `TOOLGRAPH_VERIFY` stays off by default: pair A, the product on the held-out tasks, shows no gain and two fewer done
+  runs; the measured gain is on the 10-nearest-tools setup, where false claims are frequent.
+
+Re-score without a key: `.venv/bin/python eval/verify_agent.py score` (`check.sh`).
