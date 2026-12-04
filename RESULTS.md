@@ -5,7 +5,8 @@ root: `.venv/bin/python eval/<script>.py`. `reproduce.py` and the product module
 
 ## Current numbers
 
-ToolLinkOS, held-out test split: 786 requests whose main tool was never seen while the builder was developed. "All
+ToolLinkOS, held-out test split: 786 requests whose main tool was never seen while the builder was developed (the
+split was scored after each builder version, 14 looks, each logged below). "All
 needed tools returned" = every tool the request needs is in the list (COLT's COMP@K). `reproduce.py` prints this
 table from the committed stores without an API key, through the same ranking code the MCP server runs.
 
@@ -39,6 +40,11 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   all 126 tools 48/48 (0.33, 71.2k). First run: 24 / 45 / 48. [Details](#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run).
 - **126 real tools, eight held-out tasks** (`large_agent.py v3`, written before the run, graph untouched): 10 nearest
   tools 19/48, Toolgraph 45/48 (17.9k tokens a run), all 126 tools 43/48 (87.8k). [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
+- **1,003 real tools** (`large_agent.py 1k`, pre-registered bar 40/48): all tools refused by the API, 10 nearest
+  25/48, Toolgraph 38/48 (bar missed); post hoc, walking only the servers the host runs: 44/48.
+  [Details](#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run).
+- **Keyless search** (no API key, 80 requests written blind): main tool right 25/40 on test, the right one among the
+  five shown 34/40; five dev trials to raise it were rejected. [Details](#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
   task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
 - **Runtime pre-flight** (the server runs read-only, no-argument prerequisites itself): no gain on dev, off by default.
