@@ -319,8 +319,8 @@ def combined():
 
 MAIN_ANY = tg.MAIN.replace("Which ONE of these tools performs", "Which ONE of these tools or skills performs").replace(
     "Tools (name: description)", "Tools and skills (name: description)")
-NEEDS = """MATCH p = (s {name: $n})-[:DEPENDS_ON|USES|REQUIRES*1..2]->(d) WHERE (s:Tool OR s:Skill) AND d <> s
-  AND all(r IN tail(relationships(p)) WHERE r.required)
+NEEDS = """MATCH p = (s {name: $n})-[:DEPENDS_ON|USES|REQUIRES]->()(()-[r:DEPENDS_ON|USES|REQUIRES WHERE r.required]->()){0,1}(d)
+WHERE (s:Tool OR s:Skill) AND d <> s
 RETURN d.name AS d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d"""
 # ponytail: GUIDED_BY (a skill explains a tool) is shown, not followed: on the demo graph the LLM linked write_file to
 # mcp-builder, canvas-design and algorithmic-art, which no write_file call needs

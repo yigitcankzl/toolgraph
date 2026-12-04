@@ -44,18 +44,18 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   CONSTRAINT FOR (s:Skill) REQUIRE s.name IS KEY
 }"""
 
-CYCLES = """MATCH p = (t:Tool)-[:DEPENDS_ON*1..6]->(t) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
+CYCLES = """MATCH p = (t:Tool) (()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->()){1,6} (t)
 RETURN [n IN nodes(p) | n.name] AS cycle LIMIT 20"""
 NO_REASON = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE coalesce(trim(d.reason), '') = '' RETURN a.name AS a, b.name AS b"
 STALE = "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE d.stale RETURN a.name AS a, b.name AS b, d.stale_since AS since ORDER BY a, b"
-NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS*0..1]-(v:Type)<-[c:CONSUMES]-(t:Tool)
+NEXT = """MATCH (:Tool {name: $n})-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v:Type)<-[c:CONSUMES]-(t:Tool)
 RETURN t.name AS tool, collect(DISTINCT v.name) AS takes, max(CASE WHEN c.required THEN 1 ELSE 0 END) = 1 AS required ORDER BY tool"""
 WHY = """MATCH p = SHORTEST 1 (a:Tool {name: $a})-[:DEPENDS_ON]->+(b:Tool {name: $b})
 RETURN [n IN nodes(p) | n.name] AS chain, [r IN relationships(p) | r.reason] AS reasons, [r IN relationships(p) | r.source] AS sources"""
 PROVENANCE = """MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool)
 RETURN coalesce(d.source, '(not recorded)') AS source, count(*) AS edges ORDER BY edges DESC, source"""
-UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT (a)-[:DEPENDS_ON*1..2]-(b)
-  AND NOT EXISTS { MATCH (x:Tool)-[:DEPENDS_ON*1..2]->(a) WHERE (x)-[:DEPENDS_ON*1..2]->(b) }  // not siblings in one plan
+UNSEEN = """MATCH (a:Tool)-[c:CALLED_AFTER]->(b:Tool) WHERE c.n >= $min AND NOT EXISTS { (a)-[:DEPENDS_ON]-{1,2}(b) }
+  AND NOT EXISTS { MATCH (x:Tool)-[:DEPENDS_ON]->{1,2}(a) WHERE EXISTS { (x)-[:DEPENDS_ON]->{1,2}(b) } }  // not siblings in one plan
 RETURN a.name AS tool, b.name AS called_before, c.n AS times ORDER BY times DESC LIMIT 20"""
 HOT = """MATCH (c:Chain) WHERE c.n >= $min
 RETURN c.tools AS chain, c.n AS runs ORDER BY runs DESC, size(c.tools) DESC LIMIT 20"""
@@ -70,7 +70,7 @@ DEMO_TASKS = ["commit my changes to git", "write a file", "rename notes.txt to o
               "add an observation about Alice to the knowledge graph", "merge a branch", "what time is it in Tokyo",
               "fetch a web page and save it to a file", "show the diff of my staged changes", "delete a relation in memory",
               "copy a file", "create a new branch"]
-BLAST = """MATCH p = (u:Tool)-[:DEPENDS_ON*1..6]->(:Tool {name: $n}) WHERE none(r IN relationships(p) WHERE r.kind = 'fix')
+BLAST = """MATCH p = (u:Tool) (()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->()){1,6} (:Tool {name: $n})
 RETURN u.name AS tool, min(length(p)) AS hops, max(CASE WHEN all(r IN relationships(p) WHERE coalesce(r.required, true))
   THEN 1 ELSE 0 END) = 1 AS required, u.mutates AS mutates ORDER BY required DESC, hops, tool"""
 READ_VERBS = {"get", "list", "read", "search", "find", "show", "check", "validate", "is", "fetch", "query", "view", "open",
@@ -79,7 +79,7 @@ WRITE_VERBS = {"write", "edit", "delete", "remove", "create", "move", "rename", 
                "reset", "update", "checkout", "install", "uninstall", "book", "cancel", "send", "post", "pay", "upload",
                "append", "insert", "drop", "clear", "enable", "disable", "login", "logout", "order", "schedule", "submit",
                "transfer", "save", "store", "launch", "copy", "play", "start", "stop", "turn", "change", "make", "reserve", "buy"}
-HUBS = """MATCH (t:Tool)<-[:DEPENDS_ON*1..3]-(u:Tool) RETURN t.name AS tool, count(DISTINCT u) AS needed_by
+HUBS = """MATCH (t:Tool)<-[:DEPENDS_ON]-{1,3}(u:Tool) RETURN t.name AS tool, count(DISTINCT u) AS needed_by
 ORDER BY needed_by DESC, tool LIMIT 5"""
 LEAVES = "MATCH (t:Tool) WHERE NOT ()-[:DEPENDS_ON]->(t) RETURN t.name AS tool ORDER BY tool"
 ALL_OPTIONAL = """MATCH (t:Tool)-[d:DEPENDS_ON]->() WITH t, collect(coalesce(d.required, true)) AS req
