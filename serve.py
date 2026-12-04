@@ -64,8 +64,10 @@ def levels(ordered, needs, after):
     return step
 
 
-def steps(main, needs):
+def steps(main, needs, level=None):
     """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
+    level: {tool: level} from Relate (tool_entries' query, None on a cycle), used as the levels unless two state
+    readers share a level; otherwise graphlib (the same levels on an acyclic chain: test_steps.py compares them).
 
     Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
     check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
@@ -76,8 +78,9 @@ def steps(main, needs):
     # set_airplane_mode_status) must not share a step: the later name waits for the earlier. No such pair: unchanged.
     state = {n: {p for p, k in needs[n] if k == "state_read"} for n in ordered}
     after = {}
+    acyclic = level and all(level.get(n) for n in ordered)  # tool_entries passes None when the query found a cycle
     while True:
-        step = levels(ordered, needs, after)
+        step = {n: level[n] for n in ordered} if acyclic and not after else levels(ordered, needs, after)
         same = [(a, b) for a in ordered for b in ordered
                 if main not in (a, b) and a < b and state[a] & state[b] and step[a] == step[b]]
         if not same:
@@ -164,22 +167,30 @@ def _find_tools(db, task):
     return tool_entries(db, names, mains)
 
 
+# the tools' details, their edges among the returned tools, and each chain tool's level: 1 + its longest path of
+# non-fix prerequisites inside the chain (a quantified path pattern; the run order is a query, as on the WASM page)
+ENTRIES = """MATCH (t:Tool) WHERE t.name IN $n
+OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->(m:Tool WHERE m.name IN $c)){1,9}
+WITH t, CASE WHEN t.name IN $c THEN coalesce(max(length(p)), 0) + 1 END AS level,
+     EXISTS { (t)(()-[e:DEPENDS_ON WHERE coalesce(e.kind, '') <> 'fix']->(x:Tool WHERE x.name IN $c)){1,9}(t) } AS cycle
+OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
+RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, level, cycle,
+       collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale} END) AS needs"""
+
+
 def tool_entries(db, names, mains=()):
-    rows = {r["name"]: r for r in db.execute(
-        "MATCH (t:Tool) WHERE t.name IN $n OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n "
-        "RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, "
-        "collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale} END) "
-        "AS needs", {"n": names})}
-    names = [n for n in names if n in rows]
+    # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
+    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
+    mains = [m for m in mains if m in names] or names[:1]
+    cfg = {**tg.config(db), "fill": False}
+    chain = {n for m in mains for n in tg.rank_tools(db, [m], len(names), cfg)} & set(names)
+    rows = {r["name"]: r for r in db.execute(ENTRIES, {"n": names, "c": sorted(chain)})}
+    names, chain = [n for n in names if n in rows], {n for n in chain if n in rows}
     if not names:
         return []
     needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x] for n in names}  # stale: toolgraph.py drift
-    # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
-    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
-    mains = [m for m in mains if m in rows] or names[:1]
-    cfg = {**tg.config(db), "fill": False}
-    chain = {n for m in mains for n in tg.rank_tools(db, [m], len(names), cfg)} & set(names)
-    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain})
+    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain},
+                         None if any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain})
     order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     return [{"name": n, "role": role(n), "step": step.get(n),

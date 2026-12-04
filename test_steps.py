@@ -49,6 +49,14 @@ key, os.environ["OPENAI_API_KEY"] = os.environ.get("OPENAI_API_KEY", ""), ""
 ex = Explained(db)
 assert serve.find_tools(ex, "commit my changes to git") and ex.notes
 assert not [n for n in ex.notes if n["category"] == "DEPRECATION"], ex.notes
+# the run order Relate computes (the level column of serve.ENTRIES, a quantified path pattern) is graphlib's
+for task in ("commit my changes to git", "merge a branch", "move a file into a new folder", "save text to a file",
+             "create a branch and switch to it", "add an observation to an entity", "what time is it in Tokyo"):
+    chain = [t for t in serve.find_tools(db, task) if t.get("step")]
+    names = {t["name"] for t in chain}
+    main = next(t["name"] for t in chain if t["role"] == "main")
+    needs = {t["name"]: [(x["tool"], x["kind"]) for x in t["needs"] if x["tool"] in names] for t in chain}
+    assert {t["name"]: t["step"] for t in chain} == serve.steps(main, {main: needs[main], **needs})[0], task
 os.environ["OPENAI_API_KEY"] = key
 db.close()
 print("steps: ok")
