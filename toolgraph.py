@@ -679,6 +679,18 @@ def closure(db, name):
     return [r["d"] for r in rows]
 
 
+def closure_many(db, names):
+    """closure() for several tools in one statement: {tool: its prerequisites} (decompose.find reads its candidates'
+    chains at once). The v1 and REQUIRED_ONLY settings, kept as they ran, read them one tool at a time."""
+    if V == "v1" or REQUIRED_ONLY:
+        return {n: closure(db, n) for n in names}
+    hops = 4 if V.startswith("f") else HOPS
+    return {r["n"]: r["pre"] for r in db.execute(
+        f"UNWIND $ns AS n MATCH (t:Tool {{name: n}}) CALL (t) {{ OPTIONAL MATCH p = (t)(()-[:DEPENDS_ON]->()){{1,{hops}}}(d:Tool) "
+        "WHERE d <> t WITH d, min(length(p)) AS hops, count(p) AS paths ORDER BY hops, paths DESC, d.name "
+        "RETURN collect(d.name) AS pre } RETURN t.name AS n, pre", {"ns": list(dict.fromkeys(names))})}
+
+
 def graph_rank(db, ranking, seeds_first=0):
     """Each hit followed by its prerequisites. seeds_first > 0 puts the top hits themselves first (dev change)."""
     out = list(ranking[:seeds_first])
@@ -1314,14 +1326,20 @@ def walk(db, name, closure, hops, extra="", ok=(), optional=None):
 
 def walk_many(db, names, closure, hops, optional=None):
     """walk() for several tools in one statement: {tool: its prerequisites, nearest first}. rank_tools reads the chains
-    of all the hits it may need at once instead of one query per hit."""
+    of all the hits it may need at once instead of one query per hit. A db with a `walks` dict (serve.Once, one
+    find_tools call) keeps the chains it read, so a later walk of the same tools runs no statement."""
     path = path_pattern(closure, hops, optional)
     rest = {"tier3": "plain", "tier3min2": "min2"}.get(closure)  # as walk(): then the edges fewer builders agree on
-    return {r["n"]: r["pre"] for r in db.execute(
-        "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
-        f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
-        + ORDER_TIERS.replace("RETURN d.name AS d", "WITH d").replace(", d\n", ", d.name\n") + " RETURN collect(d.name) AS pre } "
-        "RETURN t.name AS n, pre", {"ns": list(names), "s": HOST_SERVERS, "tiered": bool(rest)})}
+    known = getattr(db, "walks", {}).setdefault((closure, hops, optional, tuple(HOST_SERVERS or ()) or None), {})
+    todo = [n for n in dict.fromkeys(names) if n not in known]
+    if todo:
+        got = {r["n"]: r["pre"] for r in db.execute(
+            "UNWIND $ns AS n MATCH (t:Tool {name: n}) CALL (t) { "
+            f"OPTIONAL MATCH p = (t){path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) "
+            + ORDER_TIERS.replace("RETURN d.name AS d", "WITH d").replace(", d\n", ", d.name\n") + " RETURN collect(d.name) AS pre } "
+            "RETURN t.name AS n, pre", {"ns": todo, "s": HOST_SERVERS, "tiered": bool(rest)})}
+        known.update({n: got.get(n) for n in todo})  # None: no such tool
+    return {n: known[n] for n in names if known[n] is not None}
 
 
 def rank_tools(db, ranking, k=15, cfg=None, task=None):
@@ -1333,8 +1351,9 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
     batch = "+" not in cfg["closure"]  # closures that read the request (+ask, +hits, +conv: dev trials) walk per hit
     pre, out = {}, []
     for i, hit in enumerate(hits):
-        if batch and hit not in pre:  # the main tool's chain first; then, in one statement, as many next hits as slots left
-            pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"], cfg.get("optional")))
+        if batch and hit not in pre:  # the chains of the first k hits in one statement (each hit takes a slot at most);
+            # past them, only when earlier hits were already in the list: as many next hits as slots left
+            pre.update(walk_many(db, hits[i:i + k - len(out)], cfg["closure"], cfg["hops"], cfg.get("optional")))
         for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20], cfg.get("optional"))):
             if n not in out:
                 out.append(n)
@@ -1349,6 +1368,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
     none_ok (needs a key): [] when the LLM says no search hit can do the task; keyless search has no such signal."""
     mode = mode or store_mode(db)
     if mode != "graph":
+        hits = None
         if none_ok and os.environ.get("OPENAI_API_KEY"):  # the same no-match check on the whole request, then per action
             hits = search(db, task)
             try:
@@ -1357,7 +1377,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
             except (Exception, SystemExit) as e:
                 print(f"main-tool pick failed ({str(e)[:120]}); no no-match check", file=sys.stderr)
         import decompose
-        return decompose.find(db, task, k, mode, mains)
+        return decompose.find(db, task, k, mode, mains, hits)  # the same hits: no second embedding call and SEARCH
     hits = search(db, task)
     if not hits:
         return []

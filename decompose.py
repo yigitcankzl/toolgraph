@@ -116,12 +116,13 @@ def prepare(tasks, names, tool_vecs, describe, mains, threads=16):
     return dict(zip(tasks, got))
 
 
-def find(db, task, k=15, mode="graph+actions", mains=None):
+def find(db, task, k=15, mode="graph+actions", mains=None, hits=None):
     """Product retrieval with per-action picks (toolgraph.find calls this when the store's mode is not "graph").
     graph+actions: the main tool and its prerequisites first, then each action's main tool with its prerequisites.
     actions: the main tools of the request and of each action first, no graph. mains (a list): gets the picked main
-    tools, so find_tools can tell them and their prerequisites from the search hits that fill the k slots."""
-    hits = tg.search(db, task)
+    tools, so find_tools can tell them and their prerequisites from the search hits that fill the k slots. hits: the
+    request's search hits when the caller already has them."""
+    hits = tg.search(db, task) if hits is None else hits
     if not hits:
         return []
     cfg = tg.config(db)
@@ -142,9 +143,14 @@ def find(db, task, k=15, mode="graph+actions", mains=None):
         mains.extend(found)
     if mode == "actions":
         return rank(found, lambda n: [], list(hits), k)
+    # the chains of the picks and of the first k hits in one statement; a tool past them (when the first ones were
+    # already in the list) is walked on its own
+    ahead = list(dict.fromkeys(found + list(hits)[:k]))
     if cfg["optional"]:  # a store that limits optional edges (toolgraph.OPTIONAL_RULES): its own walk, as find_tools' steps
-        return rank_main_first(found, lambda n: [tg.prereqs(db, n, cfg["closure"], cfg["hops"], optional=cfg["optional"])], list(hits), k)
-    return rank_main_first(found, lambda n: [tg.closure(db, n)], list(hits), k)
+        pre = tg.walk_many(db, ahead, cfg["closure"], cfg["hops"], cfg["optional"]) if "+" not in cfg["closure"] else {}
+        return rank_main_first(found, lambda n: [pre[n] if n in pre else tg.prereqs(db, n, cfg["closure"], cfg["hops"], optional=cfg["optional"])], list(hits), k)
+    pre = tg.closure_many(db, ahead)
+    return rank_main_first(found, lambda n: [pre[n] if n in pre else tg.closure(db, n)], list(hits), k)
 
 
 def choose(store, labelled_path, k=10):

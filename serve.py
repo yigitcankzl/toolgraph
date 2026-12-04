@@ -223,7 +223,7 @@ class Once:
     """One find_tools call reads the graph only: a statement it runs twice with the same parameters (the main tool's
     walk, read again when its steps are set) goes to Relate once, and a served store's settings once per process."""
     def __init__(self, db):
-        self.db, self.seen = db, {}
+        self.db, self.seen, self.walks = db, {}, {}  # walks: toolgraph.walk_many's chains already read
         conn = db
         while hasattr(conn, "db"):  # app.Recorder wraps the connection
             conn = conn.db

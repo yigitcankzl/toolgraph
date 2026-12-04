@@ -109,11 +109,13 @@ const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its st
 // serve.Once: one find_tools call runs a statement with the same parameters once; a store's settings once per page
 function once(ex, settings) {
   const seen = new Map();
-  return (q, p = {}) => {
+  const run = (q, p = {}) => {
     const key = q + "\u0000" + JSON.stringify(p), m = SETTINGS.some((s) => q.startsWith(s)) ? settings : seen;
     if (!m.has(key)) m.set(key, ex(q, p));
     return m.get(key);
   };
+  run.walks = {};  // walkMany's chains already read in this call
+  return run;
 }
 
 // toolgraph.search without a key: the full-text index, top n names (with descriptions), best first
@@ -135,8 +137,11 @@ const ORDER_TIERS = "WITH d, p, $tiered AND all(r IN relationships(p) WHERE r.vo
   "     min(length(p)) AS h, count(p) AS c\n" +
   "RETURN d.name AS d ORDER BY sh IS NULL, coalesce(sh, h), CASE WHEN sh IS NULL THEN c ELSE sp END DESC, d\n";
 
-// toolgraph.walk_many: each tool's prerequisites up to `hops` edges away, nearest first, in one statement
+// toolgraph.walk_many: each tool's prerequisites up to `hops` edges away, nearest first, in one statement; tools
+// already walked in this find_tools call (ex.walks) run no statement
 function walkMany(ex, names, closure, hops) {
+  const known = ex.walks ? (ex.walks[`${closure}|${hops}`] ||= {}) : {};
+  const todo = [...new Set(names)].filter((n) => !(n in known));
   const edge = {plain: "", tier3: " WHERE r.votes >= 3", min2: " WHERE r.votes >= 2", tier3min2: " WHERE r.votes >= 3"};
   const rest = {tier3: "plain", tier3min2: "min2"}[closure];
   const path = closure === "required_tail" ? `-[:DEPENDS_ON]->(:Tool)(()-[r:DEPENDS_ON WHERE r.required]->()){0,${hops - 1}}`
@@ -145,7 +150,11 @@ function walkMany(ex, names, closure, hops) {
     `OPTIONAL MATCH p = (t)${path}(d:Tool) WHERE d <> t AND ($s IS NULL OR all(x IN nodes(p) WHERE x.server IN $s)) ` +
     ORDER_TIERS.replace("RETURN d.name AS d", "WITH d").replace(", d\n", ", d.name\n") + " RETURN collect(d.name) AS pre } " +
     "RETURN t.name AS n, pre";
-  return Object.fromEntries(ex(q, {ns: names, s: null, tiered: !!rest}).map((r) => [r.n, r.pre]));
+  if (todo.length) {
+    const got = Object.fromEntries(ex(q, {ns: todo, s: null, tiered: !!rest}).map((r) => [r.n, r.pre]));
+    for (const n of todo) known[n] = n in got ? got[n] : null;  // null: no such tool
+  }
+  return Object.fromEntries(names.filter((n) => known[n] != null).map((n) => [n, known[n]]));
 }
 
 // toolgraph.rank_tools: each candidate main tool followed by its prerequisites until k tools (fill), or the first one's chain
@@ -155,7 +164,7 @@ function rankTools(ex, ranking, k = 15, cfg = null) {
   const hits = cfg.fill ? ranking : ranking.slice(0, 1), pre = {}, out = [];
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
-    if (!(hit in pre)) Object.assign(pre, walkMany(ex, hits.slice(i, i + (i === 0 ? 1 : k - out.length)), cfg.closure, cfg.hops));
+    if (!(hit in pre)) Object.assign(pre, walkMany(ex, hits.slice(i, i + k - out.length), cfg.closure, cfg.hops));  // the first k hits at once
     for (const n of [hit, ...(pre[hit] || [])]) {
       if (!out.includes(n)) out.push(n);
       if (out.length === k) return out;
