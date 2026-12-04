@@ -6,6 +6,7 @@ holds the doc2query requests (t.asks, stored in demo.rl at index time; no key), 
   .venv/bin/python eval/keyless_eval.py dev|test
   .venv/bin/python eval/keyless_eval.py pick-vector   # needs the key: vector search, then the LLM's pick
   .venv/bin/python eval/keyless_eval.py pick     # needs a key: the LLM's pick among the top 10 full-text hits (both halves)
+  .venv/bin/python eval/keyless_eval.py shown    # no key: the main tool find_tools picks, or one of its other_matches
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -42,6 +43,17 @@ if part == "pick":  # PREREG "Keyless search, then the LLM's pick": full-text hi
         in10 = sum(any(n in q["main"] for n, _ in h[:10]) for q, h in rows)
         pick = sum(bool(h) and tg.pick_main(q["request"], [n for n, _ in h[:10]], dict(h)) in q["main"] for q, h in rows)
         print(f"{name} ({len(rows)}): top full-text hit {top}, labelled main in top 10 {in10}, LLM pick among top 10 {pick}")
+    sys.exit()
+if part == "shown":  # PREREG "Keyless: is the right main tool among the five find_tools shows?"
+    import os
+    import serve
+    os.environ["OPENAI_API_KEY"] = ""
+    db = serve.served(relate.connect(str(tg.ROOT / "demo.rl"), read_only=True))
+    for name, half in (("dev", slice(0, None, 2)), ("test", slice(1, None, 2))):
+        mains = [next((t for t in serve.find_tools(db, q["request"]) if t["role"] == "main"), {}) for q in qs[half]]
+        top = sum(m.get("name") in q["main"] for q, m in zip(qs[half], mains))
+        shown = sum(any(n in q["main"] for n in [m.get("name")] + m.get("other_matches", [])) for q, m in zip(qs[half], mains))
+        print(f"{name} ({len(mains)}): find_tools main tool {top}, main tool or other_matches {shown}")
     sys.exit()
 qs = qs[0 if part == "dev" else 1::2]
 tmp = Path(tempfile.mkdtemp())

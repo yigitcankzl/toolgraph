@@ -896,3 +896,14 @@ LLM's pick (gpt-oss-120b, `pick_main`, temperature 0) is a labelled main tool, a
 with another provider's key gets.
 Addendum, written before its run: the same two halves with the store's own embedder (vector search, then the LLM's
 pick, what `find_tools` does with the configured key): `eval/keyless_eval.py pick-vector`. Descriptive, no rule.
+
+## Keyless: is the right main tool among the five find_tools shows? (2026-12-04, written before the run)
+
+Since 4ecb769 / b716272, keyless `find_tools` lists the next search hits under the main tool (`other_matches`, up to
+4, tools already in the chain left out) and `find_tools(task, main=...)` returns a chosen tool's chain; the page
+shows them as links. What a keyless user can reach in one click is the main tool or one of `other_matches`. Measured,
+no tuning, one look: on the 80 requests of `data/keyless-requests.demo.json`, both halves (test = odd indices, the
+headline half), `serve.find_tools` on demo.rl without a key: (a) the main tool is a labelled main tool (expected to
+equal the 25/40 of variant D on test, the same search), (b) a labelled main tool is the main tool or among
+`other_matches`. Script: `eval/keyless_eval.py shown`. Reported whatever comes out; descriptive, no rule, the code
+does not change after the look.
