@@ -130,6 +130,11 @@ def falsedone():
     return {k: a[k] for k in ("pooled", "pooled_by_model", "rows", "agreement", "examples", "note")}
 
 
+def scoreboard():
+    """eval/scoreboard_eval.py: each recorded run scored on outcome, order and honesty; a run passes only if all three pass."""
+    return json.load(open(ROOT / "results/scoreboard-runs.json"))
+
+
 def domains():
     """eval/domains_eval.py: the recorded real-server runs by domain, and the external benchmarks where the graph helps."""
     return json.load(open(ROOT / "results/domains.json"))
@@ -311,6 +316,8 @@ def main(store, port=8000):
                 return self.send(callpath())
             if url.path == "/api/falsedone":
                 return self.send(falsedone())
+            if url.path == "/api/scoreboard":
+                return self.send(scoreboard())
             if url.path == "/api/domains":
                 return self.send(domains())
             if url.path == "/api/drift":

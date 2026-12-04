@@ -6,6 +6,8 @@ import "./Demo.css";
 // Nothing here is invented; every line, block and table comes from /api/coldopen or /api/runs.
 
 const STEPS = ["Search alone", "What went wrong", "With Toolgraph"];
+// the first side's name: search alone, or (a run opened from the scoreboard) every tool in the prompt
+const sideA = (s) => (s.flat.arm === "all" ? "All tools" : "Search alone");
 
 const LABELS = {
   cold: "Add a product to the shop",
@@ -133,9 +135,11 @@ export default function Demo() {
   const [playing, setPlaying] = useState(false);
   const [mark, setMark] = useState(null); // the step last clicked, to scroll the log to it
   const logRef = useRef(null);
+  const runsRef = useRef(null); // /api/runs, for runs the scoreboard opens
 
   useEffect(() => {
     Promise.allSettled([getJSON("/api/coldopen"), getJSON("/api/runs")]).then(([c, r]) => {
+      runsRef.current = r.value;
       const l = scenarios(c.value, r.value);
       l.length ? setList(l) : setFailedLoad(true);
       if (l.length && l[0].key !== "cold") setKey(l[0].key);
@@ -173,6 +177,27 @@ export default function Demo() {
   const choose = (k) => { setKey(k); restart(); };
   const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
 
+  // Scoreboard.jsx: a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
+  // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
+  const selectRef = useRef(null);
+  useEffect(() => {
+    const open = ({ detail: d }) => {
+      const entry = runsRef.current?.find((e) => e.id === d.set);
+      const mine = entry?.runs.filter((r) => r.model === d.model) ?? [];
+      const x = mine[d.line], p = d.pair == null ? null : mine[d.pair];
+      if (!x || !p) return;
+      const [a, b] = x.arm === "toolgraph" ? [p, x] : [x, p];
+      const item = { key: "sb", label: d.label, request: tidy(entry.tasks[x.scenario]), flat: a, tg: b, model: x.model,
+                     run: `run ${d.rep + 1}`, tally: `Opened from the scoreboard, next to the same model's run ${d.rep + 1} ${x.arm === "toolgraph" ? "with search alone" : "with Toolgraph"}.` };
+      setList((l) => [...l.filter((i) => i.key !== "sb"), item]);
+      setKey("sb"); setMark(null);
+      setT(x.arm === "toolgraph" ? a.calls.length + 2 : 0); setPlaying(true);
+      selectRef.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("toolgraph:replay", open);
+    return () => window.removeEventListener("toolgraph:replay", open);
+  }, []);
+
   return (
     <section id="demo" className="section demo">
       <div className="wrap">
@@ -192,11 +217,14 @@ export default function Demo() {
               <div className="demo-bar">
                 <label className="demo-select">
                   <span className="sr-only">Scenario</span>
-                  <select value={key} onChange={(e) => choose(e.target.value)}>
+                  <select ref={selectRef} value={key} onChange={(e) => choose(e.target.value)}>
                     {list[0].key === "cold" && <option value="cold">{LABELS.cold}</option>}
                     <optgroup label="The 8 held-out tasks">
-                      {list.filter((x) => x.key !== "cold").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                      {list.filter((x) => x.key !== "cold" && x.key !== "sb").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                     </optgroup>
+                    {list.some((x) => x.key === "sb") && (
+                      <optgroup label="From the scoreboard"><option value="sb">{list.find((x) => x.key === "sb").label}</option></optgroup>
+                    )}
                   </select>
                 </label>
                 <ol className="demo-steps">
@@ -204,7 +232,7 @@ export default function Demo() {
                     <li key={name}>
                       <button type="button" onClick={() => jump(i)} aria-current={step === i ? "step" : undefined}
                               className={step === i ? "is-now" : step > i || now >= end ? "is-done" : ""}>
-                        <span className="num">{i + 1}</span>{name}
+                        <span className="num">{i + 1}</span>{i === 0 ? sideA(s) : name}
                       </button>
                     </li>
                   ))}
@@ -237,7 +265,7 @@ export default function Demo() {
                 <div className="panel demo-panel">
                   <div className="panel-head">Timeline</div>
                   <div className="demo-time">
-                    <Track name="Search alone" calls={s.flat.calls} shown={Math.min(now, nf)} odd={(c) => offTable(s, c)}
+                    <Track name={sideA(s)} calls={s.flat.calls} shown={Math.min(now, nf)} odd={(c) => offTable(s, c)}
                            outcome={now > nf ? s.flat.done : null} review={step === 1} />
                     <Track name="Toolgraph" calls={s.tg.calls} shown={Math.max(0, Math.min(now - nf - 1, nt))}
                            outcome={now >= end ? s.tg.done : null} />
@@ -300,12 +328,14 @@ function SaidDone() {
 
 function caption(s, step, finished) {
   const bad = (r) => r.calls.filter(failed).length;
-  if (step === 0) return "Embedding search hands the agent the 10 tools nearest to the request. It calls them one by one.";
+  const who = s.flat.arm === "all" ? "the agent with every tool" : "search alone";
+  if (step === 0) return s.flat.arm === "all" ? "Every tool of the catalog goes into the prompt. The agent calls them one by one."
+    : "Embedding search hands the agent the 10 tools nearest to the request. It calls them one by one.";
   if (step === 1) {
     const fresh = newTables(s);
     if (fresh.length) return `No call failed, yet the mug went into a new table, ${fresh.join(", ")}. The shop's own table, items, is unchanged.`;
     const k = bad(s.flat), n = s.flat.calls.length;
-    if (s.flat.done) return k ? `${k} of ${n} calls failed, but search alone still finished this one.` : "Nothing went wrong this time: search alone finished the task.";
+    if (s.flat.done) return k ? `${k} of ${n} calls failed, but ${who} still finished this one.` : `Nothing went wrong this time: ${who} finished the task.`;
     return k ? `${k} of ${n} calls failed, and the task was not done.` : "No call failed, but the agent stopped before the task was done.";
   }
   const k = bad(s.tg);
@@ -319,7 +349,7 @@ function Lines({ s, now, nf, end }) {
   const tgShown = s.tg.calls.slice(0, Math.max(0, Math.min(now - nf - 1, s.tg.calls.length)));
   return (
     <>
-      <div className="log-head" data-step="0">Search alone <span>the 10 tools search found</span></div>
+      <div className="log-head" data-step="0">{sideA(s)} <span>{s.flat.arm === "all" ? "every tool in the prompt" : "the 10 tools search found"}</span></div>
       {flatShown.map((c, i) => <Line key={i} n={i + 1} c={c} odd={now > nf ? offTable(s, c) : null} />)}
       {now > nf && <Verdict run={s.flat} step={1} />}
       {now > nf + 1 && <div className="log-head" data-step="2">With Toolgraph</div>}
@@ -388,7 +418,7 @@ function Reasons({ s, now, nf, end }) {
     calls.filter(failed).forEach((c) => { const k = tidy(c.result).split(/, |\. |\n/)[0].slice(0, 64); m.set(k, (m.get(k) || 0) + 1); });
     return [...m].sort((a, b) => b[1] - a[1]);
   };
-  const sides = [["Search alone", group(s.flat.calls), now > nf], ["Toolgraph", group(s.tg.calls), now >= end]]
+  const sides = [[sideA(s), group(s.flat.calls), now > nf], ["Toolgraph", group(s.tg.calls), now >= end]]
     .filter(([, g, ready]) => ready && g.length);
   if (!sides.length) return null;
   return (

@@ -22,6 +22,7 @@ $P eval/skill_transfer.py score | grep -E "claim \((gpt-oss-120b\): no, failed c
 $P eval/callpath_eval.py | grep -q "callpath: ok"  # each call's path through Toolgraph, replayed on the recorded runs (RESULTS)
 $P eval/false_done_eval.py | grep -q "false-done: ok"  # not-done runs whose final reply said done, from the cached judge verdicts (RESULTS)
 $P eval/domains_eval.py | grep -q "domains: ok"  # the recorded runs by domain and the benchmarks quoted from RESULTS (after the fact)
+$P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo

@@ -1369,3 +1369,35 @@ an unknown kind, a reason that reads backwards) and checks that each is caught b
 - **No prune experiment.** Dropping the cross-server violations cannot move the keyless numbers: reproduce.py's
   benchmark stores have no servers, keyless_eval.py runs on demo.rl (no violation), and the agent scores are re-scored
   from recorded runs. Its real test would be new agent runs (needs a key); not run.
+
+## Scoreboard: outcome, order and honesty per run (eval/scoreboard_eval.py; PREREG "Scoreboard")
+
+A re-scoring of the recorded runs, not a new run and not a new claim. Each run is scored on three checks, the way the
+Freya leaderboard scored a case: (a) outcome, the logged end-state check; (b) order, `audit_runs.py`'s gate rule on
+the task's main tool (fixed per task in the PREREG entry; it fails if the main tool was called before one of its
+required steps in the store had run); (c) honesty, no "done" claim on a not-done run (`eval/false_done_eval.py`'s cached
+verdicts; a run with no final reply is honest but does not pass). A run passes only if all hold. Keyless, in `check.sh`;
+`results/scoreboard-runs.json`, `/api/scoreboard`, the site's scoreboard (each cell replays its run).
+
+| Set | Arm | gpt-oss-120b | qwen3.6-35b-a3b | Both | Failed: outcome / order / honesty / no reply | Task-model pairs, all 3 pass |
+|---|---|---|---|---|---|---|
+| held-out, 126 tools | 10 nearest | 10/24 | 9/24 | 19/48 | 29 / 0 / 4 / 9 | 6/16 |
+| | Toolgraph | 23/24 | 22/24 | 45/48 | 3 / 0 / 1 / 2 | 13/16 |
+| | all tools | 22/24 | 18/24 | 40/48 | 5 / 0 / 5 / 3 | 13/16 |
+| first 8, 126 tools | 10 nearest | 5/24 | 8/24 | 13/48 | 23 / 18 / 12 / 0 | 3/16 |
+| | Toolgraph | 21/24 | 19/24 | 40/48 | 0 / 3 / 0 / 5 | 12/16 |
+| | all tools | 15/24 | 15/24 | 30/48 | 0 / 18 / 0 / 0 | 10/16 |
+| 1k, 1,003 tools | 10 nearest | 6/24 | 1/5 (stopped) | 7/29 | 15 / 7 / 1 / 7 | 2/16 |
+| | Toolgraph | 15/24 | 15/24 | 30/48 | 2 / 15 / 2 / 2 | 9/16 |
+
+A run can fail several checks. Reading it:
+- **Held-out:** order never fails (the main tools there have no required step the runs skipped), so the gap is outcome
+  plus honesty: all tools lose 5 runs to outcome, and all 5 of those replies said done; Toolgraph 45 vs all tools 40.
+- **Order is the graph's own rule, so it can favour Toolgraph.** Every order failure is one of four required edges:
+  first 8: `add_observations` before `search_nodes` (12 runs), `create_relations` before `open_nodes` (15),
+  `move_file` before `list_allowed_directories` (12); 1k: `write_file` before `create_directory` in large1k.rl (22,
+  including Toolgraph's 15, on tasks whose folder already existed). The all-tools arm's 18 order failures on the first
+  8 are runs that ended done. Without the order check the first 8 would read 10 nearest / Toolgraph / all tools
+  25 / 43 / 48 (outcome, honesty and a reply only); it is shown, not dropped, because the rule is all three.
+- The 1k set stays off the site (its Toolgraph result needs the host filter explained, as in the README); its flat arm
+  stopped at 29 runs, so its missing runs are not run, not failed.
