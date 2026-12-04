@@ -20,6 +20,8 @@ before it, in run order, with the reason for each.**
 > a pick that deletes or overwrites data asks you to confirm. Agent runs need a key; CI re-scores
 > their committed logs (`eval/large_agent.py score v3`). [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
+![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
+
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* ([both runs, verbatim](results/coldopen/); CI replays their calls on the real sqlite server)
 
@@ -39,8 +41,6 @@ shop database."* ([both runs, verbatim](results/coldopen/); CI replays their cal
 
 Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
 doesn't, the graph decides what to load ([Results](#results)).
-
-![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](docs/page.png)
 
 ## Use case
 
