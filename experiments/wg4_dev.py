@@ -3,7 +3,7 @@
   .venv/bin/python wg4_dev.py rrf      # W2: RRF of embedding and full-text ranks after the saved main pick
   .venv/bin/python wg4_dev.py hedge    # W4: brand hedge
 """
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # run from the repo root
+import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / d) for d in ("", "eval")]  # run from the repo root
 import json
 import re
 import shutil

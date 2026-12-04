@@ -17,7 +17,7 @@ jobs:
         run: |
           .venv/bin/python reproduce.py | tee reproduce.txt
           for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" reproduce.txt; done
-      - run: .venv/bin/python test_steps.py && .venv/bin/python test_dataflow.py && .venv/bin/python test_drift.py
+      - run: .venv/bin/python test_steps.py && .venv/bin/python eval/test_dataflow.py && .venv/bin/python test_drift.py
       - run: |
           .venv/bin/python serve.py 2>&1 | grep -q "serve: ok"
           .venv/bin/python memory.py | grep -q "memory: ok"

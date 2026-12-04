@@ -399,7 +399,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 **1. See the graph** (*no key*). The committed `demo.rl` holds 43 tools from 5 official MCP reference servers
 (filesystem, git, memory, time, fetch) and the 79 dependencies the builder found between them (first pass by Claude
-Opus 5.5 through the Claude Code CLI, `opus_build.py index`; the rest of the pipeline as below). `demo-gptoss.rl` is the
+Opus 5.5 through the Claude Code CLI, `eval/opus_build.py index`; the rest of the pipeline as below). `demo-gptoss.rl` is the
 same catalog built by gpt-oss-120b alone (62 dependencies).
 
 ```bash
@@ -415,11 +415,11 @@ main-tool picks in `results/main-pick-*.json`; the graphs are the committed stor
 
 ```bash
 .venv/bin/python reproduce.py                            # the README table, through the MCP server's own ranking code
-.venv/bin/python ksweep.py test                          # complete@K for K = 5..30
-.venv/bin/python fair_eval.py                            # the benchmark paper's metrics (recall@10, mAP@10)
-.venv/bin/python vote_rank.py eval4 test                 # the vote-ordered four-graph store (o5v4), with recall and mAP
-.venv/bin/python curve_eval.py                           # 10 / 20 / 40 labelled tools
-.venv/bin/python evalsplit.py test                       # earlier builders v1..v5, without the main-tool pick
+.venv/bin/python eval/ksweep.py test                          # complete@K for K = 5..30
+.venv/bin/python eval/fair_eval.py                            # the benchmark paper's metrics (recall@10, mAP@10)
+.venv/bin/python eval/vote_rank.py eval4 test                 # the vote-ordered four-graph store (o5v4), with recall and mAP
+.venv/bin/python eval/curve_eval.py                           # 10 / 20 / 40 labelled tools
+.venv/bin/python eval/evalsplit.py test                       # earlier builders v1..v5, without the main-tool pick
 ```
 
 **3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
@@ -494,7 +494,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | `stores/toollinkos-o5v4.rl` | Four builder graphs merged, each edge with its votes; `find_tools` follows edges with 3+ votes first (tier3) |
 | `stores/toollinkos-f*.rl` | The other few-shot graphs from RESULTS.md (f5 = gpt-oss only, f5q = qwen only, ...) |
 | `stores/toollinkos.rl`, `-v2.rl`, `-v3.rl`, `-v4.rl` | Earlier builders, kept so every row in RESULTS.md reproduces |
-| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 134 dependencies (no labels); `large_agent.py` runs the side-by-side |
+| `large.rl`, `catalog.large.json`, `servers.large.json` | 126 real tools from 15 official MCP servers, 134 dependencies (no labels); `eval/large_agent.py` runs the side-by-side |
 | `demo-labelled.rl`, `labels.demo.json` | The demo graph built with 5 hand-labelled tools, and the labels |
 | `catalog.demo.json` | Tool definitions read from the 5 MCP servers (`mcp_tools.py`) |
 | `site/graph.json` | `demo.rl` as JSON for the in-browser page: tools and dependencies, no vectors (`export_site.py`) |
@@ -508,22 +508,23 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
 | `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl` |
-| `memory.py`, `memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
+| `memory.py`, `eval/memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |
 | `learn_demo.py` | The graph learning one edge back from two scripted sessions on the real git server (keyless, /tmp/tg-learn) |
-| `skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
+| `eval/skill_demo.py` | Agent runs through `serve.py` on the real demo servers, distilled into skill candidates (`results/learned-skills/`) |
 | `contracts.py` | Graph type, typed contracts (`Type`, `CONSUMES`, `PRODUCES`, `FITS`), `CALLED_AFTER` / `Chain` mining, risk marks, the `check` / `next` / `why` / `learned` / `audit` / `blast` / `hot` / `author` queries |
 | `test_steps.py` | Self-check for the step computation (`.venv/bin/python test_steps.py`) |
-| `demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
-| `tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
+| `eval/demo_agent.py` | Side-by-side agent runs on the real demo MCP servers (10 nearest tools / all tools / Toolgraph), scored on real state |
+| `eval/tokens.py` | Context cost: tokens of all tool definitions vs what `find_tools` returns (no key) |
 | `test_site.py` | The in-browser page (Relate WASM, Node) returns the same tools and steps as `serve.find_tools` without a key, on 24 demo tasks |
 | `mcp_tools.py` | Minimal MCP stdio client: lists and calls tools on real servers |
 | `app.py`, `web/` | The graph page (chain by step, edge sources, skills, "why?" paths, and the `plan_code` program) |
 | `site/` | Static page with Relate WASM in the browser: `index.html`, `find.js` (the find queries), vendored `@relate/relate-wasm` 1.5.0 and cytoscape.js |
 | `export_site.py` | Writes `site/graph.json` from a store, opened read-only |
 | `reproduce.py` | The README results table, from the committed stores, no key |
-| `evalsplit.py`, `ksweep.py`, `fair_eval.py`, `pick_eval.py`, `fewshot_eval.py`, `curve_eval.py`, `vote_rank.py`, `opus_build.py`, `fullcat.py`, `agent_eval.py`, `split.py` | Evaluation |
+| `eval/` | Every evaluation and experiment script; run them from the repo root (`.venv/bin/python eval/<script>.py`) |
+| `eval/evalsplit.py`, `eval/ksweep.py`, `eval/fair_eval.py`, `eval/pick_eval.py`, `eval/fewshot_eval.py`, `eval/curve_eval.py`, `eval/vote_rank.py`, `eval/opus_build.py`, `eval/fullcat.py`, `eval/agent_eval.py`, `split.py` | Evaluation |
 | `experiments/` | Dev-split experiments that were rejected (kept for the record) |
-| `bench_adapters.py`, `bench.py`, `decompose.py`, `decomp_eval.py`, `mode_eval.py`, `bench_build.sh`, `bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
+| `eval/bench_adapters.py`, `eval/bench.py`, `decompose.py`, `eval/decomp_eval.py`, `eval/mode_eval.py`, `eval/bench_build.sh`, `eval/bench_eval.sh` | Generalization: other benchmarks in ToolLinkOS format (`data/bench/`), builds, evaluation, per-action decomposition |
 
 ## Edge provenance and schema drift
 ## What it adds
@@ -533,12 +534,12 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | source | written by |
 |---|---|
 | `llm:<model>` | the first pass of `toolgraph.py index` / `build` (`infer_edges`), e.g. `llm:gpt-oss-120b` |
-| `opus` | Claude Opus' first pass (`opus_build.py`) |
+| `opus` | Claude Opus' first pass (`eval/opus_build.py`) |
 | `refine` | the vector + graph refine pass (`refine`, also Opus' batched refine) |
 | `fix` | the check -> fix pass (`fixes`) |
 | `label` | a hand-labelled tool (`apply_labels`) |
 | `learned` | `memory.py accept` (the runs stay in the reason) |
-| `vote` | `vote_rank.py` merged graphs (the votes stay on `votes`) |
+| `vote` | `eval/vote_rank.py` merged graphs (the votes stay on `votes`) |
 | `unknown` | backfill only: an edge the replayed build doesn't reproduce exactly (none so far) |
 
 `find_tools` needs entries carry `source`, `contracts.py why` prints the source of each edge on the path,
@@ -555,7 +556,7 @@ need whose edge is stale; `contracts.py check` warns about stale edges, `--fail-
 
 ### Backfill (backfill.py)
 
-`backfill.py source` replays each demo build from the LLM caches only (empty API key, Claude CLI stubbed, the cache
+`eval/backfill.py source` replays each demo build from the LLM caches only (empty API key, Claude CLI stubbed, the cache
 copied as symlinks so a miss can't write into it) through the same index code that now writes `source`, and gives
 an edge the replay's source only if the replay has it with the same kind, required flag and reason. Every edge
 matched; none is `unknown`:
@@ -576,7 +577,7 @@ replayed the same way, but each is a 573-tool rebuild per store and the unions (
 first; not cheap, so not done. `contracts.py provenance` shows them as `(not recorded)`. `large.rl` was backfilled the
 same way (llm:gpt-oss-120b 118, refine 14, fix 2).
 
-`backfill.py def_hash`: all 43 tools of the four demo stores hold exactly the definitions of `catalog.demo.json`
+`eval/backfill.py def_hash`: all 43 tools of the four demo stores hold exactly the definitions of `catalog.demo.json`
 (description, parameters, input schema), so each gets the catalog entry's hash; `drift catalog.demo.json <store>`
 reports no change on any of them. Stores with a graph type got the current one.
 

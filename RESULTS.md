@@ -1,5 +1,8 @@
 # Results
 
+The evaluation scripts named below live in `eval/` (moved there on Dec 4, unchanged otherwise) and run from the repo
+root: `.venv/bin/python eval/<script>.py`. `reproduce.py` and the product modules stay at the root.
+
 ## Current numbers
 
 ToolLinkOS, held-out test split: 786 requests whose main tool was never seen while the builder was developed. "All

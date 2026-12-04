@@ -3,7 +3,7 @@ wrong main tool / needed tool not in the main tool's closure / closure right but
 
   .venv/bin/python failure_split.py toolsandbox taskbench-huggingface ...
 """
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # run from the repo root
+import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / d) for d in ("", "eval")]  # run from the repo root
 import collections
 import sys
 

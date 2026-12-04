@@ -150,7 +150,7 @@ e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://re
 
 **Embedded, one file per graph.** Relate runs inside the Python process (`relate-db`); the MCP server and the page
 open the `.rl` store directly, with no server to start. Each graph is committed, so the exact graph behind every
-number can be inspected. In-process, the graph part of `find_tools` costs milliseconds (`latency.py`, median
+number can be inspected. In-process, the graph part of `find_tools` costs milliseconds (`eval/latency.py`, median
 without a key: 1.5 ms on 43 tools, 4.4 ms on 126, 14.7 ms on 1,003; a 4096-dim vector top-20 query 0.5-3.7 ms); with
 a key, the embedding and the LLM's pick over the network take far longer.
 
@@ -282,7 +282,7 @@ streams of the second), but neither met its rule for fewer errors on both models
   tools are fictional, so the agent test uses simulated results. On five other benchmarks the gain is smaller.
 - With a key, `find_tools` answers "no tool in this catalog can do this task" when the LLM's main-tool pick finds
   none among the search hits: 7 of 8 off-catalog requests on each of demo.rl and large.rl, and wrongly on 1 of 24 and
-  2 of 32 in-catalog ones (`nomatch.py`, results/no-match.json). Without a key search matches words, so an off-catalog
+  2 of 32 in-catalog ones (`eval/nomatch.py`, results/no-match.json). Without a key search matches words, so an off-catalog
   request still gets the closest-sounding chain, and on large.rl even some real tasks land on the wrong server: the
   126-tool results need a key. Keyless, the main tool is flagged `weak_match` when it shares under a fifth of the
   request's words (7 of 8 off-catalog requests on each store; wrongly 1 of 24 and 7 of 54 in-catalog ones, the same
@@ -304,6 +304,7 @@ streams of the second), but neither met its rule for fewer errors on both models
   check), experience memory, code mode with a real run, the in-browser page, Neo4j Browser, full setup, files and
   stores.
 - [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md): every number, and the rule each was held to before the look.
+- [eval/](eval): every evaluation script (run from the repo root); `experiments/`: rejected dev-split trials.
 
 **Built with** [Relate](https://relatedb.ai) 1.5.0 (embedded Python, vector and full-text indexes, graph types,
 Cypher 25 `SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0); the ToolLinkOS dataset (MIT, Lumer

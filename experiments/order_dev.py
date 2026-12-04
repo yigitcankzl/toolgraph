@@ -1,4 +1,4 @@
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # run from the repo root
+import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / d) for d in ("", "eval")]  # run from the repo root
 import json, split, relate, toolgraph as tg
 dev,_=split.split(); rk=tg.rankings()
 picks=json.load(open("results/main-pick-dev.json"))
