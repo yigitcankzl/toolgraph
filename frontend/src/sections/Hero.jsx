@@ -1,81 +1,194 @@
+import { useEffect, useRef, useState } from "react";
+import { getJSON, short } from "../api.js";
+import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
-// The cold open from the recorded runs (same model, same request), drawn as two transit lines.
-// Two layouts share one drawing: wide for desktop, tall for phones.
-const STOPS = [
-  ["list tables", "sqlite.list_tables"],
-  ["read the items table", "sqlite.read_query"],
-  ["write the row", "sqlite.write_query"],
+const STORE = "large";
+// each one checked on the keyless 126-tool store: a confident main tool and a chain of at least two steps
+const EXAMPLES = [
+  "Reply to the latest message in a Slack thread",
+  "Commit my changes to git",
+  "Get the elevation of the Eiffel Tower",
+  "Comment on a GitHub issue",
 ];
+const find = (t) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}`);
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const LAYOUTS = {
-  wide: {
-    box: "40 0 1000 270", req: [80, 90], reqLabel: [64, 46, "start"],
-    main: "M80 90H960", stops: [[300, 90], [520, 90], [740, 90]], ok: [960, 90],
-    label: (x, y) => [x, y + 38, "middle"], sub: (x, y) => [x, y + 58, "middle"],
-    mainTag: [410, 94.5, "middle"],
-    fail: "M80 90L180 190H960", failStop: [740, 190], bad: [960, 190], failTag: [410, 194.5, "middle"],
-  },
-  tall: {
-    box: "0 0 340 420", req: [16, 70], reqLabel: [4, 30, "start"],
-    main: "M16 70V370", stops: [[16, 145], [16, 220], [16, 295]], ok: [16, 370],
-    label: (x, y) => [x + 20, y + 1, "start"], sub: (x, y) => [x + 20, y + 18, "start"],
-    mainTag: [36, 104, "start"],
-    fail: "M16 70H166L196 100V370", failStop: [196, 295], bad: [196, 370], failTag: [216, 168, "start"],
-  },
-};
+// reasons written by the graph builder quote argument names in backticks
+const Text = ({ s }) => String(s || "").split("`").map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p));
 
-function Text({ at, className, children }) {
-  const [x, y, anchor] = at;
-  return <text x={x} y={y} textAnchor={anchor} className={className}>{children}</text>;
+function Steps({ res, stage, active, setActive }) {
+  const { lit } = res;
+  const flat = new Set(lit.flat);
+  const shown = lit.steps.filter((s) => s.step <= stage);
+  const missed = lit.steps.filter((s) => !flat.has(s.name));
+  const done = stage >= Math.max(...lit.steps.map((s) => s.step));
+  return (
+    <div className="tgh-side" aria-live="polite">
+      <p className="tgh-side-head">Steps for this task, in run order</p>
+      <ol className="tgh-steps">
+        {shown.map((s) => {
+          const why = lit.edges.filter((e) => e.to === s.name);
+          return (
+            <li key={s.name} className={s.main ? "main" : ""}>
+              <span className="tgh-num" aria-hidden="true">{s.step}</span>
+              <div>
+                <span className="sr-only">Step {s.step}: </span>
+                <code className="tgh-tool">{short(s.name)}</code>
+                <span className="tgh-srv">{s.name.split(".")[0]}</span>
+                {!flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
+                {why.length > 0 && (
+                  <ul className="tgh-why">
+                    {why.map((e) => (
+                      <li key={edgeKey(e)} className={(active === edgeKey(e) ? "active " : "") + (e.required === false ? "opt" : "")} title={e.reason}
+                          onMouseEnter={() => setActive(edgeKey(e))} onMouseLeave={() => setActive(null)}>
+                        {e.required === false
+                          ? <>can use <code>{short(e.from)}</code> first</>
+                          : <>needs <code>{short(e.from)}</code>{e.reason && <>: <Text s={e.reason} /></>}</>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {done && (
+        <p className="tgh-verdict">
+          {missed.length
+            ? <>Search alone returns the 10 ringed tools and misses {missed.length} of these {lit.steps.length} steps.</>
+            : <>Search alone returns {lit.steps.length === 2 ? "both steps" : `all ${lit.steps.length} steps`} among its 10 ringed tools, but not the order or the reasons.</>}
+        </p>
+      )}
+    </div>
+  );
 }
 
-function Route({ kind }) {
-  const L = LAYOUTS[kind];
-  const [rx, ry] = L.req;
+function Cypher({ qs }) {
+  if (!qs?.length) return null;
+  const ms = qs.reduce((s, q) => s + q.ms, 0);
   return (
-    <svg className={`route route-${kind}`} viewBox={L.box} role="img"
-         aria-label="Two routes for the request: add the Graph Mug to the shop. With Toolgraph the agent lists the tables, reads the items table, then writes the row, and the mug is added. With search alone it jumps straight to creating a new table, and the shop's items table is left unchanged.">
-      {/* search alone: faint, dashed, wrong */}
-      <g className="fail">
-        <path d={L.fail} />
-        <Text at={L.failTag} className="tag">search alone</Text>
-        <circle className="stop-faint" cx={L.failStop[0]} cy={L.failStop[1]} r="6" />
-        <Text at={L.label(...L.failStop)} className="label faint">create a new table</Text>
-        <Text at={L.sub(...L.failStop)} className="tool">sqlite.create_table</Text>
-        <g transform={`translate(${L.bad[0]} ${L.bad[1]})`}>
-          <circle className="end-bad" r="12" />
-          <path className="mark-bad" d="M-4.5-4.5l9 9m0-9l-9 9" />
-        </g>
-        <Text at={L.label(...L.bad)} className="label faint">items unchanged</Text>
-      </g>
+    <details className="tgh-cypher">
+      <summary>The Cypher that found it <span>{qs.length} statements on Relate, {ms.toFixed(1)} ms</span></summary>
+      <pre className="log">{qs.map((q, i) => `// ${i + 1}: ${q.rows} ${q.rows === 1 ? "row" : "rows"}, ${q.ms} ms\n${q.cypher.trim()}`).join("\n\n")}</pre>
+    </details>
+  );
+}
 
-      {/* with Toolgraph: the violet line that draws itself */}
-      <path className="line" d={L.main} pathLength="1" />
-      <Text at={L.mainTag} className="tag tag-violet">with Toolgraph</Text>
-      {STOPS.map(([label, tool], i) => {
-        const [x, y] = L.stops[i];
-        return (
-          <g key={tool} className="stop" style={{ "--i": i + 1 }}>
-            <circle cx={x} cy={y} r="6" />
-            <Text at={L.label(x, y)} className="label">{label}</Text>
-            <Text at={L.sub(x, y)} className="tool">{tool}</Text>
-          </g>
-        );
-      })}
-      <g className="stop" style={{ "--i": 4 }}>
-        <g transform={`translate(${L.ok[0]} ${L.ok[1]})`}>
-          <circle className="end-ok" r="12" />
-          <path className="mark-ok" d="M-5 0l3.5 3.5L5.5-4" />
-        </g>
-        <Text at={L.label(...L.ok)} className="label">added to items</Text>
-      </g>
+function HeroGraph() {
+  const graph = useGraph(STORE);
+  const [task, setTask] = useState("");
+  const [res, setRes] = useState(null);       // { task, data, lit }
+  const [stage, setStage] = useState(Infinity);
+  const [status, setStatus] = useState("idle");
+  const [active, setActive] = useState(null);
+  const timers = useRef([]), runId = useRef(0), played = useRef(false), fig = useRef(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe(fig.current);
+    return () => io.disconnect();
+  }, []);
 
-      {/* the request both routes start from */}
-      <circle className="req-ring" cx={rx} cy={ry} r="11" />
-      <circle className="req-dot" cx={rx} cy={ry} r="4" />
-      <Text at={L.reqLabel} className="req-label">Add the Graph Mug to the shop</Text>
-    </svg>
+  const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => stop, []);
+
+  async function run(t, pending) {
+    t = t.trim();
+    if (!t) return;
+    stop();
+    const id = ++runId.current;
+    setStatus("loading");
+    let data;
+    try {
+      data = await (pending || find(t));
+    } catch {
+      if (id === runId.current) setStatus("error");
+      return;
+    }
+    if (id !== runId.current) return;
+    const lit = litFromFind(data);
+    setRes({ task: t, data, lit });
+    setActive(null);
+    if (!lit.steps.length) { setStatus("none"); return; }
+    setStatus("ok");
+    const last = Math.max(...lit.steps.map((s) => s.step));
+    if (reduced()) { setStage(Infinity); return; }
+    // search's picks first, then the route one step at a time
+    setStage(0);
+    for (let k = 1; k <= last; k++) later(() => setStage(k), 700 + k * 700);
+  }
+
+  // the first screen moves once: type the first example, then light its route
+  useEffect(() => {
+    if (!graph || graph.error || !seen || played.current) return;
+    played.current = true;
+    const ex = EXAMPLES[0];
+    const pending = find(ex); // asked while the words appear
+    pending.catch(() => {});
+    if (reduced()) { setTask(ex); run(ex, pending); return; }
+    for (let i = 1; i <= ex.length; i++) later(() => setTask(ex.slice(0, i)), 600 + i * 28);
+    later(() => run(ex, pending), 800 + ex.length * 28);
+  }, [graph, seen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = (t) => { stop(); setTask(t); run(t); };
+  const tools = graph && !graph.error ? graph.nodes.filter((n) => !n.skill) : [];
+  const servers = new Set(tools.map((n) => n.server)).size;
+  const edges = graph && !graph.error ? graph.edges.length : 0;
+  const lit = status === "ok" ? res.lit : null;
+  const summary = `The tool graph: ${tools.length} tools from ${servers} MCP servers, grouped by server, with ${edges} lines from a tool to one it needs first.` +
+    (lit ? ` Lit for "${res.task}": ${lit.steps.map((s) => `step ${s.step}, ${short(s.name)}`).join("; ")}.` : "");
+
+  return (
+    <figure className="tgh panel" ref={fig}>
+      <form className="tgh-form" role="search" onSubmit={(e) => { e.preventDefault(); pick(task); }}>
+        <label className="sr-only" htmlFor="tgh-task">Describe a task</label>
+        <input id="tgh-task" className="tgh-input" value={task} placeholder="Describe a task" autoComplete="off" maxLength={300}
+               onChange={(e) => { stop(); setTask(e.target.value); }} />
+        <button className="btn btn-primary" type="submit" disabled={status === "loading" || !task.trim()}>Find the steps</button>
+      </form>
+      <div className="tgh-chips" aria-label="Example tasks">
+        {EXAMPLES.map((t) => (
+          <button key={t} type="button" className={"tgh-chip" + (res?.task === t ? " on" : "")} onClick={() => pick(t)}>{t}</button>
+        ))}
+      </div>
+      <div className="tgh-body">
+        <div className="tgh-graph">
+          <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} />
+          <ul className="tgh-legend" aria-hidden="true">
+            <li><span className="k-step">1</span>Toolgraph's steps, in order</li>
+            <li><span className="k-ring" />what search alone returns</li>
+            <li><span className="k-line" />needed first by the tool it points to</li>
+            <li><span className="k-line opt" />optional</li>
+          </ul>
+        </div>
+        {status === "ok" && <Steps res={res} stage={stage} active={active} setActive={setActive} />}
+        {status === "none" && (
+          <div className="tgh-side" aria-live="polite">
+            <p className="tgh-side-head">No tool matched those words.</p>
+            {res?.data?.near?.length > 0 && <p className="tgh-note">Closest: {res.data.near.map((n, i) => <span key={n}>{i > 0 && ", "}<code>{short(n)}</code></span>)}. Without a model key the search matches words, not meaning; try one of the examples.</p>}
+          </div>
+        )}
+        {status === "error" && <div className="tgh-side"><p className="tgh-note">The search needs the local server (app.py).</p></div>}
+        {status === "loading" && <div className="tgh-side" aria-live="polite"><p className="tgh-note">Finding the steps in the graph</p></div>}
+        {status === "idle" && (
+          <div className="tgh-side">
+            <p className="tgh-note">
+              {tools.length || 126} real tools from {servers || 15} official MCP servers, kept as a graph in Neo4j Relate. A line joins a tool
+              to one it needs first.
+            </p>
+          </div>
+        )}
+      </div>
+      <figcaption className="tgh-foot">
+        {status === "ok" ? <Cypher qs={res.data.cypher} /> : <span />}
+        <a href={status === "ok" ? `/explorer?scene=find&store=${STORE}&task=${encodeURIComponent(res.task)}` : "/explorer"}>
+          {status === "ok" ? "Open this in the explorer" : "Open the full explorer"}
+        </a>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -93,14 +206,7 @@ export default function Hero() {
           <a className="btn btn-primary" href="#demo">Watch an agent get it wrong</a>
           <a className="btn btn-ghost" href="#try-it">Try a task</a>
         </div>
-        <figure className="hero-route">
-          <Route kind="wide" />
-          <Route kind="tall" />
-          <figcaption>
-            From a recorded run, same model both times. Searching alone, the agent made a new table, wrote the mug
-            there and said it worked.
-          </figcaption>
-        </figure>
+        <HeroGraph />
       </div>
     </section>
   );
