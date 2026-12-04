@@ -1,0 +1,22 @@
+#!/bin/bash
+# Keyless checks: the Results table, keyless search, the agent runs re-scored from their logs, the self-checks, the
+# in-browser page against the server, the graph gate, the learned-edge demo (needs uvx) and the cold open on sqlite.
+set -e  # no pipefail: grep -q closes the pipe early
+cd "$(dirname "$0")"; P=.venv/bin/python; export OPENAI_API_KEY=
+$P reproduce.py > /tmp/tg-reproduce.txt
+for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" /tmp/tg-reproduce.txt; done
+$P eval/keyless_eval.py test | grep -q "D both           25/40"
+$P eval/keyless_eval.py shown | grep -q "test (40): find_tools main tool 25, main tool or other_matches 34"
+$P eval/large_agent.py score v2 | grep -E "^all models +(flat +25/48|toolgraph +48/48|all +48/48)" | wc -l | grep -qx 3
+$P eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
+$P eval/large_agent.py score 1k-host2 | grep -qE "^all models +toolgraph +44/48"
+$P eval/large_agent.py score v3 | grep -E "^all models +(flat +19/48|toolgraph +45/48|all +43/48)" | wc -l | grep -qx 3
+$P eval/large_agent.py score 1k-v3-host | grep -qE "^all models +toolgraph +46/48"
+$P test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P test_drift.py > /dev/null
+$P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
+$P test_site.py > /dev/null
+$P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
+$P contracts.py edges demo.rl | diff -q - demo.edges.txt; $P contracts.py edges large.rl | diff -q - large.edges.txt
+$P learn_demo.py > /dev/null 2>&1
+$P eval/replay_coldopen.py | grep -q "coldopen: ok"
+echo "check: ok"

@@ -1,7 +1,5 @@
 # Toolgraph
 
-[![check](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml/badge.svg)](https://github.com/yigitcankzl/toolgraph/actions/workflows/check.yml)
-
 **Agents find the right tool, then skip the tools it needs first. Toolgraph stores tool dependencies as a graph
 in Relate, so asking for a task returns the tool for it plus every lookup, check and login that has to run
 before it, in run order, with the reason for each.**
@@ -22,12 +20,12 @@ before it, in run order, with the reason for each.**
 > - "No confident match" means few words matched: pick the tool; a pick that deletes or overwrites data asks you to confirm;
 > - known miss: "undo my last commit" gets the commit chain. With a key an LLM picks (35-36 of 40, test split).
 >
-> Agent runs need a key; CI re-scores their committed logs. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
+> Agent runs need a key; `./check.sh` re-scores their committed logs, keyless. [How it uses Relate](#how-it-uses-relate) shows the Cypher.
 
 ![The page without a key: "commit my changes to git" gives four steps with their reasons, "why?" opens the SHORTEST path query behind git_commit needing git_add, and "send an email to my boss" (no such tool) draws nothing and asks which tool does it, if any](docs/demo.gif)
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
-shop database."* ([both runs, verbatim](results/coldopen/); CI replays their calls on the real sqlite server)
+shop database."* ([both runs, verbatim](results/coldopen/); `./check.sh` replays their calls on the real sqlite server)
 
 | Given the 10 nearest tools (embedding search) | Given Toolgraph's `find_tools` |
 |---|---|
@@ -103,7 +101,7 @@ types; the typed contracts and the call log sit next to them.
 
 What Toolgraph adds that the idea doesn't ask for: several builder models vote on each edge and the walk follows the
 edges most of them agree on first (the best test row); a failed call followed by a fix becomes a learned edge, kept
-apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails CI; and a
+apart from the reviewed graph until accepted; a changed tool definition marks its edges stale and fails `contracts.py check --fail-stale`; and a
 host that runs only some servers gets chains made only of tools it can call.
 
 ## How it uses Relate
@@ -248,7 +246,7 @@ let 20 real requests choose the retrieval mode (`decompose.py choose`). [Full se
 |---|---|
 | `demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
 | `large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
-| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; CI checks they match |
+| `demo.edges.txt`, `large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; `check.sh` checks they match |
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl` | Experience memory: runs, steps, learned edges, skills; created by `serve.py` next to the store, git-ignored |
@@ -305,11 +303,11 @@ Toolgraph is the procedural part of an agent's knowledge layer: which tools, in 
   label, learned with its runs, or a builder vote), returned with each prerequisite. `contracts.py why` answers "why
   does A need B?" with a `SHORTEST` path; `contracts.py provenance` counts edges by source (demo.rl: 75 Opus, 4 refine).
 - **Notices when a tool changes.** Each tool's definition hash is stored at index time. `toolgraph.py drift` marks the
-  edges of a changed or removed tool `stale`, `find_tools` flags them, `contracts.py check --fail-stale` fails CI, and
+  edges of a changed or removed tool `stale`, `find_tools` flags them, `contracts.py check --fail-stale` exits 1 (a CI gate), and
   `toolgraph.py reindex` rebuilds only the changed tools ([what the page shows](docs/drift.png)).
 - **Governable.** The graph changes through review, never during use: memory is a separate store and a learned edge
   enters the graph only through `memory.py accept`. `demo.edges.txt` / `large.edges.txt` list every edge as a line,
-  and CI fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
+  and `check.sh` fails when a store and its list differ, so a pull request shows a readable diff. The graph type rejects
   malformed writes, `contracts.py check` gates cycles and edges without reasons, state-changing tools are marked from
   MCP annotations, `TOOLGRAPH_GATE=block` refuses calls whose prerequisites haven't run, and every call is logged.
 - **Measured.** The results follow a pre-registered protocol; RESULTS.md logs every look at a test split.

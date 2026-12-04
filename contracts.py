@@ -15,7 +15,7 @@ the LLM (once; cached).
   contracts.py audit <store.rl>                  # redundant edges, shared prerequisites, same-state tools in one step
   contracts.py hot <store.rl> [min]              # recurring chains from the call log (mine): candidates to fuse into one tool
   contracts.py edges <store.rl>                  # every DEPENDS_ON edge as one sorted line: the store's reviewable diff
-                                                 # (demo.edges.txt, large.edges.txt; CI checks they match the stores)
+                                                 # (demo.edges.txt, large.edges.txt; check.sh checks they match the stores)
 
 Call logs: serve.py appends one line per call to <store>.calls.jsonl ({"run", "tool", "error"}); agent-test
 records (results/agent-*.jsonl, a "trace" list per request) work too.
