@@ -157,7 +157,7 @@ never changes in use). Every session is a run:
 
 ```
 (:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool)      hint: tools a failed call's error points to
-(:Run)-[:REPLAYED {needs, verdict}]->(:Tool)                             a sandbox replay of "tool needs `needs`"
+(:Run)-[:REPLAYED]->(:Replay {verdict})-[:OF]->(t:Tool), (:Replay)-[:NEEDS]->(x:Tool)   a sandbox replay of "t needs x"
 (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified}]->(pre:Tool)
 (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 ```

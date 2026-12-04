@@ -4,7 +4,7 @@ A separate Relate store next to the graph (<store>.memory.rl, git-ignored), so n
 graph:
 
   (:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool {name})   evidence: Cypher over STEP
-  (:Run)-[:REPLAYED {needs, verdict}]->(:Tool)   a sandbox replay of "tool needs `needs`" in that run
+  (:Run)-[:REPLAYED]->(:Replay {verdict})-[:OF]->(t:Tool), (:Replay)-[:NEEDS]->(x:Tool)   a sandbox replay of "t needs x"
   (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
   (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
 
@@ -50,7 +50,10 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
   (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN}),
   (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>}]->(:Tool),
-  (:Run)-[:REPLAYED => {needs :: STRING NOT NULL, verdict :: BOOLEAN}]->(:Tool),
+  (:Replay => {verdict :: BOOLEAN}),
+  (:Run)-[:REPLAYED =>]->(:Replay),
+  (:Replay)-[:OF =>]->(:Tool),
+  (:Replay)-[:NEEDS =>]->(:Tool),
   (:Tool)-[:LEARNED => {support :: FLOAT, contra :: INTEGER, runs :: LIST<STRING NOT NULL>, valid_from :: INTEGER,
                         invalidated_at :: INTEGER, verified :: BOOLEAN, accepted :: BOOLEAN}]->(:Tool),
   (:Tool)-[:ALTERNATIVE => {support :: INTEGER, runs :: LIST<STRING NOT NULL>}]->(:Tool),
@@ -149,7 +152,7 @@ RETURN DISTINCT r.id AS run, t.name AS t, s.name AS s"""
 RELEARN = """CALL () {
 """ + _CREDIT + """RETURN r, t, p AS x, 1.0 / size(ps) AS ev
 UNION ALL
-MATCH (r:Run)-[c:REPLAYED {verdict: true}]->(t:Tool) MATCH (x:Tool {name: c.needs})
+MATCH (r:Run)-[:REPLAYED]->(c:Replay {verdict: true}), (c)-[:OF]->(t:Tool), (c)-[:NEEDS]->(x:Tool)
 RETURN r, t, x, null AS ev
 }
 WITH r, t, x, max(ev) AS ev
@@ -171,8 +174,8 @@ CALL (evs, t, x, start) {
 MATCH (last:Run)
 WITH t, x, cur, runs, support, start, later, max(last.seq) AS now
 WITH t, x, cur, runs, support, start, now,
-     later + COUNT { MATCH (r:Run)-[c:REPLAYED {verdict: false}]->(t) WHERE c.needs = x.name AND r.seq >= start } AS contra,
-     EXISTS { MATCH (r:Run)-[c:REPLAYED {verdict: true}]->(t) WHERE c.needs = x.name AND r.seq >= start } AS verified
+     later + COUNT { MATCH (r:Run)-[:REPLAYED]->(c:Replay {verdict: false}), (c)-[:OF]->(t), (c)-[:NEEDS]->(x) WHERE r.seq >= start } AS contra,
+     EXISTS { MATCH (r:Run)-[:REPLAYED]->(c:Replay {verdict: true}), (c)-[:OF]->(t), (c)-[:NEEDS]->(x) WHERE r.seq >= start } AS verified
 RETURN t.name AS t, x.name AS x, cur, runs, support, start, contra, verified,
        CASE WHEN contra >= support THEN now END AS ended"""
 
@@ -217,14 +220,17 @@ def _add_check(mem, run_id, t, x, verdict):
     if not list(mem.execute("MATCH (r:Run {id: $id}) RETURN r.id", {"id": run_id})):
         return
     mem.execute("MERGE (:Tool {name: $t}) MERGE (:Tool {name: $x})", {"t": t, "x": x})
-    mem.execute("MATCH (:Run {id: $id})-[c:REPLAYED {needs: $x}]->(:Tool {name: $t}) DELETE c", {"id": run_id, "t": t, "x": x})
-    mem.execute("MATCH (r:Run {id: $id}), (t:Tool {name: $t}) CREATE (r)-[:REPLAYED {needs: $x, verdict: $v}]->(t)",
+    mem.execute("MATCH (:Run {id: $id})-[:REPLAYED]->(c:Replay), (c)-[:OF]->(:Tool {name: $t}), (c)-[:NEEDS]->(:Tool {name: $x}) "
+                "DETACH DELETE c", {"id": run_id, "t": t, "x": x})
+    mem.execute("MATCH (r:Run {id: $id}), (t:Tool {name: $t}), (x:Tool {name: $x}) "
+                "CREATE (r)-[:REPLAYED]->(c:Replay {verdict: $v}), (c)-[:OF]->(t), (c)-[:NEEDS]->(x)",
                 {"id": run_id, "t": t, "x": x, "v": verdict})
     relearn(mem)
 
 
 def checked_pairs(mem, run_id):
-    return {(r["t"], r["x"]) for r in mem.execute("MATCH (:Run {id: $id})-[c:REPLAYED]->(t:Tool) RETURN t.name AS t, c.needs AS x",
+    return {(r["t"], r["x"]) for r in mem.execute("MATCH (:Run {id: $id})-[:REPLAYED]->(c:Replay), (c)-[:OF]->(t:Tool), (c)-[:NEEDS]->(x:Tool) "
+                                                     "RETURN t.name AS t, x.name AS x",
                                                      {"id": run_id})}
 
 
