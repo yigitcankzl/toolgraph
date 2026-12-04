@@ -88,15 +88,16 @@ class FailsOn:  # a connection whose PRODUCES write fails
 with tempfile.TemporaryDirectory() as d:
     shutil.copy("demo.rl", f"{d}/c.rl")
     count = lambda: list(relate.connect(f"{d}/c.rl", read_only=True).execute("MATCH ()-[r:PRODUCES]->() RETURN count(r) AS n"))[0]["n"]
-    before, real = count(), contracts.relate.connect
+    before, real, supplies = count(), contracts.relate.connect, contracts.supplies
     contracts.relate.connect = lambda path, **kw: FailsOn(real(path, **kw))
+    contracts.supplies = lambda a, b, why: []  # no model call (cache/ is not committed): the PRODUCES write fails anyway
     try:
         contracts.enrich(f"{d}/c.rl")
         raise AssertionError("enrich should have failed")
     except RuntimeError:
         pass
     finally:
-        contracts.relate.connect = real
+        contracts.relate.connect, contracts.supplies = real, supplies
     assert count() == before > 0, (count(), before)
 os.environ["OPENAI_API_KEY"] = key
 db.close()
