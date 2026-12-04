@@ -8,6 +8,8 @@
 
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
+The host reports the task's outcome with the JSON-RPC request toolgraph/outcome {"done": true|false}: the experience
+memory distils skills only from sessions reported done (memory.py; a session with no report never becomes a skill).
 
   .venv/bin/python serve.py servers.json demo.rl
 """
@@ -839,6 +841,11 @@ def main(servers_path, store):
                     with mlock:
                         ran = preflight(db, call, name, done)
                         result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
+            elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
+                if mem is not None:
+                    with mlock:
+                        memory.outcome(mem, run, bool(p["done"]))
+                result = {"recorded": mem is not None}
             elif m == "ping":
                 result = {}
             else:

@@ -3,7 +3,8 @@
 One agent stumbles once; the graph writes the lesson down as a skill; the next agent gets it right the first time.
 A copy of demo.rl loses one true edge (git_checkout needs git_create_branch). Two serve.py sessions (two runs in the
 experience-memory store) do "switch to a new branch": the first calls git_checkout first, fails with git's real
-error, runs git_create_branch and retries; the second goes create, then checkout. memory.distil turns the shared
+error, runs git_create_branch and retries; the second goes create, then checkout. Each session ends with the host's
+report (toolgraph/outcome, done when the repository is on the new branch). memory.distil turns the shared
 chain into a Skill node (USES its tools in order, DISTILLED_FROM both runs, an AntiPattern GROUNDED_IN the failed
 call), memory.export_skill writes its SKILL.md, memory.accept_skill puts it into the graph copy, serve.py lists it
 over Skills-over-MCP (skills/list), and a third session's find_tools for a new branch returns the skill first; that
@@ -109,6 +110,9 @@ def run(box, graph, n, branch, calls):
         r = s.call(tool, {"repo_path": str(box / "repo"), "branch_name": branch})
         failed += bool(r.get("isError"))
         print(f"  {tool:22} {'FAILED' if r.get('isError') else 'ok    '} {text(r).split(chr(10))[0][:100]!r}")
+    head = subprocess.run(["git", "-C", str(box / "repo"), "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    s.rpc("toolgraph/outcome", {"done": head == branch})  # the host's report: only done sessions become skills
+    print(f"  outcome reported: done {str(head == branch).lower()} (on {head!r})")
     s.close()
     return failed
 

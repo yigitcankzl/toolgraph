@@ -455,11 +455,14 @@ demo.rl (`git_checkout` needs `git_create_branch`), makes the calls an agent mak
 in two sessions (checkout fails, create_branch, checkout works; scripted, no LLM), and prints the promoted `LEARNED`
 edge, `find_tools` returning it with source `learned`, and `memory.py accept` writing it back into the graph copy.
 
-**Successful chains become skills.** A chain of calls that did a task in two or more runs becomes a skill candidate,
+**Successful chains become skills.** A chain of calls that did a task in two or more runs becomes a skill candidate
+(only runs the host reported done: serve.py takes the JSON-RPC request `toolgraph/outcome {"done": true}` at the end of
+a session; a session with no report is never distilled, its failed-then-fixed calls still teach edges),
 `(:Skill)-[:USES {i}]->(:Tool)` with `DISTILLED_FROM` edges to its runs, and the failures on the way become
 anti-patterns `GROUNDED_IN` the run they came from. `memory.py export-skill` writes it as a SKILL.md ("Don't call
 `git_checkout` before `git_create_branch`: it failed with 'Ref did not resolve'"), `memory.py accept-skill` puts it
-into the graph, and `find_tools` returns it next to the tools. On the real servers, 12 agent runs gave 4 candidates
+into the graph (refused if a step is not a tool in the graph or runs before one of its required prerequisites in the
+skill), and `find_tools` returns it next to the tools. On the real servers, 12 agent runs gave 4 candidates
 ([an example](results/learned-skills/git-branch-then-git-create-branch-then-git-checkout/SKILL.md)).
 
 Two pre-registered trials on the real servers learned true edges (`add_observations -> create_entities` in all six
@@ -475,7 +478,8 @@ One agent stumbles once; the graph writes the lesson down as a skill; the next a
 On a copy of demo.rl without `git_checkout -> git_create_branch`:
 
 1. Run 1 calls `git_checkout` for a new branch, git answers `Ref 'feature-a' did not resolve to an object`, it runs
-   `git_create_branch` and retries. Run 2 creates, then checks out.
+   `git_create_branch` and retries. Run 2 creates, then checks out. The host reports each session done
+   (`toolgraph/outcome`: the repository is on the new branch).
 2. `memory.distil` writes `(:Skill)-[:USES {i}]->(:Tool)` in run order, `DISTILLED_FROM` both runs, and an
    `(:AntiPattern)` `GROUNDED_IN` the failed call.
 3. `memory.py export-skill` writes the SKILL.md below; `memory.py accept-skill` puts it into the graph copy.

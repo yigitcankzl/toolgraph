@@ -3,7 +3,7 @@
 A separate Relate store next to the graph (<store>.memory.rl, git-ignored), so normal use never changes the committed
 graph:
 
-  (:Run {id, seq, task, ok})-[:STEP {i, ok, error, hint}]->(:Tool {name})   evidence: Cypher over STEP
+  (:Run {id, seq, task, ok, done})-[:STEP {i, ok, error, hint}]->(:Tool {name})   evidence: Cypher over STEP
   (:Run)-[:REPLAYED]->(:Replay {verdict})-[:OF]->(t:Tool), (:Replay)-[:NEEDS]->(x:Tool)   a sandbox replay of "t needs x"
   (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
   (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
@@ -26,8 +26,13 @@ unit for "S got done what T was asked for" (promoted after 2 runs). Kept apart f
   .venv/bin/python memory.py accept <store.rl> <tool> <prereq>    # write it into the graph as DEPENDS_ON {kind: learned}
   .venv/bin/python memory.py asof <store.rl> <run>                # what it had promoted at that run (nothing is deleted)
 
-Skills (procedural memory): a chain of calls that did a task in 2+ runs becomes a skill candidate (chains() has the
-rule), with its provenance and the failures seen on the way as anti-patterns:
+Outcome: Run.done is what the host reports about the task (record(..., done=) or outcome(); serve.py takes it as the
+JSON-RPC request toolgraph/outcome {"done": true|false} at the end of a session). Run.ok is only "the last call worked".
+Edges are learned from every run (fail -> fix needs no outcome); skills only from runs whose outcome is done: a run
+with no outcome, or done false, is never distilled into a skill.
+
+Skills (procedural memory): a chain of calls that did a task in 2+ done runs becomes a skill candidate (chains() has
+the rule), with its provenance and the failures seen on the way as anti-patterns:
 
   (:Skill {name, description, steps, status})-[:USES {i, reason}]->(:Tool),  (:Skill)-[:DISTILLED_FROM]->(:Run)
   (:Skill)-[:AVOIDS]->(:AntiPattern {tool, before, error})-[:GROUNDED_IN {i}]->(:Run)
@@ -35,6 +40,11 @@ rule), with its provenance and the failures seen on the way as anti-patterns:
   .venv/bin/python memory.py skills <store.rl>                        # distil, then list the candidates
   .venv/bin/python memory.py export-skill <store.rl> <name> <dir>     # <dir>/<name>/SKILL.md
   .venv/bin/python memory.py accept-skill <store.rl> <name> [dir]     # into the graph as a Skill (find_tools returns it)
+
+accept-skill refuses a skill (status 'refused', nothing written to the graph) when a step is not a Tool in the graph,
+or when a step comes before one of its required prerequisites (DEPENDS_ON {required: true}) that is also a step of the
+skill (refusal(): the order rule only; a required prerequisite the skill leaves out is not a refusal, it may already
+hold, and find_tools adds prerequisites to its answer anyway).
 """
 import json
 import os
@@ -48,7 +58,7 @@ import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
-  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN}),
+  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, done :: BOOLEAN}),
   (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>}]->(:Tool),
   (:Replay => {verdict :: BOOLEAN}),
   (:Run)-[:REPLAYED =>]->(:Replay),
@@ -190,22 +200,27 @@ def evidence(mem):
     return sup, first
 
 
-def record(mem, run_id, task, steps):
+def record(mem, run_id, task, steps, done=None):
     """steps: [{"tool", "ok", "error"}]. Writes the run (replacing an earlier write of the same run id), then relearns,
-    in one transaction."""
-    atomic(mem, lambda db: _record(db, run_id, task, steps))
+    in one transaction. done: the task's outcome as the host reports it (None: not reported, an earlier report stays)."""
+    atomic(mem, lambda db: _record(db, run_id, task, steps, done))
 
 
-def _record(mem, run_id, task, steps):
+def outcome(mem, run_id, done):
+    """The host's report on a run's task: done True or False (a run with no report is never distilled into a skill)."""
+    mem.execute("MERGE (r:Run {id: $id}) SET r.done = $d", {"id": run_id, "d": bool(done)})
+
+
+def _record(mem, run_id, task, steps, done=None):
     old = next(iter(mem.execute("MATCH (r:Run {id: $id}) RETURN r.seq AS s", {"id": run_id})), {})
     seq = old.get("s")
     if seq is None:
         seq = next(iter(mem.execute("MATCH (r:Run) RETURN coalesce(max(r.seq), 0) + 1 AS c")))["c"]  # max, not count: a deleted run can't make two share one
     mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
-    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok WITH r "
+    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.done = coalesce($done, r.done) WITH r "
                 "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint}]->(t)",
-                {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"],
+                {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"], "done": done,
                  "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300],
                         "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []]} for i, s in enumerate(steps)]})
     relearn(mem)
@@ -489,10 +504,11 @@ def describe(chain, tasks, avoid=()):
 
 def distil(mem, graph=None):
     """Writes the skill candidates of chains() into the memory store (rewritten each time; a skill keeps its status and
-    description). graph: the authored store, read for Tool.mutates and the DEPENDS_ON reasons of the steps."""
+    description), from the runs whose outcome is done only. graph: the authored store, read for Tool.mutates and the
+    DEPENDS_ON reasons of the steps."""
     import contracts
     runs = {}
-    for r in mem.execute("MATCH (r:Run)-[s:STEP]->(t:Tool) RETURN r.seq AS seq, r.id AS id, r.task AS task, s.i AS i, "
+    for r in mem.execute("MATCH (r:Run)-[s:STEP]->(t:Tool) WHERE r.done = true RETURN r.seq AS seq, r.id AS id, r.task AS task, s.i AS i, "
                          "s.ok AS ok, s.error AS e, t.name AS t ORDER BY seq, i"):
         runs.setdefault((r["seq"], r["id"], r["task"]), []).append((r["t"], r["ok"], r["e"] or ""))
     m = {r["n"]: r["m"] for r in graph.execute("MATCH (t:Tool) WHERE t.mutates IS NOT NULL RETURN t.name AS n, t.mutates AS m")} if graph else {}
@@ -564,10 +580,33 @@ def export_skill(mem, name, out):
     return f
 
 
+class Refused(ValueError):
+    """accept_skill would write a skill the graph says is broken (refusal() has the rule)."""
+
+
+def refusal(graph, steps):
+    """Why the graph refuses a skill's steps, or None: a step that is not a Tool in the graph, or a step that comes
+    before one of its required prerequisites (DEPENDS_ON {required: true}) that is also a step of the skill."""
+    known = {r["n"] for r in graph.execute("MATCH (t:Tool) WHERE t.name IN $st RETURN t.name AS n", {"st": list(steps)})}
+    why = [f"{t} is not a tool in the graph" for t in steps if t not in known]
+    why += [f"{r['a']} runs before its required prerequisite {r['b']}" for r in graph.execute(
+        "MATCH (a:Tool)-[e:DEPENDS_ON]->(b:Tool) WHERE a.name IN $st AND b.name IN $st AND e.required = true "
+        "RETURN a.name AS a, b.name AS b ORDER BY a, b", {"st": list(steps)}) if steps.index(r["a"]) < steps.index(r["b"])]
+    return "; ".join(why) or None
+
+
 def accept_skill(store, mem, name, out=None):
     """Write a distilled skill into the authored graph (explicit command only), as skills.py does: (:Skill
     {name: 'skill.<name>', description, path})-[:USES {required, reason, i}]->(:Tool), plus its SKILL.md file and the
-    search indexes find_tools reads. Marks it accepted in the memory store."""
+    search indexes find_tools reads. Marks it accepted in the memory store. Raises Refused (and marks it refused, nothing
+    written) when refusal() finds a step the graph doesn't know or an order that breaks a required DEPENDS_ON edge."""
+    steps = next(iter(mem.execute("MATCH (s:Skill {name: $n}) RETURN s.steps AS st", {"n": name})), {}).get("st") or []
+    g = relate.connect(str(store), read_only=True)
+    why = refusal(g, steps)
+    g.close()
+    if why:
+        mem.execute("MATCH (s:Skill {name: $n}) SET s.status = 'refused'", {"n": name})
+        raise Refused(f"skill {name} refused: {why}")
     mem.execute("MATCH (s:Skill {name: $n}) SET s.status = 'accepted'", {"n": name})
     f = export_skill(mem, name, out or Path(store).parent / "skills" / "learned")
     import contracts
@@ -703,12 +742,19 @@ def _skillcheck():
     assert message(E) == "Entity with name a1 not found" and message(E[:62]) == "Entity with name a1 not"
     with tempfile.TemporaryDirectory() as d:
         mem = open_store(None, Path(d) / "m.rl")
-        for rid, steps in (("r1", r1), ("r2", r2)):
+        for rid, steps in (("r1", r1), ("r2", r2)):  # no outcome reported yet: never a skill
             record(mem, rid, f"task {rid}", [{"tool": t, "ok": o, "error": e} for t, o, e in steps])
         g = relate.connect(str(Path(d) / "g.rl"))
         g.execute("UNWIND [['a', true], ['c', true], ['s', false], ['q', null]] AS t "
                   "CREATE (:Tool {name: t[0], server: 's', description: t[0], mutates: t[1]})")
         g.execute("MATCH (a:Tool {name: 'a'}), (c:Tool {name: 'c'}) CREATE (a)-[:DEPENDS_ON {kind: 'precondition', reason: 'the entity must exist', required: true}]->(c)")
+        assert distil(mem, g) == [] and skills_of(mem) == []  # runs without an outcome
+        outcome(mem, "r1", True)
+        record(mem, "r2", "task r2", [{"tool": t, "ok": o, "error": e} for t, o, e in r2], done=False)
+        assert distil(mem, g) == []  # one done run; r2 not done
+        record(mem, "r2", "task r2", [{"tool": t, "ok": o, "error": e} for t, o, e in r2], done=True)
+        record(mem, "r1", "task r1", [{"tool": t, "ok": o, "error": e} for t, o, e in r1])  # a rewrite without a report keeps r1's
+        assert [r["d"] for r in mem.execute("MATCH (r:Run) RETURN r.done AS d ORDER BY r.seq")] == [True, True]
         assert distil(mem, g) == ["s-then-c-then-a"] and distil(mem, g) == ["s-then-c-then-a"]  # rerun: same graph
         assert [(k["name"], k["status"], k["runs"], k["anti_patterns"]) for k in skills_of(mem)] == [("s-then-c-then-a", "candidate", ["r1", "r2"], 1)]
         assert len(list(mem.execute("MATCH (:AntiPattern)-[g:GROUNDED_IN]->(:Run) RETURN g.i AS i"))) == 2
@@ -717,7 +763,18 @@ def _skillcheck():
         md = skill_md(mem, "s-then-c-then-a")
         assert "2. `c`: a needs it: the entity must exist" in md and "3. `a` (main tool)" in md and "description: \"Use when" in md
         assert "- Don't call `a` before `c`: it failed with \"Entity with name a1 not found\" (r1 step 0, r2 step 1)." in md, md
+        assert refusal(g, ["s", "c", "a"]) is None and refusal(g, ["s", "a", "c"]) == "a runs before its required prerequisite c"
+        assert refusal(g, ["s", "x.query", "a"]) == "x.query is not a tool in the graph"  # an unknown step
         g.close()
+        mem.execute("CREATE (:Skill {name: 'a-then-c', steps: ['a', 'c'], status: 'candidate'})")
+        try:
+            accept_skill(Path(d) / "g.rl", mem, "a-then-c", Path(d) / "out")
+            raise AssertionError("a skill against a required edge was accepted")
+        except Refused as e:
+            assert str(e) == "skill a-then-c refused: a runs before its required prerequisite c", e
+        assert next(iter(mem.execute("MATCH (s:Skill {name: 'a-then-c'}) RETURN s.status AS st")))["st"] == "refused"
+        assert not (Path(d) / "out" / "a-then-c").exists()
+        mem.execute("MATCH (s:Skill {name: 'a-then-c'}) DELETE s")
         n, f = accept_skill(Path(d) / "g.rl", mem, "s-then-c-then-a", Path(d) / "out")
         assert n == "skill.s-then-c-then-a" and f.read_text() == md.replace("status: candidate", "status: accepted") and skills_of(mem)[0]["status"] == "accepted"
         g = relate.connect(str(Path(d) / "g.rl"), read_only=True)
@@ -751,5 +808,8 @@ if __name__ == "__main__":
     elif cmd == ["export-skill"]:
         print(export_skill(relate.connect(str(path_of(sys.argv[2])), read_only=True), sys.argv[3], sys.argv[4]))
     elif cmd == ["accept-skill"]:
-        n, f = accept_skill(sys.argv[2], open_store(sys.argv[2]), sys.argv[3], *sys.argv[4:5])
+        try:
+            n, f = accept_skill(sys.argv[2], open_store(sys.argv[2]), sys.argv[3], *sys.argv[4:5])
+        except Refused as e:
+            sys.exit(str(e))
         print(f"{n} written to {sys.argv[2]} (SKILL.md: {f})")
