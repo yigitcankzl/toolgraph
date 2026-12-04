@@ -975,3 +975,5 @@ left out for time). Same checks as v3 (`done_v3`), product and graph at the comm
 **Bar: Toolgraph finishes at least 40 of 48** (the 1,003-tool bar). Reported whatever it is, with tokens, turns and
 errors; compared descriptively with the 126-tool held-out run (45/48). If the API stops the run before 48, the
 completed runs are reported as incomplete, not as a result. Mode: `eval/large_agent.py v3-1k-host`.
+
+Result (2026-12-04 07:33): 46 of 48 (gpt-oss 24/24, qwen 22/24; both misses the memory task's SKU naming). Bar met.

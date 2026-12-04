@@ -41,7 +41,8 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
 - **126 real tools, eight held-out tasks** (`large_agent.py v3`, written before the run, graph untouched): 10 nearest
   tools 19/48, Toolgraph 45/48 (17.9k tokens a run), all 126 tools 43/48 (87.8k). [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
 - **1,003 real tools** (`large_agent.py 1k`, pre-registered bar 40/48): all tools refused by the API, 10 nearest
-  25/48, Toolgraph 38/48 (bar missed); post hoc, walking only the servers the host runs: 44/48.
+  25/48, Toolgraph 38/48 (bar missed); post hoc, walking only the servers the host runs: 44/48. That setting on the
+  eight held-out tasks, pre-registered: 46/48 (bar 40 met), 17.4k tokens a run.
   [Details](#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run).
 - **Keyless search** (no API key, 80 requests written blind): main tool right 25/40 on test, the right one among the
   five shown 34/40; five dev trials to raise it were rejected. [Details](#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording).
@@ -923,6 +924,25 @@ The all-tools arm (PREREG addendum, run after the other two) misses only the mem
 naming the entities by SKU, like Toolgraph's one memory miss: with the whole catalog in the prompt the models find
 the tools; Toolgraph gets there at a fifth of the tokens (4.9x fewer).
 `results/large-agent-v3-<model>.jsonl`; `.venv/bin/python eval/large_agent.py score v3` (no key).
+
+## Large real catalog, held-out tasks on 1,003 tools (large_agent.py v3-1k-host; PREREG "Held-out tasks on 1,003 tools, running servers only")
+
+The eight held-out tasks above on `large1k.rl` (1,003 tools, 100 servers, 290k tokens of definitions), with
+`find_tools` searching and walking only the servers the host runs (the setting chosen post hoc in 1k-host2, here
+measured on tasks it was not chosen on), Toolgraph arm only, 2 models x 3. Bar: 40 of 48.
+
+| | done | tool errors / run | turns | prompt tokens / run |
+|---|---|---|---|---|
+| **Toolgraph, 1,003 tools, running servers only** | **46/48** (bar 40: met) | 0.38 | 7.4 | 17.4k |
+| for comparison: Toolgraph, same tasks, 126 tools (v3) | 45/48 | 0.42 | 7.4 | 17.9k |
+| for comparison: all 126 tools in the prompt (v3) | 43/48 | 0.06 | 5.5 | 87.8k |
+
+gpt-oss-120b 24/24, qwen3.6-35b-a3b 22/24. Per task (of 6): 6 everywhere except products into the memory graph, 4:
+both misses are qwen naming the entities by SKU (`A-100`, the label as an observation), the same miss as in v3. With
+1,003 tools in the catalog, the agent does as well as with 126, at the same tokens; loading all tools is not possible
+here (the API refused 48 of 48 in the 1k run). As in v2/v3, some calls went to tools directly instead of through
+`call_tool` (19 calls, 4 failed). `results/large-agent-1k-v3-host-<model>.jsonl`;
+`.venv/bin/python eval/large_agent.py score 1k-v3-host` (no key).
 
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")
 

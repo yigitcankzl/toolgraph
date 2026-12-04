@@ -41,7 +41,8 @@ shop database."* ([both runs, verbatim](results/coldopen/); CI replays their cal
 |---|---|---|
 | 8 held-out tasks, 126 real MCP tools, real servers, written after the graph was built (pre-registered); 48 runs | 10 nearest tools 19/48; all 126 tools in the prompt 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens |
 | The first 8 tasks (the request above is one; second run, after fixes partly chosen on them) | 10 nearest tools 25/48; all tools 48/48 at 5.3x the tokens | **48/48** |
-| Same 8 tasks on 1,003 real MCP tools (290k tokens of definitions; pre-registered bar 40/48) | all tools: the API refuses the prompt; 10 nearest tools 25/48 | **38/48** (bar missed); 44/48 post hoc, searching only the servers the host runs |
+| The first 8 tasks on 1,003 real MCP tools (290k tokens of definitions; pre-registered bar 40/48) | all tools: the API refuses the prompt; 10 nearest tools 25/48 | **38/48** (bar missed); 44/48 post hoc, searching only the servers the host runs |
+| The 8 held-out tasks on 1,003 tools, searching only the servers the host runs (pre-registered, bar 40/48) | all tools: refused, as above | **46/48** at 17.4k tokens |
 | 573-tool benchmark, 786 test requests (the test split was scored at 14 points during the work, each look logged): the 15 tools returned hold every tool the request needs | embedding search 5% | **59-80%** (77-78% before the last look) |
 
 Where the catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it
@@ -288,7 +289,7 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 |---|---|---|---|
 | [126 real MCP tools](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run): 15 servers, 8 running; 8 tasks x 2 models x 3 | 10 nearest tools 25/48 (wrong end states reported as success); all 126 tools 48/48 at 71k tokens a run | **48/48** at 13.6k tokens, 6.0 turns (all tools: 4.5) | second run, after two fixes partly chosen on these tasks (first: 45/48); in 10 runs the model also called tools directly, which a strict host would refuse |
 | [Eight held-out tasks, same 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks): written before the run, graph and product unchanged; 2 models x 3 | 10 nearest tools 19/48 (misses table names, `git_add`, `git_show`); all 126 tools 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens, 0.42 tool errors a run (flat: 2.19; all tools: 0.06) | two misses: the LLM's no-match check wrongly answered "no tool can do this"; the all-tools misses (and one of Toolgraph's) named the memory entities by SKU |
-| [1,003 real MCP tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run): 100 servers, 290k tokens of definitions, same tasks | all tools: the API refuses 48/48; 10 nearest 25/48 at 12.8k | **38/48** (bar: 40, missed) at 28.6k, 8.3 turns | each loss called a look-alike server that wasn't running; post hoc, searching and walking only the running servers: 44/48 at 15.4k (66 tools offered, which would fit). The 208 MB graph is on the `large1k` branch |
+| [1,003 real MCP tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run): 100 servers, 290k tokens of definitions, same tasks | all tools: the API refuses 48/48; 10 nearest 25/48 at 12.8k | **38/48** (bar: 40, missed) at 28.6k, 8.3 turns | each loss called a look-alike server that wasn't running; post hoc, searching and walking only the running servers: 44/48 at 15.4k (66 tools offered, which would fit); that setting on the 8 held-out tasks, pre-registered: **46/48** at 17.4k. The 208 MB graph is on the `large1k` branch |
 | Agent test: 200 held-out ToolLinkOS requests, simulated tool results | 10 nearest tools: 5.0-5.5% of chains finished | **67.0%** (qwen3.6-35b), **63.0%** (gpt-oss-120b), with the plan as a code template | finished = main tool and every required prerequisite called; a prerequisite's output reached the later call in 22-27% (graph o5e, 4 hops) |
 | [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)'s metrics, all 1569 requests | the paper's hand-made graph in Neo4j: recall@10 0.943, mAP@10 0.856 | 0.885 / 0.804 from a graph an LLM built from 20 labelled tools | the same hand-made graph through Toolgraph's pipeline: 0.958 / 0.892 |
 | Five more benchmarks: ToolSandbox, three TaskBench catalogs, NESTFUL | embedding search | removes 30-67% of its misses | the graph helps where preconditions are hidden (ToolSandbox 40% to 60%); where requests spell out their steps the gain is per-action search, chosen per catalog by 20 labelled requests |
@@ -371,7 +372,8 @@ streams of the second), but neither met its rule for fewer errors on both models
   calls go both ways: fewer than all tools on the first eight tasks (9 vs 16), more on the held-out ones (20 vs 3,
   in 7.4 turns a run vs 5.5). On 1,003 tools nothing else can be loaded, but Toolgraph finished 38 of 48, under its
   pre-registered 40: in a big catalog, servers that do almost the same thing compete. `find_tools` now searches
-  and walks only the servers the host runs (44 of 48, post hoc, with 66 tools offered: few enough to load them all),
+  and walks only the servers the host runs (44 of 48, post hoc, with 66 tools offered: few enough to load them all;
+  46 of 48 on the held-out tasks, pre-registered),
   and a graph built from 1,003 tools misses edges the 126-tool graph has (`sqlite.write_query` got none).
 
 ## More
