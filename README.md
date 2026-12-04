@@ -191,7 +191,7 @@ hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 
 ## Setup and run
 
-No key: the three steps in the judges box at the top. Type a task on the page to see the chain drawn in run order, with
+No key: the steps in the judges box at the top. Type a task on the page to see the chain drawn in run order, with
 the reason for each edge, the same plan as code, and every Cypher statement Relate ran for it with its rows and time
 (three after the first request: the search, one walk for the chain, the tools' details; a few ms on demo.rl). Without
 a key, search uses Relate's full-text index over each tool's name, description and 8 requests an LLM wrote for it at
