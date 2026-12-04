@@ -9,3 +9,4 @@ bench/logs/
 data/skills/raw/
 data/sources-1k/
 large1k.rl.part*
+dist-static/

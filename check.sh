@@ -37,7 +37,8 @@ $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, V
 $P toolgraph.py plan "commit my changes to git" demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
-$P test_site.py > /dev/null
+$P test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
+$P export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
 $P contracts.py check demo.rl > /dev/null; $P contracts.py check large.rl > /dev/null
 $P contracts.py check --invariants demo.rl large.rl large1k.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
 for n in "demo.rl: invariants required-acyclic 0, cross-server-dataflow 0, reason-and-source 0, one-known-kind 0, reason-direction 0, server-prefix 0" \

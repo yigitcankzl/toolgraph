@@ -1,0 +1,59 @@
+1. A copy of demo.rl without git.git_checkout -> git.git_create_branch, the real git MCP server, in /tmp/tg-skillloop-e6ll7kdi
+2. Two agents switch to a new branch (scripted calls through serve.py, memory on):
+run 1: Switch the git repository to a new branch named feature-a.
+  git.git_checkout       FAILED "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object Toolgraph: git.git_c"
+  git.git_create_branch  ok     "Created branch 'feature-a' from 'main' Toolgraph: plan steps that never ran: git.git_log, git.git_br"
+  git.git_checkout       ok     "Switched to branch 'feature-a' Toolgraph warning: git.git_checkout needs git.git_branch first, not c"
+  outcome reported: done true (on 'feature-a')
+run 2: Switch the git repository to a new branch named feature-b.
+  git.git_create_branch  ok     "Created branch 'feature-b' from 'feature-a' Toolgraph: plan steps that never ran: git.git_log, git.g"
+  git.git_checkout       ok     "Switched to branch 'feature-b' Toolgraph warning: git.git_checkout needs git.git_branch first, not c"
+  outcome reported: done true (on 'feature-b')
+3. memory.distil: Skill git-create-branch-then-git-checkout USES git.git_create_branch -> git.git_checkout, DISTILLED_FROM runs 1748148-1796408729, 1748246-1796408730, 1 anti-pattern GROUNDED_IN the failed call
+4. memory.py export-skill -> /tmp/tg-skillloop-e6ll7kdi/export/git-create-branch-then-git-checkout/SKILL.md:
+   | ---
+   | name: git-create-branch-then-git-checkout
+   | description: "Use when a request needs git_checkout: run git_create_branch, then git_checkout. Worked in 2 runs, e.g. Switch the git repository to a new branch named feature-a."
+   | ---
+   | 
+   | # git-create-branch-then-git-checkout
+   | 
+   | Distilled by Toolgraph's experience memory from 2 successful runs (status: candidate). The steps come from
+   | `(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.
+   | 
+   | ## Steps
+   | 
+   | 1. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs 1748148-1796408729)
+   | 2. `git.git_checkout` (main tool): the main tool: the call that did the task in runs 1748148-1796408729, 1748246-1796408730
+   | 
+   | ## Don't
+   | 
+   | - Don't call `git.git_checkout` before `git.git_create_branch`: it failed with "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object" (1748148-1796408729 step 0).
+   | 
+   | ## Source runs
+   | 
+   | - `1748148-1796408729`: Switch the git repository to a new branch named feature-a.
+   | - `1748246-1796408730`: Switch the git repository to a new branch named feature-b.
+5. Provenance in the memory graph, one Cypher query:
+   MATCH (s:Skill {name: $name})-[:DISTILLED_FROM]->(r:Run)
+   OPTIONAL MATCH (s)-[:AVOIDS]->(a:AntiPattern)-[g:GROUNDED_IN]->(r)
+   RETURN s.name AS skill, r.id AS run, r.task AS task, a.tool AS failed_call, g.i AS at_step, a.error AS error
+   ORDER BY r.seq
+   -> run 1748148-1796408729: git.git_checkout failed at step 0: "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object"
+   -> run 1748246-1796408730: no failed call
+6. memory.py accept-skill -> (:Skill {name: 'skill.git-create-branch-then-git-checkout'}) in the graph copy, its USES edges in order
+7. serve.py over MCP stdio, skills/list (Skills over MCP, SEP-2640):
+   skill://learned/git-create-branch-then-git-checkout/SKILL.md: Use when a request needs git_checkout: run git_create_branch, then git_checkout. Worked in 2 runs, e.g. Switch
+8. A new agent asks find_tools('Switch the git repository to a new branch named release.'):
+   skill skill.git-create-branch-then-git-checkout: steps git.git_create_branch -> git.git_checkout
+     avoid: Don't call `git.git_checkout` before `git.git_create_branch`: it failed with "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object" (1748148-1796408729 step 0).
+   step 1 git.git_log (prerequisite)
+   step 2 git.git_branch (prerequisite)
+   step 3 git.git_create_branch (main)
+9. It follows the skill's steps:
+  git.git_create_branch  ok     "Created branch 'release' from 'feature-b' Toolgraph: plan steps that never ran: git.git_log, git.git"
+  git.git_checkout       ok     "Switched to branch 'release' Toolgraph warning: git.git_checkout needs git.git_branch first, not cal"
+   failed calls: 0; the repository is on 'release'
+In Neo4j Browser: relate serve -d /tmp/tg-skillloop-e6ll7kdi/graph.rl.memory.rl --read-only --bolt 7687, then MATCH p = (:Skill)-[:USES|DISTILLED_FROM|AVOIDS|GROUNDED_IN]->() RETURN p
+
+__done__ ok {"skill": "skill.git-create-branch-then-git-checkout", "uri": "skill://learned/git-create-branch-then-git-checkout/SKILL.md", "skill_md": "---\nname: git-create-branch-then-git-checkout\ndescription: \"Use when a request needs git_checkout: run git_create_branch, then git_checkout. Worked in 2 runs, e.g. Switch the git repository to a new branch named feature-a.\"\n---\n\n# git-create-branch-then-git-checkout\n\nDistilled by Toolgraph's experience memory from 2 successful runs (status: candidate). The steps come from\n`(:Skill)-[:USES {i}]->(:Tool)`, each warning from an `(:AntiPattern)-[:GROUNDED_IN]->(:Run)` in the memory graph.\n\n## Steps\n\n1. `git.git_create_branch`: git.git_checkout needs it: learned: git.git_checkout failed until git.git_create_branch ran (runs 1748148-1796408729)\n2. `git.git_checkout` (main tool): the main tool: the call that did the task in runs 1748148-1796408729, 1748246-1796408730\n\n## Don't\n\n- Don't call `git.git_checkout` before `git.git_create_branch`: it failed with \"Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object\" (1748148-1796408729 step 0).\n\n## Source runs\n\n- `1748148-1796408729`: Switch the git repository to a new branch named feature-a.\n- `1748246-1796408730`: Switch the git repository to a new branch named feature-b.\n", "cypher": "MATCH (s:Skill {name: $name})-[:DISTILLED_FROM]->(r:Run)\nOPTIONAL MATCH (s)-[:AVOIDS]->(a:AntiPattern)-[g:GROUNDED_IN]->(r)\nRETURN s.name AS skill, r.id AS run, r.task AS task, a.tool AS failed_call, g.i AS at_step, a.error AS error\nORDER BY r.seq", "params": {"name": "git-create-branch-then-git-checkout"}, "rows": [{"skill": "git-create-branch-then-git-checkout", "run": "1748148-1796408729", "task": "Switch the git repository to a new branch named feature-a.", "failed_call": "git.git_checkout", "at_step": 0, "error": "Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object"}, {"skill": "git-create-branch-then-git-checkout", "run": "1748246-1796408730", "task": "Switch the git repository to a new branch named feature-b.", "failed_call": null, "at_step": null, "error": null}], "skills_list": [{"uri": "skill://learned/git-create-branch-then-git-checkout/SKILL.md", "frontmatter": {"name": "git-create-branch-then-git-checkout", "description": "Use when a request needs git_checkout: run git_create_branch, then git_checkout. Worked in 2 runs, e.g. Switch the git repository to a new branch named feature-a."}, "resources": [{"uri": "skill://learned/git-create-branch-then-git-checkout/SKILL.md", "digest": "sha256:29384fa9a8b008614944245d637e7a656a250b06b946653b553424e75cd4851f", "size": 1154}]}], "task": "Switch the git repository to a new branch named release.", "find_tools": [{"name": "skill.git-create-branch-then-git-checkout", "kind": "skill", "steps": ["git.git_create_branch", "git.git_checkout"], "avoid": ["Don't call `git.git_checkout` before `git.git_create_branch`: it failed with \"Error executing tool git_checkout: Ref 'feature-a' did not resolve to an object\" (1748148-1796408729 step 0)."]}, {"name": "git.git_log", "role": "prerequisite", "step": 1}, {"name": "git.git_branch", "role": "prerequisite", "step": 2}, {"name": "git.git_create_branch", "role": "main", "step": 3}], "failed_calls_after": 0, "branch_after": "release"}
