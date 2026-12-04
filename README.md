@@ -115,7 +115,8 @@ RETURN p.name, count(s) AS votes ORDER BY votes DESC LIMIT 8
 queries (`contracts.py`, no key): what can consume what this tool returns, what breaks if a tool goes away (blast
 radius), which tools change state, cycles that make the graph unsound (a CI gate), edges a two-hop path already
 implies. Relate's own MCP server (`relate serve -d demo.rl --mcp stdio --read-only`) gives the agent `read_cypher`
-on the same store to ask them itself.
+on the same store to ask them itself (`eval/relate_mcp.py`: over it, the same `git_commit` chain as the embedded
+store, the same "why", and a write refused).
 
 **The same graph in two more places:** Relate's WebAssembly build runs `find_tools` as three Cypher queries in the
 browser (`site/`, checked to return the same tools and steps as the Python server on 24 tasks), and `relate serve`

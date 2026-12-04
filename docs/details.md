@@ -124,7 +124,8 @@ ones. That setting was chosen by looking at the demo tasks, not measured on a be
 
 **Raw Cypher for the agent, through Relate's own MCP server.** `relate serve -d demo.rl --mcp stdio --read-only`
 gives an MCP host `read_cypher` and `get_schema` on the same store, next to Toolgraph's `find_tools`, so an agent can
-ask any of the questions above itself.
+ask any of the questions above itself. `eval/relate_mcp.py` checks it: over Relate's MCP server, the chain for `git_commit` matches
+the embedded store's walk, the `SHORTEST` "why" query returns the same reason, and a `CREATE` is refused.
 
 **What Relate does here**
 
