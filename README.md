@@ -213,8 +213,11 @@ e.g. `cd site && python3 -m http.server 8001`). With the [Relate CLI](https://re
 
 ### With a key (optional)
 
-`cp .env.example .env` and set `OPENAI_API_BASE` and `OPENAI_API_KEY` there (any OpenAI-compatible provider; `.env`
-is git-ignored). The models: `LLM_MODEL`, gpt-oss-120b in our runs (qwen3.6-35b-a3b as the second agent model), picks
+`cp .env.example .env` and put your key in `OPENAI_API_KEY` there (`.env` is git-ignored). Provider: we used
+Bulutistan AI's OpenAI-compatible endpoint (`OPENAI_API_BASE=https://api.bulutistan.ai/v1`, the default in
+`.env.example`); any OpenAI-compatible provider that serves the two models below works with its own base URL. On plain
+OpenAI (`https://api.openai.com/v1`) set `LLM_MODEL` to a chat model it serves (e.g. gpt-4.1-mini; our numbers are
+not measured with it); search then stays full-text unless you re-index with an OpenAI embedder. The models: `LLM_MODEL`, gpt-oss-120b in our runs (qwen3.6-35b-a3b as the second agent model), picks
 the main tool, answers "no tool in this catalog can do this task", splits requests into actions and builds graphs;
 `EMBED_MODEL`, qwen3-embedding-8b, embeds the request for vector search (the committed stores hold its 4096-dim
 vectors; with another embedder `find_tools` uses full-text and says so until you re-index). With any provider's key the
