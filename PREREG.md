@@ -1117,3 +1117,45 @@ find_tools' 15 tools held no `git_checkout` and put `git_create_branch` (step 5)
 for the git part alone it returned create_branch, checkout, add, commit in order. Expectation, written now: flat
 0-2 of 12; Toolgraph short of 12, mostly on the branch (a commit on main) when the agent asks find_tools once; all
 in between.
+
+## The call path on the recorded real-server runs (2026-12-04, written before any count)
+
+Question: what happened to each tool call between the agent and the real MCP server. Data, pinned in the script
+(`eval/callpath_eval.py`): `results/large-agent-{gpt-oss-120b,qwen3.6-35b-a3b}.jsonl` (first run, before the
+tolerant `call_tool`), `-v2-` (first 8 tasks), `-v3-` (held-out), `-1k-v3-host-` (held-out, 1,003 tools) and
+`results/large-agent-long-gpt-oss-120b.jsonl` (complete, 18 of 18 runs, when this was written; the qwen long file is
+still being written and is not counted here). Stores: `large.rl`, and `large1k.rl` for 1k-v3-host. No key, no
+server started. A call is every logged entry except `find_tools`.
+
+**What the logs hold (checked before counting, from the harness code `eval/demo_agent.py run_one`).** Each call
+keeps `tool`, the `error` flag and the result cut to 200 characters; v3, 1k-v3-host and long also keep `arguments`,
+v2 and the first run do not. In the Toolgraph arm of v2, v3, 1k-v3-host and long, the harness logs the name and
+arguments *after* `serve.tolerant`, so what the agent sent is not in these logs (only a name the resolver refused
+keeps its raw form, with "Toolgraph: not called"). The first run's Toolgraph arm logs the name as the model sent it,
+without arguments. The flat and all arms log the model's function name (first `__` as `.`) and its arguments as
+sent. The harness calls the servers directly, never `serve.checked_call`, so no Toolgraph note (warning or failure
+hint) is in any logged result, and no run went through `run_code` (the harness offers only find_tools and call_tool).
+
+**Counts, Toolgraph arm:** (a) calls that went through `call_tool` vs direct calls (logged `direct`: a tool the
+model called by its own name, which the harness sent through the same tolerant path; v2 onwards; run_code: 0 by
+construction). (b) names the resolver changed: measurable only on the first run, by replaying `serve.resolve`
+against the store's catalog on the logged name (counted: changed to a tool, refused, unchanged; and how many of the
+changed ones failed in the run); for v2 onwards, only the refusals are counted. (c) arguments `serve.coerce`
+changed: not measurable in the Toolgraph arm (logged after coerce; the replay on them is reported as a check, it
+should change nothing). (d) failed calls (`error` flag true; tolerant refusals counted under (b), not here)
+followed later in the same run by a success of the same tool. Their hints: not in the logs (above); instead, a
+replay of the note `serve.checked_call` would add today (`needs_first` with `done` = the run's successful tools so
+far, plus `failure_notes` with no memory store): how many failures get a note, and of the recovered ones, how many
+notes name a tool that ran without error between the failure and the recovery.
+**Flat and all arms, "would have been repaired":** (b) replay `resolve` on the logged name, every set; (c) replay
+`coerce` with the resolved tool's schema on the logged arguments (v3, 1k-v3-host, long); with how many of those
+calls failed. sqlite reports SQL errors as text without the `error` flag; they are not failures here.
+
+**Rule for the README and the site.** "Every call goes through it" is said with the measured split (a), whatever it
+is, and that direct calls are routed by the harness (a strict host would refuse them). Name repair is claimed only
+as the first run's replay ("N calls failed on a malformed name; the resolver turns M of them into the right tool"),
+next to the later runs' name failures; no count of repairs inside the tolerant runs. Argument repair is only "would
+have been repaired" on the arms without Toolgraph. Recovery (d) is reported plainly; the replayed notes are labelled
+as replayed, never as seen by the agent. Examples on the site, by a fixed rule, sets in the order held-out, first 8,
+1k, long, first run, calls in file order: the first recovered failure whose replayed note names the fix, the first
+direct call that succeeded, and the first first-run name the resolver repairs.
