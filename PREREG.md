@@ -977,3 +977,8 @@ errors; compared descriptively with the 126-tool held-out run (45/48). If the AP
 completed runs are reported as incomplete, not as a result. Mode: `eval/large_agent.py v3-1k-host`.
 
 Result (2026-12-04 07:33): 46 of 48 (gpt-oss 24/24, qwen 22/24; both misses the memory task's SKU naming). Bar met.
+
+Addendum (2026-12-04 07:36, before running it): the 10-nearest arm on the same 48 tasks x models x repetitions,
+for the README's "without Toolgraph" column: `flat` (the 10 tools nearest the task by embedding search, as plain
+tools), searching the same running servers only. Descriptive, no bar; appended to the same files
+(`eval/large_agent.py v3-1k-host-flat`).

@@ -16,6 +16,7 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py score 1k-v3-host   # the held-out tasks on 1,003 tools (running servers only)
   .venv/bin/python eval/large_agent.py v3-all        # then the all-tools arm on them (PREREG addendum), same files
   .venv/bin/python eval/large_agent.py v3-1k-host    # the held-out tasks on 1,003 tools, running servers only -> results/large-agent-1k-v3-host-<model>.jsonl
+  .venv/bin/python eval/large_agent.py v3-1k-host-flat   # then the 10-nearest arm on them (PREREG addendum), same files
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -227,7 +228,7 @@ def score(tag=""):
 
 if __name__ == "__main__":
     assert len(d.CATALOG) == 126 and all(len(n.replace(".", "__")) <= 64 for n in d.CATALOG)
-    if {"v3", "v3-all", "v3-1k-host", "1k-v3-host"} & set(sys.argv[1:3]):  # the held-out tasks and their checks, in place of the eight first ones
+    if {"v3", "v3-all", "v3-1k-host", "v3-1k-host-flat", "1k-v3-host"} & set(sys.argv[1:3]):  # the held-out tasks and their checks, in place of the eight first ones
         d.SCENARIOS, d.done = SCENARIOS_V3, done_v3
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
@@ -245,10 +246,10 @@ if __name__ == "__main__":
     elif sys.argv[1:2] in (["v3"], ["v3-all"]):  # held-out tasks, the v2 harness; flat and toolgraph first (PREREG: time),
         tag, d.TOLERANT, d.ARMS = "v3-", True, ("all",) if sys.argv[1] == "v3-all" else ("flat", "toolgraph")  # then all
         sys.argv.pop(1)
-    elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
+    elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"], ["v3-1k-host-flat"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
-        if sys.argv[1] == "v3-1k-host":  # PREREG "Held-out tasks on 1,003 tools, running servers only"
-            tag, d.ARMS, tg.HOST_SERVERS = "1k-v3-host-", ("toolgraph",), sorted(d.SPECS)
+        if sys.argv[1].startswith("v3-1k-host"):  # PREREG "Held-out tasks on 1,003 tools, running servers only" (+ addendum: flat)
+            tag, d.ARMS, tg.HOST_SERVERS = "1k-v3-host-", ("flat",) if sys.argv[1].endswith("flat") else ("toolgraph",), sorted(d.SPECS)
         elif sys.argv[1] != "1k":  # post hoc (PREREG "1,003 tools, post hoc"): find_tools offers only the running servers' tools
             # (1k-host ran at fb9516d, search only; 1k-host2: the walk too, as toolgraph.walk does now)
             tag, d.ARMS, tg.HOST_SERVERS = sys.argv[1] + "-", ("toolgraph",), sorted(d.SPECS)
