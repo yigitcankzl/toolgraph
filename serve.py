@@ -32,6 +32,7 @@ from pathlib import Path
 import relate
 
 import contracts
+import hybrid
 import memory
 import toolgraph as tg
 from mcp_tools import Session
@@ -762,6 +763,7 @@ def main(servers_path, store):
     specs = json.load(open(servers_path))["mcpServers"]
     tg.HOST_SERVERS = sorted(specs)  # the graph may describe more servers than this host runs: offer only callable tools
     tools = catalog(db)  # call_tool resolves names and argument types against the store's tools
+    auto = hybrid.listing(db, tg.HOST_SERVERS)  # TOOLGRAPH_MODE=auto and the tools fit: (catalog, every tool, with hints)
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
     done = set()  # tools that ran without error in this session (checked_call)
@@ -806,13 +808,19 @@ def main(servers_path, store):
             m, p = msg["method"], msg.get("params") or {}
             a = p.get("arguments") or {}
             if m == "initialize":
-                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "instructions": INSTRUCTIONS,
+                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), **({} if auto else {"instructions": INSTRUCTIONS}),
                           "capabilities": {"tools": {}, "resources": {}, "extensions": {SKILLS_EXT: {}}},
                           "serverInfo": {"name": "toolgraph", "version": "0.1"}}
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": [FIND, PLAN, RUN, CALL]}
+                result = {"tools": auto[1] if auto else [FIND, PLAN, RUN, CALL]}
+            elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
+                try:
+                    name, args, note = hybrid.route(auto[0], p["name"], a)
+                    result = hybrid.noted(call(name, args), note)
+                except ValueError as e:
+                    result = {**text(f"Toolgraph: not called. {e}"), "isError": True}
             elif m == "tools/call" and p["name"] == "find_tools":
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread

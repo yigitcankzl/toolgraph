@@ -21,6 +21,7 @@ from pathlib import Path
 
 import relate
 
+import hybrid
 import serve
 import toolgraph as tg
 from mcp_tools import Session
@@ -109,6 +110,11 @@ def run_one(model, arm, scenario, db):
     else:
         names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
         tools, extra = [fn(n) for n in names], f"The sandbox directory is {BOX}."
+    if arm == "all+graph":  # hybrid.py (PREREG "Hybrid auto mode"): all's tools, each with its required prerequisites
+        hint, hcat = hybrid.hints(db), {k: {"description": v.get("description") or "", "input_schema": v.get("input_schema") or {}}
+                                         for k, v in CATALOG.items()}
+        tools = [{**t, "function": {**t["function"], "description": t["function"]["description"] + f"\n{hint[n]}"}} if n in hint else t
+                 for n, t in zip(names, tools)]
     if arm == "toolgraph":
         extra += f" The sandbox directory is {BOX}."
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": task}]
@@ -130,6 +136,7 @@ def run_one(model, arm, scenario, db):
                 # TOLERANT: a tool the model calls directly in the toolgraph arm (not offered there) runs like call_tool
                 direct = TOLERANT and arm == "toolgraph" and n not in ("find_tools", "call_tool")
                 args = a  # logged with the call (replayable: eval/replay_coldopen.py)
+                mark = {"direct": True} if direct else {}
                 if n == "find_tools":
                     res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
                 elif n == "call_tool" or direct:
@@ -140,12 +147,20 @@ def run_one(model, arm, scenario, db):
                     except ValueError as e:  # as serve.py: a tool of a running server the store lacks is forwarded,
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in SPECS else {  # else not called
                             "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
+                elif arm == "all+graph":  # as serve.py runs a call in auto mode: tolerant names, else the nearest tool, said so
+                    asked = n
+                    try:
+                        n, args, note = hybrid.route(hcat, asked, a)
+                        res = hybrid.noted(call(n, args), note)
+                    except ValueError as e:
+                        n, note, res = asked.replace("__", ".", 1), None, {"isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
+                    mark = {"asked": asked, "redirected": True} if note else {"asked": asked} if n != asked.replace("__", ".", 1) else {}
                 else:
                     res = call(n.replace("__", ".", 1), a)
                     n = n.replace("__", ".", 1)
                 text = "\n".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text")
                 log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200], "arguments": args,
-                            **({"direct": True} if direct else {})})
+                            **mark})
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text[:6000]})
     finally:
         for s in sessions.values():  # servers exit when stdin closes
