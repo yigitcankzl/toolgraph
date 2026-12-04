@@ -16,6 +16,17 @@ runs alone (key "long_only" in the JSON).
   .venv/bin/python eval/large_agent.py long-learned [repeats]   # then the scored runs on the held-out variants
   .venv/bin/python eval/long_learn.py show      # keyless: what was learned and accepted, from the committed JSON
   .venv/bin/python eval/long_learn.py score     # keyless: the scored runs, the claim rule
+
+`learn` ran with memory.py before 908c53c (skills from any run whose last state-changing call worked); with the
+current memory.py it distils no skill, because it reports no outcome. PREREG "Long tasks, learning from done runs only":
+the same input with each run's recorded `done` as the host's outcome (memory.record(..., done=)), the same accept rule
+through the current accept_skill (which refuses a skill a step of which is not a tool in the graph or which breaks a
+required DEPENDS_ON order: memory.refusal), edges accepted before skills, the same judge:
+
+  .venv/bin/python eval/long_learn.py learn2    # -> /tmp/tg-long-learned2-work/large-learned.rl (+ .memory.rl)
+  .venv/bin/python eval/large_agent.py long-learned2 [repeats]  # both arms again, own sandbox /tmp/tg-long-learned2
+  .venv/bin/python eval/long_learn.py show2     # keyless, from results/long-learned2-learning.json
+  .venv/bin/python eval/long_learn.py score2    # keyless: the scored runs, the claim rule
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -61,8 +72,9 @@ def steps_of(calls, hdb):
     return out
 
 
-def learn_into(store, files, log):
-    """Record the runs of files (in order) into store's memory, replay their candidates, distil, accept by the rule."""
+def learn_into(store, files, log, outcome=False):
+    """Record the runs of files (in order) into store's memory, replay their candidates, distil, accept by the rule.
+    outcome: each run's recorded done is reported as the host's outcome (learn2)."""
     for p in (store, memory.path_of(store)):
         if p.is_dir():
             shutil.rmtree(p)
@@ -80,7 +92,7 @@ def learn_into(store, files, log):
             steps = steps_of(r["calls"], hdb)
             if not steps:
                 continue
-            memory.record(mem, rid, tasks[r["scenario"]], steps)
+            memory.record(mem, rid, tasks[r["scenario"]], steps, done=bool(r["done"]) if outcome else None)
             runs += 1
             for t, x, at, ax in memory.pending(steps):
                 v = memory.replay(SPECS, t, x, at, ax)
@@ -125,6 +137,68 @@ def learn():
            "seconds": round(time.time() - t0)}
     json.dump(out, open(OUT, "w"), indent=1, default=str)
     show(out)
+
+
+WORK2 = Path("/tmp/tg-long-learned2-work")
+OUT2 = ROOT / "results/long-learned2-learning.json"
+SKILLS_OUT2 = ROOT / "results/long-learned2-skills"
+
+
+def learn2():
+    """PREREG "Long tasks, learning from done runs only": learn's input and accept rule, the outcome reported."""
+    WORK2.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    store = WORK2 / "large-learned.rl"
+    mem, runs, replays, review, skills = learn_into(store, INPUT, "input", outcome=True)
+    done = next(iter(mem.execute("MATCH (r:Run) RETURN count(r) AS n, sum(CASE WHEN r.done THEN 1 ELSE 0 END) AS d")))
+    accepted_edges = []
+    for e in review["learned prerequisites"]:
+        if e["promoted"]:  # the rule: every promoted edge, before any skill (the refusal reads the copy's edges)
+            n = memory.accept(store, mem, e["tool"], e["needs"])
+            accepted_edges.append({**e, "written": n})
+    shutil.rmtree(SKILLS_OUT2, ignore_errors=True)
+    accepted_skills, refused_skills = [], []
+    for s in skills:  # the rule: every distilled candidate; accept_skill refuses by memory.refusal
+        try:
+            name, f = memory.accept_skill(store, mem, s["name"], SKILLS_OUT2)
+            accepted_skills.append({**s, "graph_name": name, "skill_md": Path(f).read_text()})
+        except memory.Refused as e:
+            refused_skills.append({**s, "status": "refused", "refused": str(e)})
+    mem.close()
+    out = {"input": [f for _, f in INPUT], "runs_recorded": runs, "runs_done": done["d"], "replays": replays, "learned": review,
+           "candidates": len(skills), "accepted_edges": accepted_edges, "accepted_skills": accepted_skills,
+           "refused_skills": refused_skills, "seconds": round(time.time() - t0)}
+    json.dump(out, open(OUT2, "w"), indent=1, default=str)
+    show2(out)
+
+
+BEFORE = {"skills": 61, "right": 23, "wrong": 38, "harmful": 8}  # learn's accepted skills, judged (RESULTS)
+
+
+def show2(out=None):
+    out = out or json.load(open(OUT2))
+    rv = out["learned"]
+    print(f"runs recorded: {out['runs_recorded']} from {len(out['input'])} files, outcome done {out['runs_done']}; replays "
+          f"{len(out['replays'])} (verified {sum(r['verdict'] is True for r in out['replays'])}, refuted "
+          f"{sum(r['verdict'] is False for r in out['replays'])}, not checkable {sum(r['verdict'] is None for r in out['replays'])})")
+    print(f"learned edges: {len(rv['learned prerequisites'])}, promoted and accepted: {len(out['accepted_edges'])}")
+    for e in out["accepted_edges"]:
+        print(f"  accepted edge {e['tool']} -> {e['needs']}  support {e['support']} contra {e['contra']} runs {len(e['runs'])}"
+              f"{' verified' if e['verified'] else ''} (written {e['written']})")
+    print(f"skills distilled: {out['candidates']}, accepted {len(out['accepted_skills'])}, refused {len(out['refused_skills'])}")
+    verdicts = [judge(s["steps"]) for s in out["accepted_skills"]]
+    for s, (v, why) in zip(out["accepted_skills"], verdicts):
+        print(f"  skill {s['name']}: {' -> '.join(s['steps'])} ({len(s['runs'])} runs, {s['anti_patterns']} anti-patterns) {v.upper()}: {why}")
+    for s in out["refused_skills"]:  # descriptive: what the judge would have said of the refused ones
+        v, why = judge(s["steps"])
+        print(f"  refused {s['name']}: {' -> '.join(s['steps'])} ({len(s['runs'])} runs) [{s['refused']}] judge: {v.upper()}: {why}")
+    wrong_edges = [e for e in out["accepted_edges"] if (e["tool"], e["needs"]) not in EDGES_RIGHT]
+    right, wrong, harmful = sum(v == "right" for v, _ in verdicts), sum(v == "wrong" for v, _ in verdicts), sum("harmful" in w for _, w in verdicts)
+    print(f"judged: edges right {len(out['accepted_edges']) - len(wrong_edges)}, wrong {len(wrong_edges)}; skills right "
+          f"{right}, wrong {wrong} (harmful {harmful}); before (learn): skills {BEFORE['skills']}, right {BEFORE['right']}, "
+          f"wrong {BEFORE['wrong']} (harmful {BEFORE['harmful']})")
+    print("long-learn2: ok")
+    return wrong, harmful
 
 
 # Hand judgement (PREREG: a skill is wrong if a step is not needed for its main tool or its order would break it),
@@ -183,10 +257,10 @@ def show(out=None):
     print("long-learn: ok")
 
 
-def score():
+def score(tag="long-learned"):
     """Keyless, from the scored logs: done per arm, model and task, the requirements, the git steps, calls that named a
     skill as if it were a tool, and the pre-registered claim rule."""
-    rows = [json.loads(line) for m in MODELS if (f := ROOT / f"results/large-agent-long-learned-{m}.jsonl").exists() for line in open(f)]
+    rows = [json.loads(line) for m in MODELS if (f := ROOT / f"results/large-agent-{tag}-{m}.jsonl").exists() for line in open(f)]
     arms, tasks = ("toolgraph", "toolgraph-learned"), ("reorder", "northwind", "bestsellers")
     ok = lambda r, t: [i for i, c in enumerate(r["calls"]) if c["tool"] == t and not c["error"]]
     skillcall = lambda c: "-then-" in c["tool"] or c["tool"].startswith("skill.")
@@ -204,6 +278,8 @@ def score():
                   + f"  {sum(r['errors'] for r in rs) / len(rs):5.2f}  {sum(r['turns'] for r in rs) / len(rs):5.1f}  {sum(r['prompt_tokens'] for r in rs) / len(rs) / 1000:5.1f}k"
                   + (f"  incomplete {n - len(rs)}" if len(rs) < n else ""))
     d = {a: sum(r["done"] for r in rows if r["arm"] == a) for a in arms}
+    if tag != "long-learned":
+        return rows, d
     per_model = all(sum(r["done"] for r in rows if r["arm"] == arms[1] and r["model"] == m) >= sum(r["done"] for r in rows if r["arm"] == arms[0] and r["model"] == m) for m in MODELS)
     incomplete = 2 * 2 * 3 * 3 - len(rows)  # 2 arms x 2 models x 3 tasks x 3 reps
     met = d[arms[1]] >= d[arms[0]] + 4 and per_model and incomplete <= 3
@@ -212,5 +288,29 @@ def score():
     print("long-learned: ok")
 
 
+def score2():
+    """PREREG "Long tasks, learning from done runs only": the table, then the claim rule (all four parts)."""
+    rows, d = score("long-learned2")
+    arms = ("toolgraph", "toolgraph-learned")
+    per = {m: tuple(sum(r["done"] for r in rows if r["arm"] == a and r["model"] == m) for a in arms) for m in MODELS}
+    incomplete = 2 * 2 * 3 * 3 - len(rows)
+    wrong, harmful = judged2()
+    parts = {"harmful skills 0": harmful == 0, f"wrong skills fewer than {BEFORE['wrong']}": wrong < BEFORE["wrong"],
+             "learned >= large.rl, pooled and for each model": d[arms[1]] >= d[arms[0]] and all(b >= a for a, b in per.values()),
+             "<= 3 of 36 incomplete": incomplete <= 3}
+    print(f"skills judged: wrong {wrong}, harmful {harmful}; done: learned {d[arms[1]]}, large.rl {d[arms[0]]} ("
+          + ", ".join(f"{m} {b} vs {a}" for m, (a, b) in per.items()) + f"); incomplete {incomplete}")
+    print("claim rule (" + ", ".join(f"{k}: {'yes' if v else 'no'}" for k, v in parts.items()) + f"): {'met' if all(parts.values()) else 'not met'}")
+    print(f"improvement bar (learned >= large.rl + 4, descriptive here): {'reached' if d[arms[1]] >= d[arms[0]] + 4 else 'not reached'}")
+    print("long-learned2: ok")
+
+
+def judged2():
+    """(wrong, harmful) of the accepted skills in results/long-learned2-learning.json, by judge."""
+    out = json.load(open(OUT2))
+    v = [judge(s["steps"]) for s in out["accepted_skills"]]
+    return sum(x == "wrong" for x, _ in v), sum("harmful" in w for _, w in v)
+
+
 if __name__ == "__main__":
-    {"learn": learn, "show": show, "score": score}[sys.argv[1]]()
+    {"learn": learn, "show": show, "score": score, "learn2": learn2, "show2": show2, "score2": score2}[sys.argv[1]]()

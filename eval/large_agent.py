@@ -21,6 +21,8 @@ without credentials are started (servers.large.json); a call to a listing-only s
   .venv/bin/python eval/large_agent.py score long        # four servers"), 30 turns -> results/large-agent-long-<model>.jsonl
   .venv/bin/python eval/large_agent.py long-learned [repeats]   # 3 held-out variants of them, toolgraph on large.rl vs on the
   .venv/bin/python eval/large_agent.py score long-learned        # copy eval/long_learn.py learned -> results/large-agent-long-learned-<model>.jsonl
+  .venv/bin/python eval/large_agent.py long-learned2 [repeats]  # the same variants, both arms again, the learned copy from
+  .venv/bin/python eval/large_agent.py score long-learned2       # outcome-checked skills -> results/large-agent-long-learned2-<model>.jsonl
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -153,6 +155,9 @@ PRODUCTS_NEW = {  # as PRODUCTS; every product not wanted by a task sums to the 
 WANT.update({"reorder": ("reorder", "orders/reorder.md", [p for p, v in PRODUCTS_NEW.items() if sum(v[3]) < 4]),
              "northwind": ("northwind-list", "suppliers/northwind.md", [p for p, v in PRODUCTS_NEW.items() if v[2] == "Northwind Paper"]),
              "bestsellers": ("bestsellers", "review/bestsellers.md", [p for p, v in PRODUCTS_NEW.items() if sum(v[3]) >= 8])})
+# PREREG "Long tasks, learning from done runs only": the same three variants in their own sandbox (only the path changes)
+LBOX2 = Path("/tmp/tg-long-learned2")
+SCENARIOS_LONG_NEW2 = {k: v.replace(str(LBOX), str(LBOX2)) for k, v in SCENARIOS_LONG_NEW.items()}
 PRICED = ("acme", "northwind")  # tasks whose report lines must hold each product's price
 
 
@@ -290,6 +295,7 @@ d.CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "cat
 
 
 LEARNED = Path("/tmp/tg-long-learned-work/large-learned.rl")  # eval/long_learn.py
+LEARNED2 = Path("/tmp/tg-long-learned2-work/large-learned.rl")  # eval/long_learn.py learn2
 
 
 LARGE1K_SHA256 = "3b368b0853041cc43f81c62cfeb4db0feaae6af4b0334688fc40ae6d142f788d"
@@ -360,6 +366,10 @@ if __name__ == "__main__":
         d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW, done_long, reset_long, 30, ("toolgraph", "toolgraph-learned")
         BOX, REPO, DB = LBOX, LBOX / "repo", LBOX / "shop.db"
         d.BOX, d.SPECS = BOX, json.loads(json.dumps(d.SPECS).replace("/tmp/tg-large", str(LBOX)))
+    if "long-learned2" in sys.argv[1:3]:  # PREREG "Long tasks, learning from done runs only": both arms again, own sandbox
+        d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW2, done_long, reset_long, 30, ("toolgraph", "toolgraph-learned")
+        BOX, REPO, DB, LEARNED = LBOX2, LBOX2 / "repo", LBOX2 / "shop.db", LEARNED2
+        d.BOX, d.SPECS = BOX, json.loads(json.dumps(d.SPECS).replace("/tmp/tg-large", str(LBOX2)))
     if sys.argv[1:2] == ["score"]:
         score(*sys.argv[2:3])
         sys.exit()
@@ -378,7 +388,7 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     elif sys.argv[1:2] in (["long"], ["dev-long"]):  # the v2 harness, all three arms (PREREG "Long tasks across four servers")
         tag, d.TOLERANT = sys.argv.pop(1) + "-", True
-    elif sys.argv[1:2] == ["long-learned"]:  # the v2 harness, toolgraph on both stores
+    elif sys.argv[1:2] in (["long-learned"], ["long-learned2"]):  # the v2 harness, toolgraph on both stores
         tag, d.TOLERANT = sys.argv.pop(1) + "-", True
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"], ["v3-1k-host-flat"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
@@ -399,7 +409,7 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     db = relate.connect(str(ROOT / store), read_only=True)
-    if tag == "long-learned-":  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
+    if tag in ("long-learned-", "long-learned2-"):  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
         ldb = relate.connect(str(LEARNED), read_only=True)
         print(f"{LEARNED} retrieval mode: {tg.store_mode(ldb)}", flush=True)
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)

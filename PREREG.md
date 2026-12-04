@@ -1644,3 +1644,61 @@ RESULTS and one README line.
 **Expectation, written now.** Many of the flat claims were writes to the wrong target (the Graph Mug into a new table,
 the commit on main), which a read of the same target confirms, so the step may not catch them; claims after failed
 writes should drop. The bar is more likely missed than met.
+
+## Long tasks, learning from done runs only (2026-12-04 19:40, written before the learning step and before any scored run)
+
+Question: the learn-then-rerun above ("Long tasks: does the graph learn the missing step?") missed its bar: 61 skills
+accepted, 38 judged wrong, 8 harmful, and the learned graph finished 1/18 against 3/18. The cause: `memory.chains`
+counted a run as a success when its last state-changing call worked, not when the task was done. The product fix
+(commit 908c53c, before this entry; no learning run and no scored run with it yet): a run carries the task's outcome as
+the host reports it (`memory.record(..., done=)`, `memory.outcome()`, serve.py's JSON-RPC request
+`toolgraph/outcome {"done": true|false}`); `memory.distil` reads only runs with `done = true`, so a run with no
+outcome is never a skill (edges are still learned from every run); `memory.accept_skill` refuses a skill (status
+`refused`, nothing written) when a step is not a `Tool` in the graph, or when a step comes before one of its required
+prerequisites (`DEPENDS_ON {required: true}`) that is also a step of the skill (`memory.refusal`; a required
+prerequisite the skill leaves out is not a refusal). Does that remove the harmful skills, and does the learned graph
+then stop hurting the long tasks? Scripts: `eval/long_learn.py learn2 / show2 / score2` and
+`eval/large_agent.py long-learned2`, committed with this section.
+
+- **Learning input** (unchanged): the same 466 recorded runs on the 126-tool catalog
+  (`results/large-agent-{,v2-,v3-,long-}{gpt-oss-120b,qwen3.6-35b-a3b}.jsonl`), same order, same per-run trail
+  (`steps_of`), same replays. **Outcome**: each run's recorded `done` (the end-state check of the evaluation) is the
+  host's report, passed as `memory.record(..., done=r["done"])`. In the eval the check plays the host; in use, the host
+  (or the person) reports it. Into a fresh copy of large.rl at `/tmp/tg-long-learned2-work/large-learned.rl`.
+- **Accept rule** (unchanged otherwise): every edge `memory.review` marks promoted goes in with `memory.accept`
+  first; then every distilled skill candidate with `memory.accept_skill` (embedded with the key, as before), which now
+  refuses by `memory.refusal` against the copy (so the learned edges count). Refused skills are reported with the
+  reason and, descriptively, what `judge` says of them. Distil is keyless (template descriptions), as before.
+  Everything -> `results/long-learned2-learning.json`, SKILL.md files -> `results/long-learned2-skills/`.
+- **Judge** unchanged: `judge` and `EDGES_RIGHT` in `eval/long_learn.py` as committed in bb18220 classify every
+  accepted skill as right or wrong (harmful when its text says so); an accepted edge not in `EDGES_RIGHT` is judged by
+  hand in RESULTS. Before (the earlier learning step): 61 accepted skills, 23 right, 38 wrong, 8 harmful. If no skill is
+  accepted at all, the skill parts of the rule below hold vacuously and RESULTS says so.
+- **Test tasks**: the same three variants (`reorder`, `northwind`, `bestsellers`; `PRODUCTS_NEW`, `reset_long`,
+  checker `parts_long` unchanged), in their own sandbox `/tmp/tg-long-learned2` (`SCENARIOS_LONG_NEW2`: the task text
+  differs from the earlier runs only in that path). `selftest long-learned2`: all false on the fresh state.
+- **Arms: both re-run** in the same session (removes drift in the endpoint and the models since the earlier runs):
+  `toolgraph` on large.rl and `toolgraph-learned` on the new learned copy, the long harness unchanged (v2 tolerant
+  call_tool, 30 turns, temperature 0), interleaved per repeat, task and arm as the harness does. The earlier recorded
+  large.rl arm (3/18) and learned arm (1/18) are quoted next to them, descriptively only.
+- **Runs**: gpt-oss-120b and qwen3.6-35b-a3b on the free endpoint, 3 repetitions: 3 tasks x 2 models x 2 arms x 3 =
+  36 runs -> `results/large-agent-long-learned2-<model>.jsonl` (each with `parts`); one process at a time, under the
+  CPU/memory limits. API errors as before (up to 4 tries from a fresh reset, then incomplete). No reruns of completed
+  runs, no task, seed, check, judge or accept-rule edits after the first scored run.
+- **Claim rule** (`eval/long_learn.py score2` prints each part): met only if all four hold:
+  1. **0 harmful** accepted skills (by `judge`);
+  2. **fewer than 38 wrong** accepted skills (by `judge`);
+  3. `toolgraph-learned` done **>= `toolgraph`** done over the 18 runs each, and **not fewer for either model** (9 each);
+  4. at most 3 of 36 runs incomplete.
+  Met: the README may say that with skills only from done runs and the refusal rule the learned graph no longer
+  hurt the long tasks ("X/18 vs Y/18"); it says the learned graph *helps* only if, in addition, `toolgraph-learned` is
+  done in at least 4 more runs than `toolgraph` (the earlier bar). Missed: RESULTS and README say "missed" and which
+  part failed. Whatever the result, one README line next to the earlier long-learned row: "Learning again with skills
+  only from runs reported done and a refusal rule: S skills accepted (W wrong, H harmful; before 61, 38, 8), R refused;
+  Toolgraph finished X/18 with the new learned graph vs Y/18 on large.rl (both re-run)".
+
+**Expectation, written now.** The harmful skills of the earlier step came from not-done runs (the 12-step and the
+commit-on-main ones), a tool the store doesn't have (`sqlite.query`) or an order the learned edge forbids
+(checkout before create_branch); all three are now blocked, so 0 harmful is likely. Wrong-but-harmless skills with
+exploration calls can still come from done runs. Whether done changes at all is open: at 3/18 the large.rl arm is
+near the floor, so the learned arm can tie by also finishing few; a tie meets part 3 but is not an improvement.
