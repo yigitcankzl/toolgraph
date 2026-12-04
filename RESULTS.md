@@ -38,7 +38,7 @@ all 786 requests, including the 18 that touch a labelled tool (without them, f5e
   per-action fixes: 10 nearest tools 25/48 done, Toolgraph 48/48 (0.19 tool errors per run, 13.6k prompt tokens),
   all 126 tools 48/48 (0.33, 71.2k). First run: 24 / 45 / 48. [Details](#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run).
 - **126 real tools, eight held-out tasks** (`large_agent.py v3`, written before the run, graph untouched): 10 nearest
-  tools 19/48, Toolgraph 45/48. [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
+  tools 19/48, Toolgraph 45/48 (17.9k tokens a run), all 126 tools 43/48 (87.8k). [Details](#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks).
 - **Real MCP servers** (`demo_agent.py`): every arm finishes; Toolgraph avoids the failed first call on the memory
   task and uses 64% fewer prompt tokens than loading all 43 tools. [Details](#agent-runs-on-the-real-demo-servers-demo_agentpy).
 - **Runtime pre-flight** (the server runs read-only, no-argument prerequisites itself): no gain on dev, off by default.
@@ -895,14 +895,14 @@ Toolgraph (the all-tools arm left out for time, as pre-registered). Each run is 
 (`done_v3`). Eight runs hit an API read timeout and were redone from a fresh reset; once the harness gave up after
 four tries on one flat run and was restarted, keeping the 88 finished runs (the restarted run then finished).
 
-| | flat (10 nearest) | Toolgraph |
-|---|---|---|
-| **done, all models** | 19/48 | **45/48** |
-| gpt-oss-120b | 10/24 | 23/24 |
-| qwen3.6-35b-a3b | 9/24 | 22/24 |
-| tool errors per run | 2.19 | 0.42 |
-| turns | 6.9 | 7.4 |
-| prompt tokens per run | 11.9k | 17.9k |
+| | flat (10 nearest) | Toolgraph | all 126 tools (addendum) |
+|---|---|---|---|
+| **done, all models** | 19/48 | **45/48** | 43/48 |
+| gpt-oss-120b | 10/24 | 23/24 | 22/24 |
+| qwen3.6-35b-a3b | 9/24 | 22/24 | 21/24 |
+| tool errors per run | 2.19 | 0.42 | 0.06 |
+| turns | 6.9 | 7.4 | 5.5 |
+| prompt tokens per run | 11.9k | 17.9k | 87.8k |
 
 Per task (done of 6, flat / Toolgraph): price update 1 / 6, product count to a file 0 / 6, stock column 6 / 5,
 products into the memory graph 0 / 5, edit + commit 0 / 6, files of the latest commit 0 / 5, copy into missing folders
@@ -913,6 +913,9 @@ whole request (the LLM's no-match check, a false negative; stock column, files o
 ran out of its 15 turns searching; once qwen named the memory entities by SKU (`A-100`, the label as an observation)
 where the check wants the product names. As in v2, in some runs the model
 called tools directly instead of through `call_tool` (28 calls, 1 failed), which a strict host would refuse.
+The all-tools arm (PREREG addendum, run after the other two) misses only the memory task, 5 of 6 times, each by
+naming the entities by SKU, like Toolgraph's one memory miss: with the whole catalog in the prompt the models find
+the tools; Toolgraph gets there at a fifth of the tokens (4.9x fewer).
 `results/large-agent-v3-<model>.jsonl`; `.venv/bin/python eval/large_agent.py score v3` (no key).
 
 ## Keyless search on everyday wording (eval/keyless_eval.py; PREREG "Keyless search: everyday wording")

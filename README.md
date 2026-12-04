@@ -18,10 +18,13 @@ on the real sqlite server without one and checks the database)
 | | `write_query` -> 1 row |
 | **shop.db: `items` unchanged; the mug sits in the new `products` table** | **shop.db: `items` has `('GRAPH-MUG-001', 'Graph Mug', 12.5)`** |
 
-Over all 48 pre-registered runs: 25 of 48 vs 48 of 48 (all 126 tools in the prompt also gets 48, at 5.3x the
-tokens); on eight held-out tasks written afterwards, graph untouched: 19 of 48 vs 45 of 48. On a 573-tool benchmark, held-out requests: the 15 tools embedding search returns hold every tool the request
-needs 5% of the time, the 15 Toolgraph returns 59-80% ([Results](#results)). Connected context makes the agent more
-reliable.
+On eight held-out tasks on the same 126 tools, written after the graph was built (pre-registered, graph untouched),
+the 10 nearest tools finish 19 of 48 runs and Toolgraph 45 of 48; all 126 tools in the prompt finish 43 of 48 at 4.9x
+Toolgraph's tokens. On the first eight tasks (the request above is one; second run, after fixes partly chosen on them): 25 vs 48 of 48, all
+tools also 48 at 5.3x the tokens. On a 573-tool benchmark, held-out requests: the 15 tools embedding search returns
+hold every tool the request needs 5% of the time, the 15 Toolgraph returns 59-80% ([Results](#results)). Where the
+catalog fits in the prompt, Toolgraph matches loading everything at a fifth of the tokens; where it doesn't, the
+graph decides what to load.
 
 > **For judges, 2 minutes, no key:** `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph &&
 > python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then
@@ -250,7 +253,7 @@ Beyond that table (all pre-registered; the runs on real tools check the end stat
 | Test | Without Toolgraph | With Toolgraph | Read with it |
 |---|---|---|---|
 | [126 real MCP tools](RESULTS.md#large-real-catalog-second-run-tolerant-call_tool-and-per-action-mode-large_agentpy-v2-prereg-large-real-catalog-second-run): 15 servers, 8 running; 8 tasks x 2 models x 3 | 10 nearest tools 25/48 (wrong end states reported as success); all 126 tools 48/48 at 71k tokens a run | **48/48** at 13.6k tokens, 6.0 turns (all tools: 4.5) | second run, after two fixes partly chosen on these tasks (first: 45/48); in 10 runs the model also called tools directly, which a strict host would refuse |
-| [Eight held-out tasks, same 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks): written before the run, graph and product unchanged; 2 models x 3 | 10 nearest tools 19/48 (misses table names, `git_add`, `git_show`) | **45/48** at 17.9k tokens, 0.42 tool errors a run (flat: 2.19) | two misses: the LLM's no-match check wrongly answered "no tool can do this"; all-tools arm not run |
+| [Eight held-out tasks, same 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks): written before the run, graph and product unchanged; 2 models x 3 | 10 nearest tools 19/48 (misses table names, `git_add`, `git_show`); all 126 tools 43/48 at 87.8k tokens a run | **45/48** at 17.9k tokens, 0.42 tool errors a run (flat: 2.19) | two misses: the LLM's no-match check wrongly answered "no tool can do this"; the all-tools misses (and one of Toolgraph's) named the memory entities by SKU |
 | [1,003 real MCP tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run): 100 servers, 290k tokens of definitions, same tasks | all tools: the API refuses 48/48; 10 nearest 25/48 at 12.8k | **38/48** (bar: 40, missed) at 28.6k, 8.3 turns | each loss called a look-alike server that wasn't running; post hoc, searching and walking only the running servers: 44/48 at 15.4k (66 tools offered, which would fit). The 208 MB graph is on the `large1k` branch |
 | Agent test: 200 held-out ToolLinkOS requests, simulated tool results | 10 nearest tools: 5.0-5.5% of chains finished | **67.0%** (qwen3.6-35b), **63.0%** (gpt-oss-120b), with the plan as a code template | finished = main tool and every required prerequisite called; a prerequisite's output reached the later call in 22-27% (graph o5e, 4 hops) |
 | [Graph RAG-Tool Fusion](https://arxiv.org/abs/2502.07223)'s metrics, all 1569 requests | the paper's hand-made graph in Neo4j: recall@10 0.943, mAP@10 0.856 | 0.885 / 0.804 from a graph an LLM built from 20 labelled tools | the same hand-made graph through Toolgraph's pipeline: 0.958 / 0.892 |
