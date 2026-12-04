@@ -230,14 +230,15 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
   long tasks, 2/12 vs 8, with no edge to `git_checkout` ([long tasks](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers));
   learning from those runs, 1/18 and then 5/18 vs 3/18 without, with harmful skills accepted (8, then 1) ([learning](RESULTS.md#long-tasks-learning-from-done-runs-only-evallong_learnpy-learn2-large_agentpy-long-learned2-prereg-long-tasks-learning-from-done-runs-only));
   the trap bar in new domains ([new domains](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs)).
-- **Neo4j's own MCP servers, no claim met:** all tools 39/48, Toolgraph 10/48; the builder's optional edges fill every
+- **Neo4j's own MCP servers, no claim met** (both Neo4j runs served the store with `relate serve` from the Relate 1.4.0
+  CLI; the rest of the project uses 1.5.0): all tools 39/48, Toolgraph 10/48; the builder's optional edges fill every
   write chain to the 15-tool cap ([Neo4j](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate)).
 - **Neo4j's MCP servers, after the fix** (optional edges within a server, actions searched with their request, a
   documented fix edge to relate.get_schema; designed on the first 8 tasks), 8 new tasks, 2 models x 3, pre-registered:
   10 nearest 9/48, Toolgraph 18/48 at 28k tokens, all 157 tools 37/48 at 190k; runs in a pre-registered trap 13 / 12 /
   11; dev (first 8 tasks): Toolgraph 10/48 -> 22/48. Not met: ahead of the 10 nearest (+10), near all tools (-8), fewer
   trap runs ([after the fix](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix)).
-- **Neo4j's `get_neo4j_schema` (mcp-neo4j-cypher 0.6.0) needs APOC and fails on Relate**, and its `write_neo4j_cypher`
+- **Neo4j's `get_neo4j_schema` (mcp-neo4j-cypher 0.6.0) needs APOC and fails on Relate** (1.4.0 CLI), and its `write_neo4j_cypher`
   refuses `CREATE CONSTRAINT` (the tool's own query-type check); Relate's own MCP `get_schema` and `write_cypher` work.
 - **The builder asks for more steps than needed:** 13 of 30 random required steps checked by hand were not needed, and
   the keyless fix missed its bar ([1,003 tools' dependencies](RESULTS.md#what-1003-real-tools-depend-on-evalecosystempy-after-the-fact-descriptive));
@@ -268,7 +269,7 @@ tool changes; and agent skills in the same graph.
 ## Built with, AI tools and third parties
 
 [Relate](https://relatedb.ai) 1.5.0 (embedded Python, vector and full-text indexes, graph types, Cypher 25 `SEARCH`,
-`SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0, Apache-2.0).
+`SHORTEST` and quantified path patterns, `relate serve` with MCP and Bolt, `@relate/relate-wasm` 1.5.0, Apache-2.0); the Neo4j MCP runs used the Relate 1.4.0 CLI.
 Data: the ToolLinkOS dataset (MIT, Lumer et al. 2025); ToolSandbox, TaskBench, NESTFUL and SkillRet for the other
 benchmarks; 18 Apache-2.0 skills from [anthropics/skills](https://github.com/anthropics/skills). Servers: the official
 MCP reference servers, Neo4j's MCP servers, and the third-party servers of the 1,003-tool catalog (sources and
