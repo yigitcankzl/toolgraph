@@ -1,0 +1,18 @@
+/* It keeps itself right: the two live demos. Diagram boxes come from HowItWorks.css (.dg-*). */
+.sc-row + .sc-row { margin-top: 128px; }
+.sc-row .btn { margin-top: 8px; }
+.sc-small { font-size: var(--small); color: var(--label); }
+.sc-visual { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sc-loop > .dg-box { flex: 1 1 0; align-self: stretch; justify-content: center; }
+.dg-dim { opacity: .35; }
+.dg-box { transition: opacity .3s, border-color .3s, background .3s; }
+.sc-panel { overflow: hidden; }
+.sc-head { display: flex; justify-content: space-between; gap: 12px; }
+.sc-log { margin: 0; max-height: 400px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.sc-log .bad, .sc-bad { color: var(--bad); }
+.sc-log .ok, .sc-ok { color: var(--ok); }
+.sc-faint { color: var(--label); }
+.sc-foot { padding: 12px 14px; border-top: 1px solid var(--line); font-size: 15px; }
+@media (max-width: 860px) { .sc-row + .sc-row { margin-top: 88px; } }
+.sc-loop .dg-arrow { width: 24px; }
+.sc-loop .dg-box { padding: 9px 10px; overflow-wrap: normal; }

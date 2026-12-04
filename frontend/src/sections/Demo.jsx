@@ -1,4 +1,401 @@
-// owner: see frontend/DESIGN.md
-export default function Demo() {
-  return <section id="demo" className="section"><div className="wrap"><h2>Demo</h2></div></section>;
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getJSON, short } from "../api.js";
+import "./Demo.css";
+
+// Recorded agent runs, replayed: search alone first, then the same agent with Toolgraph.
+// Nothing here is invented; every line, block and table comes from /api/coldopen or /api/runs.
+
+const STEPS = ["Search alone", "What went wrong", "With Toolgraph"];
+
+const LABELS = {
+  cold: "Add a product to the shop",
+  sqlite_update: "Change a price",
+  sqlite_count: "Count products into a file",
+  sqlite_stock: "Add a stock column",
+  memory_from_db: "Copy products into memory",
+  git_edit_commit: "Edit a file and commit it",
+  git_changed: "List a commit's changed files",
+  fs_copy_nested: "Copy a file into new folders",
+  time_to_file: "Save London's time to a file",
+};
+
+const GLOSS = {
+  find_tools: "asks Toolgraph what has to run first",
+  list_tables: "looks at which tables exist",
+  describe_table: "reads a table's columns",
+  read_query: "reads from the database",
+  write_query: "changes the database",
+  create_table: "makes a new table",
+  append_insight: "saves a note",
+  query: "runs SQL on Postgres",
+  edit_file: "edits a file",
+  write_file: "writes a file",
+  write_text_file: "writes a file",
+  read_file: "reads a file",
+  read_text_file: "reads a file",
+  get_file_info: "reads a file's details",
+  copy_file: "copies a file",
+  create_directory: "makes a folder",
+  list_directory: "lists a folder",
+  list_directory_with_sizes: "lists a folder",
+  list_allowed_directories: "checks which folders it may use",
+  search_files: "searches for files",
+  git_show: "shows a file or commit",
+  git_log: "reads the commit history",
+  git_diff: "compares two commits",
+  git_diff_unstaged: "shows unstaged changes",
+  git_status: "checks what changed",
+  git_add: "stages a change",
+  git_commit: "commits",
+  git_branch: "lists branches",
+  git_checkout: "switches branch",
+  push_files: "pushes files to GitHub",
+  create_or_update_file: "edits a file on GitHub",
+  search_nodes: "searches the knowledge graph",
+  read_graph: "reads the knowledge graph",
+  create_entities: "adds entities to the knowledge graph",
+  get_current_time: "reads the current time",
+};
+
+const ERROR = /^(Error|Database error|unknown server|EISDIR|ENOENT)/;
+const failed = (c) => c.error === true || c.error === "True" || ERROR.test(String(c.result ?? "").trim());
+const plain = (s) => String(s ?? "").replace(/git repo \/tmp\/tg-large\/repo/g, "git repo").replace(/\/tmp\/tg-large\//g, "");
+const tidy = (s) => plain(s).replace(/```\w*|\*\*|`/g, "").replace(/\s+/g, " ").trim();
+
+function gloss(c) {
+  if (/^(unknown server|Toolgraph: not called)/.test(String(c.result))) return "a tool that isn't there";
+  return GLOSS[short(c.tool)] ?? short(c.tool).replace(/_/g, " ");
 }
+
+// One short line per call: the error if it failed, else its main argument, else its result.
+function detail(c) {
+  const r = String(c.result ?? "").trim();
+  if (failed(c)) return { text: tidy(r) };
+  if (c.tool === "find_tools") {
+    // results are cut at 200 characters, so read the names that survived instead of parsing JSON
+    const names = [...r.matchAll(/"name":\s*"([^"]+)"/g)].map((m) => short(m[1]));
+    return names.length ? { label: "returns", text: names.join(", ") + (r.endsWith("]") ? "" : ", …") }
+                        : { label: "returns", text: "nothing" };
+  }
+  const a = c.arguments || {};
+  const arg = a.query ?? a.sql ?? a.command ?? (Array.isArray(a.cmd) ? a.cmd.at(-1) : undefined)
+    ?? (a.source && `${a.source}, ${a.destination}`) ?? a.path ?? (a.files && [].concat(a.files).join(", ")) ?? a.message ?? a.timezone ?? a.table_name ?? a.revision;
+  if (arg != null) return { text: tidy(arg) };
+  return { text: tidy(Object.keys(a).length ? JSON.stringify(a) : r) };
+}
+
+function pair(entry, key) {
+  const runs = entry.runs.filter((r) => r.scenario === key);
+  const flat = runs.filter((r) => r.arm === "flat");
+  const tg = runs.filter((r) => r.arm === "toolgraph");
+  const pairs = flat.map((f) => [f, tg.find((t) => t.model === f.model && t.rep === f.rep)]).filter((p) => p[1]);
+  const [f, t] = pairs.find(([a, b]) => a.done !== b.done) || pairs.find(([a]) => a.rep === 0) || pairs[0];
+  const done = (rs) => rs.filter((r) => r.done).length;
+  return {
+    key, label: LABELS[key] ?? tidy(entry.tasks[key]), request: tidy(entry.tasks[key]), flat: f, tg: t,
+    model: f.model, run: `run ${f.rep + 1} of ${Math.max(...flat.filter((r) => r.model === f.model).map((r) => r.rep)) + 1}`,
+    tally: `Across all ${flat.length} recorded runs of this task: search alone ${done(flat)} done, Toolgraph ${done(tg)} done.`,
+  };
+}
+
+function scenarios(cold, all) {
+  const list = [];
+  if (cold) {
+    const { flat, toolgraph } = cold.runs;
+    list.push({ key: "cold", label: LABELS.cold, request: flat.request, flat, tg: toolgraph, model: flat.model,
+                tally: "One recorded run of each, the opening example." });
+  }
+  const held = all?.find((e) => e.id === "held-out");
+  if (held) Object.keys(held.tasks).forEach((k) => list.push(pair(held, k)));
+  return list;
+}
+
+// Cold open: a call that touched a table the shop never had gets a note naming the shop's real table.
+function offTable(s, c) {
+  const fresh = newTables(s).find((t) => new RegExp(`\\b${t}\\b`).test(c.arguments?.query ?? ""));
+  if (!fresh) return null;
+  const real = Object.entries(s.tg["shop.db"]).find(([, rows]) => rows.some((r) => r.includes("Graph Mug")))?.[0];
+  return real ? `but the shop's table is ${real}` : `on a new table, ${fresh}`;
+}
+
+// Cold open only: which tables the search-alone run created that the shop never had.
+function newTables(s) {
+  if (s.key !== "cold") return [];
+  const before = Object.keys(s.tg["shop.db"]);
+  return Object.keys(s.flat["shop.db"]).filter((t) => !before.includes(t) && !t.startsWith("sqlite_"));
+}
+
+export default function Demo() {
+  const [list, setList] = useState(null);
+  const [failedLoad, setFailedLoad] = useState(false);
+  const [key, setKey] = useState("cold");
+  const [t, setT] = useState(Infinity); // Infinity: the full picture, readable without playing
+  const [playing, setPlaying] = useState(false);
+  const [mark, setMark] = useState(null); // the step last clicked, to scroll the log to it
+  const logRef = useRef(null);
+
+  useEffect(() => {
+    Promise.allSettled([getJSON("/api/coldopen"), getJSON("/api/runs")]).then(([c, r]) => {
+      const l = scenarios(c.value, r.value);
+      l.length ? setList(l) : setFailedLoad(true);
+      if (l.length && l[0].key !== "cold") setKey(l[0].key);
+    });
+  }, []);
+
+  const s = list?.find((x) => x.key === key);
+  const nf = s?.flat.calls.length ?? 0;
+  const nt = s?.tg.calls.length ?? 0;
+  const end = nf + nt + 2;
+  const now = Math.min(t, end);
+  const step = now <= nf ? 0 : now === nf + 1 ? 1 : 2;
+  const stepEnd = [nf, nf + 1, end];
+
+  useEffect(() => {
+    if (!playing) return;
+    if (now >= end) return setPlaying(false);
+    const ms = now === 0 ? 300 : now === nf ? 900 : now === nf + 1 ? 3400 : 650;
+    const id = setTimeout(() => setT(now + 1), ms);
+    return () => clearTimeout(id);
+  }, [playing, now, end, nf]);
+
+  // keep the newest line in view while playing; after a step click, show that step's lines
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log) return;
+    if (playing) { log.scrollTop = log.scrollHeight; return; }
+    const at = mark ? log.querySelector(`[data-step="${mark}"]`) : null;
+    // step 2: end on its verdict, so the failed lines above stay in view; step 3: start at its first line
+    log.scrollTop = !at ? 0 : mark === 1 ? at.offsetTop + at.offsetHeight - log.clientHeight + 14 : at.offsetTop + 1;
+  }, [now, playing, mark]);
+
+  const play = () => { if (now >= end) setT(0); setPlaying(!playing || now >= end); };
+  const restart = () => { setT(0); setPlaying(true); setMark(null); };
+  const choose = (k) => { setKey(k); restart(); };
+  const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
+
+  return (
+    <section id="demo" className="section demo">
+      <div className="wrap">
+        <div className="demo-intro">
+          <h2>Watch an agent get it wrong, then right</h2>
+          <p className="lead">
+            The same AI model, the same request, real MCP servers. First the agent gets the 10 tools a search finds; then
+            the same agent gets Toolgraph. These are recorded runs, replayed as they happened.
+          </p>
+        </div>
+
+        <div className="demo-frame">
+          {!s ? (
+            <p className="demo-wait">{failedLoad ? "The recorded runs could not be loaded." : "Loading the recorded runs."}</p>
+          ) : (
+            <>
+              <div className="demo-bar">
+                <label className="demo-select">
+                  <span className="sr-only">Scenario</span>
+                  <select value={key} onChange={(e) => choose(e.target.value)}>
+                    {list[0].key === "cold" && <option value="cold">{LABELS.cold}</option>}
+                    <optgroup label="The 8 held-out tasks">
+                      {list.filter((x) => x.key !== "cold").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                    </optgroup>
+                  </select>
+                </label>
+                <ol className="demo-steps">
+                  {STEPS.map((name, i) => (
+                    <li key={name}>
+                      <button type="button" onClick={() => jump(i)} aria-current={step === i ? "step" : undefined}
+                              className={step === i ? "is-now" : step > i || now >= end ? "is-done" : ""}>
+                        <span className="num">{i + 1}</span>{name}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <div className="demo-ctl">
+                  <button type="button" className="btn btn-primary" onClick={play}>
+                    {playing ? <><PauseIcon />Pause</> : <><PlayIcon />Play</>}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={restart}>Start over</button>
+                </div>
+              </div>
+              <div className="demo-progress" aria-hidden="true"><span style={{ width: `${(now / end) * 100}%` }} /></div>
+
+              <div className="demo-task">
+                <p className="demo-request">“{s.request}”</p>
+                <p className="demo-meta">
+                  {s.tally} <span className="demo-model">Shown: <span className="mono">{s.model}</span>{s.run && `, ${s.run}`}</span>
+                </p>
+              </div>
+
+              <div className="demo-caption"><p aria-live="polite">{caption(s, step, now >= end)}</p></div>
+
+              <div className="demo-body">
+                <div className="panel demo-panel">
+                  <div className="panel-head">What the agent did</div>
+                  <div className={`log demo-log${step === 1 ? " is-review" : ""}`} ref={logRef}>
+                    <Lines s={s} now={now} nf={nf} end={end} />
+                  </div>
+                </div>
+                <div className="panel demo-panel">
+                  <div className="panel-head">Timeline</div>
+                  <div className="demo-time">
+                    <Track name="Search alone" calls={s.flat.calls} shown={Math.min(now, nf)} odd={(c) => offTable(s, c)}
+                           outcome={now > nf ? s.flat.done : null} review={step === 1} />
+                    <Track name="Toolgraph" calls={s.tg.calls} shown={Math.max(0, Math.min(now - nf - 1, nt))}
+                           outcome={now >= end ? s.tg.done : null} />
+                    <p className="demo-legend">
+                      <i className="ok" /> call worked <i className="bad" /> call failed
+                    </p>
+                    <Reasons s={s} now={now} nf={nf} end={end} />
+                    {s.key === "cold" && <Shop s={s} now={now} nf={nf} end={end} />}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function caption(s, step, finished) {
+  const bad = (r) => r.calls.filter(failed).length;
+  if (step === 0) return "Search hands the agent the 10 tools that best match the words of the request. It calls them one by one.";
+  if (step === 1) {
+    const fresh = newTables(s);
+    if (fresh.length) return `No call failed, yet the mug went into a new table, ${fresh.join(", ")}. The shop's own table, items, is unchanged.`;
+    const k = bad(s.flat), n = s.flat.calls.length;
+    if (s.flat.done) return k ? `${k} of ${n} calls failed, but search alone still finished this one.` : "Nothing went wrong this time: search alone finished the task.";
+    return k ? `${k} of ${n} calls failed, and the task was not done.` : "No call failed, but the agent stopped before the task was done.";
+  }
+  const k = bad(s.tg);
+  const how = "The agent first asks Toolgraph what has to run first, then works through the steps in order.";
+  if (!finished) return how;
+  return `${how} ${k ? `${k} of ${s.tg.calls.length} calls failed. ` : ""}${s.tg.done ? "The task was done." : "This time the task was not done."}`;
+}
+
+function Lines({ s, now, nf, end }) {
+  const flatShown = s.flat.calls.slice(0, Math.min(now, nf));
+  const tgShown = s.tg.calls.slice(0, Math.max(0, Math.min(now - nf - 1, s.tg.calls.length)));
+  return (
+    <>
+      <div className="log-head" data-step="0">Search alone <span>the 10 tools search found</span></div>
+      {flatShown.map((c, i) => <Line key={i} n={i + 1} c={c} odd={now > nf ? offTable(s, c) : null} />)}
+      {now > nf && <Verdict run={s.flat} step={1} />}
+      {now > nf + 1 && <div className="log-head" data-step="2">With Toolgraph</div>}
+      {tgShown.map((c, i) => <Line key={i} n={i + 1} c={c} />)}
+      {now >= end && <Verdict run={s.tg} />}
+      {now === 0 && <div className="log-idle">Press play to replay the run.</div>}
+    </>
+  );
+}
+
+function Line({ n, c, odd }) {
+  const bad = failed(c);
+  const d = detail(c);
+  return (
+    <div className={`log-line${bad ? " is-bad" : ""}${odd ? " is-odd" : ""}${c.tool === "find_tools" ? " is-ask" : ""}`}>
+      <span className="log-n">{String(n).padStart(2, "0")}</span>
+      <span className="log-what">
+        <span className="log-tool">
+          {c.tool.includes(".") && <span className="log-server">{c.tool.split(".")[0]}.</span>}{short(c.tool)}
+        </span>
+        <span className="log-gloss">{gloss(c)}{bad && <em> failed</em>}{odd && <em> {odd}</em>}</span>
+      </span>
+      <span className="log-detail" title={d.text}>{d.label && <span className="log-label">{d.label} </span>}{d.text}</span>
+    </div>
+  );
+}
+
+function Verdict({ run, step }) {
+  const reply = tidy(run.reply);
+  return (
+    <div className="log-verdict" data-step={step}>
+      {reply ? <blockquote><span>Its final reply</span>{reply}</blockquote> : <p className="log-quiet">No final reply.</p>}
+      <p className={`log-outcome ${run.done ? "ok" : "bad"}`}>{run.done ? "Done" : "Not done"}, checked on the servers afterwards</p>
+    </div>
+  );
+}
+
+function Track({ name, calls, shown, outcome, review, odd = () => null }) {
+  const bad = calls.filter(failed).length;
+  const seen = calls.slice(0, shown).filter(failed).length;
+  return (
+    <div className={`track${review ? " is-review" : ""}`}>
+      <div className="track-name">
+        {name}
+        <span>{shown < calls.length ? `${shown} of ${calls.length}` : calls.length} calls{seen ? `, ${seen} failed` : ""}</span>
+      </div>
+      <div className="track-row">
+        <ol className="track-blocks" aria-label={`${name}: ${calls.length} calls, ${bad} failed`}>
+          {calls.map((c, i) => (
+            <li key={i} title={`${i + 1}. ${short(c.tool)}${failed(c) ? " (failed)" : ""}`}
+                className={i >= shown ? "wait" : failed(c) ? "bad" : odd(c) ? "ok odd" : "ok"} />
+          ))}
+        </ol>
+        <span className={`badge${outcome == null ? " is-wait" : outcome ? " ok" : " bad"}`}>
+          {outcome == null ? "Waiting" : outcome ? "Done" : "Not done"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// Failed calls grouped by their error text, so the eye sees "10 of the same mistake" at once.
+function Reasons({ s, now, nf, end }) {
+  const group = (calls) => {
+    const m = new Map();
+    calls.filter(failed).forEach((c) => { const k = tidy(c.result).split(/, |\. |\n/)[0].slice(0, 64); m.set(k, (m.get(k) || 0) + 1); });
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  const sides = [["Search alone", group(s.flat.calls), now > nf], ["Toolgraph", group(s.tg.calls), now >= end]]
+    .filter(([, g, ready]) => ready && g.length);
+  if (!sides.length) return null;
+  return (
+    <div className="why">
+      <h3 className="shop-title">Why calls failed</h3>
+      {sides.map(([name, g]) => (
+        <div key={name} className="why-side">
+          <div className="shop-who">{name}</div>
+          <ul>{g.map(([k, n]) => <li key={k}><span className="why-n">{n}</span><code>{k}</code></li>)}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Shop({ s, now, nf, end }) {
+  const fresh = newTables(s);
+  const sides = [["Search alone", s.flat["shop.db"], now > nf], ["Toolgraph", s.tg["shop.db"], now >= end]];
+  return (
+    <div className="shop">
+      <h3 className="shop-title">The shop database afterwards</h3>
+      <div className="shop-sides">
+        {sides.map(([name, db, ready]) => (
+          <div key={name} className="shop-side">
+            <div className="shop-who">{name}</div>
+            {!ready ? <p className="log-quiet">Checked once the run ends.</p> :
+              Object.entries(db).filter(([t, rows]) => rows.length && !t.startsWith("sqlite_")).map(([t, rows]) => {
+                const mug = rows.some((r) => r.includes("Graph Mug"));
+                const same = !mug && JSON.stringify(rows) === JSON.stringify(s.tg["shop.db"][t]?.filter((r) => !r.includes("Graph Mug")));
+                return (
+                  <table key={t} className="shop-table">
+                    <caption><span className="mono">{t}</span>{fresh.includes(t) ? " new table" : same ? " unchanged, no mug" : ""}</caption>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={i} className={r.includes("Graph Mug") ? (fresh.includes(t) ? "mug bad" : "mug") : ""}>
+                          {r.map((v, j) => <td key={j}>{String(v)}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>;
+const PauseIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor" /></svg>;

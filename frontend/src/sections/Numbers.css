@@ -1,0 +1,21 @@
+.numbers-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 64px; align-items: end; }
+.numbers-head h2 { max-width: 14em; }
+.numbers-head p { margin: 0; font-size: 15px; text-wrap: pretty; }
+.numbers-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 72px 0 0; border-top: 1px solid var(--line); }
+.numbers-list > div { padding: 36px 32px 8px 0; }
+.numbers-list > div + div { padding-left: 32px; border-left: 1px solid var(--line); }
+.numbers-list dt { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.numbers-big { font-size: clamp(64px, 8vw, 112px); font-weight: 200; line-height: 1; letter-spacing: -0.045em; color: var(--text);
+               font-variant-numeric: tabular-nums; }
+.numbers-unit { font-size: 20px; font-weight: 300; color: var(--mute); }
+.numbers-list dd { margin: 20px 0 0; max-width: 28ch; color: var(--mute); }
+.numbers-link { display: inline-block; margin-top: 40px; font-size: var(--small); color: var(--mute);
+                text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.numbers-link:hover { color: var(--text); text-decoration-color: var(--mute); }
+
+@media (max-width: 860px) {
+  .numbers-head { grid-template-columns: 1fr; gap: 20px; }
+  .numbers-list { grid-template-columns: 1fr; margin-top: 48px; }
+  .numbers-list > div, .numbers-list > div + div { padding: 28px 0; border-left: 0; }
+  .numbers-list > div + div { border-top: 1px solid var(--line); }
+}

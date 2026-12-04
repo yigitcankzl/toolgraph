@@ -1,0 +1,77 @@
+.hero { --dim: #8b8b96; position: relative; overflow: hidden; padding: 96px 0 80px; border-bottom: 1px solid var(--line); }
+.hero-inner { position: relative; text-align: center; }
+.hero h1 { max-width: 15em; margin: 0 auto; text-wrap: balance; }
+.hero-sub { margin: 28px auto 0; max-width: 40em; font-size: 19px; line-height: 1.55; text-wrap: balance; }
+.hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+
+/* backdrop: one soft violet glow and a faint grid floor, both fading into the page */
+.hero-bg { position: absolute; inset: 0; pointer-events: none;
+           background: radial-gradient(60% 55% at 50% 0%, rgb(109 92 232 / .22), transparent 70%); }
+.hero-bg::before, .hero-bg::after { content: ""; position: absolute; left: -25%; right: -25%; }
+.hero-bg::before { top: 0; height: 60%;
+  background-image: linear-gradient(rgb(157 140 255 / .09) 1px, transparent 1px),
+                    linear-gradient(90deg, rgb(157 140 255 / .09) 1px, transparent 1px);
+  background-size: 64px 64px; background-position: center top;
+  -webkit-mask-image: radial-gradient(50% 80% at 50% 0%, #000, transparent);
+          mask-image: radial-gradient(50% 80% at 50% 0%, #000, transparent); }
+.hero-bg::after { bottom: -10%; height: 70%; transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(rgb(157 140 255 / .14) 1px, transparent 1px),
+                    linear-gradient(90deg, rgb(157 140 255 / .14) 1px, transparent 1px);
+  background-size: 72px 72px; background-position: center bottom;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 75%);
+          mask-image: linear-gradient(to top, #000 10%, transparent 75%); }
+
+/* the route */
+.hero-route { margin: 72px auto 0; max-width: 1000px; }
+.hero-route figcaption { margin: 32px auto 0; max-width: 46em; text-wrap: balance; font-size: var(--small); color: var(--dim); }
+.route { width: 100%; height: auto; overflow: visible; font-family: var(--sans); }
+.route-tall { display: none; max-width: 340px; margin: 0 auto; }
+@media (max-width: 720px) {
+  .route-wide { display: none; }
+  .route-tall { display: block; }
+  .hero { padding: 72px 0 64px; }
+  .hero-sub { font-size: 17px; }
+  .hero-route { margin-top: 64px; }
+  .hero-route figcaption { text-align: left; }
+  .hero-actions { flex-direction: column; align-items: stretch; max-width: 320px; margin-inline: auto; }
+  .hero-actions .btn { justify-content: center; }
+}
+
+.route text { font-size: 15px; }
+.route .label { fill: var(--text); }
+.route .label.faint { fill: var(--mute); }
+.route .tool { font: 12px var(--mono); fill: var(--dim); }
+.route .tag { font-size: 13px; fill: var(--dim); paint-order: stroke; stroke: var(--ink); stroke-width: 10px; stroke-linejoin: round; }
+.route .tag-violet { fill: var(--violet); }
+.route .req-label { font-size: 17px; fill: var(--text); }
+.route .req-ring { fill: var(--ink); stroke: var(--text); stroke-width: 1.5; }
+.route .req-dot { fill: var(--text); }
+
+.route .line { fill: none; stroke: var(--violet); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; }
+.route .stop circle { fill: var(--ink); stroke: var(--violet); stroke-width: 2.5; }
+.route .stop .end-ok { fill: var(--ok); stroke: none; }
+.route .mark-ok { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.route .fail > path { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 5 6; }
+.route .stop-faint { fill: var(--ink); stroke: var(--faint); stroke-width: 1.5; }
+.route .end-bad { fill: var(--ink); stroke: var(--bad); stroke-width: 1.5; }
+.route .mark-bad { stroke: var(--bad); stroke-width: 2; stroke-linecap: round; }
+
+/* the one load animation: the line reaches each station in turn (2 s), stations light up as it arrives */
+.route .line { animation: route-draw 2s linear .3s both; }
+.route .stop { animation: stop-in .35s ease-out calc(.2s + var(--i) * .5s) both; }
+.route .stop circle { transform-box: fill-box; transform-origin: center; animation: stop-pop .35s ease-out calc(.2s + var(--i) * .5s) both; }
+.route .tag-violet { animation: stop-in .5s ease-out .6s both; }
+.route .fail { animation: stop-in .6s ease-out 2.3s both; }
+@keyframes route-draw {
+  0% { stroke-dashoffset: 1; } 20%, 25% { stroke-dashoffset: .75; } 45%, 50% { stroke-dashoffset: .5; }
+  70%, 75% { stroke-dashoffset: .25; } 95%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes stop-in { from { opacity: 0; } }
+@keyframes stop-pop { from { transform: scale(.3); } }
+.route-tall text { font-size: 14px; }
+.route-tall .label.faint, .route-tall .tag { font-size: 13px; }
+.route-tall .tool { font-size: 11px; }
+.route-tall .req-label { font-size: 16px; }
+
+@media (prefers-reduced-motion: reduce) { .route *, .route .fail { animation: none !important; } }

@@ -1,0 +1,62 @@
+/* How it works. The .dg-* diagram primitives are shared with SelfCorrect.jsx. */
+.hw, .sc { --label: #8a8a95; }  /* --faint is under 4.5:1 on --ink; text labels use this */
+.hw-intro { margin-bottom: 72px; }
+.hw-step + .hw-step { margin-top: 128px; }
+.hw-num { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-bottom: 20px;
+          border: 1px solid var(--violet); color: var(--violet); font: 400 14px var(--mono); }
+.hw-title { font-size: clamp(28px, 3.2vw, 38px); font-weight: 300; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 20px; }
+
+/* diagrams: thin-lined boxes, small mono labels inside them only */
+.dg { font: 12px/1.45 var(--mono); color: var(--text); min-width: 0; }
+.dg-box { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border: 1px solid var(--line);
+          background: var(--raise); min-width: 0; overflow-wrap: anywhere; }
+.dg-box b { font-weight: 500; }
+.dg-violet { border-color: color-mix(in srgb, var(--violet) 70%, transparent); background: color-mix(in srgb, var(--violet) 9%, var(--ink)); }
+.dg-ok { border-color: color-mix(in srgb, var(--ok) 70%, transparent); background: color-mix(in srgb, var(--ok) 8%, var(--ink)); }
+.dg-bad { border-color: color-mix(in srgb, var(--bad) 70%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--ink)); }
+.dg-sunk { background: var(--sunk); }
+.dg-faint { color: var(--label); }
+.dg-frame { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed var(--line); }
+.dg-frame-violet { border-color: color-mix(in srgb, var(--violet) 45%, transparent); }
+.dg-label { color: var(--label); }
+.dg-label-end { align-self: flex-end; }
+
+/* a thin line with a small head; horizontal by default, .dg-down for vertical */
+.dg-arrow { position: relative; flex: 0 0 auto; align-self: center; width: 40px; height: 1px; background: var(--mute); }
+.dg-arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 4.5px solid transparent; border-left: 7px solid var(--mute); border-right: 0; }
+.dg-down { width: 1px; height: 28px; }
+.dg-down::after { right: auto; top: auto; left: -4px; bottom: -1px; border: 4.5px solid transparent; border-top: 7px solid var(--mute); border-bottom: 0; }
+
+/* step 1: servers frame, then Toolgraph */
+.dg-flow { display: flex; align-items: center; }
+.dg-flow > .dg-frame { flex: 1 1 0; min-width: 0; }
+.dg-server { flex-direction: row; align-items: baseline; gap: 10px; padding: 7px 10px; }
+.dg-server b { flex: 0 0 76px; }
+.dg-server span { color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-tg { flex: 0 0 38%; gap: 10px; }
+
+/* step 2: edges with their reasons */
+.dg-edge { display: flex; flex-direction: column; }
+.dg-pair { display: flex; align-items: center; }
+.dg-pair .dg-arrow { flex: 1 1 24px; min-width: 24px; }
+.dg-why { margin-left: 24px; border-top: 0; font-family: var(--sans); font-size: 13px; color: var(--mute); }
+.dg-why .dg-faint { font-family: var(--mono); font-size: 12px; }
+.dg-edge + .dg-edge { margin-top: 8px; }
+
+/* step 3: call, steps, result */
+.dg-stack { display: flex; flex-direction: column; align-items: stretch; }
+.dg-stack > .dg-arrow { align-self: center; }
+.dg-steps ol { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: s; }
+.dg-steps li { counter-increment: s; display: grid; grid-template-columns: 22px 104px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--violet) 22%, transparent); }
+.dg-steps li::before { content: counter(s); color: var(--violet); }
+.dg-steps code { font-size: 12px; color: var(--text); }
+.dg-steps li span { font-family: var(--sans); font-size: 13px; color: var(--mute); }
+
+@media (max-width: 560px) {
+  .dg-flow { flex-direction: column; align-items: stretch; }
+  .dg-flow > .dg-arrow { width: 1px; height: 28px; }
+  .dg-flow > .dg-arrow::after { right: auto; top: auto; left: -4px; bottom: -1px; border: 4.5px solid transparent; border-top: 7px solid var(--mute); border-bottom: 0; }
+  .dg-steps li { grid-template-columns: 22px 1fr; }
+  .dg-steps li span { grid-column: 2; }
+}
+@media (max-width: 860px) { .hw-intro { margin-bottom: 48px; } .hw-step + .hw-step { margin-top: 88px; } }

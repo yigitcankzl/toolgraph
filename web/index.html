@@ -549,6 +549,7 @@ fetch("/api/stores").then(r => r.json()).then(async x => {
   stores = x;
   if (stores[0].file !== "demo.rl") store = "main";  // app.py my.rl: Find opens on that store
   const q = new URLSearchParams(location.search);
+  if (stores.some(x => x.id === q.get("store"))) store = q.get("store");  // ?store=main|large (links from the site)
   await scene(q.get("scene") || (q.get("task") ? "find" : "overview"));
   if (q.get("task")) run(q.get("task"));  // ?task=... runs it on load (shareable link)
 });

@@ -1,0 +1,8 @@
+.footer { border-top: 1px solid var(--line); padding: 48px 0 64px; font-size: var(--small); }
+.footer-inner { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px 48px; flex-wrap: wrap; }
+.footer p { margin: 0; color: var(--mute); max-width: 44ch; }
+.footer .footer-name { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--text); font-size: 15px; }
+.footer .glyph { color: var(--violet); }
+.footer ul { display: flex; flex-wrap: wrap; gap: 8px 28px; list-style: none; margin: 0; padding: 0; }
+.footer a { color: var(--mute); }
+.footer a:hover { color: var(--text); }
