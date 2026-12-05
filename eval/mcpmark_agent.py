@@ -21,6 +21,8 @@ verify.py exits 0 on the end state, as MCPMark scores it.
   .venv/bin/python eval/mcpmark_agent.py score              # keyless re-score of the committed logs
   .venv/bin/python eval/mcpmark_agent.py grain K N          # PREREG "Grain guard": grain worker K of N -> results/mcpmark-grain-<model>.jsonl
   .venv/bin/python eval/mcpmark_agent.py grain-score        # keyless: its claims and mechanism counts
+  .venv/bin/python eval/mcpmark_agent.py fsidx K N          # PREREG "File contents in the graph": worker K of N -> results/mcpmark-fsindex-<model>.jsonl
+  .venv/bin/python eval/mcpmark_agent.py fsidx-score        # keyless: its claims and mechanism counts
   .venv/bin/python eval/mcpmark_agent.py                    # keyless: re-score, compare with the committed numbers -> "mcpmark: ok"
 """
 import sys  # noqa: E402
@@ -39,6 +41,7 @@ from contextlib import redirect_stdout  # noqa: E402
 
 import demo_agent as d  # noqa: E402
 import facts  # noqa: E402
+import fsindex  # noqa: E402
 import grain  # noqa: E402
 import ledger as ledger_mod  # noqa: E402
 import serve  # noqa: E402
@@ -220,10 +223,14 @@ def run_one(model, arm, tid, db, worker):
     lg = ledger_mod.Ledger() if "ledger" in parts else None  # toolgraph+ledger (PREREG "The session's effect ledger")
     gr = ("grain" in parts and grain.Grain(call, STATE_TOOLS)) or None  # toolgraph+grain (PREREG "Grain guard")
     end = "end" in parts  # toolgraph+ledger+end: the host shows ledger.end_note once when the agent replies
+    fsx = ("fsindex" in parts and fsindex.FsIndex(call, STATE_TOOLS, servers=set(run.specs))) or None  # toolgraph+fsindex
+    fsx = fsx if fsx and fsx.providers else None  # (PREREG "File contents in the graph"), as serve.main with TOOLGRAPH_FSINDEX=on
     shown = {}  # expose: {server__tool: function} of every tool find_tools returned in this run, as the host lists them
     if base == "toolgraph":
         tools = [t for t in d.META if not expose or t["function"]["name"] != "call_tool"]  # expose: serve.listing leaves it out
         extra = "To find tools, " + (serve.EXPOSE_NOTE if expose else d.TG_NOTE)
+        tools = tools + ([{"type": "function", "function": {"name": fsindex.GREP["name"], "description": fsindex.GREP["description"],
+                                                            "parameters": fsindex.GREP["inputSchema"]}}] if fsx else [])
     else:
         names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
         tools, extra = [fn(n) for n in names], ""
@@ -255,10 +262,15 @@ def run_one(model, arm, tid, db, worker):
                 except Exception:
                     a, bad = {}, raw[:2000]  # logged since the use runs: what the model sent when it was not JSON
                 listed = n in shown or serve.exposed_name(n) in shown  # expose: a found tool called by its own name (either spelling)
-                direct = base == "toolgraph" and n not in ("find_tools", "call_tool") and not listed  # tolerant, as large_agent.py v2+
+                grep = fsx and (n in serve.GREP_NAMES or n == "call_tool" and a.get("name") in serve.GREP_NAMES)  # serve.main's order
+                direct = base == "toolgraph" and n not in ("find_tools", "call_tool") and not listed and not grep  # tolerant, as large_agent.py v2+
                 args, mark = a, ({"direct": True} if direct else {"exposed": True} if listed else {})
                 mark.update({"raw_arguments": bad} if bad is not None else {})
-                if n == "find_tools":
+                if grep:  # the file contents index (fsindex.py), as serve.main
+                    res = fsx.grep(a if n in serve.GREP_NAMES else a.get("arguments"))
+                    n, args = "grep_files", (a if n in serve.GREP_NAMES else a.get("arguments"))
+                    mark.update({"fsindex_grep": facts.text_of(res)[:300]})
+                elif n == "find_tools":
                     found = serve.find_tools(db, a.get("task", ""))
                     res = {"content": [{"type": "text", "text": json.dumps(found)}]}
                     if expose:
@@ -273,6 +285,9 @@ def run_one(model, arm, tid, db, worker):
                     if gr and (note := gr.for_answer(found, a.get("task", ""))):
                         res["content"].append({"type": "text", "text": note})
                         mark.update({"grain_chars": len(note)})
+                    if fsx and (note := fsx.for_answer(found, a.get("task", ""))):
+                        res["content"].append({"type": "text", "text": note})
+                        mark.update({"fsindex_note": note[:300]})
                 elif n == "call_tool" or direct or listed:
                     n, args = (n, a) if direct or listed else (a.get("name", ""), a.get("arguments"))
                     try:
@@ -287,6 +302,9 @@ def run_one(model, arm, tid, db, worker):
                         if gr:  # one grain note on an SQL result that aggregates at the wrong grain
                             before, res = len(res.get("content") or []), gr.after(n, args, res)
                             mark.update({"grain_note": res["content"][-1]["text"][:700]} if len(res.get("content") or []) > before else {})
+                        if fsx:  # reads recorded (the coverage line about the last grep_files), writes re-indexed
+                            before, res = len(res.get("content") or []), fsx.after(n, args, res)
+                            mark.update({"coverage": res["content"][-1]["text"][:300]} if len(res.get("content") or []) > before else {})
                     except ValueError as e:
                         why = (expose and not n and serve.no_name(shown, list(shown))) or e  # as serve.main with TOOLGRAPH_EXPOSE=on
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in run.specs else {
@@ -308,6 +326,9 @@ def run_one(model, arm, tid, db, worker):
             state.close()
         if gr:
             gr.close()
+        fs_stats = fsx and {**fsx.stats(), "calls": fsx.calls}
+        if fsx:
+            fsx.close()
         for s in sessions.values():
             try:
                 s.p.stdin.close()
@@ -319,7 +340,8 @@ def run_one(model, arm, tid, db, worker):
     return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
             "verify": out, "error": error, "prompt_tokens": ptok, "completion_tokens": ctok, "seconds": round(time.time() - started),
             "calls": log, "reply": (m.get("content") or "")[:300], **({"state_calls": state.calls} if state else {}),
-            **({"ledger_writes": writes} if lg else {}), **({"grain_calls": gr.calls, "grain_stats": grain_stats(gr)} if gr else {})}
+            **({"ledger_writes": writes} if lg else {}), **({"grain_calls": gr.calls, "grain_stats": grain_stats(gr)} if gr else {}),
+            **({"fsindex_stats": fs_stats} if fsx else {})}
 
 
 def grain_stats(gr):
@@ -930,6 +952,100 @@ def grain_score():
           f"vs {sum(not r['done'] and inflated(r['verify']) for r in s_old)} (target <= 3)")
 
 
+# ---------------------------------------------------------------- PREREG "File contents in the graph" (the fsindex runs)
+FS_ARMS = ("toolgraph", "toolgraph+fsindex")  # current Toolgraph vs current Toolgraph plus grep_files over the content index
+FS_EASY = [t for t in TASKS["dev"] if t.startswith("filesystem/") and t != "filesystem/easy/file_context/uppercase"]  # its logs were read
+FS_STD = [t for t in TASKS["scored"] if t.startswith("filesystem/")]
+FS_W0 = 80  # sandboxes /tmp/tg-mcpmark/w80.. and scratch databases tgx_scratch_w80.. (own postgres container: MCPMARK_PG_PORT)
+
+
+def fs_cells(k, of):
+    """(task, rep, model, arm) of fsindex worker k of `of`: easy filesystem without uppercase (held out), 3 repetitions x
+    2 models x both arms side by side (all cells of a task in one worker); then standard filesystem, the new arm, once."""
+    return [(t, r, m, a) for t in FS_EASY[k::of] for r in range(REPS) for m in MODELS for a in FS_ARMS] + \
+           [(t, 0, m, FS_ARMS[1]) for t in FS_STD[k::of] for m in MODELS]
+
+
+def fs_loop(k, of):
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    for tid, rep, model, arm in fs_cells(k, of):
+        f = out_file(model, "fsindex")
+        if (tid, arm, rep) in ({(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()):
+            continue
+        t = time.time()
+        r = run_retry(model, arm, tid, db, FS_W0 + k)
+        if r is None:
+            print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+            continue
+        r.update(rep=rep)
+        append(f, r)
+        st = r.get("fsindex_stats") or {}
+        print(f"w{FS_W0 + k} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} greps {st.get('greps', '-')} "
+              f"tokens {r['prompt_tokens']}" + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
+def files_read(r):
+    """Distinct files a run read successfully (the ledger's effect rules over its logged calls)."""
+    got = set()
+    for c in r["calls"]:
+        if c["error"] or "." not in c["tool"] or (c.get("result") or "").lstrip().startswith(("Error", "ERROR")):
+            continue
+        kind, eff = ledger_mod.Ledger.effects(c["tool"], c["arguments"])
+        got |= {p for rel, label, p, op in eff if kind == "read" and rel == "READ" and label == "File"}
+    return len(got)
+
+
+def fs_score():
+    """Keyless: the pre-registered claims (PREREG "File contents in the graph") and the mechanism counts from the logs."""
+    rs = use_rows("fsindex")
+    easy, std = set(FS_EASY), set(FS_STD)
+    e = {a: [r for r in rs if r["scenario"] in easy and r["arm"] == a] for a in FS_ARMS}
+    s_new = [r for r in rs if r["scenario"] in std and r["arm"] == FS_ARMS[1]]
+    s_old = [r for r in rows() if r["scenario"] in std and r["arm"] == "toolgraph"]  # the committed MCPMark run
+    grepped = lambda r: sum(c["tool"] == "grep_files" for c in r["calls"])
+
+    def line(label, xs, expected):
+        n = len(xs)
+        if not n:
+            return f"{label:40} -"
+        return (f"{label:40} {sum(r['done'] for r in xs):3}/{n:<3}" + (f" ({expected - n} incomplete)" if expected > n else "")
+                + f"  runs with grep_files {sum(grepped(r) > 0 for r in xs):2}  files read/run {sum(map(files_read, xs)) / n:5.1f}"
+                f"  turns {sum(r['turns'] for r in xs) / n:5.1f}  prompt tokens {sum(r['prompt_tokens'] for r in xs) / n:9,.0f}")
+    print(f"easy filesystem (held out, {len(easy)} tasks, uppercase left out) x {REPS} repetitions:")
+    for a in FS_ARMS:
+        for m in MODELS + ("all models",):
+            print(line(f"  {m} {a}", [r for r in e[a] if m in (r["model"], "all models")], len(easy) * REPS * (2 if m == "all models" else 1)))
+    print(f"standard filesystem (target classes found in these logs), {len(std)} tasks x 1:")
+    for m in MODELS + ("all models",):
+        print(line(f"  {m} toolgraph (committed run)", [r for r in s_old if m in (r["model"], "all models")], len(std) * (2 if m == "all models" else 1)))
+        print(line(f"  {m} {FS_ARMS[1]}", [r for r in s_new if m in (r["model"], "all models")], len(std) * (2 if m == "all models" else 1)))
+    g = e[FS_ARMS[1]] + s_new
+    st = [r.get("fsindex_stats") or {} for r in g]
+    print(f"fsindex arm: grep_files calls {sum(map(grepped, g))} in {sum(grepped(r) > 0 for r in g)} of {len(g)} runs "
+          f"(passed {sum(r['done'] for r in g if grepped(r))}; without a grep passed {sum(r['done'] for r in g if not grepped(r))} of "
+          f"{sum(not grepped(r) for r in g)}); coverage lines {sum(x.get('coverage_lines', 0) for x in st)}; find_tools notes "
+          f"{sum(1 for r in g for c in r['calls'] if c.get('fsindex_note'))}; indexed files per run {sum(x.get('files', 0) for x in st) / max(len(g), 1):.0f}, "
+          f"index seconds per run {sum(x.get('seconds', 0) for x in st) / max(len(g), 1):.1f}, index reads per run {sum(x.get('calls', 0) for x in st) / max(len(g), 1):.0f}")
+    print("per task (easy, done of 6: " + " / ".join(FS_ARMS) + "):")
+    for t in FS_EASY:
+        print(f"  {t:58} " + " / ".join(str(sum(r["done"] for r in e[a] if r["scenario"] == t)) for a in FS_ARMS))
+    print("per task (standard, done of 2: committed toolgraph / fsindex):")
+    for t in FS_STD:
+        print(f"  {t:58} {sum(r['done'] for r in s_old if r['scenario'] == t)} / {sum(r['done'] for r in s_new if r['scenario'] == t)}")
+    d = {a: sum(r["done"] for r in e[a]) for a in FS_ARMS}
+    full = len(easy) * REPS * 2
+    inc = {a: full - len(e[a]) for a in FS_ARMS}
+    ok = all(v <= 3 for v in inc.values())
+    cur, new = FS_ARMS
+    d_std = sum(r["done"] for r in s_new)
+    print(f"claims: easy incomplete {inc[cur]} / {inc[new]} ({'ok' if ok else 'over 3 in an arm: no claim'}); "
+          f"fsindex helps on easy filesystem (fsindex >= current + 4): {'met' if ok and d[new] >= d[cur] + 4 else 'not met'} ({d[new]} vs {d[cur]}); "
+          f"fsindex hurts on easy filesystem (fsindex <= current - 4): {'yes' if ok and d[new] <= d[cur] - 4 else 'no'}; "
+          f"standard filesystem (fsindex >= 24 of 60, incomplete <= 3): {'met' if len(std) * 2 - len(s_new) <= 3 and d_std >= 24 else 'not met'} "
+          f"({d_std} of {len(s_new)} vs 19 of 59)")
+
+
 PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
     'all models flat                 29/101 (1 incomplete)',
     'all models toolgraph            36/101 (1 incomplete)',
@@ -1067,6 +1183,21 @@ if __name__ == "__main__":
         for c in r["calls"]:
             if c.get("grain_note") or c.get("grain_chars"):
                 print("  ", c["tool"], c.get("grain_chars", ""), (c.get("grain_note") or "")[:500])
+    elif cmd == "fsidx-dev":  # unscored, never on an easy (held-out) task
+        import relate
+        tid, arm, model = sys.argv[2:5]
+        assert tid in TASKS["scored"], "fsidx-dev runs only on standard tasks: the easy suite is the held-out set"
+        r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), int(sys.argv[5]) if len(sys.argv) > 5 else 90)
+        append(out_file(model, "fsidxdev"), r)
+        print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
+              f"error {r['error']} fsindex {r.get('fsindex_stats')} ({r['seconds']}s)\n{r['verify'][-400:]}")
+        for c in r["calls"]:
+            if c.get("fsindex_grep") or c.get("coverage") or c.get("fsindex_note"):
+                print("  ", c["tool"], json.dumps(c["arguments"])[:150], "|", (c.get("fsindex_grep") or c.get("coverage") or c.get("fsindex_note"))[:250])
+    elif cmd == "fsidx":
+        fs_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "fsidx-score":
+        fs_score()
     elif cmd == "grain":
         grain_loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "grain-score":

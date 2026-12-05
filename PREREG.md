@@ -2708,3 +2708,111 @@ tool choice for Toolgraph to improve; it adds a find_tools step and a nested cal
 note and with no tolerance for direct calls (a call to a tool name the host did not list fails). Guess: plain gpt-oss
 15-35% (MCPMark's own harness ends a run on malformed tool-call JSON, which gpt-oss produced with long SQL in our runs),
 plain qwen 40-65%; Toolgraph 3-15 runs below plain over 102; "helps" unlikely (about 1 in 6), "hurts" about even odds.
+
+## File contents in the graph: grep_files and a coverage line (2026-12-05, written before any scored run)
+
+Question: on MCPMark's filesystem tasks a large share of "every call fine, content wrong" comes from reading only part of
+the input (items missed because not every relevant file was read) and from counting by eye. Does a content index of the
+file server's text files, searched by one extra tool that finds every matching file and line with exact counts, plus one
+line after each read saying which matched files are still unread, make more runs pass, on MCPMark tasks never used to
+design it? Product code `fsindex.py` behind `TOOLGRAPH_FSINDEX=on` (off by default) in `serve.py`, and the same functions
+in the harness's call path (`eval/mcpmark_agent.py`, arm `toolgraph+fsindex`; commands `fsidx`, `fsidx-dev`,
+`fsidx-score`), committed with this section. Checks: `fsindex.py` (keyless self-check on a temp folder with a stand-in
+file server) and `tests/test_fsindex.py` (over stdio with serve.py in front of the real filesystem MCP server), both in
+`check.sh`.
+
+**How the target classes were found (disclosed).** By reading the `verify.py` output and calls of the committed MCPMark
+standard run (`results/mcpmark-<model>.jsonl`; breakdown outside the repo, `relate/content-research.md` section 0 and
+`relate/tooluse-diagnosis.md`): of the 24 failed Toolgraph runs labelled "wrong content, every call fine", 6 are partial
+reading of the input (10 of 34 for the all-tools arm: the runs read 1-14 of the relevant files, e.g. `Missing required
+dependencies: ['opencv', 'networkx']`, `Missing expected entries: ['4.6', '4.16', '6.8']`; the pinned filesystem server's
+`search_files` matches file names, not contents) and 4 are counts or locations done by eye (`Count mismatch for chair:
+expected 4681, got 5702`). Also disclosed: the lead read the B+C logs of the easy task
+`filesystem/easy/file_context/uppercase` (PREREG "The session's effect ledger"), so it is left out here as there. **The
+mechanism is generic**: nothing in it names a task, a folder, a file or a benchmark; it is built from the file server's
+tool names and input schemas and from what the agent searches and reads.
+
+**The mechanism (F)**, independent of B, C, D and E (works on current Toolgraph; no other `TOOLGRAPH_*` flag):
+- **A file server** is one whose tools list the allowed directories, list a folder by path and read one file as text by
+  path (from the tools' names and input schemas). On first use (the first find_tools answer with a tool of that server,
+  or the first grep_files call) its allowed directories are walked **through those tools** (folder listings with sizes,
+  then one read per file): every file up to 1 MB that reads as text (no NUL character; known binary extensions are not
+  read) goes into a per-session Relate store as `(:Dir)-[:CONTAINS]->(:File)-[:HAS_LINE]->(:Line {n, text})`, with a
+  Relate full-text index on `Line.text`; `.git` and `node_modules` folders are skipped. The reads that build it are not
+  agent calls (logged per run as `fsindex_stats`: files, lines, index reads, seconds). Measured before this section on
+  copies of the standard folders through the real server: threestudio 307 files (231 text, 49,658 lines) in 1.9 s,
+  papers 84 files in 2.2 s, student_database 301 files in 0.3 s.
+- **Relate's own `fs-to-graph`** ("a directory tree as a graph, one (:File) per file, [:CONTAINS] the tree, fulltext over
+  names and contents") is the pattern; it is not used: it is a `relate run` command extension of the Relate CLI, installed
+  from Relate's signed channel over the network, not part of the `relate-db` 1.5.0 Python package Toolgraph runs on (the
+  CLI here is v1.4.0 with no extension installed). fsindex.py builds the same graph through the MCP server's own tools,
+  which also works when the server is not on this machine.
+- **One extra tool, `grep_files`** (`pattern`, or `words`, optional `path`, `regex`, `ignore_case`), listed next to
+  Toolgraph's own tools when the host runs a file server (also callable as `call_tool(name="grep_files")`). It returns,
+  exhaustively over the indexed text files: the number of matching lines and occurrences and in how many of the indexed
+  files; every matching file with its counts (100 shown, the rest summed); the matching lines (`path`, line number, text
+  cut to 200 characters; the first 200 lines, at most 16,000 characters); what was not searched (files over 1 MB by name,
+  binary files by count); and "you have read k of these n files; not read yet: ...". `pattern` is matched as exact text
+  (Cypher `CONTAINS`) or as a regular expression (`=~`); `words` uses the full-text index (whole words, any case). **This
+  adds a tool the all-tools arm of the MCPMark run did not have**; F is a Toolgraph product feature and is reported as such.
+- **find_tools' answer**, once per file server per session, gets one short line (about 320 characters): grep_files
+  exists, how many text files it covers, and that the server's search_files matches names only. No other change to the
+  answer (C's state block is not used).
+- **Coverage line**: the session's reads (`(:Session)-[:READ]->(:File)`, from each successful call's effect by the
+  ledger's rules: a read tool's path arguments) are recorded; after a successful read of a file that the last grep_files
+  search matched (when it matched at least 2 files), the result gets one line: "Toolgraph index: grep_files 'x' matched
+  23 files; you have read 4 of them; not read yet: ... (8 names, then +N more)".
+- **Kept current**: a successful write through the file server (write / edit / move / create ..., the ledger's rules)
+  re-reads the paths it wrote and drops what was moved away. No agent turn, no LLM call.
+
+**Development (before this section, standard tasks and our own data only).** The rules were written on a temp folder
+(the self-check) and timed on copies of the standard folders (above). Dev runs on standard tasks only (`fsidx-dev`,
+which refuses an easy task; `results/mcpmark-fsidxdev-<model>.jsonl`): 5 runs with the fsindex arm. Round 1, as first built: gpt-oss `threestudio/requirements_completion` (**done**; no
+arm of the MCPMark run had passed it; 9 grep_files calls, 2 coverage lines, index 3.0 s), qwen
+`votenet/requirements_writing` (not done, `Missing required dependencies: ['opencv', 'networkx']`; it never called
+grep_files, the find_tools line was shown). Changes after round 1: the find_tools line says what grep_files is for
+("to find every file that mentions or imports something, or to count, call grep_files(pattern) (one of your tools)")
+instead of describing it; "not indexed" counts only files under the searched path. Round 2: qwen
+`requirements_writing` again (not done, the same two dependencies missed, again no grep_files call), gpt-oss
+`legal_document/dispute_review` (not done: 9 grep_files calls and 4 coverage lines, but the answer file was not written
+where the check looks), qwen `votenet/dataset_comparison` (not done: 11 grep_files calls counting lines per category in
+one file, `Count mismatch for chair: expected 4681, got 4646`; two of its searches sent regular-expression syntax with
+regex false and found nothing). Change after round 2, before this section: a literal search that finds nothing and
+contains regex characters says it was matched as exact text and that regex: true exists. 5 dev runs, 1 done; none on an
+easy task. Both models' behaviour is the risk: gpt-oss used the tool in 3 of 3 runs, qwen in 1 of 3.
+
+**Held-out tasks (primary).** MCPMark's `easy` filesystem tasks without `uppercase`: 9 tasks (`eval/mcpmark_agent.py`
+FS_EASY). Their task texts and checks were not opened for this work; their logs from the earlier runs were not opened
+either (only the per-task pass counts of earlier arms, printed by the committed score commands, were seen: the current
+arm passed 38 and 41 of 54 on these 9 tasks in the use and ledger runs). **Arms**: `toolgraph` (current, exactly as in
+the MCPMark run) and `toolgraph+fsindex`; same store (`stores/mcpmark.rl`, unchanged), models gpt-oss-120b and
+qwen3.6-35b-a3b, system prompt (unchanged: grep_files is announced only by its tool description and the find_tools
+line), limits (100 turns, 3,600 s, 40,000 characters per tool result) and API retry rule (4 tries from a fresh reset,
+then incomplete). **Both arms run here, side by side** (the earlier current-arm rows ran under other machine and API
+conditions and are not reused). **Runs**: easy filesystem, 9 tasks x 2 models x 3 repetitions x 2 arms = 108; then
+**secondary**, standard filesystem, 30 tasks x 2 models x 1 of the fsindex arm = 60 (labelled "target classes found in
+these logs"; the current arm is the committed MCPMark run, 19/59, not rerun). `eval/mcpmark_agent.py fsidx K 5`, five
+workers in one `systemd-run CPUQuota=200% MemoryMax=4G nice` scope, worker K with the easy tasks `K::5` (all cells of a
+task in one worker, the two arms alternating), then its standard tasks; sandboxes `/tmp/tg-mcpmark/w80`-`w84`; the
+scratch databases of the postgres server every run's host starts go to an own container (`tgx-fsidx-pg`,
+127.0.0.1:55440; `MCPMARK_PG_PORT`, `MCPMARK_PG_CONTAINER`) -> `results/mcpmark-fsindex-<model>.jsonl`. Started only
+when at most one other MCPMark scored run is going on this machine. No change to product, store, harness, prompts or
+checks after the first scored run; only a crash of the new code may be fixed (disclosed). No rerun of a completed run.
+
+**Metric**: MCPMark's own, `verify.py` exits 0 on the end state, pooled over both models and 3 repetitions. Mechanism
+counts (no claim): grep_files calls and runs that used it (and how those runs ended), coverage lines, find_tools lines,
+distinct files read per run (both arms, the ledger's effect rules over the logged calls), indexed files, index reads
+and seconds per run, turns, prompt tokens per run.
+
+**Claim rules (fixed now)**, `eval/mcpmark_agent.py fsidx-score` prints them:
+- **"The content index helps on MCPMark easy filesystem" only if fsindex >= current + 4** (of 54 runs each), with at
+  most 3 runs of either arm incomplete (else no claim). **"It hurts" if fsindex <= current - 4.** Otherwise: no
+  measured difference.
+- Secondary, standard filesystem: "helps on standard filesystem too" only if the fsindex arm passes **>= 24 of 60**
+  (the committed run's 19 + 5), at most 3 incomplete; labelled as the tasks whose logs the target classes came from.
+
+**Expectation, written now.** The easy filesystem names suggest small folders (counting, renaming, merging, splitting,
+duplicates), where reading everything is already feasible and a search helps mainly for counting; the models may not
+pick an extra tool (qwen ignored it in 2 of 3 dev runs). Guess: current 34-44 of 54, fsindex within 4 of it ("helps" met about
+1 in 4); on standard, fsindex 19-25 of 60 (the dev runs passed one task no arm had passed); prompt tokens per run down
+where grep_files replaces reading files, up where its answers are long.
