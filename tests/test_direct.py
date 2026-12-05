@@ -1,7 +1,8 @@
 """A tool called by its own name over real MCP stdio (PREREG "MCPMark's own harness, after the fix"), keyless.
 
 serve.py on stores/mcpmark.rl with one server, postgres-mcp, played by a stand-in stdio server that echoes the tool and
-arguments it gets: a tools/call named "execute_sql" (no prefix) reaches postgres-mcp.execute_sql, as call_tool would; a
+arguments it gets: a tools/call named "execute_sql" (no prefix) reaches postgres-mcp.execute_sql, as call_tool would;
+call_tool takes the tool's arguments next to name (flat), nested or as JSON text, and find_tools shows the flat call; a
 name that is no tool gets "not called" with close matches; plan_code and run_code are not listed and refuse unless
 TOOLGRAPH_CODE=on, which lists them again.
 .venv/bin/python tests/test_direct.py"""
@@ -57,6 +58,14 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     assert not got.get("isError") and json.loads(got["content"][-1]["text"]) == {"tool": "execute_sql", "arguments": {"sql": "SELECT 1"}}, got
     got = ask("tools/call", {"name": "call_tool", "arguments": {"name": "postgres-mcp.execute_sql", "arguments": {"sql": "SELECT 2"}}})["result"]
     assert json.loads(got["content"][-1]["text"]) == {"tool": "execute_sql", "arguments": {"sql": "SELECT 2"}}, got
+    got = ask("tools/call", {"name": "call_tool", "arguments": {"name": "postgres-mcp.execute_sql", "sql": "SELECT 4"}})["result"]  # flat form
+    assert json.loads(got["content"][-1]["text"]) == {"tool": "execute_sql", "arguments": {"sql": "SELECT 4"}}, got
+    got = ask("tools/call", {"name": "call_tool", "arguments": {"name": "postgres-mcp.execute_sql", "arguments": '{"sql": "SELECT 5"}'}})["result"]
+    assert json.loads(got["content"][-1]["text"]) == {"tool": "execute_sql", "arguments": {"sql": "SELECT 5"}}, got  # nested JSON text
+    call = next(t for t in ask("tools/list")["result"]["tools"] if t["name"] == "call_tool")
+    assert call["inputSchema"]["additionalProperties"] is True and "next to it" in call["description"], call
+    found = json.loads(ask("tools/call", {"name": "find_tools", "arguments": {"task": "run an SQL query on the database"}})["result"]["content"][0]["text"])
+    assert {"name": "postgres-mcp.execute_sql", "sql": "<sql>"} in [t.get("call") for t in found], found  # each entry shows its flat call
     got = ask("tools/call", {"name": "execute_sqll", "arguments": {}})["result"]
     assert got["isError"] and "not called" in got["content"][0]["text"] and "postgres-mcp.execute_sql" in got["content"][0]["text"], got
     got = ask("tools/call", {"name": "run_code", "arguments": {"code": "print(1)"}})["result"]

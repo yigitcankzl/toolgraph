@@ -84,9 +84,34 @@ RUN = {"name": "run_code", "description": (
     "Run a Python program such as plan_code returns. call(\"server.tool\", {...}) runs a tool and returns its text. "
     "Returns what the program printed and the log of tool calls."),
        "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}
-CALL = {"name": "call_tool", "description": "Run a tool returned by find_tools, by its full name (server.tool).",
-        "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
-                        "required": ["name"]}}
+CALL = {"name": "call_tool", "description": (
+    "Run a tool returned by find_tools: name is its full name (server.tool) and the tool's own arguments go next to it, "
+    'e.g. {"name": "postgres-mcp.execute_sql", "sql": "SELECT 1"} (each find_tools entry shows its call).'),
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "server.tool"}},
+                        "required": ["name"], "additionalProperties": True}}
+
+
+def call_args(a):
+    """call_tool's arguments for the tool: every key next to name (flat form); a nested "arguments" object or JSON
+    text still works (merged under the flat keys); nothing flat: the nested value as before."""
+    flat = {k: v for k, v in a.items() if k not in ("name", "arguments")}
+    nested = a.get("arguments")
+    if not flat:
+        return nested
+    return {**coerce({}, nested), **flat} if isinstance(nested, (dict, str)) and nested else flat
+
+
+def with_calls(found):
+    """find_tools' answer for the host, each tool with its call in call_tool's flat form (required arguments, or up to 4
+    when none is required, as placeholders); a tool with its own "name" or "arguments" argument shows the nested form."""
+    out = []
+    for t in found:
+        props = set((t.get("input_schema") or {}).get("properties") or {})
+        if "input_schema" in t and "." in str(t.get("name")):
+            want = {k: f"<{k}>" for k in (t["input_schema"].get("required") or sorted(props)[:4])}  # none required: up to 4 shown
+            t = {**t, "call": {"name": t["name"], "arguments": want} if props & {"name", "arguments"} else {"name": t["name"], **want}}
+        out.append(t)
+    return out
 
 SKILLS_EXT = "io.modelcontextprotocol/skills"  # Skills over MCP (SEP-2640)
 SKILLS = Path(os.environ.get("TOOLGRAPH_SKILLS") or Path(__file__).resolve().parent / "skills")
@@ -1052,7 +1077,7 @@ def main(servers_path, store):
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
                     plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main")))
-                    result = text(json.dumps(plan[0], indent=1) if plan[0] else no_match(db, a["task"]))
+                    result = text(json.dumps(plan[0] if EXPOSE else with_calls(plan[0]), indent=1) if plan[0] else no_match(db, a["task"]))
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
@@ -1079,9 +1104,9 @@ def main(servers_path, store):
                 if "write" in kinds and (note := ledger.tally()):
                     result["content"].append({"type": "text", "text": note})
             elif m == "tools/call" and fsx and (p["name"] in GREP_NAMES or p["name"] == "call_tool" and a.get("name") in GREP_NAMES):
-                result = fsx.grep(a if p["name"] in GREP_NAMES else a.get("arguments"))  # the file contents index (fsindex.py)
+                result = fsx.grep(a if p["name"] in GREP_NAMES else call_args(a))  # the file contents index (fsindex.py)
             elif m == "tools/call":  # call_tool, a listed found tool, or any tool by its own name: the same path
-                name, args, result = (a.get("name"), a.get("arguments"), None) if p["name"] == "call_tool" else (p["name"], a, None)
+                name, args, result = (a.get("name"), call_args(a), None) if p["name"] == "call_tool" else (p["name"], a, None)
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
                     name, args = tolerant(tools if p["name"] == "call_tool" else host_tools or tools, name, args)
                 except ValueError as e:
