@@ -2945,7 +2945,7 @@ passed): all 15-40% of 300, toolgraph 5-20 runs below all, flat 5-25 runs below 
 unlikely (about 1 in 4); toolgraph's prompt tokens per run about 1/3 to 1/2 of all's (BFCL turns are short, so the
 fixed 12-18k of definitions dominates all's prompts, but every Toolgraph step carries find_tools' long answers).
 
-## MCPMark's own harness, after the fix: real tool names work, code mode off by default (2026-12-05 21:25, written before any scored run of it)
+## MCPMark's own harness, after the fix: real tool names work, code mode off by default, flat call_tool (2026-12-05 21:25, amended 21:30 with change (c), both before any scored run of it)
 
 Question: the first run in MCPMark's own harness (RESULTS "MCPMark's own harness") found two product-surface failures in
 the Toolgraph arm: 61 of 102 runs used run_code to write one blind script (guessed columns, "No results" read as
@@ -2958,10 +2958,20 @@ both fixed in the product, does Toolgraph in front of the server still lose to t
 turns it on" (`TOOLGRAPH_CODE=on` brings both back as before). (b) Every tools/call that is not one of Toolgraph's own
 tools takes the call_tool path: the name is resolved with `tolerant()` (exact, host prefixes, case, a bare tool name if
 one of **this host's** tools has it), then the same checked call; a name that resolves to nothing gets "not called"
-with close matches. `tests/test_direct.py` (in `check.sh`): over stdio, a tools/call named `execute_sql` reaches
-`postgres-mcp.execute_sql`. Nothing in the change names a task, a table, a folder or a benchmark. Not changed: the
-store, find_tools, call_tool's nested-arguments protocol (the 27 gpt-oss runs that ended on call_tool arguments that
-were not JSON are left as they are), serve.py's single request loop (a call over 60 s still blocks later calls).
+with close matches. (c) **Flat call_tool**: of the 27 gpt-oss runs that ended on tool-call JSON MCPMark could not
+parse, 15 were `call_tool` with the tool's arguments as a nested object, each one closing brace short (`..."}` for
+`..."}}`; none sent them as JSON text), and 12 were `run_code` payloads (gone with (a)). call_tool's input schema is
+now `name` plus `additionalProperties: true`, its description says the tool's arguments go next to `name`
+(`{"name": "postgres-mcp.execute_sql", "sql": "SELECT 1"}`), serve.py takes every key except `name` (and `arguments`)
+as the tool's arguments, and a nested `arguments` object or JSON text still works. Each tool in find_tools' answer
+carries its `call` in that flat form (required arguments, or up to 4 when none is required, as placeholders; nested
+for a tool with its own `name` or `arguments` argument), so the model copies one level of nesting instead of two.
+`tests/test_direct.py` (in `check.sh`): over stdio, a tools/call named `execute_sql` reaches `postgres-mcp.execute_sql`;
+the flat, nested and JSON-text forms reach it too; find_tools shows the flat call. Nothing in the change names a task,
+a table, a folder or a benchmark. **Not changed**: the store; serve.py's single request loop: a call over MCPMark's 60 s
+still blocks later calls (qwen `employee_demographics_report`); a per-call timeout would return an error but not stop the
+query, which keeps the server's lock, so the later calls would still wait; a real fix (cancelling the statement or
+answering requests concurrently) is not a few lines and is left out.
 
 **Disclosure.** The same 51 standard tasks as the first run, **not held out**: both failures were found by reading that
 run's files. The plain arm is MCPMark's harness with no Toolgraph code; its rerun measures run-to-run noise
@@ -2978,9 +2988,9 @@ two runs (run 1 committed: 40/102; run 2 here), at most 5 incomplete per arm:
 - **"Toolgraph matches the plain harness after the fix"** if toolgraph-v2 > plain mean - 5;
 - **"helps"** if toolgraph-v2 >= plain mean + 5; **"still hurts"** if toolgraph-v2 <= plain mean - 5.
 Mechanism counts (no claim): run_code/plan_code calls (expected 0), real-name calls and how many of them errored,
-runs ended on call_tool JSON, per model and service; toolgraph-v2 next to toolgraph-v1 (32/102).
+runs ended on tool-call JSON, call_tool calls in the flat vs the nested form, per model and service; toolgraph-v2 next to toolgraph-v1 (32/102).
 
-**Expectation, written now.** Real-name calls stop failing (they become plain server calls), and qwen loses the
-blind-script path that cost most of its postgres losses; gpt-oss's call_tool JSON failures stay. Guess: plain run 2
-35-45; toolgraph-v2 34-42, i.e. "matches" more likely than not, "helps" unlikely (about 1 in 8); gpt-oss postgres
-stays below plain.
+**Expectation, written now.** Real-name calls stop failing (they become plain server calls), qwen loses the
+blind-script path that cost most of its postgres losses, and gpt-oss's malformed calls drop (run_code gone, call_tool
+flat) but do not vanish (long SQL in one string can still break). Guess: plain run 2 35-45; toolgraph-v2 35-44, i.e.
+"matches" more likely than not, "helps" unlikely (about 1 in 7); gpt-oss postgres close to plain.
