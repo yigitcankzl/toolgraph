@@ -1,0 +1,3784 @@
+[
+ {
+  "server": "GorillaFileSystem",
+  "name": "cat",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Display the contents of a file of any extension from currrent directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file from current directory to display. No path is allowed. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file from current directory to display. No path is allowed. "
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "cd",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Change the current working directory to the specified folder. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "folder",
+    "type": "string",
+    "description": "The folder of the directory to change to. You can only change one folder level at a time. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "folder": {
+     "type": "string",
+     "description": "The folder of the directory to change to. You can only change one folder level at a time. "
+    }
+   },
+   "required": [
+    "folder"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "cp",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Copy a file or directory from one location to another.  If the destination is a directory, the source file or directory will be copied into the destination directory.  Both source and destination must be local to the current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "The name of the file or directory to copy."
+   },
+   {
+    "name": "destination",
+    "type": "string",
+    "description": "The destination name to copy the file or directory to. If the destination is a directory, the source will be copied into this directory. No file paths allowed. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "The name of the file or directory to copy."
+    },
+    "destination": {
+     "type": "string",
+     "description": "The destination name to copy the file or directory to. If the destination is a directory, the source will be copied into this directory. No file paths allowed. "
+    }
+   },
+   "required": [
+    "source",
+    "destination"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "diff",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Compare two files of any extension line by line at the current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name1",
+    "type": "string",
+    "description": "The name of the first file in current directory."
+   },
+   {
+    "name": "file_name2",
+    "type": "string",
+    "description": "The name of the second file in current directory. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name1": {
+     "type": "string",
+     "description": "The name of the first file in current directory."
+    },
+    "file_name2": {
+     "type": "string",
+     "description": "The name of the second file in current directory. "
+    }
+   },
+   "required": [
+    "file_name1",
+    "file_name2"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "du",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Estimate the disk usage of a directory and its contents. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "human_readable",
+    "type": "boolean",
+    "description": "If True, returns the size in human-readable format (e.g., KB, MB). "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "human_readable": {
+     "type": "boolean",
+     "description": "If True, returns the size in human-readable format (e.g., KB, MB). ",
+     "default": false
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "echo",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Write content to a file at current directory or display it in the terminal. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "content",
+    "type": "string",
+    "description": "The content to write or display."
+   },
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file at current directory to write the content to. Defaults to None. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "content": {
+     "type": "string",
+     "description": "The content to write or display."
+    },
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file at current directory to write the content to. Defaults to None. ",
+     "default": "None"
+    }
+   },
+   "required": [
+    "content"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "find",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Find any file or directories under specific path that contain name in its file name.  This method searches for files of any extension and directories within a specified path that match the given name. If no name is provided, it returns all files and directories in the specified path and its subdirectories. Note: This method performs a recursive search through all subdirectories of the given path. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "path",
+    "type": "string",
+    "description": "The directory path to start the search. Defaults to the current directory (\".\")."
+   },
+   {
+    "name": "name",
+    "type": "string",
+    "description": "The name of the file or directory to search for. If None, all items are returned. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "The directory path to start the search. Defaults to the current directory (\".\").",
+     "default": "."
+    },
+    "name": {
+     "type": "string",
+     "description": "The name of the file or directory to search for. If None, all items are returned. ",
+     "default": "None"
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "grep",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Search for lines in a file of any extension at current directory that contain the specified pattern. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file to search. No path is allowed and you can only perform on file at local directory."
+   },
+   {
+    "name": "pattern",
+    "type": "string",
+    "description": "The pattern to search for. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file to search. No path is allowed and you can only perform on file at local directory."
+    },
+    "pattern": {
+     "type": "string",
+     "description": "The pattern to search for. "
+    }
+   },
+   "required": [
+    "file_name",
+    "pattern"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "ls",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: List the contents of the current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "boolean",
+    "description": "Show hidden files and directories. Defaults to False. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "type": "boolean",
+     "description": "Show hidden files and directories. Defaults to False. ",
+     "default": false
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "mkdir",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Create a new directory in the current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "dir_name",
+    "type": "string",
+    "description": "The name of the new directory at current directory. You can only create directory at current directory."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "dir_name": {
+     "type": "string",
+     "description": "The name of the new directory at current directory. You can only create directory at current directory."
+    }
+   },
+   "required": [
+    "dir_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "mv",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Move a file or directory from one location to another. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "source",
+    "type": "string",
+    "description": "Source name of the file or directory to move. Source must be local to the current directory."
+   },
+   {
+    "name": "destination",
+    "type": "string",
+    "description": "The destination name to move the file or directory to. Destination must be local to the current directory and cannot be a path. If destination is not an existing directory like when renaming something, destination is the new file name. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "Source name of the file or directory to move. Source must be local to the current directory."
+    },
+    "destination": {
+     "type": "string",
+     "description": "The destination name to move the file or directory to. Destination must be local to the current directory and cannot be a path. If destination is not an existing directory like when renaming something, destination is the new file name. "
+    }
+   },
+   "required": [
+    "source",
+    "destination"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "pwd",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Return the current working directory path. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "rm",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Remove a file or directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file or directory to remove. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file or directory to remove. "
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "rmdir",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Remove a directory at current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "dir_name",
+    "type": "string",
+    "description": "The name of the directory to remove. Directory must be local to the current directory. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "dir_name": {
+     "type": "string",
+     "description": "The name of the directory to remove. Directory must be local to the current directory. "
+    }
+   },
+   "required": [
+    "dir_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "sort",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Sort the contents of a file line by line. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file appeared at current directory to sort. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file appeared at current directory to sort. "
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "tail",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Display the last part of a file of any extension. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the file to display. No path is allowed and you can only perform on file at local directory."
+   },
+   {
+    "name": "lines",
+    "type": "integer",
+    "description": "The number of lines to display from the end of the file. Defaults to 10. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the file to display. No path is allowed and you can only perform on file at local directory."
+    },
+    "lines": {
+     "type": "integer",
+     "description": "The number of lines to display from the end of the file. Defaults to 10. ",
+     "default": 10
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "touch",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Create a new file of any extension in the current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "The name of the new file in the current directory. file_name is local to the current directory and does not allow path."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "The name of the new file in the current directory. file_name is local to the current directory and does not allow path."
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "GorillaFileSystem",
+  "name": "wc",
+  "description": "This tool belongs to the Gorilla file system. It is a simple file system that allows users to perform basic file operations such as navigating directories, creating files and directories, reading and writing to files, etc. Tool description: Count the number of lines, words, and characters in a file of any extension from current directory. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "file_name",
+    "type": "string",
+    "description": "Name of the file of current directory to perform wc operation on."
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "Mode of operation ('l' for lines, 'w' for words, 'c' for characters). "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "file_name": {
+     "type": "string",
+     "description": "Name of the file of current directory to perform wc operation on."
+    },
+    "mode": {
+     "type": "string",
+     "description": "Mode of operation ('l' for lines, 'w' for words, 'c' for characters). ",
+     "default": "l"
+    }
+   },
+   "required": [
+    "file_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/gorilla_file_system.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "absolute_value",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the absolute value of a number. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "number",
+    "type": "number",
+    "description": "The number to calculate the absolute value of.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "number": {
+     "type": "number",
+     "description": "The number to calculate the absolute value of.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "number"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "add",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Add two numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "number",
+    "description": "First number. This is a float type value."
+   },
+   {
+    "name": "b",
+    "type": "number",
+    "description": "Second number.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "type": "number",
+     "description": "First number. This is a float type value.",
+     "format": "float"
+    },
+    "b": {
+     "type": "number",
+     "description": "Second number.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "divide",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Divide one number by another. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "number",
+    "description": "Numerator. This is a float type value."
+   },
+   {
+    "name": "b",
+    "type": "number",
+    "description": "Denominator.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "type": "number",
+     "description": "Numerator. This is a float type value.",
+     "format": "float"
+    },
+    "b": {
+     "type": "number",
+     "description": "Denominator.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "imperial_si_conversion",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Convert a value between imperial and SI units. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "number",
+    "description": "Value to be converted. This is a float type value."
+   },
+   {
+    "name": "unit_in",
+    "type": "string",
+    "description": "Unit of the input value."
+   },
+   {
+    "name": "unit_out",
+    "type": "string",
+    "description": "Unit to convert the value to. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": "number",
+     "description": "Value to be converted. This is a float type value.",
+     "format": "float"
+    },
+    "unit_in": {
+     "type": "string",
+     "description": "Unit of the input value."
+    },
+    "unit_out": {
+     "type": "string",
+     "description": "Unit to convert the value to. "
+    }
+   },
+   "required": [
+    "value",
+    "unit_in",
+    "unit_out"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "logarithm",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Compute the logarithm of a number with adjustable precision using mpmath. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "number",
+    "description": "The number to compute the logarithm of. This is a float type value."
+   },
+   {
+    "name": "base",
+    "type": "number",
+    "description": "The base of the logarithm. This is a float type value."
+   },
+   {
+    "name": "precision",
+    "type": "integer",
+    "description": "Desired precision for the result. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": "number",
+     "description": "The number to compute the logarithm of. This is a float type value.",
+     "format": "float"
+    },
+    "base": {
+     "type": "number",
+     "description": "The base of the logarithm. This is a float type value.",
+     "format": "float"
+    },
+    "precision": {
+     "type": "integer",
+     "description": "Desired precision for the result. "
+    }
+   },
+   "required": [
+    "value",
+    "base",
+    "precision"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "max_value",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Find the maximum value in a list of numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "numbers",
+    "type": "array",
+    "description": "List of numbers to find the maximum from. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "numbers": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "List of numbers to find the maximum from. "
+    }
+   },
+   "required": [
+    "numbers"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "mean",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the mean of a list of numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "numbers",
+    "type": "array",
+    "description": "List of numbers to calculate the mean of. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "numbers": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "List of numbers to calculate the mean of. "
+    }
+   },
+   "required": [
+    "numbers"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "min_value",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Find the minimum value in a list of numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "numbers",
+    "type": "array",
+    "description": "List of numbers to find the minimum from. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "numbers": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "List of numbers to find the minimum from. "
+    }
+   },
+   "required": [
+    "numbers"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "multiply",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Multiply two numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "number",
+    "description": "First number. This is a float type value."
+   },
+   {
+    "name": "b",
+    "type": "number",
+    "description": "Second number.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "type": "number",
+     "description": "First number. This is a float type value.",
+     "format": "float"
+    },
+    "b": {
+     "type": "number",
+     "description": "Second number.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "percentage",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the percentage of a part relative to a whole. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "part",
+    "type": "number",
+    "description": "The part value. This is a float type value."
+   },
+   {
+    "name": "whole",
+    "type": "number",
+    "description": "The whole value.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "part": {
+     "type": "number",
+     "description": "The part value. This is a float type value.",
+     "format": "float"
+    },
+    "whole": {
+     "type": "number",
+     "description": "The whole value.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "part",
+    "whole"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "power",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Raise a number to a power. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "base",
+    "type": "number",
+    "description": "The base number. This is a float type value."
+   },
+   {
+    "name": "exponent",
+    "type": "number",
+    "description": "The exponent.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "base": {
+     "type": "number",
+     "description": "The base number. This is a float type value.",
+     "format": "float"
+    },
+    "exponent": {
+     "type": "number",
+     "description": "The exponent.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "base",
+    "exponent"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "round_number",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Round a number to a specified number of decimal places. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "number",
+    "type": "number",
+    "description": "The number to round. This is a float type value."
+   },
+   {
+    "name": "decimal_places",
+    "type": "integer",
+    "description": "The number of decimal places to round to. Defaults to 0. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "number": {
+     "type": "number",
+     "description": "The number to round. This is a float type value.",
+     "format": "float"
+    },
+    "decimal_places": {
+     "type": "integer",
+     "description": "The number of decimal places to round to. Defaults to 0. ",
+     "default": 0
+    }
+   },
+   "required": [
+    "number"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "si_unit_conversion",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Convert a value from one SI unit to another. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "value",
+    "type": "number",
+    "description": "Value to be converted. This is a float type value."
+   },
+   {
+    "name": "unit_in",
+    "type": "string",
+    "description": "Unit of the input value."
+   },
+   {
+    "name": "unit_out",
+    "type": "string",
+    "description": "Unit to convert the value to. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": "number",
+     "description": "Value to be converted. This is a float type value.",
+     "format": "float"
+    },
+    "unit_in": {
+     "type": "string",
+     "description": "Unit of the input value."
+    },
+    "unit_out": {
+     "type": "string",
+     "description": "Unit to convert the value to. "
+    }
+   },
+   "required": [
+    "value",
+    "unit_in",
+    "unit_out"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "square_root",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the square root of a number with adjustable precision using the decimal module. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "number",
+    "type": "number",
+    "description": "The number to calculate the square root of. This is a float type value."
+   },
+   {
+    "name": "precision",
+    "type": "integer",
+    "description": "Desired precision for the result. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "number": {
+     "type": "number",
+     "description": "The number to calculate the square root of. This is a float type value.",
+     "format": "float"
+    },
+    "precision": {
+     "type": "integer",
+     "description": "Desired precision for the result. "
+    }
+   },
+   "required": [
+    "number",
+    "precision"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "standard_deviation",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the standard deviation of a list of numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "numbers",
+    "type": "array",
+    "description": "List of numbers to calculate the standard deviation of. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "numbers": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "List of numbers to calculate the standard deviation of. "
+    }
+   },
+   "required": [
+    "numbers"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "subtract",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Subtract one number from another. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "a",
+    "type": "number",
+    "description": "Number to subtract from. This is a float type value."
+   },
+   {
+    "name": "b",
+    "type": "number",
+    "description": "Number to subtract.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "a": {
+     "type": "number",
+     "description": "Number to subtract from. This is a float type value.",
+     "format": "float"
+    },
+    "b": {
+     "type": "number",
+     "description": "Number to subtract.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MathAPI",
+  "name": "sum_values",
+  "description": "This tool belongs to the Math API, which provides various mathematical operations. Tool description: Calculate the sum of a list of numbers. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "numbers",
+    "type": "array",
+    "description": "List of numbers to sum. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "numbers": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "List of numbers to sum. "
+    }
+   },
+   "required": [
+    "numbers"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/math_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "add_contact",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Add a contact to the workspace. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "user_name",
+    "type": "string",
+    "description": "User name of contact to be added."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "user_name": {
+     "type": "string",
+     "description": "User name of contact to be added."
+    }
+   },
+   "required": [
+    "user_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "delete_message",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Delete the latest message sent to a receiver. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "receiver_id",
+    "type": "string",
+    "description": "User ID of the user to send the message to."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "receiver_id": {
+     "type": "string",
+     "description": "User ID of the user to send the message to."
+    }
+   },
+   "required": [
+    "receiver_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "get_message_stats",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Get statistics about messages for the current user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "get_user_id",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Get user ID from user name. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "user",
+    "type": "string",
+    "description": "User name of the user. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "user": {
+     "type": "string",
+     "description": "User name of the user. "
+    }
+   },
+   "required": [
+    "user"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "list_users",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: List all users in the workspace. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "message_get_login_status",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Get the login status of the current user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "message_login",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Log in a user with the given user ID to messeage application. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "user_id",
+    "type": "string",
+    "description": "User ID of the user to log in. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "user_id": {
+     "type": "string",
+     "description": "User ID of the user to log in. "
+    }
+   },
+   "required": [
+    "user_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "search_messages",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Search for messages containing a specific keyword. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "keyword",
+    "type": "string",
+    "description": "The keyword to search for in messages."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "keyword": {
+     "type": "string",
+     "description": "The keyword to search for in messages."
+    }
+   },
+   "required": [
+    "keyword"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "send_message",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: Send a message to a user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "receiver_id",
+    "type": "string",
+    "description": "User ID of the user to send the message to."
+   },
+   {
+    "name": "message",
+    "type": "string",
+    "description": "Message to be sent."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "receiver_id": {
+     "type": "string",
+     "description": "User ID of the user to send the message to."
+    },
+    "message": {
+     "type": "string",
+     "description": "Message to be sent."
+    }
+   },
+   "required": [
+    "receiver_id",
+    "message"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "MessageAPI",
+  "name": "view_messages_sent",
+  "description": "This tool belongs to the Message API, which is used to manage user interactions in a workspace. Tool description: View all historical messages sent by the current user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/message_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "authenticate_twitter",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Authenticate a user with username and password. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username",
+    "type": "string",
+    "description": "Username of the user."
+   },
+   {
+    "name": "password",
+    "type": "string",
+    "description": "Password of the user."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username": {
+     "type": "string",
+     "description": "Username of the user."
+    },
+    "password": {
+     "type": "string",
+     "description": "Password of the user."
+    }
+   },
+   "required": [
+    "username",
+    "password"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "comment",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Comment on a tweet for the authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "tweet_id",
+    "type": "integer",
+    "description": "ID of the tweet to comment on."
+   },
+   {
+    "name": "comment_content",
+    "type": "string",
+    "description": "Content of the comment."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tweet_id": {
+     "type": "integer",
+     "description": "ID of the tweet to comment on."
+    },
+    "comment_content": {
+     "type": "string",
+     "description": "Content of the comment."
+    }
+   },
+   "required": [
+    "tweet_id",
+    "comment_content"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "follow_user",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Follow a user for the authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username_to_follow",
+    "type": "string",
+    "description": "Username of the user to follow."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username_to_follow": {
+     "type": "string",
+     "description": "Username of the user to follow."
+    }
+   },
+   "required": [
+    "username_to_follow"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "get_tweet",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Retrieve a specific tweet. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "tweet_id",
+    "type": "integer",
+    "description": "ID of the tweet to retrieve."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tweet_id": {
+     "type": "integer",
+     "description": "ID of the tweet to retrieve."
+    }
+   },
+   "required": [
+    "tweet_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "get_tweet_comments",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Retrieve all comments for a specific tweet. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "tweet_id",
+    "type": "integer",
+    "description": "ID of the tweet to retrieve comments for."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tweet_id": {
+     "type": "integer",
+     "description": "ID of the tweet to retrieve comments for."
+    }
+   },
+   "required": [
+    "tweet_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "get_user_stats",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Get statistics for a specific user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username",
+    "type": "string",
+    "description": "Username of the user to get statistics for."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username": {
+     "type": "string",
+     "description": "Username of the user to get statistics for."
+    }
+   },
+   "required": [
+    "username"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "get_user_tweets",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Retrieve all tweets from a specific user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username",
+    "type": "string",
+    "description": "Username of the user whose tweets to retrieve."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username": {
+     "type": "string",
+     "description": "Username of the user whose tweets to retrieve."
+    }
+   },
+   "required": [
+    "username"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "list_all_following",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: List all users that the authenticated user is following. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "mention",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Mention specified users in a tweet. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "tweet_id",
+    "type": "integer",
+    "description": "ID of the tweet where users are mentioned."
+   },
+   {
+    "name": "mentioned_usernames",
+    "type": "array",
+    "description": "List of usernames to be mentioned."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tweet_id": {
+     "type": "integer",
+     "description": "ID of the tweet where users are mentioned."
+    },
+    "mentioned_usernames": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "List of usernames to be mentioned."
+    }
+   },
+   "required": [
+    "tweet_id",
+    "mentioned_usernames"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "post_tweet",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Post a tweet for the authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "content",
+    "type": "string",
+    "description": "Content of the tweet."
+   },
+   {
+    "name": "tags",
+    "type": "array",
+    "description": "List of tags for the tweet. Tag name should start with #. This is only relevant if the user wants to add tags to the tweet."
+   },
+   {
+    "name": "mentions",
+    "type": "array",
+    "description": "List of users mentioned in the tweet. Mention name should start with @. This is only relevant if the user wants to add mentions to the tweet."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "content": {
+     "type": "string",
+     "description": "Content of the tweet."
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "List of tags for the tweet. Tag name should start with #. This is only relevant if the user wants to add tags to the tweet.",
+     "default": []
+    },
+    "mentions": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "List of users mentioned in the tweet. Mention name should start with @. This is only relevant if the user wants to add mentions to the tweet.",
+     "default": []
+    }
+   },
+   "required": [
+    "content"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "posting_get_login_status",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Get the login status of the current user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "retweet",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Retweet a tweet for the authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "tweet_id",
+    "type": "integer",
+    "description": "ID of the tweet to retweet."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tweet_id": {
+     "type": "integer",
+     "description": "ID of the tweet to retweet."
+    }
+   },
+   "required": [
+    "tweet_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "search_tweets",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Search for tweets containing a specific keyword. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "keyword",
+    "type": "string",
+    "description": "Keyword to search for in the content of the tweets."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "keyword": {
+     "type": "string",
+     "description": "Keyword to search for in the content of the tweets."
+    }
+   },
+   "required": [
+    "keyword"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TwitterAPI",
+  "name": "unfollow_user",
+  "description": "This tool belongs to the TwitterAPI, which provides core functionality for posting tweets, retweeting, commenting, and following users on Twitter. Tool description: Unfollow a user for the authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username_to_unfollow",
+    "type": "string",
+    "description": "Username of the user to unfollow."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username_to_unfollow": {
+     "type": "string",
+     "description": "Username of the user to unfollow."
+    }
+   },
+   "required": [
+    "username_to_unfollow"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/posting_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "close_ticket",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Close a ticket. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "ticket_id",
+    "type": "integer",
+    "description": "ID of the ticket to be closed. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "ticket_id": {
+     "type": "integer",
+     "description": "ID of the ticket to be closed. "
+    }
+   },
+   "required": [
+    "ticket_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "create_ticket",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Create a ticket in the system and queue it. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "title",
+    "type": "string",
+    "description": "Title of the ticket."
+   },
+   {
+    "name": "description",
+    "type": "string",
+    "description": "Description of the ticket. Defaults to an empty string."
+   },
+   {
+    "name": "priority",
+    "type": "integer",
+    "description": "Priority of the ticket, from 1 to 5. Defaults to 1. 5 is the highest priority. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "description": "Title of the ticket."
+    },
+    "description": {
+     "type": "string",
+     "description": "Description of the ticket. Defaults to an empty string.",
+     "default": ""
+    },
+    "priority": {
+     "type": "integer",
+     "description": "Priority of the ticket, from 1 to 5. Defaults to 1. 5 is the highest priority. ",
+     "default": 1
+    }
+   },
+   "required": [
+    "title"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "edit_ticket",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Modify the details of an existing ticket. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "ticket_id",
+    "type": "integer",
+    "description": "ID of the ticket to be changed."
+   },
+   {
+    "name": "updates",
+    "type": "object",
+    "description": "Dictionary containing the fields to be updated."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "ticket_id": {
+     "type": "integer",
+     "description": "ID of the ticket to be changed."
+    },
+    "updates": {
+     "type": "object",
+     "description": "Dictionary containing the fields to be updated.",
+     "properties": {
+      "title": {
+       "type": "string",
+       "description": "[Optional] New title for the ticket."
+      },
+      "description": {
+       "type": "string",
+       "description": "[Optional] New description for the ticket."
+      },
+      "status": {
+       "type": "string",
+       "description": "[Optional] New status for the ticket."
+      },
+      "priority": {
+       "type": "integer",
+       "description": "[Optional] New priority for the ticket."
+      }
+     }
+    }
+   },
+   "required": [
+    "ticket_id",
+    "updates"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "get_ticket",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Get a specific ticket by its ID. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "ticket_id",
+    "type": "integer",
+    "description": "ID of the ticket to retrieve. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "ticket_id": {
+     "type": "integer",
+     "description": "ID of the ticket to retrieve. "
+    }
+   },
+   "required": [
+    "ticket_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "get_user_tickets",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Get all tickets created by the current user, optionally filtered by status. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "status",
+    "type": "string",
+    "description": "Status to filter tickets by. If None, return all tickets. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "description": "Status to filter tickets by. If None, return all tickets. ",
+     "default": "None"
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "logout",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Log out the current user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "resolve_ticket",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Resolve a ticket with a resolution. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "ticket_id",
+    "type": "integer",
+    "description": "ID of the ticket to be resolved."
+   },
+   {
+    "name": "resolution",
+    "type": "string",
+    "description": "Resolution details for the ticket. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "ticket_id": {
+     "type": "integer",
+     "description": "ID of the ticket to be resolved."
+    },
+    "resolution": {
+     "type": "string",
+     "description": "Resolution details for the ticket. "
+    }
+   },
+   "required": [
+    "ticket_id",
+    "resolution"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "ticket_get_login_status",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Get the login status of the currently authenticated user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TicketAPI",
+  "name": "ticket_login",
+  "description": "This tool belongs to the ticketing system that is part of a company, which allows users to create, view, and manage support business tickets. Tool description: Authenticate a user for ticket system. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username",
+    "type": "string",
+    "description": "Username of the user."
+   },
+   {
+    "name": "password",
+    "type": "string",
+    "description": "Password of the user. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username": {
+     "type": "string",
+     "description": "Username of the user."
+    },
+    "password": {
+     "type": "string",
+     "description": "Password of the user. "
+    }
+   },
+   "required": [
+    "username",
+    "password"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/ticket_api.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "add_to_watchlist",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Add a stock to the watchlist. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "stock",
+    "type": "string",
+    "description": "the stock symbol to add to the watchlist. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "stock": {
+     "type": "string",
+     "description": "the stock symbol to add to the watchlist. "
+    }
+   },
+   "required": [
+    "stock"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "cancel_order",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Cancel an order. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "order_id",
+    "type": "integer",
+    "description": "ID of the order to cancel. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "order_id": {
+     "type": "integer",
+     "description": "ID of the order to cancel. "
+    }
+   },
+   "required": [
+    "order_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "filter_stocks_by_price",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Filter stocks based on a price range. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "stocks",
+    "type": "array",
+    "description": "List of stock symbols to filter."
+   },
+   {
+    "name": "min_price",
+    "type": "number",
+    "description": "Minimum stock price. This is a float type value."
+   },
+   {
+    "name": "max_price",
+    "type": "number",
+    "description": "Maximum stock price.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "stocks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "List of stock symbols to filter."
+    },
+    "min_price": {
+     "type": "number",
+     "description": "Minimum stock price. This is a float type value.",
+     "format": "float"
+    },
+    "max_price": {
+     "type": "number",
+     "description": "Maximum stock price.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "stocks",
+    "min_price",
+    "max_price"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "fund_account",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Fund the account with the specified amount. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "amount",
+    "type": "number",
+    "description": "Amount to fund the account with.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "amount": {
+     "type": "number",
+     "description": "Amount to fund the account with.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "amount"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_account_info",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get account information. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_available_stocks",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get a list of stock symbols in the given sector. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "sector",
+    "type": "string",
+    "description": "The sector to retrieve stocks from (e.g., 'Technology'). "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "sector": {
+     "type": "string",
+     "description": "The sector to retrieve stocks from (e.g., 'Technology'). "
+    }
+   },
+   "required": [
+    "sector"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_current_time",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the current time. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_order_details",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the details of an order. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "order_id",
+    "type": "integer",
+    "description": "ID of the order. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "order_id": {
+     "type": "integer",
+     "description": "ID of the order. "
+    }
+   },
+   "required": [
+    "order_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_order_history",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the stock order ID history. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_stock_info",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the details of a stock. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "symbol",
+    "type": "string",
+    "description": "Symbol that uniquely identifies the stock. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "symbol": {
+     "type": "string",
+     "description": "Symbol that uniquely identifies the stock. "
+    }
+   },
+   "required": [
+    "symbol"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_symbol_by_name",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the symbol of a stock by company name. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "name",
+    "type": "string",
+    "description": "Name of the company. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "Name of the company. "
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_transaction_history",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the transaction history within a specified date range. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "start_date",
+    "type": "string",
+    "description": "Start date for the history (format: 'YYYY-MM-DD')."
+   },
+   {
+    "name": "end_date",
+    "type": "string",
+    "description": "End date for the history (format: 'YYYY-MM-DD'). "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "start_date": {
+     "type": "string",
+     "description": "Start date for the history (format: 'YYYY-MM-DD').",
+     "default": "None"
+    },
+    "end_date": {
+     "type": "string",
+     "description": "End date for the history (format: 'YYYY-MM-DD'). ",
+     "default": "None"
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "get_watchlist",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the watchlist. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "notify_price_change",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Notify if there is a significant price change in the stocks. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "stocks",
+    "type": "array",
+    "description": "List of stock symbols to check."
+   },
+   {
+    "name": "threshold",
+    "type": "number",
+    "description": "Percentage change threshold to trigger a notification.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "stocks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "List of stock symbols to check."
+    },
+    "threshold": {
+     "type": "number",
+     "description": "Percentage change threshold to trigger a notification.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "stocks",
+    "threshold"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "place_order",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Place an order. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "order_type",
+    "type": "string",
+    "description": "Type of the order (Buy/Sell)."
+   },
+   {
+    "name": "symbol",
+    "type": "string",
+    "description": "Symbol of the stock to trade."
+   },
+   {
+    "name": "price",
+    "type": "number",
+    "description": "Price at which to place the order. This is a float type value."
+   },
+   {
+    "name": "amount",
+    "type": "integer",
+    "description": "Number of shares to trade. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "order_type": {
+     "type": "string",
+     "description": "Type of the order (Buy/Sell)."
+    },
+    "symbol": {
+     "type": "string",
+     "description": "Symbol of the stock to trade."
+    },
+    "price": {
+     "type": "number",
+     "description": "Price at which to place the order. This is a float type value.",
+     "format": "float"
+    },
+    "amount": {
+     "type": "integer",
+     "description": "Number of shares to trade. "
+    }
+   },
+   "required": [
+    "order_type",
+    "symbol",
+    "price",
+    "amount"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "remove_stock_from_watchlist",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Remove a stock from the watchlist. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "symbol",
+    "type": "string",
+    "description": "Symbol of the stock to remove. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "symbol": {
+     "type": "string",
+     "description": "Symbol of the stock to remove. "
+    }
+   },
+   "required": [
+    "symbol"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "trading_get_login_status",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Get the login status. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "trading_login",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Handle user login. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "username",
+    "type": "string",
+    "description": "Username for authentication."
+   },
+   {
+    "name": "password",
+    "type": "string",
+    "description": "Password for authentication. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "username": {
+     "type": "string",
+     "description": "Username for authentication."
+    },
+    "password": {
+     "type": "string",
+     "description": "Password for authentication. "
+    }
+   },
+   "required": [
+    "username",
+    "password"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "trading_logout",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Handle user logout for trading system. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TradingBot",
+  "name": "withdraw_funds",
+  "description": "This tool belongs to the trading system, which allows users to trade stocks, manage their account, and view stock information. Tool description: Withdraw funds from the account balance. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "amount",
+    "type": "number",
+    "description": "Amount to withdraw from the account.  This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "amount": {
+     "type": "number",
+     "description": "Amount to withdraw from the account.  This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "amount"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/trading_bot.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "authenticate_travel",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Authenticate the user with the travel API Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "client_id",
+    "type": "string",
+    "description": "The client applications client_id supplied by App Management"
+   },
+   {
+    "name": "client_secret",
+    "type": "string",
+    "description": "The client applications client_secret supplied by App Management"
+   },
+   {
+    "name": "refresh_token",
+    "type": "string",
+    "description": "The refresh token obtained from the initial authentication"
+   },
+   {
+    "name": "grant_type",
+    "type": "string",
+    "description": "The grant type of the authentication request. Here are the options: read_write, read, write"
+   },
+   {
+    "name": "user_first_name",
+    "type": "string",
+    "description": "The first name of the user"
+   },
+   {
+    "name": "user_last_name",
+    "type": "string",
+    "description": "The last name of the user"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "client_id": {
+     "type": "string",
+     "description": "The client applications client_id supplied by App Management"
+    },
+    "client_secret": {
+     "type": "string",
+     "description": "The client applications client_secret supplied by App Management"
+    },
+    "refresh_token": {
+     "type": "string",
+     "description": "The refresh token obtained from the initial authentication"
+    },
+    "grant_type": {
+     "type": "string",
+     "description": "The grant type of the authentication request. Here are the options: read_write, read, write"
+    },
+    "user_first_name": {
+     "type": "string",
+     "description": "The first name of the user"
+    },
+    "user_last_name": {
+     "type": "string",
+     "description": "The last name of the user"
+    }
+   },
+   "required": [
+    "client_id",
+    "client_secret",
+    "refresh_token",
+    "grant_type",
+    "user_first_name",
+    "user_last_name"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "book_flight",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Book a flight given the travel information. From and To should be the airport codes in the IATA format. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate"
+   },
+   {
+    "name": "card_id",
+    "type": "string",
+    "description": "The ID of the credit card to use for the booking"
+   },
+   {
+    "name": "travel_date",
+    "type": "string",
+    "description": "The date of the travel in the format YYYY-MM-DD"
+   },
+   {
+    "name": "travel_from",
+    "type": "string",
+    "description": "The location the travel is from"
+   },
+   {
+    "name": "travel_to",
+    "type": "string",
+    "description": "The location the travel is to"
+   },
+   {
+    "name": "travel_class",
+    "type": "string",
+    "description": "The class of the travel"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate"
+    },
+    "card_id": {
+     "type": "string",
+     "description": "The ID of the credit card to use for the booking"
+    },
+    "travel_date": {
+     "type": "string",
+     "description": "The date of the travel in the format YYYY-MM-DD"
+    },
+    "travel_from": {
+     "type": "string",
+     "description": "The location the travel is from"
+    },
+    "travel_to": {
+     "type": "string",
+     "description": "The location the travel is to"
+    },
+    "travel_class": {
+     "type": "string",
+     "description": "The class of the travel"
+    }
+   },
+   "required": [
+    "access_token",
+    "card_id",
+    "travel_date",
+    "travel_from",
+    "travel_to",
+    "travel_class"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "cancel_booking",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Cancel a booking Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate"
+   },
+   {
+    "name": "booking_id",
+    "type": "string",
+    "description": "The ID of the booking"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate"
+    },
+    "booking_id": {
+     "type": "string",
+     "description": "The ID of the booking"
+    }
+   },
+   "required": [
+    "access_token",
+    "booking_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "compute_exchange_rate",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Compute the exchange rate between two currencies Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "base_currency",
+    "type": "string",
+    "description": "The base currency. [Enum]: USD, RMB, EUR, JPY, GBP, CAD, AUD, INR, RUB, BRL, MXN"
+   },
+   {
+    "name": "target_currency",
+    "type": "string",
+    "description": "The target currency. [Enum]: USD, RMB, EUR, JPY, GBP, CAD, AUD, INR, RUB, BRL, MXN"
+   },
+   {
+    "name": "value",
+    "type": "number",
+    "description": "The value to convert This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "base_currency": {
+     "type": "string",
+     "description": "The base currency. [Enum]: USD, RMB, EUR, JPY, GBP, CAD, AUD, INR, RUB, BRL, MXN"
+    },
+    "target_currency": {
+     "type": "string",
+     "description": "The target currency. [Enum]: USD, RMB, EUR, JPY, GBP, CAD, AUD, INR, RUB, BRL, MXN"
+    },
+    "value": {
+     "type": "number",
+     "description": "The value to convert This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "base_currency",
+    "target_currency",
+    "value"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "contact_customer_support",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Contact travel booking customer support, get immediate support on an issue with an online call. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "booking_id",
+    "type": "string",
+    "description": "The ID of the booking"
+   },
+   {
+    "name": "message",
+    "type": "string",
+    "description": "The message to send to customer support"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "booking_id": {
+     "type": "string",
+     "description": "The ID of the booking"
+    },
+    "message": {
+     "type": "string",
+     "description": "The message to send to customer support"
+    }
+   },
+   "required": [
+    "booking_id",
+    "message"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_all_credit_cards",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get all registered credit cards Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_booking_history",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Retrieve all booking history for the user. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate method. "
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate method. "
+    }
+   },
+   "required": [
+    "access_token"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_budget_fiscal_year",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get the budget fiscal year Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "lastModifiedAfter",
+    "type": "string",
+    "description": "Use this field if you only want Fiscal Years that were changed after the supplied date. The supplied date will be interpreted in the UTC time zone. If lastModifiedAfter is not supplied, the service will return all Fiscal Years, regardless of modified date. Example: 2016-03-29T16:12:20. Return in the format of YYYY-MM-DDTHH:MM:SS."
+   },
+   {
+    "name": "includeRemoved",
+    "type": "string",
+    "description": "If true, the service will return all Fiscal Years, including those that were previously removed. If not supplied, this field defaults to false."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "lastModifiedAfter": {
+     "type": "string",
+     "description": "Use this field if you only want Fiscal Years that were changed after the supplied date. The supplied date will be interpreted in the UTC time zone. If lastModifiedAfter is not supplied, the service will return all Fiscal Years, regardless of modified date. Example: 2016-03-29T16:12:20. Return in the format of YYYY-MM-DDTHH:MM:SS.",
+     "default": "None"
+    },
+    "includeRemoved": {
+     "type": "string",
+     "description": "If true, the service will return all Fiscal Years, including those that were previously removed. If not supplied, this field defaults to false.",
+     "default": "None"
+    }
+   },
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_credit_card_balance",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get the balance of a credit card Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate"
+   },
+   {
+    "name": "card_id",
+    "type": "string",
+    "description": "The ID of the credit card"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate"
+    },
+    "card_id": {
+     "type": "string",
+     "description": "The ID of the credit card"
+    }
+   },
+   "required": [
+    "access_token",
+    "card_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_flight_cost",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get the list of cost of a flight in USD based on location, date, and class Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "travel_from",
+    "type": "string",
+    "description": "The 3 letter code of the departing airport"
+   },
+   {
+    "name": "travel_to",
+    "type": "string",
+    "description": "The 3 letter code of the arriving airport"
+   },
+   {
+    "name": "travel_date",
+    "type": "string",
+    "description": "The date of the travel in the format 'YYYY-MM-DD'"
+   },
+   {
+    "name": "travel_class",
+    "type": "string",
+    "description": "The class of the travel. Options are: economy, business, first."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "travel_from": {
+     "type": "string",
+     "description": "The 3 letter code of the departing airport"
+    },
+    "travel_to": {
+     "type": "string",
+     "description": "The 3 letter code of the arriving airport"
+    },
+    "travel_date": {
+     "type": "string",
+     "description": "The date of the travel in the format 'YYYY-MM-DD'"
+    },
+    "travel_class": {
+     "type": "string",
+     "description": "The class of the travel. Options are: economy, business, first."
+    }
+   },
+   "required": [
+    "travel_from",
+    "travel_to",
+    "travel_date",
+    "travel_class"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "get_nearest_airport_by_city",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get the nearest airport to the given location Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "location",
+    "type": "string",
+    "description": "The name of the location. [Enum]: Rivermist, Stonebrook, Maplecrest, Silverpine, Shadowridge, London, Paris, Sunset Valley, Oakendale, Willowbend, Crescent Hollow, Autumnville, Pinehaven, Greenfield, San Francisco, Los Angeles, New York, Chicago, Boston, Beijing, Hong Kong, Rome, Tokyo"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "location": {
+     "type": "string",
+     "description": "The name of the location. [Enum]: Rivermist, Stonebrook, Maplecrest, Silverpine, Shadowridge, London, Paris, Sunset Valley, Oakendale, Willowbend, Crescent Hollow, Autumnville, Pinehaven, Greenfield, San Francisco, Los Angeles, New York, Chicago, Boston, Beijing, Hong Kong, Rome, Tokyo"
+    }
+   },
+   "required": [
+    "location"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "list_all_airports",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: List all available airports Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "purchase_insurance",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Purchase insurance Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate"
+   },
+   {
+    "name": "insurance_type",
+    "type": "string",
+    "description": "The type of insurance to purchase"
+   },
+   {
+    "name": "insurance_cost",
+    "type": "number",
+    "description": "The cost of the insurance This is a float type value."
+   },
+   {
+    "name": "booking_id",
+    "type": "string",
+    "description": "The ID of the booking"
+   },
+   {
+    "name": "card_id",
+    "type": "string",
+    "description": "The ID of the credit card to use for the"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate"
+    },
+    "insurance_type": {
+     "type": "string",
+     "description": "The type of insurance to purchase"
+    },
+    "insurance_cost": {
+     "type": "number",
+     "description": "The cost of the insurance This is a float type value.",
+     "format": "float"
+    },
+    "booking_id": {
+     "type": "string",
+     "description": "The ID of the booking"
+    },
+    "card_id": {
+     "type": "string",
+     "description": "The ID of the credit card to use for the"
+    }
+   },
+   "required": [
+    "access_token",
+    "insurance_type",
+    "booking_id",
+    "insurance_cost",
+    "card_id"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "register_credit_card",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Register a credit card Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate method"
+   },
+   {
+    "name": "card_number",
+    "type": "string",
+    "description": "The credit card number"
+   },
+   {
+    "name": "expiration_date",
+    "type": "string",
+    "description": "The expiration date of the credit card in the format MM/YYYY"
+   },
+   {
+    "name": "cardholder_name",
+    "type": "string",
+    "description": "The name of the cardholder"
+   },
+   {
+    "name": "card_verification_number",
+    "type": "integer",
+    "description": "The card verification number"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate method"
+    },
+    "card_number": {
+     "type": "string",
+     "description": "The credit card number"
+    },
+    "expiration_date": {
+     "type": "string",
+     "description": "The expiration date of the credit card in the format MM/YYYY"
+    },
+    "cardholder_name": {
+     "type": "string",
+     "description": "The name of the cardholder"
+    },
+    "card_verification_number": {
+     "type": "integer",
+     "description": "The card verification number"
+    }
+   },
+   "required": [
+    "access_token",
+    "card_number",
+    "expiration_date",
+    "cardholder_name",
+    "card_verification_number"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "retrieve_invoice",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Retrieve the invoice for a booking. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authenticate"
+   },
+   {
+    "name": "booking_id",
+    "type": "string",
+    "description": "The ID of the booking"
+   },
+   {
+    "name": "insurance_id",
+    "type": "string",
+    "description": "The ID of the insurance"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authenticate"
+    },
+    "booking_id": {
+     "type": "string",
+     "description": "The ID of the booking",
+     "default": "None"
+    },
+    "insurance_id": {
+     "type": "string",
+     "description": "The ID of the insurance",
+     "default": "None"
+    }
+   },
+   "required": [
+    "access_token"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "set_budget_limit",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Set the budget limit for the user Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "access_token",
+    "type": "string",
+    "description": "The access token obtained from the authentication process or initial configuration."
+   },
+   {
+    "name": "budget_limit",
+    "type": "number",
+    "description": "The budget limit to set in USD This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "access_token": {
+     "type": "string",
+     "description": "The access token obtained from the authentication process or initial configuration."
+    },
+    "budget_limit": {
+     "type": "number",
+     "description": "The budget limit to set in USD This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "access_token",
+    "budget_limit"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "travel_get_login_status",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Get the status of the login Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "TravelAPI",
+  "name": "verify_traveler_information",
+  "description": "This tool belongs to the travel system, which allows users to book flights, manage credit cards, and view budget information. Tool description: Verify the traveler information Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "first_name",
+    "type": "string",
+    "description": "The first name of the traveler"
+   },
+   {
+    "name": "last_name",
+    "type": "string",
+    "description": "The last name of the traveler"
+   },
+   {
+    "name": "date_of_birth",
+    "type": "string",
+    "description": "The date of birth of the traveler in the format YYYY-MM-DD"
+   },
+   {
+    "name": "passport_number",
+    "type": "string",
+    "description": "The passport number of the traveler"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "first_name": {
+     "type": "string",
+     "description": "The first name of the traveler"
+    },
+    "last_name": {
+     "type": "string",
+     "description": "The last name of the traveler"
+    },
+    "date_of_birth": {
+     "type": "string",
+     "description": "The date of birth of the traveler in the format YYYY-MM-DD"
+    },
+    "passport_number": {
+     "type": "string",
+     "description": "The passport number of the traveler"
+    }
+   },
+   "required": [
+    "first_name",
+    "last_name",
+    "date_of_birth",
+    "passport_number"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/travel_booking.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "activateParkingBrake",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Activates the parking brake of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "The mode to set. [Enum]: [\"engage\", \"release\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "type": "string",
+     "description": "The mode to set. [Enum]: [\"engage\", \"release\"]"
+    }
+   },
+   "required": [
+    "mode"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "adjustClimateControl",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Adjusts the climate control of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "temperature",
+    "type": "number",
+    "description": "The temperature to set in degree. Default to be celsius. This is a float type value."
+   },
+   {
+    "name": "unit",
+    "type": "string",
+    "description": "The unit of temperature. [Enum]: [\"celsius\", \"fahrenheit\"]"
+   },
+   {
+    "name": "fanSpeed",
+    "type": "integer",
+    "description": "The fan speed to set from 0 to 100. Default is 50."
+   },
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "The climate mode to set. [Enum]: [\"auto\", \"cool\", \"heat\", \"defrost\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "temperature": {
+     "type": "number",
+     "description": "The temperature to set in degree. Default to be celsius. This is a float type value.",
+     "format": "float"
+    },
+    "unit": {
+     "type": "string",
+     "description": "The unit of temperature. [Enum]: [\"celsius\", \"fahrenheit\"]",
+     "default": "celsius"
+    },
+    "fanSpeed": {
+     "type": "integer",
+     "description": "The fan speed to set from 0 to 100. Default is 50.",
+     "default": 50
+    },
+    "mode": {
+     "type": "string",
+     "description": "The climate mode to set. [Enum]: [\"auto\", \"cool\", \"heat\", \"defrost\"]",
+     "default": "auto"
+    }
+   },
+   "required": [
+    "temperature"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "check_tire_pressure",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Checks the tire pressure of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "displayCarStatus",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Displays the status of the vehicle based on the provided display option. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "option",
+    "type": "string",
+    "description": "The option to display. [Enum]: [\"fuel\", \"battery\", \"doors\", \"climate\", \"headlights\", \"parkingBrake\", \"brakePedal\", \"engine\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "option": {
+     "type": "string",
+     "description": "The option to display. [Enum]: [\"fuel\", \"battery\", \"doors\", \"climate\", \"headlights\", \"parkingBrake\", \"brakePedal\", \"engine\"]"
+    }
+   },
+   "required": [
+    "option"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "display_log",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Displays the log messages. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "messages",
+    "type": "array",
+    "description": "The list of messages to display."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "messages": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The list of messages to display."
+    }
+   },
+   "required": [
+    "messages"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "estimate_distance",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Estimates the distance between two cities. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "cityA",
+    "type": "string",
+    "description": "The zipcode of the first city."
+   },
+   {
+    "name": "cityB",
+    "type": "string",
+    "description": "The zipcode of the second city."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "cityA": {
+     "type": "string",
+     "description": "The zipcode of the first city."
+    },
+    "cityB": {
+     "type": "string",
+     "description": "The zipcode of the second city."
+    }
+   },
+   "required": [
+    "cityA",
+    "cityB"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "estimate_drive_feasibility_by_mileage",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Estimates the milage of the vehicle given the distance needed to drive. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "distance",
+    "type": "number",
+    "description": "The distance to travel in miles. This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "distance": {
+     "type": "number",
+     "description": "The distance to travel in miles. This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "distance"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "fillFuelTank",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Fills the fuel tank of the vehicle. The fuel tank can hold up to 50 gallons. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "fuelAmount",
+    "type": "number",
+    "description": "The amount of fuel to fill in gallons; this is the additional fuel to add to the tank. This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "fuelAmount": {
+     "type": "number",
+     "description": "The amount of fuel to fill in gallons; this is the additional fuel to add to the tank. This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "fuelAmount"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "find_nearest_tire_shop",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Finds the nearest tire shop. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "gallon_to_liter",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Converts the gallon to liter. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "gallon",
+    "type": "number",
+    "description": "The amount of gallon to convert. This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "gallon": {
+     "type": "number",
+     "description": "The amount of gallon to convert. This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "gallon"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "get_current_speed",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Gets the current speed of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "get_outside_temperature_from_google",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Gets the outside temperature. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "get_outside_temperature_from_weather_com",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Gets the outside temperature. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "get_zipcode_based_on_city",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Gets the zipcode based on the city. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "city",
+    "type": "string",
+    "description": "The name of the city."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "city": {
+     "type": "string",
+     "description": "The name of the city."
+    }
+   },
+   "required": [
+    "city"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "liter_to_gallon",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Converts the liter to gallon. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "liter",
+    "type": "number",
+    "description": "The amount of liter to convert. This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "liter": {
+     "type": "number",
+     "description": "The amount of liter to convert. This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "liter"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "lockDoors",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Locks the doors of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "unlock",
+    "type": "boolean",
+    "description": "True if the doors are to be unlocked, False otherwise."
+   },
+   {
+    "name": "door",
+    "type": "array",
+    "description": "The list of doors to lock or unlock. [Enum]: [\"driver\", \"passenger\", \"rear_left\", \"rear_right\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "unlock": {
+     "type": "boolean",
+     "description": "True if the doors are to be unlocked, False otherwise."
+    },
+    "door": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The list of doors to lock or unlock. [Enum]: [\"driver\", \"passenger\", \"rear_left\", \"rear_right\"]"
+    }
+   },
+   "required": [
+    "unlock",
+    "door"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "pressBrakePedal",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Presses the brake pedal based on pedal position. The brake pedal will be kept pressed until released. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "pedalPosition",
+    "type": "number",
+    "description": "Position of the brake pedal, between 0 (not pressed) and 1 (fully pressed). This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "pedalPosition": {
+     "type": "number",
+     "description": "Position of the brake pedal, between 0 (not pressed) and 1 (fully pressed). This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "pedalPosition"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "releaseBrakePedal",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Releases the brake pedal of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [],
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "setCruiseControl",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Sets the cruise control of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "speed",
+    "type": "number",
+    "description": "The speed to set in m/h. The speed should be between 0 and 120 and a multiple of 5. This is a float type value."
+   },
+   {
+    "name": "activate",
+    "type": "boolean",
+    "description": "True to activate the cruise control, False to deactivate."
+   },
+   {
+    "name": "distanceToNextVehicle",
+    "type": "number",
+    "description": "The distance to the next vehicle in meters. This is a float type value."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "speed": {
+     "type": "number",
+     "description": "The speed to set in m/h. The speed should be between 0 and 120 and a multiple of 5. This is a float type value.",
+     "format": "float"
+    },
+    "activate": {
+     "type": "boolean",
+     "description": "True to activate the cruise control, False to deactivate."
+    },
+    "distanceToNextVehicle": {
+     "type": "number",
+     "description": "The distance to the next vehicle in meters. This is a float type value.",
+     "format": "float"
+    }
+   },
+   "required": [
+    "speed",
+    "activate",
+    "distanceToNextVehicle"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "setHeadlights",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Sets the headlights of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "mode",
+    "type": "string",
+    "description": "The mode of the headlights. [Enum]: [\"on\", \"off\", \"auto\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "type": "string",
+     "description": "The mode of the headlights. [Enum]: [\"on\", \"off\", \"auto\"]"
+    }
+   },
+   "required": [
+    "mode"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "set_navigation",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Navigates to the destination. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "destination",
+    "type": "string",
+    "description": "The destination to navigate in the format of street, city, state."
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "destination": {
+     "type": "string",
+     "description": "The destination to navigate in the format of street, city, state."
+    }
+   },
+   "required": [
+    "destination"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ },
+ {
+  "server": "VehicleControlAPI",
+  "name": "startEngine",
+  "description": "This tool belongs to the vehicle control system, which allows users to control various aspects of the car such as engine, doors, climate control, lights, and more. Tool description: Starts the engine of the vehicle. Note that the provided function is in Python 3 syntax.",
+  "parameters": [
+   {
+    "name": "ignitionMode",
+    "type": "string",
+    "description": "The ignition mode of the vehicle. [Enum]: [\"START\", \"STOP\"]"
+   }
+  ],
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "ignitionMode": {
+     "type": "string",
+     "description": "The ignition mode of the vehicle. [Enum]: [\"START\", \"STOP\"]"
+    }
+   },
+   "required": [
+    "ignitionMode"
+   ]
+  },
+  "source": "BFCL multi_turn_func_doc/vehicle_control.json (gorilla 6ea5797, Apache-2.0), as sent to an FC model"
+ }
+]
