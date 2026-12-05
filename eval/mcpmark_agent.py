@@ -16,6 +16,7 @@ verify.py exits 0 on the end state, as MCPMark scores it.
   .venv/bin/python eval/mcpmark_agent.py selftest           # every verify.py fails on the fresh state (keyless, no model)
   .venv/bin/python eval/mcpmark_agent.py dev TASK ARM MODEL [W] # one unscored run on a dev task -> results/mcpmark-dev-<model>.jsonl
   .venv/bin/python eval/mcpmark_agent.py run W N            # worker W of N over the scored tasks -> results/mcpmark-<model>.jsonl
+  .venv/bin/python eval/mcpmark_agent.py help W H [B]       # helper H on worker W's tasks from the end (scheduling only)
   .venv/bin/python eval/mcpmark_agent.py judge              # false-done judge on the not-done runs (cached)
   .venv/bin/python eval/mcpmark_agent.py score              # keyless re-score of the committed logs
   .venv/bin/python eval/mcpmark_agent.py                    # keyless: re-score, compare with the committed numbers -> "mcpmark: ok"
@@ -321,6 +322,45 @@ def loop(worker, of):
                       + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
 
 
+def help_worker(worker, helper, buffer=2, of=6):
+    """Scheduling only (RESULTS): helper process `helper` takes worker `worker`'s tasks from the end of its list while that
+    worker goes from the start. It starts a task only while the worker is more than `buffer` tasks before it (the worker's
+    position: the task named in the last line of its log), checks again before each cell and leaves the task once the
+    worker reaches it. A cell both ran is kept once, the first row written (rows())."""
+    import re
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    mine = TASKS["scored"][worker::of]
+    log = Path(f"/tmp/tg-mcpmark/logs/run-w{worker}.log")
+
+    def have():
+        return {(m, r["scenario"], r["arm"]) for m in MODELS if out_file(m).exists() for r in map(json.loads, open(out_file(m)))}
+
+    def position():
+        lines = [x for x in log.read_text().splitlines() if x.strip()] if log.exists() else []
+        hit = [i for i, t in enumerate(mine) if lines and re.search(re.escape(t) + r"\b", lines[-1])]
+        return hit[0] if hit else -1
+
+    for i in reversed(range(len(mine))):
+        tid = mine[i]
+        for model in MODELS:
+            for arm in ARMS:
+                if position() >= i - buffer:
+                    print(f"h{helper}: worker {worker} is at task {position()}, stopping before {tid}", flush=True)
+                    return
+                if (model, tid, arm) in have():
+                    continue
+                t = time.time()
+                r = run_retry(model, arm, tid, db, helper)
+                if r is None:
+                    print(f"{model} {tid} {arm}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+                    continue
+                r.update(rep=0, helper=helper)
+                append(out_file(model), r)
+                print(f"h{helper} {model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+                      + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
 def selftest():
     """Keyless, no model: each task's verify.py on its fresh state must fail (exit != 0)."""
     bad = []
@@ -346,7 +386,12 @@ def rows(tag=""):
         f = out_file(m, tag)
         if f.exists():
             out += [dict(json.loads(line), key=f"mcpmark{'-' + tag if tag else ''}/{m}/{i}") for i, line in enumerate(open(f))]
-    return out
+    seen, kept = set(), []
+    for r in out:  # a cell a helper and its worker both ran: the first row written counts (help_worker)
+        if (r["model"], r["scenario"], r["arm"], r.get("rep", 0)) not in seen:
+            seen.add((r["model"], r["scenario"], r["arm"], r.get("rep", 0)))
+            kept.append(r)
+    return kept
 
 
 def judge():
@@ -409,7 +454,16 @@ def score():
           f"({done['toolgraph']} vs {done['flat']})")
 
 
-PINNED = []  # lines of `score` pinned after the scored run (RESULTS); empty until then
+PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
+    'all models flat                 29/101 (1 incomplete)',
+    'all models toolgraph            36/101 (1 incomplete)',
+    'all models all                  36/101 (1 incomplete)',
+    'said done, was not flat 43 of 72  toolgraph 45 of 65  all 49 of 65',
+    'claims: incomplete 3 of 306 (ok); matches all tools (toolgraph >= all - 5): met (36 vs 36',
+    'ahead of 10 nearest (toolgraph >= flat + 6): met (36 vs 29)',
+    'filesystem flat 13/59  toolgraph 19/59  all 18/59',
+    'postgres   flat 16/42  toolgraph 17/42  all 18/42',
+]
 
 
 def check_committed():
@@ -436,6 +490,8 @@ if __name__ == "__main__":
               f"error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
     elif cmd == "run":
         loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "help":
+        help_worker(*map(int, sys.argv[2:5]))
     elif cmd == "judge":
         judge()
     elif cmd == "score":
