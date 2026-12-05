@@ -2278,3 +2278,121 @@ redone, more often for the longer arms. The earlier agent runs had the same sett
 Change, nothing else: `eval/mcpmark_agent.py` sets the values toolgraph.py gives builds and evals (5 tries, 180 s,
 not live) after its imports. The workers were stopped (the runs in progress were dropped, not written) and restarted
 with the same order, resuming after the 10 finished runs; the claim rules, arms, limits and everything else as above.
+
+## Using the found tools: found tools as functions, live state as graph data (2026-12-05, written before any scored run)
+
+Question: on MCPMark most failed Toolgraph runs had found the right tools (RESULTS "MCPMark, an external benchmark").
+Do two changes in how the agent *uses* what find_tools returns make more runs pass, on MCPMark tasks never used to
+design Toolgraph? Script: `eval/mcpmark_agent.py` (`use`, `use-score`; committed with this section), product code
+`serve.py` (TOOLGRAPH_EXPOSE, TOOLGRAPH_STATE, both off by default) and `facts.py`, checked over stdio by
+`tests/test_expose.py` (in `check.sh`).
+
+**Diagnosis that chose them** (committed logs only, no new run; the full breakdown is outside the repo,
+`relate/tooluse-diagnosis.md`). Each of the 65 failed Toolgraph runs on MCPMark standard got one primary cause, read by
+hand from its calls, `verify.py` output and final reply; the 65 failed all-tools runs the same way:
+
+| primary cause | Toolgraph | all tools |
+|---|---|---|
+| wrong content, every call fine (SQL logic, counts, format) | 24 | 34 |
+| partial work, stopped early (missed files, empty tables) | 13 | 14 |
+| the find_tools / call_tool protocol broke | **8** | 1 |
+| answer written in the reply, no write | 8 | 8 |
+| context or turn limit | 6 | 5 |
+| write landed wrong (whole-file rewrite kept the bug, wrong folder) | 3 | 2 |
+| wrong tool (a server this host does not run) | 2 | 0 |
+| gave up / guessed names in a write | 1 / 0 | 0 / 1 |
+
+Tool errors are frequent in passed runs too and are nearly always recovered (2 of 65 failed runs ended on a failing
+call); writing SQL before any schema look-up is no more frequent in failed postgres runs (5 of 25) than in passed ones (3
+of 17). The class where Toolgraph loses to all tools is its own protocol: gpt-oss sent 116 `call_tool` calls whose
+arguments were not JSON (long payloads nested in `arguments`), in 11 runs, all failed; the harness then has no name and
+answers "call_tool needs a tool name", so the model never learns why (with every tool as a function the same model had
+4 such calls). qwen looped 80 times on `call_tool(name="find_tools")` in one run. 66 of 101 runs already called the
+found tools by their own names. "relation/column does not exist" came back as plain text (postgres-mcp does not flag
+SQL errors) 42 times in 10 of the 25 failed postgres runs and was fixed by the model each time, at a cost in turns.
+Also found: gaps.py's `names` pass never ran on `stores/mcpmark.rl` (it is a separate command, applied only to
+neo4j3.rl); run on a copy it gives `postgres-mcp.execute_sql -> list_objects`. The store is not changed here.
+
+**The two components** (general: nothing in them names a task, a benchmark, a table or a folder):
+- **B, the found tools as functions** (`TOOLGRAPH_EXPOSE=on`, `serve.exposed`). Every tool of a find_tools answer
+  becomes a tool the host lists (`server__tool`, its own input schema and catalog description, plus the answer's
+  required steps before it: "Toolgraph: run X first (why)", and "use only if ..." for a fix step); serve.py sends
+  `notifications/tools/list_changed`, and a call by that name takes the same path as call_tool (tolerant names, scope,
+  checked_call, memory). call_tool is left out of tools/list (`serve.listing`) but still runs when called; a call_tool
+  request with no name says why that happens ("the call's arguments were not valid JSON (often a closing brace missing
+  after a long value)") and names the listed tools to call instead (`serve.no_name`). The system prompt's Toolgraph
+  note says the found tools are added to the agent's tools (`serve.EXPOSE_NOTE`). Aim: no payload inside call_tool's
+  nested `arguments`; direct calls stop being a tolerated bypass.
+- **C, live state as graph data** (`TOOLGRAPH_STATE=on`, `facts.py`). For a server with a tool that takes an SQL
+  statement (an argument `sql` / `query` whose tool or argument description says SQL or SELECT): its tables and
+  columns from the standard catalog (information_schema, else sqlite_master), foreign keys, kept as
+  `(:Table)-[:HAS]->(:Column)` and `(:Table)-[:REFERENCES]->(:Table)` in a per-session Relate store; join paths are
+  `ANY SHORTEST` paths over REFERENCES between the tables the request's words name. For a server with a tool listing
+  the allowed directories and a directory-tree tool: `(:Dir)-[:CONTAINS]->(:Dir|:File)`. Read through the servers' own
+  tools on first use (the first find_tools answer with a tool of that server) and again after a write through that
+  server (a statement that is not a SELECT/WITH/EXPLAIN/SHOW; a file tool that is not read/list/get/search). Shown:
+  find_tools' answer gets a second text block with the state of each of its servers (tables with columns, up to 7,000
+  characters per server, tables the request's words match first; the tree, up to about 220 lines and 25 entries a
+  folder); a call whose result names a missing table, column or path (flagged or as plain text: `relation "x" does not
+  exist`, `no such table`, `ENOENT`, `Parent directory does not exist`, `Access denied - path outside`) gets "did you
+  mean" with the nearest real names.
+- **A**: the diagnosis chose B (the briefed "one mechanism"); there is no third component. Usage notes from tool
+  schemas / memory and a check before the final reply were considered and not built: argument errors are recovered
+  and are a primary cause in 0-3 runs; the check step was measured and hurt (RESULTS "Verify before done").
+
+**Both arms go through the harness's call path as measured** (`run_one`: tolerant names, the real server; no
+checked_call warnings, no host filter, as in the MCPMark run), so the difference is B and C only; the harness calls
+the same functions the server uses (`serve.exposed`, `facts.Facts.for_answer / after`). State reads are not counted
+as agent calls (logged per run as `state_calls`). Since these runs the harness also logs, for a call whose arguments
+were not JSON, the first 2,000 characters it got (`raw_arguments`), and marks calls made by their listed name
+(`exposed`) and the notes C added (`state_chars`, `did_you_mean`).
+
+**Dev runs before this section** (unscored, standard tasks only, `eval/mcpmark_agent.py use-dev`, which refuses an easy
+task; `results/mcpmark-usedev-<model>.jsonl`): round 1, gpt-oss on `employees/management_structure_analysis` with the
+current arm (not done; 11 `call_tool` calls whose arguments were not JSON: 8 were `{"name": ..., "arguments": {"sql":
+"..."}` with the last closing brace missing, 1 cut inside the string, 2 with the model's own reasoning text or a
+mangled name inside, which **confirms the cause**), the same task with the new arm as first built (call_tool still
+listed: not done, gpt-oss kept using call_tool, 13 calls, 0 by a listed name, 11 not JSON, all with one closing brace
+missing), qwen `file_context/file_merging` new arm (not done: picked the wrong 10 files). Change after round 1: call_tool
+left out of the list and the no-name message above. Round 2, new arm: gpt-oss `management_structure_analysis` (not
+done, but 0 calls not JSON, it called `execute_sql` by its own name throughout, and two of the task's four tables were
+now right: "Manager profile results are correct (24 records)", "Department leadership results are correct"; the
+round-1 runs had 0 and 1 profile rows), gpt-oss `desktop_template/budget_computation` (not done, missed entries),
+qwen `chinook/sales_and_music_charts` (not done, wrong sums; a "did you mean Invoice" note after `relation
+"public.invoice" does not exist`, then quoted names). 6 dev runs, 0 done; none on an easy task.
+
+**Held-out tasks.** Primary: MCPMark's `easy` suite (20 tasks: filesystem 10, postgres 10; IDs in
+`data/mcpmark-tasks.json` "dev"). Before this section it was used only for the 6 harness dev runs of the MCPMark entry;
+neither the diagnosis nor B or C used its task texts, checks or those 6 logs (none of them was opened for this work).
+Secondary: MCPMark standard (51 tasks), **the same tasks as before; the diagnosis read their logs**; its current-arm
+numbers are the committed MCPMark run (36/101), not rerun.
+
+**Arms**: `toolgraph` (current, as in the MCPMark run) and `toolgraph+expose+state` (B and C); same store
+(`stores/mcpmark.rl`, unchanged), models gpt-oss-120b and qwen3.6-35b-a3b, prompts, limits (100 turns, 3,600 s, 40,000
+characters per tool result), API retry rule (4 tries from a fresh reset, then incomplete). **Runs**: easy, 20 tasks x
+2 models x 3 repetitions x 2 arms = 240 runs; standard, 51 x 2 x 1 of the new arm = 102 runs. `eval/mcpmark_agent.py
+use W 6`, six workers in one `systemd-run CPUQuota=200% MemoryMax=4G nice` scope, each with the easy tasks `W::6` (all
+cells of a task in one worker) and then its standard tasks -> `results/mcpmark-use-<model>.jsonl`. If compute allows,
+afterwards and **exploratory** (no claim): each component alone on easy (`use-ablate`, `toolgraph+expose`,
+`toolgraph+state`, 3 repetitions) -> `results/mcpmark-use-ablate-<model>.jsonl`. No change to product, store, harness,
+prompts or checks after the first scored run; only a crash of the new code may be fixed (disclosed). No rerun of a
+completed run.
+
+**Metric**: MCPMark's own, `verify.py` exits 0 on the end state, pooled over both models and the 3 repetitions.
+Secondary (no claim): per model and service; protocol errors per run (calls Toolgraph refused before a server saw them,
+plus calls whose arguments were not JSON); tool errors, turns, prompt tokens per run; calls by listed name vs via
+call_tool; did-you-mean notes; state reads per run.
+
+**Claim rules (fixed now)**, `eval/mcpmark_agent.py use-score` prints them:
+- **"B+C helps on MCPMark easy" only if new >= current + 6** (of 120 runs each), and at most 6 runs of either arm
+  incomplete (else no claim). **"B+C hurts" if new <= current - 6.** Otherwise: no measured difference.
+- Secondary, standard: "helps on standard too" only if the new arm passes >= 42 of 102 (the committed run's 36 + 6),
+  at most 5 incomplete; labelled as the tasks the diagnosis read.
+- Each component's own effect is reported only from the exploratory ablation, if it runs; without it, no per-component
+  statement beyond the mechanism counts above.
+
+**Expectation, written now.** The protocol class was 8 of 65 failed standard runs, concentrated in gpt-oss postgres
+runs with long statements; easy tasks are probably shorter, so B has less to fix there. C adds tokens (state blocks)
+and may help guessed-name round trips, which the models already recover from. Guess: current 55-90 of 120, new
+within 8 of it either way; "helps" (>= +6) less likely met than not (about 1 in 3); protocol errors per run near 0 for
+the new arm; prompt tokens per run up 5-20%.

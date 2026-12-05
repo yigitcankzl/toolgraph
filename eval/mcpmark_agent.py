@@ -36,6 +36,7 @@ import urllib.error  # noqa: E402
 from contextlib import redirect_stdout  # noqa: E402
 
 import demo_agent as d  # noqa: E402
+import facts  # noqa: E402
 import serve  # noqa: E402
 import toolgraph as tg  # noqa: E402
 from mcp_tools import Session  # noqa: E402
@@ -49,6 +50,7 @@ COMMIT = "cd45b7f57923b9b3985467f5139927575f83141c"  # eval-sys/mcpmark main, 20
 PG = {"host": "127.0.0.1", "port": 55432, "user": "postgres", "password": "mcpmark"}  # the local container (fetch script)
 STORE = ROOT / "stores/mcpmark.rl"
 CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.mcpmark.json"))}
+STATE_TOOLS = {n: (t.get("description") or "", t.get("input_schema") or {}) for n, t in CATALOG.items()}  # facts.providers
 TASKS = json.load(open(ROOT / "data/mcpmark-tasks.json"))  # {"scored": [...], "dev": [...]}, ids service/suite/category/task
 MODELS, ARMS = d.MODELS, ("flat", "toolgraph", "all")
 TURNS, WALL, CUT = 100, 3600, 40000  # MCPMark's turn cap and timeout; a tool result is cut at 40,000 characters
@@ -208,8 +210,12 @@ def run_one(model, arm, tid, db, worker):
 
     task = prompt(tid)
     known = serve.catalog(db)
-    if arm == "toolgraph":
-        tools, extra = d.META, "To find tools, " + d.TG_NOTE
+    base, *parts = arm.split("+")  # toolgraph+expose, toolgraph+state, toolgraph+expose+state (PREREG "Using the found tools")
+    expose, state = "expose" in parts, ("state" in parts and facts.Facts(call, STATE_TOOLS)) or None
+    shown = {}  # expose: {server__tool: function} of every tool find_tools returned in this run, as the host lists them
+    if base == "toolgraph":
+        tools = [t for t in d.META if not expose or t["function"]["name"] != "call_tool"]  # expose: serve.listing leaves it out
+        extra = "To find tools, " + (serve.EXPOSE_NOTE if expose else d.TG_NOTE)
     else:
         names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
         tools, extra = [fn(n) for n in names], ""
@@ -220,7 +226,7 @@ def run_one(model, arm, tid, db, worker):
                 error = "timeout"
                 break
             try:
-                r = agent_api({"model": model, "temperature": 0, "messages": msgs, "tools": tools})
+                r = agent_api({"model": model, "temperature": 0, "messages": msgs, "tools": tools + list(shown.values())})
             except ContextRejected as e:
                 error, m = "context", {"content": f"[context rejected] {e}"}
                 break
@@ -231,23 +237,36 @@ def run_one(model, arm, tid, db, worker):
             if not m.get("tool_calls"):
                 break
             for c in m["tool_calls"]:
-                n = c["function"]["name"]
+                n, raw = c["function"]["name"], c["function"].get("arguments") or "{}"
                 try:
-                    a = json.loads(c["function"].get("arguments") or "{}")
+                    a, bad = json.loads(raw), None
                 except Exception:
-                    a = {}
-                direct = arm == "toolgraph" and n not in ("find_tools", "call_tool")  # tolerant, as large_agent.py v2+
-                args, mark = a, ({"direct": True} if direct else {})
+                    a, bad = {}, raw[:2000]  # logged since the use runs: what the model sent when it was not JSON
+                listed = n in shown or serve.exposed_name(n) in shown  # expose: a found tool called by its own name (either spelling)
+                direct = base == "toolgraph" and n not in ("find_tools", "call_tool") and not listed  # tolerant, as large_agent.py v2+
+                args, mark = a, ({"direct": True} if direct else {"exposed": True} if listed else {})
+                mark.update({"raw_arguments": bad} if bad is not None else {})
                 if n == "find_tools":
-                    res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
-                elif n == "call_tool" or direct:
-                    n, args = (n, a) if direct else (a.get("name", ""), a.get("arguments"))
+                    found = serve.find_tools(db, a.get("task", ""))
+                    res = {"content": [{"type": "text", "text": json.dumps(found)}]}
+                    if expose:
+                        shown.update({f["name"]: {"type": "function", "function": {"name": f["name"], "description": f["description"],
+                                                                                   "parameters": f["inputSchema"]}} for f in serve.exposed(db, found)})
+                    if state and (note := state.for_answer(found, a.get("task", ""))):
+                        res["content"].append({"type": "text", "text": note})
+                        mark.update({"state_chars": len(note)})
+                elif n == "call_tool" or direct or listed:
+                    n, args = (n, a) if direct or listed else (a.get("name", ""), a.get("arguments"))
                     try:
                         n, args = serve.tolerant(known, n, args)
                         res = call(n, args)
+                        if state:  # refresh after a write, "did you mean" on an error (flagged or as text)
+                            before, res = len(res.get("content") or []), state.after(n, args, res)
+                            mark.update({"did_you_mean": res["content"][-1]["text"][:300]} if len(res.get("content") or []) > before else {})
                     except ValueError as e:
+                        why = (expose and not n and serve.no_name(shown, list(shown))) or e  # as serve.main with TOOLGRAPH_EXPOSE=on
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in run.specs else {
-                            "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
+                            "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {why}"}]}
                 else:
                     n = n.replace("__", ".", 1)
                     res = call(n, a)
@@ -258,6 +277,8 @@ def run_one(model, arm, tid, db, worker):
         else:
             error = "turns"
     finally:
+        if state:
+            state.close()
         for s in sessions.values():
             try:
                 s.p.stdin.close()
@@ -268,7 +289,7 @@ def run_one(model, arm, tid, db, worker):
     run.cleanup()
     return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
             "verify": out, "error": error, "prompt_tokens": ptok, "completion_tokens": ctok, "seconds": round(time.time() - started),
-            "calls": log, "reply": (m.get("content") or "")[:300]}
+            "calls": log, "reply": (m.get("content") or "")[:300], **({"state_calls": state.calls} if state else {})}
 
 
 def run_retry(model, arm, tid, db, worker):
@@ -359,6 +380,43 @@ def help_worker(worker, helper, buffer=2, of=6):
                 append(out_file(model), r)
                 print(f"h{helper} {model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
                       + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
+# ---------------------------------------------------------------- PREREG "Using the found tools" (the use runs)
+USE_ARMS = ("toolgraph", "toolgraph+expose+state")  # current Toolgraph vs the found tools as functions + the live state
+ABLATE_ARMS = ("toolgraph+expose", "toolgraph+state")  # exploratory, after the pre-registered cells
+REPS = 3
+
+
+def use_cells(worker, of, ablate=False):
+    """(task, rep, model, arm) of worker `worker` of `of`: every cell of a task in one worker (the security tasks create
+    roles). Easy (held out): 3 repetitions x 2 models x both arms; then standard: the new arm, 1 repetition (the current
+    arm's standard runs are the committed MCPMark run). ablate: the two one-component arms on easy, 3 repetitions."""
+    easy, std = TASKS["dev"][worker::of], TASKS["scored"][worker::of]
+    if ablate:
+        return [(t, r, m, a) for t in easy for r in range(REPS) for m in MODELS for a in ABLATE_ARMS]
+    return [(t, r, m, a) for t in easy for r in range(REPS) for m in MODELS for a in USE_ARMS] + \
+           [(t, 0, m, USE_ARMS[1]) for t in std for m in MODELS]
+
+
+def use_loop(worker, of, ablate=False):
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    tag = "use-ablate" if ablate else "use"
+    for tid, rep, model, arm in use_cells(worker, of, ablate):
+        f = out_file(model, tag)
+        have = {(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()
+        if (tid, arm, rep) in have:
+            continue
+        t = time.time()
+        r = run_retry(model, arm, tid, db, worker)
+        if r is None:
+            print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+            continue
+        r.update(rep=rep)
+        append(f, r)
+        print(f"w{worker} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+              + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
 
 
 def selftest():
@@ -454,6 +512,67 @@ def score():
           f"({done['toolgraph']} vs {done['flat']})")
 
 
+def protocol_errors(r):
+    """Calls Toolgraph refused before any server saw them (no name, as when the arguments were not JSON; not a tool), and
+    calls whose arguments were not JSON (logged since the use runs)."""
+    return sum(1 for c in r["calls"] if c.get("raw_arguments") is not None or (c.get("result") or "").startswith("Toolgraph: not called."))
+
+
+def use_rows(tag="use"):
+    out = []
+    for m in MODELS:
+        f = out_file(m, tag)
+        out += [dict(json.loads(line), key=f"mcpmark-{tag}/{m}/{i}") for i, line in enumerate(open(f))] if f.exists() else []
+    return out
+
+
+def use_score():
+    """Keyless: the pre-registered claim (PREREG "Using the found tools") from the logs."""
+    rs = use_rows() + use_rows("use-ablate")
+    easy, std = set(TASKS["dev"]), set(TASKS["scored"])
+    old = [r for r in rows() if r["arm"] == "toolgraph"]  # the committed MCPMark run: the current arm on standard
+
+    def line(label, xs, expected):
+        n = len(xs)
+        if not n:
+            return f"{label:44} -"
+        return (f"{label:44} {sum(r['done'] for r in xs):3}/{n:<3}" + (f" ({expected - n} incomplete)" if expected > n else "")
+                + f"  protocol errors/run {sum(map(protocol_errors, xs)) / n:5.2f}  tool errors/run {sum(r['errors'] for r in xs) / n:5.2f}"
+                f"  turns {sum(r['turns'] for r in xs) / n:5.1f}  prompt tokens {sum(r['prompt_tokens'] for r in xs) / n:9,.0f}")
+    print("easy (held out), 20 tasks x 3 repetitions:")
+    for a in USE_ARMS + ABLATE_ARMS:
+        for m in MODELS + ("all models",):
+            print(line(f"  {m} {a}", [r for r in rs if r["scenario"] in easy and r["arm"] == a and m in (r["model"], "all models")],
+                       len(easy) * REPS * (2 if m == "all models" else 1)))
+    for svc in ("filesystem", "postgres"):
+        print(f"  {svc:10} " + "  ".join(f"{a} {sum(r['done'] for r in rs if r['scenario'] in easy and r['arm'] == a and r['scenario'].startswith(svc))}/"
+                                         f"{sum(r['scenario'] in easy and r['arm'] == a and r['scenario'].startswith(svc) for r in rs)}" for a in USE_ARMS + ABLATE_ARMS))
+    print("standard (the diagnosis read these logs), 51 tasks x 1:")
+    print(line("  all models toolgraph (committed run)", old, len(std) * 2))
+    for m in MODELS + ("all models",):
+        print(line(f"  {m} {USE_ARMS[1]}", [r for r in rs if r["scenario"] in std and r["arm"] == USE_ARMS[1] and m in (r["model"], "all models")],
+                   len(std) * (2 if m == "all models" else 1)))
+    new = [r for r in rs if r["arm"] == USE_ARMS[1]]
+    raw = [c for r in rs for c in r["calls"] if c.get("raw_arguments") is not None]
+    per = {a: sum(c.get("raw_arguments") is not None for r in rs if r["arm"] == a for c in r["calls"]) for a in USE_ARMS + ABLATE_ARMS}
+    print(f"arguments not JSON: {len(raw)} calls in {sum(any(c.get('raw_arguments') is not None for c in r['calls']) for r in rs)} runs "
+          f"({', '.join(f'{a} {n}' for a, n in per.items())})")
+    print(f"new arm: calls by their own name {sum(c.get('exposed', False) for r in new for c in r['calls'])}, via call_tool "
+          f"{sum(c['tool'] != 'find_tools' and not c.get('exposed') and not c.get('direct') for r in new for c in r['calls'])}, "
+          f"did-you-mean notes {sum('did_you_mean' in c for r in new for c in r['calls'])} in {sum(any('did_you_mean' in c for c in r['calls']) for r in new)} runs, "
+          f"state reads per run {sum(r.get('state_calls', 0) for r in new) / max(len(new), 1):.1f}")
+    e = {a: [r for r in rs if r["scenario"] in easy and r["arm"] == a] for a in USE_ARMS}
+    s_new = [r for r in rs if r["scenario"] in std and r["arm"] == USE_ARMS[1]]
+    d = {a: sum(r["done"] for r in e[a]) for a in USE_ARMS}
+    inc = {a: len(easy) * REPS * 2 - len(e[a]) for a in USE_ARMS}
+    ok = all(v <= 6 for v in inc.values())
+    print(f"claims: easy incomplete {inc[USE_ARMS[0]]} / {inc[USE_ARMS[1]]} ({'ok' if ok else 'over 6 in an arm: no claim'}); "
+          f"helps on easy (new >= current + 6): {'met' if ok and d[USE_ARMS[1]] >= d[USE_ARMS[0]] + 6 else 'not met'} "
+          f"({d[USE_ARMS[1]]} vs {d[USE_ARMS[0]]}); hurts on easy (new <= current - 6): {'yes' if ok and d[USE_ARMS[1]] <= d[USE_ARMS[0]] - 6 else 'no'}; "
+          f"standard (new >= 36 + 6, incomplete <= 5): {'met' if len(std) * 2 - len(s_new) <= 5 and sum(r['done'] for r in s_new) >= 42 else 'not met'} "
+          f"({sum(r['done'] for r in s_new)} of {len(s_new)} vs 36 of 101)")
+
+
 PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
     'all models flat                 29/101 (1 incomplete)',
     'all models toolgraph            36/101 (1 incomplete)',
@@ -488,6 +607,20 @@ if __name__ == "__main__":
         append(out_file(model, "dev"), r)
         print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
               f"error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
+    elif cmd == "use-dev":  # unscored, never on an easy (held-out) task
+        import relate
+        tid, arm, model = sys.argv[2:5]
+        assert tid in TASKS["scored"], "use-dev runs only on standard tasks: the easy suite is the held-out set"
+        r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), int(sys.argv[5]) if len(sys.argv) > 5 else 20)
+        append(out_file(model, "usedev"), r)
+        print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
+              f"error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
+    elif cmd == "use-score":
+        use_score()
+    elif cmd == "use":
+        use_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "use-ablate":
+        use_loop(int(sys.argv[2]), int(sys.argv[3]), ablate=True)
     elif cmd == "run":
         loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "help":
