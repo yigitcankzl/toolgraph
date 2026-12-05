@@ -48,7 +48,8 @@ function parse(lines) {
       ev("skill"); ev("from");
     }
     else if (/^4\. memory\.py export-skill/.test(l)) { st.stage = 4; ev("export"); }
-    // the provenance query's rows: the AntiPattern GROUNDED_IN {i} the run whose call at step i failed
+    // the provenance query's rows: the AntiPattern GROUNDED_IN {i} the run whose call at step i failed (i counts from 0;
+    // the page numbers calls from 1, so it shows call i + 1)
     else if ((m = l.match(/^\s+-> run (\S+): (\S+) failed at step (\d+): (.*)$/))) {
       st.grounded = { run: m[1], tool: short(m[2]), at: Number(m[3]), error: said(m[4]) };
       ev("anti");
@@ -293,7 +294,7 @@ function caption(st, g) {
   if (e.k === "skill") return { text: <><code>memory.distil</code> writes a <code>Skill</code> that <code>USES</code> {st.distil.steps.map((t, i) => <span key={t}>{i ? ", then " : ""}<code>{t}</code></span>)}.</> };
   if (e.k === "from") return { text: <><code>DISTILLED_FROM</code> the {st.distil.runs} runs it came from.</> };
   if (e.k === "export") return { text: <><code>export-skill</code> writes its <code>SKILL.md</code>.</> };
-  if (e.k === "anti") return { bad: true, text: <>Its <code>AntiPattern</code> is <code>GROUNDED_IN</code> run 1 at step {st.grounded.at}, the failed <code>{st.grounded.tool}</code> call: {q(gitSaid(st.grounded.error))}</> };
+  if (e.k === "anti") return { bad: true, text: <>Its <code>AntiPattern</code> is <code>GROUNDED_IN</code> run 1 at call {st.grounded.at + 1} (stored as <code>i: {st.grounded.at}</code>, counted from 0), the failed <code>{st.grounded.tool}</code> call: {q(gitSaid(st.grounded.error))}</> };
   if (e.k === "accept") return { text: <><code>accept-skill</code> puts it in this run's copy of the tool graph.</> };
   if (e.k === "serve") return { text: <><code>serve.py</code> lists it over MCP{st.uri ? <>: <code>{st.uri}</code></> : ""}.</> };
   if (e.k === "find") return { text: <>A new agent asks <code>find_tools</code>. The skill comes first{st.found.length > 1 ? <>, then {st.found.slice(1).map((f, i) => <span key={f.name}>{i ? ", " : ""}<code>{f.name}</code></span>)}</> : ""}.</> };
@@ -371,7 +372,7 @@ function LoopGraph({ st, beat, narrow }) {
               <text className="lg-rel" x={ax + 7} y={ay + 4}>AVOIDS</text>
               <path className="lg-line draw gi" d={gi.d} pathLength="1" />
               <path className="lg-head gi" d={gi.head} />
-              <text className="lg-rel bad" x={gx} y={gy - 6} textAnchor="middle">GROUNDED_IN {"{"}i: {st.grounded.at}{"}"}</text>
+              <text className="lg-rel bad" x={gx} y={gy - 6} textAnchor="middle">GROUNDED_IN call {st.grounded.at + 1}</text>
             </g>
           );
         })()}
@@ -446,7 +447,7 @@ function describe(st, g) {
   }
   if (g.skill) parts.push(`A Skill USES ${st.distil.steps.join(", then ")}.`);
   if (g.from) parts.push(`It is DISTILLED_FROM run 1 and run 2.`);
-  if (g.anti) parts.push(`It AVOIDS an AntiPattern GROUNDED_IN run 1 at step ${st.grounded.at}, the failed ${st.grounded.tool} call.`);
+  if (g.anti) parts.push(`It AVOIDS an AntiPattern GROUNDED_IN run 1 at call ${st.grounded.at + 1}, the failed ${st.grounded.tool} call.`);
   if (g.agent) parts.push(`A new agent's find_tools returns the skill first of ${st.found.length}.`);
   if (g.follow) parts.push(`It calls ${st.calls[9].slice(0, g.follow).map((c) => `${c.tool} ${c.ok ? "ok" : "failed"}`).join(", then ")}.`);
   if (g.after) parts.push(`${st.after.failed} failed calls.`);
@@ -493,7 +494,7 @@ function Rows({ rows }) {
         <div key={r.run} className="sl-row-run">
           <div><span>run</span><code>{r.run}</code> {r.task}</div>
           {r.failed_call
-            ? <div className="sl-row-fail"><span>failed call</span><code>{r.failed_call}</code> at step {r.at_step}: {r.error}</div>
+            ? <div className="sl-row-fail"><span>failed call</span><code>{r.failed_call}</code> at call {r.at_step + 1} (<code>at_step</code> {r.at_step}, counted from 0): {r.error}</div>
             : <div className="sl-row-none"><span>failed call</span>none</div>}
         </div>
       ))}
