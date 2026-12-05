@@ -60,7 +60,11 @@ assert not [n for n in ex.notes if n["category"] == "DEPRECATION"], ex.notes
 # the run order Relate computes (the level column of serve.ENTRIES, a quantified path pattern) is graphlib's
 for task in ("commit my changes to git", "merge a branch", "move a file into a new folder", "save text to a file",
              "create a branch and switch to it", "add an observation to an entity", "what time is it in Tokyo"):
-    chain = [t for t in serve.find_tools(db, task) if t.get("step")]
+    found = serve.find_tools(db, task)
+    chain = [t for t in found if t.get("step")]
+    if not chain:  # a weak main pick ("move a file into a new folder": copy_file, move_file close by) has no steps
+        assert next(t for t in found if t["role"] == "main").get("weak_match"), task
+        continue
     names = {t["name"] for t in chain}
     main = next(t["name"] for t in chain if t["role"] == "main")
     needs = {t["name"]: [(x["tool"], x["kind"]) for x in t["needs"] if x["tool"] in names] for t in chain}

@@ -950,10 +950,11 @@ def plan(task, store="stores/demo.rl", mcpfs=None, main=None):
     found = serve.find_tools(db, task, main)
     out = [f"# Toolgraph plan for: {' '.join(task.split())}  ({store}; run the steps in order, replace each <...>)"]
     tools = [t for t in found if t.get("kind") != "skill" and t["step"] is not None]
-    if not tools:
+    weak = next((t for t in found if t.get("role") == "main" and t.get("weak_match")), None)  # no steps: unconfirmed
+    if not tools and not weak:
         out.append(f"# {serve.no_match(db, task)}")
     db.close()
-    if not tools:
+    if not tools and not weak:
         return "\n".join(out)
     servers = Path(store).with_name(f"servers.{Path(store).stem}.json")  # next to the store, or catalogs/ for the repo's
     servers = servers if servers.exists() else Path(locate(servers.name))
@@ -961,7 +962,7 @@ def plan(task, store="stores/demo.rl", mcpfs=None, main=None):
         uri = k["path"].split("://", 1)[-1]
         out.append(f"# skill {k['name']}: read it first. " + (f"cat {mcpfs}/{k['server']}/skills/{uri}" if mcpfs and k.get("server")
                                                                 else f"(server {k['server']}) {k['path']}" if k.get("server") else f"cat {k['path']}"))
-    main = next(t for t in tools if t["role"] == "main")
+    main = weak or next(t for t in tools if t["role"] == "main")
     for key in ("weak_match", "confirm", "pick"):
         if main.get(key):
             out.append(f"# {main['name']}: {main[key]}")
@@ -1297,19 +1298,80 @@ def contested(task, main_text, main, scores):
     w = words(task)
     if not w or main not in scores or len(w & words(main_text)) / len(w) >= 0.5:
         return False
+    return other_server_close(main, scores)
+
+
+def other_server_close(main, scores):
+    """A tool of another server among the top 10 full-text hits scores at least 0.6 of the main tool."""
     server = main.split(".")[0]
     return any(n.split(".")[0] != server and v >= 0.6 * scores[main] for n, v in list(scores.items())[:10])
 
 
-def by_server(hits, per=3, servers=5):
-    """The search hits grouped by server, best first: up to `per` tools of each of the first `servers` servers."""
+QUESTION = {"what", "which", "who", "whom", "whose", "how", "when", "where", "why", "is", "are", "was", "were", "do", "doe", "did"}
+
+
+def action(task):
+    """The request's action: its first word that is a verb of contracts.READ_VERBS or WRITE_VERBS ("Commit my staged
+    changes" -> commit, "show commit abc123" -> show), words split as contracts.words splits tool names. None for a
+    question ("what did I commit yesterday?"): its verb is not an order. site/find.js does the same."""
+    import contracts
+    w = contracts.words(task or "")
+    if (task or "").strip().endswith("?") or (w and w[0] in QUESTION):
+        return None
+    return next((x for x in w if x in contracts.READ_VERBS or x in contracts.WRITE_VERBS), None)
+
+
+def named(task):
+    """The request's words that name things the user gave, not what a tool does: capitalized after the first word, or
+    inside quotes ("Add the Graph Mug to the shop" -> graph, mug), as words() splits them."""
+    caps = [t for t in re.findall(r"[A-Za-z]+", task or "")[1:] if t[0].isupper()]
+    quoted = [a or b for a, b in re.findall(r"(?<!\w)'([^']+)'(?!\w)|(?<!\w)\"([^\"]+)\"(?!\w)", task or "")]
+    return words(" ".join(caps + quoted))
+
+
+def rivals(task, main, hits):
+    """Keyless: the request's action is a write verb the main tool's name lacks, and tools of the main tool's own
+    server among the top 10 hits have it in theirs ("Commit my staged changes": git_diff_staged, with git_commit 3rd):
+    those tools, best first. A read verb names no single act (show, get, list, read are used for one another). Set
+    after the fact (judge panel 10): on the demo.rl sets of contested(), wrong picks flagged 18 -> 21 of 28, right picks
+    14 of 52 and off-catalog 27 of 30 unchanged. site/find.js does the same."""
+    import contracts
+    a = action(task)
+    if a not in contracts.WRITE_VERBS or a in contracts.words(main.split(".", 1)[-1]):
+        return []
+    server = main.split(".")[0]
+    return [h for h in list(hits)[:10] if h != main and h.split(".")[0] == server and a in contracts.words(h.split(".", 1)[-1])]
+
+
+def off_object(task, main_text, main, scores):
+    """Keyless: the main tool shares the request's action but none of the words for what it acts on (the request's
+    other words, names left out), and a tool of another server scores close ("Add the Graph Mug to the shop":
+    memory.add_observations matches add, and graph only through the product's name): -> those object words. Set after
+    seeing that request; it flags nothing more on the demo.rl sets. site/find.js does the same."""
+    a = action(task)
+    obj = words(task) - {a, (a or "").rstrip("s")} - named(task)
+    if a is None or not obj or obj & words(main_text) or main not in scores or not other_server_close(main, scores):
+        return set()
+    return obj
+
+
+def by_server(hits, per=3, servers=5, task=None):
+    """The search hits grouped by server, best first: up to `per` tools of each of the first `servers` servers. When
+    the request's action is a write verb, each server's hits are ordered first by that verb in the tool's name, then
+    by whether the name says it changes something (contracts.mutates_by_name), then by score: a write request lists
+    the server's write tools ("Add a product ... to the shop database": sqlite's create_table, append_insight and
+    write_query, not read_query)."""
+    import contracts
+    a = action(task) if task else None
     out = {}
     for h in hits:
         s = h.split(".")[0]
         if s in out or len(out) < servers:
-            if len(out.setdefault(s, [])) < per:
-                out[s].append(h)
-    return out
+            out.setdefault(s, []).append(h)
+    if a in contracts.WRITE_VERBS:
+        rank = lambda h: (a not in contracts.words(h.split(".", 1)[-1]), not contracts.mutates_by_name(h))
+        out = {s: sorted(hs, key=rank) for s, hs in out.items()}
+    return {s: hs[:per] for s, hs in out.items()}
 
 
 def prereqs(db, name, closure="plain", hops=4, task=None, hits=(), optional=None):

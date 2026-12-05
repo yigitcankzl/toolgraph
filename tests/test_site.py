@@ -55,7 +55,11 @@ STATIC = {
                                   "Open a pull request on GitHub", "Read the README file", "commit my changes to git",
                                   "add a product to the shop database", "post a message to the team channel", "delete the old branch",
                                   "what time is it in Tokyo", "send an email to my boss", "a", "list the issues assigned to me on GitLab",
-                                  "take a screenshot of a web page", "write notes.txt", "remember that Ada likes graphs"]]
+                                  "take a screenshot of a web page", "write notes.txt", "remember that Ada likes graphs",
+                                  # judge panel 10's requests: a same-server rival, a write request's per-server choices, a weak answer
+                                  "Commit my staged changes", "Commit my staged changes with the message fix typo",
+                                  "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", "Add the Graph Mug to the shop",
+                                  "Save the rows of the orders table to a CSV file"]]
              + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"]],
     "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob"]] + [list(c) for c in [
         ["undo the staging of my files", "git.git_reset"]]],
@@ -72,7 +76,7 @@ TOOLS = {"large": ["git.git_commit", "slack.slack_reply_to_thread", "no.such_too
 STATIC_JS = """
 import fs from "node:fs";
 import init, { RelateDb } from "%s/vendor/relate-wasm/relate.js";
-import { loadStore, apiFind, apiWhy, apiTool } from "%s/find.js";
+import { loadStore, apiFind, apiWhy, apiTool, READ_VERBS, WRITE_VERBS } from "%s/find.js";
 await init({module_or_path: fs.readFileSync("%s/vendor/relate-wasm/relate_bg.wasm")});
 const job = JSON.parse(fs.readFileSync(0)), out = {};
 for (const [store, q] of Object.entries(job)) {
@@ -84,7 +88,7 @@ for (const [store, q] of Object.entries(job)) {
   out[store] = {find: q.find.map(([t, m]) => apiFind(ex, t, m, stop, settings)), why: q.why.map(([a, b]) => apiWhy(ex, a, b).path),
                 tool: q.tool.map((n) => apiTool(ex, n))};
 }
-console.log(JSON.stringify(out));
+console.log(JSON.stringify({out, verbs: [[...READ_VERBS].sort(), [...WRITE_VERBS].sort()]}));
 """
 
 
@@ -116,6 +120,8 @@ def static_parity():
         f.write(STATIC_JS % ((SITE,) * 3))
     got = json.loads(subprocess.run(["node", f.name], input=json.dumps(job), capture_output=True, text=True, check=True).stdout)
     os.unlink(f.name)
+    assert got["verbs"] == [sorted(contracts.READ_VERBS), sorted(contracts.WRITE_VERBS)], "site/find.js's verb lists differ from contracts.py"
+    got = got["out"]
     n = bad = 0
     for store in job:
         for kind in ("find", "why", "tool"):

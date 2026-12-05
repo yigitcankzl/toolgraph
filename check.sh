@@ -49,6 +49,7 @@ $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ec
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P tests/test_skills_mcp.py | grep -q "skills-mcp: ok"
+$P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-server rival flag, a write request's per-server choices, a weak answer unnumbered
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
 $P grain.py | grep -q "grain: ok"; $P tests/test_grain.py 2>/dev/null | grep -q "grain-mcp: ok"  # TOOLGRAPH_GRAIN: data profile + grain notes, in process and over stdio (off by default; PREREG "Grain guard")

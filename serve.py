@@ -228,6 +228,14 @@ CONTESTED = ("under half of the request's words match this tool, and tools of ot
              "again with main set to the one that does the task")
 CONFIRM = ("picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool "
            "before calling it; other_matches lists the next search hits")
+RIVAL = ("another tool of this server names the request's action ({}) and this one does not (no API key: word match "
+         "only); it may be the wrong tool. close_matches lists them: call find_tools again with main set to the one that "
+         "does the task")
+OFF_OBJECT = ("this tool matches the request's verb but none of the words for what it acts on ({}), and tools of other "
+              "servers match about as well (no API key: word match only); it may be the wrong server. by_server lists the "
+              "best matches of each server: call find_tools again with main set to the one that does the task")
+UNCONFIRMED = ("no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that "
+               "does the task to get its steps in run order")
 
 
 # Edges the store's own invariants flag (contracts.py check --invariants: a required cycle, an edge to another server's
@@ -264,12 +272,32 @@ class Once:
 
 
 def weak_why(db, task, main):
-    """Why a main tool word search picked (no key, or the LLM's pick failed) may be wrong, or None."""
+    """Why a main tool word search picked (no key, or the LLM's pick failed) may be wrong, and the close matches of its
+    own server (tg.rivals), or (None, [])."""
     text = f"{main['name']} {main.get('description', '')}"
     if tg.weak_match(task, text):
-        return WEAK
-    if (not os.environ.get("OPENAI_API_KEY") or tg.SEARCH_NOTE) and tg.contested(task, text, main["name"], tg.search(db, task, scores=True)):
-        return CONTESTED  # full-text scores only (cached: the same statement as the search)
+        return WEAK, []
+    if not os.environ.get("OPENAI_API_KEY") or tg.SEARCH_NOTE:  # full-text scores only (cached: the same statement as the search)
+        scores = tg.search(db, task, scores=True)
+        if tg.contested(task, text, main["name"], scores):
+            return CONTESTED, []
+        if close := tg.rivals(task, main["name"], scores):
+            return RIVAL.format(tg.action(task)), close
+        if obj := tg.off_object(task, text, main["name"], scores):
+            return OFF_OBJECT.format(", ".join(sorted(obj))), []
+    return None, []
+
+
+def settle(found):
+    """find_tools' answer as an agent should read it: a weak main pick's steps left out (UNCONFIRMED). Run again after
+    the steps are recomputed (with_learned)."""
+    main = next((t for t in found if t.get("role") == "main"), None)
+    for t in found:
+        if main and main.get("weak_match") and t.get("role") in ("main", "prerequisite") and t.get("kind") != "skill":
+            t["step"] = None
+    if main and main.get("weak_match"):
+        main["unconfirmed"] = UNCONFIRMED
+    return found
 
 
 def find_tools(db, task, main=None):
@@ -277,9 +305,12 @@ def find_tools(db, task, main=None):
     found = _find_tools(once, task, main)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
-    if main and not chosen and guessed and (why := weak_why(once, task, main)):
+    why, close = weak_why(once, task, main) if main and not chosen and guessed else (None, [])
+    if why:
         main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
-        main["by_server"] = tg.by_server(tg.search(once, task))
+        if close:
+            main["close_matches"] = close
+        main["by_server"] = tg.by_server(tg.search(once, task), task=task)
     elif main and not chosen and guessed and main.get("destructive"):
         main["confirm"] = CONFIRM  # a wrong word-search pick that deletes or overwrites data costs most
     if main and guessed:  # keyless picks miss often: the next search hits (cached), for main=...
@@ -290,6 +321,7 @@ def find_tools(db, task, main=None):
         main["search"] = tg.SEARCH_NOTE
     if main and not chosen and tg.config(once)["alternatives"] == "per-server":  # unset on every store but neo4j3.rl
         main.update(other_servers(once, task, main["name"]))
+    settle(found)
     return found + [v for t in found if t.get("role") == "main" and (v := verify_entry(once, t["name"], t.get("step")))] if VERIFY else found
 
 
@@ -475,6 +507,11 @@ def plan_code(db, task, main=None):
     tools = [t for t in found if t.get("kind") != "skill" and t["step"] is not None]
     skills = [t for t in found if t.get("kind") == "skill"]
     task = " ".join(task.split())
+    weak = next((t for t in found if t.get("role") == "main" and t.get("unconfirmed")), None)
+    if weak:  # a weak main pick: no program until the main tool is confirmed
+        picks = weak.get("close_matches") or [n for ns in weak.get("by_server", {}).values() for n in ns] or weak.get("other_matches", [])
+        return (f"# No plan yet: the search's pick {weak['name']} is unconfirmed. {weak['weak_match']}.\n"
+                f"# Call plan_code again with main set to the tool that does the task, one of: {', '.join(picks)}\n# Task: {task}\n")
     if not tools:
         return f"# {NO_MATCH}\n# Task: {task}\n"
     short = lambda n: n.split(".")[-1]
@@ -806,7 +843,7 @@ def with_learned(db, mem, tools):
     for n, t in have.items():
         t["step"] = step[n]
     main_step = max(t["step"] for t in have.values())
-    return skills + sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks)) + [
+    return skills + settle(sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))) + [
         {**v, "step": main_step + 1} if v["step"] is not None else v for v in ver]
 
 

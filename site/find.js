@@ -48,15 +48,62 @@ export function contested(task, mainText, main, scores, stop) {
   const server = main.split(".")[0];
   return scores.slice(0, 10).some(([n, v]) => n.split(".")[0] !== server && v >= 0.6 * top[1]);
 }
-// toolgraph.by_server: the hits grouped by server, best first, up to 3 tools of each of the first 5 servers
-export function byServer(hits, per = 3, servers = 5) {
-  const out = {};
+// toolgraph.other_server_close: a tool of another server among the top 10 hits scores at least 0.6 of the main tool
+const otherServerClose = (main, scores) => {
+  const top = scores.find(([n]) => n === main), server = main.split(".")[0];
+  return !!top && scores.slice(0, 10).some(([n, v]) => n.split(".")[0] !== server && v >= 0.6 * top[1]);
+};
+// contracts.READ_VERBS / WRITE_VERBS / words (tests/test_site.py checks the lists against contracts.py)
+export const READ_VERBS = new Set(["calculate", "check", "compute", "convert", "count", "describe", "diff", "fetch", "find", "get", "is",
+  "list", "log", "lookup", "open", "query", "read", "search", "show", "status", "validate", "verify", "view"]);
+export const WRITE_VERBS = new Set(["add", "append", "book", "buy", "cancel", "change", "checkout", "clear", "commit", "copy", "create",
+  "delete", "disable", "drop", "edit", "enable", "insert", "install", "launch", "login", "logout", "make", "merge", "move", "order", "pay",
+  "play", "post", "push", "remove", "rename", "reserve", "reset", "save", "schedule", "send", "set", "start", "stop", "store", "submit",
+  "transfer", "turn", "uninstall", "update", "upload", "write"]);
+const nameWords = (name) => (name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().match(/[a-z0-9]+/g) || [])
+  .map((p) => (p.endsWith("s") && p.length > 3 ? p.slice(0, -1) : p));
+const shortName = (name) => name.slice(name.indexOf(".") + 1);  // Python name.split(".", 1)[-1]
+// contracts.mutates_by_name: changes something unless its name starts with a read verb and holds no write verb
+const mutatesByName = (name) => { const w = nameWords(name.split(".").pop()); return w.length > 0 && !READ_VERBS.has(w[0]) && w.some((x) => WRITE_VERBS.has(x)); };
+const QUESTION = new Set(["what", "which", "who", "whom", "whose", "how", "when", "where", "why", "is", "are", "was", "were", "do", "doe", "did"]);
+// toolgraph.action: the request's first READ_VERBS / WRITE_VERBS word; null for a question
+export function action(task) {
+  const w = nameWords(task || "");
+  if ((task || "").trim().endsWith("?") || QUESTION.has(w[0])) return null;
+  return w.find((x) => READ_VERBS.has(x) || WRITE_VERBS.has(x)) ?? null;
+}
+// toolgraph.named: capitalized words after the first, and words in quotes, as words() splits them
+function named(task, stop) {
+  const caps = ((task || "").match(/[A-Za-z]+/g) || []).slice(1).filter((t) => /[A-Z]/.test(t[0]));
+  const quoted = [...(task || "").matchAll(/(?<!\w)'([^']+)'(?!\w)|(?<!\w)"([^"]+)"(?!\w)/g)].map((m) => m[1] ?? m[2]);
+  return wordset(caps.concat(quoted).join(" "), stop);
+}
+// toolgraph.rivals: a write action the main tool's name lacks and tools of its server among the top 10 hits have
+export function rivals(task, main, scores) {
+  const a = action(task);
+  if (!WRITE_VERBS.has(a) || nameWords(shortName(main)).includes(a)) return [];
+  const server = main.split(".")[0];
+  return scores.slice(0, 10).map(([n]) => n).filter((h) => h !== main && h.split(".")[0] === server && nameWords(shortName(h)).includes(a));
+}
+// toolgraph.off_object: the main tool shares the action but none of the object words (names left out), another server close
+export function offObject(task, mainText, main, scores, stop) {
+  const a = action(task), m = wordset(mainText, stop), names = named(task, stop);
+  const obj = [...wordset(task, stop)].filter((w) => w !== a && w !== (a || "").replace(/s+$/, "") && !names.has(w));
+  if (a == null || !obj.length || obj.some((w) => m.has(w)) || !otherServerClose(main, scores)) return [];
+  return obj.sort();
+}
+// toolgraph.by_server: the hits grouped by server, best first, up to 3 tools of each of the first 5 servers; for a
+// write action each server's hits by the verb in the name, then a name that changes something, then score
+export function byServer(hits, per = 3, servers = 5, task = null) {
+  const a = task ? action(task) : null, out = {};
   for (const h of hits) {
     const s = h.split(".")[0];
-    if (s in out || Object.keys(out).length < servers) {
-      out[s] ||= [];
-      if (out[s].length < per) out[s].push(h);
-    }
+    if (s in out || Object.keys(out).length < servers) (out[s] ||= []).push(h);
+  }
+  const rank = (h) => [nameWords(shortName(h)).includes(a) ? 0 : 1, mutatesByName(h) ? 0 : 1];
+  for (const s of Object.keys(out)) {
+    if (WRITE_VERBS.has(a)) out[s].sort((x, y) => { const p = rank(x), q = rank(y); return p[0] - q[0] || p[1] - q[1]; });
+    out[s] = out[s].slice(0, per);
   }
   return out;
 }
@@ -72,7 +119,7 @@ export function find(ex, task, stop = new Set(), chosen = null) {
   const hits = run("search", {q: words});
   if (!hits.length) return {tools: [], ran};
   const main = chosen || hits[0].tool;
-  const chain = [main, ...run("prerequisites", {main}).map(r => r.tool)];
+  const chain = [main, ...run("prerequisites", {main}).map(r => r.tool)], all = chain;
   const rows = Object.fromEntries(run("steps", {chain}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
 
   // A tool reached only through "fix" edges runs only if its check reports a problem: it takes its check's step.
@@ -86,15 +133,17 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     checks[f] = edges.filter(e => e.to === f && e.kind === "fix" && !fixOnly.has(e.from)).map(e => e.from);
     step[f] = Math.max(1, ...checks[f].map(c => step[c] || 1));
   }
-  const text = `${main} ${rows[main].description || ""}`;
-  const weak = weakMatch(task, text, stop) || contested(task, text, main, hits.map(h => [h.tool, h.score]), stop);
+  const text = `${main} ${rows[main].description || ""}`, scores = hits.map(h => [h.tool, h.score]);
+  const close = rivals(task, main, scores);
+  const weak = !chosen && (weakMatch(task, text, stop) || contested(task, text, main, scores, stop) || close.length > 0 ||
+                           offObject(task, text, main, scores, stop).length > 0);
   const key = n => [n === main ? 1 : 0, step[n], fixOnly.has(n) ? 1 : 0];
   const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: step[n],
+  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak ? null : step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
-    ...(n === main && !chosen && weak ? {weak_match: true} : {}),
+    ...(n === main && weak ? {weak_match: true, ...(close.length ? {close_matches: close} : {})} : {}),
     ...(n === main && !chosen && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
-    ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !chain.includes(h)).slice(0, 4)} : {}),
+    ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !all.includes(h)).slice(0, 4)} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }
 
@@ -131,6 +180,14 @@ export const CONTESTED = "under half of the request's words match this tool, and
   "again with main set to the one that does the task";
 export const CONFIRM = "picked by word search (no key) and it deletes or overwrites data: confirm with the user that this is the tool " +
   "before calling it; other_matches lists the next search hits";
+export const RIVAL = (a) => `another tool of this server names the request's action (${a}) and this one does not (no API key: word match ` +
+  "only); it may be the wrong tool. close_matches lists them: call find_tools again with main set to the one that " +
+  "does the task";
+export const OFF_OBJECT = (o) => `this tool matches the request's verb but none of the words for what it acts on (${o}), and tools of other ` +
+  "servers match about as well (no API key: word match only); it may be the wrong server. by_server lists the " +
+  "best matches of each server: call find_tools again with main set to the one that does the task";
+export const UNCONFIRMED = "no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that " +
+  "does the task to get its steps in run order";
 const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order";
 
 // serve.Once: one find_tools call runs a statement with the same parameters once; a store's settings once per page
@@ -355,13 +412,34 @@ function findTools0(ex, task, main) {
 export function findTools(ex, task, main = null, stop = new Set(), settings = new Map()) {
   const run = once(ex, settings), found = findTools0(run, task, main);
   const m = found.find((t) => t.role === "main");
-  const text = m && `${m.name} ${m.description || ""}`;
-  const why = m && !main && (weakMatch(task, text, stop) ? WEAK : contested(task, text, m.name, search(run, task, 20, true), stop) ? CONTESTED : null);
+  const [why, close] = m && !main ? weakWhy(run, task, m, stop) : [null, []];
   if (why) {
     m.weak_match = why + (m.changes_state ? "; it changes state: ask the user before calling it" : "");
-    m.by_server = byServer(search(run, task));
+    if (close.length) m.close_matches = close;
+    m.by_server = byServer(search(run, task), 3, 5, task);
   } else if (m && !main && m.destructive) m.confirm = CONFIRM;
   if (m) { const have = new Set(found.map((t) => t.name)); m.other_matches = search(run, task).filter((h) => !have.has(h)).slice(0, 4); }
+  return settle(found);
+}
+
+// serve.weak_why without a key: [why, close matches of its own server] or [null, []]
+function weakWhy(run, task, m, stop) {
+  const text = `${m.name} ${m.description || ""}`;
+  if (weakMatch(task, text, stop)) return [WEAK, []];
+  const scores = search(run, task, 20, true);
+  if (contested(task, text, m.name, scores, stop)) return [CONTESTED, []];
+  const close = rivals(task, m.name, scores);
+  if (close.length) return [RIVAL(action(task)), close];
+  const obj = offObject(task, text, m.name, scores, stop);
+  return obj.length ? [OFF_OBJECT(obj.join(", ")), []] : [null, []];
+}
+
+// serve.settle: a weak main pick's steps left out
+function settle(found) {
+  const m = found.find((t) => t.role === "main");
+  for (const t of found)
+    if (m?.weak_match && t.kind !== "skill" && (t.role === "main" || t.role === "prerequisite")) t.step = null;
+  if (m?.weak_match) m.unconfirmed = UNCONFIRMED;
   return found;
 }
 
