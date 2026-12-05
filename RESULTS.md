@@ -2657,3 +2657,12 @@ two identical runs, so k=1 here only separates a gap of about 10 or more.
 
 `results/mcpmark-official.jsonl` (one row per run), smoke runs `results/mcpmark-official-smoke.jsonl`;
 `.venv/bin/python eval/mcpmark_official.py score` re-scores keyless. Published MCPMark numbers stay context only (PREREG).
+
+## The data graph: write effects and names checked against the data (eval/mcpmark_official.py score-data; PREREG "The data graph")
+
+MCPMark's own harness, 10 easy postgres tasks x 2 models x k=3, toolgraph (every `TOOLGRAPH_*` unset) vs toolgraph-data
+(`TOOLGRAPH_DATA=on`), snapshot `f6c6f71`, 2026-12-05 23:40-00:26, 0 incomplete: **toolgraph 57/60, toolgraph-data 54/60
+(gpt-oss 28 vs 25, qwen 29 vs 29): "no measured difference"** (rule: +-4). Lines shown: 12 "changed N rows", 0 "matched 0
+rows", 39 name hints (all on statements the database had already rejected; the 12 runs with one all passed), 3 grain notes
+(one in each of the 3 failed `employee_gender_statistics` runs; one of them ended on input too large). The other data-arm
+losses: 2 one-turn gpt-oss `fix_data_inconsistencies` runs, 1 bad tool-call JSON. Rows `results/mcpmark-data.jsonl`; the secondary standard-postgres run was not made.
