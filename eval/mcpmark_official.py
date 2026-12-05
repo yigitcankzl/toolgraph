@@ -1,0 +1,202 @@
+"""MCPMark's own harness (pipeline.py, MCPMarkAgent, its task setup and verify.py) with one change: the MCP server command
+(PREREG "MCPMark's own harness: plain vs Toolgraph in front of the same server").
+
+Run with MCPMark's venv, from outside this repo; the MCPMark checkout is untrusted code, so -I keeps this file's folder
+and the working directory off the import path and only the checkout's `src` package is imported:
+
+  <mcpmark venv>/bin/python -I eval/mcpmark_official.py --mcpmark DIR --arm plain -- --mcp filesystem --models openai/gpt-oss-120b --k 1 --exp-name X
+  <mcpmark venv>/bin/python -I eval/mcpmark_official.py --mcpmark DIR --arm toolgraph --toolgraph ROOT --python PY --store STORE --boxes DIR -- ...
+  .venv/bin/python eval/mcpmark_official.py summarize RESULTS EXP_PLAIN EXP_TOOLGRAPH [OUT]   # MCPMark's result files -> jsonl
+  .venv/bin/python eval/mcpmark_official.py score                     # keyless: re-score the committed jsonl, the claim rule
+(scripts/mcpmark_official.sh runs the jobs.)
+
+Both arms: MCPMark's postgres command `pipx run postgres-mcp==0.3.0` cannot install today (postgres-mcp 0.3.0 pins
+pglast==7.2.0, no longer on PyPI), so it runs as `uvx --python 3.12 --overrides data/mcpmark-pg-overrides.txt
+postgres-mcp==0.3.0 --access-mode=unrestricted` (pglast==7.25, mcp[cli]==1.30.0), the deviation the earlier MCPMark
+runs disclosed. Same server, same arguments, same DATABASE_URI.
+
+--arm toolgraph: the server MCPMark built for the task (command, arguments, its own env entries) is written to a
+servers file under the name the store uses (filesystem, postgres-mcp), and the harness starts Toolgraph's serve.py
+over it instead: `PY ROOT/serve.py servers.json <fresh copy of STORE>`. The copy is per task (nothing a session's
+experience memory records carries to the next task) and is deleted when the session ends; serve.py's call log stays
+in the task's box. Every TOOLGRAPH_* variable is removed from the environment first (product defaults).
+Nothing else in the harness is touched: prompts, temperature, max_tokens, turns, timeouts, tool-result format, setup,
+verify and the result files are MCPMark's.
+"""
+import argparse
+import json
+import os
+import runpy
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+OVERRIDES = REPO / "data/mcpmark-pg-overrides.txt"
+PG_ARGS = ["--python", "3.12", "--overrides", str(OVERRIDES), "postgres-mcp==0.3.0", "--access-mode=unrestricted"]
+STORE_NAME = {"filesystem": "filesystem", "postgres": "postgres-mcp"}  # server names in stores/mcpmark.rl
+
+
+def own_env(env):
+    """The entries a server spec adds to the inherited environment (MCPStdioServer merges os.environ in)."""
+    return {k: v for k, v in (env or {}).items() if os.environ.get(k) != v}
+
+
+RESULTS = REPO / "results/mcpmark-official.jsonl"
+MODELS = ("gpt-oss-120b", "qwen3.6-35b-a3b")
+ARMS = ("plain", "toolgraph")
+RETRYABLE = ("ratelimit", "agent execution failed", "unavailable", "internal server error", "network error", "quota",
+             "account balance", "mcp network error", "state duplication error", "thought_signature", "overloaded.")  # src/errors.py
+
+
+def calls_of(messages):
+    """(tool names called, calls whose result was an error, call_tool requests without a name) from messages.json."""
+    names, errors, no_name = [], 0, 0
+    for m in messages:
+        if m.get("type") == "function_call":
+            names.append(m.get("name") or "")
+            try:
+                no_name += m.get("name") == "call_tool" and not json.loads(m.get("arguments") or "{}").get("name")
+            except (ValueError, AttributeError):
+                no_name += m.get("name") == "call_tool"
+        elif m.get("type") == "function_call_output":
+            text = json.loads(m["output"]).get("text", "") if m.get("output", "").startswith("{") else m.get("output", "")
+            try:
+                errors += bool(json.loads(text).get("isError"))
+            except (ValueError, AttributeError):
+                errors += text.startswith("Error:")
+    return names, errors, no_name
+
+
+def summarize(results, exps, out):
+    """One row per run from MCPMark's own files (meta.json, messages.json); no task text, no verify output."""
+    rows = []
+    for arm, exp in zip(ARMS, exps):
+        for model in MODELS:
+            for d in sorted((Path(results) / exp / "openai").glob(f"{model.replace('.', '-')}__*")):  # <service>[-easy]
+                service, _, suite = d.name.split("__", 1)[1].partition("-")
+                for meta_path in sorted((d / "run-1").glob("*/meta.json")):
+                    meta = json.loads(meta_path.read_text())
+                    category, task = meta_path.parent.name.split("__", 1)
+                    ex = meta["execution_result"]
+                    msgs = meta_path.with_name("messages.json")
+                    names, errors, no_name = calls_of(json.loads(msgs.read_text()) if msgs.exists() else [])
+                    err = ex.get("error_message")
+                    rows.append({"arm": arm, "model": model, "task": f"{service}/{suite or 'standard'}/{category}/{task}", "run": 1,
+                                 "pass": bool(ex["success"]), "error": (err or None) and err[:200],
+                                 "retryable": any(p in str(err or "").lower() for p in RETRYABLE),
+                                 "turns": meta.get("turn_count"), **{k: meta.get("token_usage", {}).get(k, 0) for k in (
+                                     "input_tokens", "output_tokens", "reasoning_tokens")},
+                                 "agent_seconds": round(meta.get("agent_execution_time") or 0, 1), "calls": len(names),
+                                 "tools": {n: names.count(n) for n in sorted(set(names))}, "tool_errors": errors,
+                                 "call_tool_no_name": no_name, "litellm_model": meta.get("litellm_run_model_name")})
+    with open(out, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"{len(rows)} rows -> {out}")
+
+
+def score(path=RESULTS):
+    """Keyless: passes per arm, model and service from the committed rows, and the PREREG claim rule."""
+    rows = [json.loads(line) for line in open(path)]
+    ids = json.load(open(REPO / "data/mcpmark-tasks.json"))["scored"]
+    for arm in ARMS:
+        for model in MODELS:
+            got = sorted(r["task"] for r in rows if r["arm"] == arm and r["model"] == model)
+            assert got == sorted(ids), (arm, model, len(got))  # each of the 51 standard tasks once
+    cell = lambda arm, f: [r for r in rows if r["arm"] == arm and f(r)]
+    line = lambda label, f: print(f"{label:<28}" + "".join(
+        f"{sum(r['pass'] for r in cell(a, f))}/{len(cell(a, f))}".rjust(12) for a in ARMS))
+    print("MCPMark's own harness, k=1, 51 standard tasks x 2 models (verify.py as the harness reports it)")
+    print(f"{'':<28}" + "".join(a.rjust(12) for a in ARMS))
+    line("all", lambda r: True)
+    for model in MODELS:
+        line(model, lambda r, m=model: r["model"] == m)
+        for s in ("filesystem", "postgres"):
+            line(f"  {s}", lambda r, m=model, s=s: r["model"] == m and r["task"].startswith(s))
+    for s in ("filesystem", "postgres"):
+        line(s, lambda r, s=s: r["task"].startswith(s))
+    stat = lambda label, fn: print(f"{label:<28}" + "".join(fn(cell(a, lambda r: True)).rjust(12) for a in ARMS))
+    inc = {a: sum(r["retryable"] for r in cell(a, lambda r: True)) for a in ARMS}
+    stat("incomplete (retryable err)", lambda c: str(sum(r["retryable"] for r in c)))
+    stat("turns per run", lambda c: f"{sum(r['turns'] or 0 for r in c) / len(c):.1f}")
+    stat("input tokens per run", lambda c: f"{sum(r['input_tokens'] for r in c) / len(c) / 1000:.0f}k")
+    stat("tool errors per run", lambda c: f"{sum(r['tool_errors'] for r in c) / len(c):.2f}")
+    stat("runs ended on turn cap", lambda c: str(sum("max turns" in str(r["error"]).lower() for r in c)))
+    stat("runs ended on timeout", lambda c: str(sum("timed out" in str(r["error"]).lower() for r in c)))
+    stat("runs ended on other error", lambda c: str(sum(bool(r["error"]) and not any(
+        w in r["error"].lower() for w in ("max turns", "timed out")) for r in c)))
+    p, t = (sum(r["pass"] for r in cell(a, lambda r: True)) for a in ARMS)
+    ok = max(inc.values()) <= 5
+    verdict = ("no claim (more than 5 incomplete in an arm)" if not ok else "helps" if t >= p + 5
+               else "hurts" if t <= p - 5 else "no measured difference")
+    print(f"claim rule (toolgraph {t} vs plain {p} of 102; helps if >= plain + 5, hurts if <= plain - 5; "
+          f"incomplete plain {inc['plain']}, toolgraph {inc['toolgraph']}, at most 5 each): {verdict}")
+    print("per task, passes of 2 (gpt-oss + qwen):")
+    for tid in ids:
+        print(f"  {tid.replace('filesystem/standard/', 'fs/').replace('postgres/standard/', 'pg/'):<52}" + "".join(
+            str(sum(r["pass"] for r in cell(a, lambda r, i=tid: r["task"] == i))).rjust(6) for a in ARMS))
+
+
+def main():
+    if sys.argv[1:2] == ["summarize"]:
+        return summarize(sys.argv[2], sys.argv[3:5], sys.argv[5] if len(sys.argv) > 5 else RESULTS)
+    if sys.argv[1:2] == ["score"]:
+        return score()
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--mcpmark", type=Path, required=True, help="the MCPMark checkout (a copy, not this repo)")
+    ap.add_argument("--arm", choices=("plain", "toolgraph"), required=True)
+    ap.add_argument("--toolgraph", type=Path, help="Toolgraph code to run serve.py from (a fixed snapshot)")
+    ap.add_argument("--python", help="the Python that runs serve.py (Toolgraph's venv)")
+    ap.add_argument("--store", type=Path, help="the store to copy per task (stores/mcpmark.rl)")
+    ap.add_argument("--boxes", type=Path, help="where each task's servers file, store copy and call log go")
+    a, rest = ap.parse_known_args()
+    rest = rest[1:] if rest[:1] == ["--"] else rest
+    if a.arm == "toolgraph" and not all((a.toolgraph, a.python, a.store, a.boxes)):
+        ap.error("--arm toolgraph needs --toolgraph, --python, --store and --boxes")
+    for k in [k for k in os.environ if k.startswith("TOOLGRAPH_")]:
+        del os.environ[k]
+    bench = a.mcpmark.resolve()
+    os.chdir(bench)
+    sys.path.insert(0, str(bench))
+    from src.agents.mcp import MCPStdioServer
+    from src.agents.mcpmark_agent import MCPMarkAgent
+
+    class Fronted(MCPStdioServer):
+        """serve.py over the task's server; the store copy goes when the session ends."""
+
+        def __init__(self, box, **kw):
+            super().__init__(**kw)
+            self.box = box
+
+        async def __aexit__(self, *exc):
+            try:
+                return await super().__aexit__(*exc)
+            finally:
+                (self.box / "mcpmark.rl").unlink(missing_ok=True)
+
+    built = MCPMarkAgent._create_stdio_server
+
+    def create(self):
+        server = built(self)
+        p = server.params
+        if p.command == "pipx" and "postgres-mcp==0.3.0" in p.args:
+            server = MCPStdioServer(command="uvx", args=PG_ARGS, env=own_env(p.env))
+            p = server.params
+        if a.arm == "plain":
+            return server
+        a.boxes.mkdir(parents=True, exist_ok=True)
+        box = Path(tempfile.mkdtemp(prefix=f"{self.mcp_service}-", dir=a.boxes))
+        shutil.copyfile(a.store, box / "mcpmark.rl")
+        spec = {"command": p.command, "args": list(p.args), "env": own_env(p.env)}
+        (box / "servers.json").write_text(json.dumps({"mcpServers": {STORE_NAME[self.mcp_service]: spec}}, indent=1))
+        return Fronted(box, command=a.python, args=[str(a.toolgraph / "serve.py"), str(box / "servers.json"), str(box / "mcpmark.rl")])
+
+    MCPMarkAgent._create_stdio_server = create
+    sys.argv = [str(bench / "pipeline.py"), *rest]
+    runpy.run_path(str(bench / "pipeline.py"), run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()
