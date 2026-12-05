@@ -274,7 +274,36 @@ def find_tools(db, task, main=None):
         main["pick"] = tg.PICK_NOTE
     if main and tg.SEARCH_NOTE:  # a key is set but search fell back: say so to the agent, not only on stderr
         main["search"] = tg.SEARCH_NOTE
+    if main and not chosen and tg.config(once)["alternatives"] == "per-server":  # unset on every store but neo4j3.rl
+        main.update(other_servers(once, task, main["name"]))
     return found + [v for t in found if t.get("role") == "main" and (v := verify_entry(once, t["name"], t.get("step")))] if VERIFY else found
+
+
+OTHER_SERVER = ("the main tool is the pick among several servers' tools. If its server does not hold what the request is "
+                "about (it finds nothing, or refuses the input), use this tool of another server instead, after its "
+                "needs_first steps")
+
+
+def other_servers(db, task, main):
+    """(:Meta).alternatives = 'per-server': the main-tool pick asked again over the request's search hits of the other
+    servers (with what each server works on), so the answer names the best tool of another server, its description,
+    input schema and its own steps. The agent sees the second choice instead of trusting one pick across servers that
+    work on the same system. {} when the pick says none of them fits."""
+    own, hits = main.split(".", 1)[0], tg.search(db, task)
+    rest = [h for h in hits if h.split(".", 1)[0] != own][:10]
+    try:
+        alt = rest and tg.pick_main(task, rest, hits, True, tg.server_notes(db, rest))
+    except (Exception, SystemExit) as e:
+        print(f"other-server pick failed ({str(e)[:120]})", file=sys.stderr)
+        alt = None
+    if not alt:
+        return {}
+    row = next(iter(db.execute("MATCH (t:Tool {name: $n}) OPTIONAL MATCH (s:Server {name: t.server}) "
+                               "RETURN t.description AS d, t.schema AS schema, s.about AS about", {"n": alt})))
+    first = tg.rank_tools(db, [alt], 8, {**tg.config(db), "fill": False, "optional": "required"})[1:]
+    return {"other_server": {"tool": alt, **({"server_works_on": row["about"]} if row["about"] else {}),
+                             "description": (row["d"] or "")[:200], "input_schema": json.loads(row["schema"] or "{}"),
+                             "needs_first": first, "when": OTHER_SERVER}}
 
 
 VERIFY = os.environ.get("TOOLGRAPH_VERIFY", "off") == "on"  # PREREG "Verify before done": off until measured

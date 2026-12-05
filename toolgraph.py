@@ -1174,14 +1174,25 @@ Reply with JSON only: {{"tool": "name"}}"""
 
 
 MAIN_OR_NONE = MAIN.replace("Reply with JSON only", 'If none of them can do it, reply {{"tool": null}}.\nReply with JSON only')
+# (:Meta).nomatch = 'any-part': a request of several parts ("read X, write it to a file") is no match only if no tool
+# does any part of it (the check above answers null when no single tool does the whole request)
+MAIN_OR_NONE_PART = MAIN.replace("Reply with JSON only", 'If the request has several parts, a tool that does one part is enough (the agent '
+                                 'gets the other parts\' tools separately): pick the tool of the main part. Only if none of them can do '
+                                 'even one part of the request, reply {{"tool": null}}.\nReply with JSON only')
 
 
-def pick_main(task, hits, describe, none_ok=False):
+def pick_main(task, hits, describe, none_ok=False, servers=None):
     """The LLM picks the main tool among the search hits; falls back to the top hit. none_ok: the LLM may answer that
-    no hit can do the request (an explicit null), and then this returns None."""
-    text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": (
-        MAIN_OR_NONE if none_ok else MAIN).format(
-        task=task, tools="\n".join(f"- {h}: {describe[h][:150]}" for h in hits))}]})["choices"][0]["message"]["content"] or ""
+    no hit can do the request (an explicit null), and then this returns None ("part": no hit does any part of it). servers ({server: what it works on},
+    server_notes): listed above the tools, so the pick sees which system each tool's server works on."""
+    prompt = (MAIN_OR_NONE_PART if none_ok == "part" else MAIN_OR_NONE if none_ok else MAIN).format(task=task, tools="\n".join(f"- {h}: {describe[h][:150]}" for h in hits))
+    if servers:  # the server first (which one holds what the request is about), then its tool
+        prompt = prompt.replace("Tools (name: description):", "Servers (what each one works on):\n" + "\n".join(
+            f"- {s}: {a}" for s, a in servers.items()) + "\n\nTools (name: description):", 1).replace(
+            "User request: {}".format(task), "User request: {}\n\nFirst decide which server holds or acts on what the request is "
+            "about (by what each server works on), then pick that server's tool.".format(task), 1)
+    text = api("/chat/completions", {"model": LLM, "temperature": 0, "messages": [{"role": "user", "content": prompt}]}
+               )["choices"][0]["message"]["content"] or ""
     try:
         reply = json.loads(text[text.index("{"):text.rindex("}") + 1])
     except Exception:
@@ -1238,11 +1249,26 @@ def config(db):
     settings measured on ToolLinkOS: plain closure over 4 hops (tier3 vote order when the edges carry votes), and the
     slots left after the main tool's chain filled with the next hits and their prerequisites. optional (OPTIONAL_RULES,
     unset: every optional edge is followed, as measured): which optional DEPENDS_ON edges a chain follows. actions
-    ("in-context"; unset: as measured): per-action mode searches and picks each action with the request appended."""
-    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f, m.optional AS o, m.actions AS a LIMIT 1", {})), {})
+    ("in-context"; unset: as measured): per-action mode searches and picks each action with the request appended.
+    Fix v2 (gaps.py; unset: as measured): pick ("servers": the main-tool pick sees what each hit's server works on,
+    server_notes), alternatives ("per-server": find_tools' main entry adds the pick among the other servers' hits,
+    serve.other_servers), nomatch ("any-part": the no-match check answers null only if no hit does any part)."""
+    m = next(iter(db.execute("MATCH (m:Meta) RETURN m.closure AS c, m.hops AS h, m.fill AS f, m.optional AS o, m.actions AS a, "
+                             "m.pick AS p, m.alternatives AS alt, m.nomatch AS nm LIMIT 1", {})), {})
     votes = m.get("c") is None and bool(list(db.execute("MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL RETURN 1 LIMIT 1", {})))
     return {"closure": m.get("c") or ("tier3" if votes else "plain"), "hops": m.get("h") or 4,
-            "fill": True if m.get("f") is None else m.get("f"), "optional": m.get("o"), "actions": m.get("a")}
+            "fill": True if m.get("f") is None else m.get("f"), "optional": m.get("o"), "actions": m.get("a"),
+            "pick": m.get("p"), "alternatives": m.get("alt"), "nomatch": m.get("nm")}
+
+
+def server_notes(db, hits):
+    """(:Meta).pick = 'servers' (gaps.py servers wrote a (:Server) sentence each): {server: what it works on} for the
+    servers of these hits, in hit order, for pick_main. Unset: None, the pick as measured."""
+    if config(db)["pick"] != "servers":
+        return None
+    about = {r["n"]: r["a"] for r in db.execute("MATCH (s:Server) WHERE s.name IN $s RETURN s.name AS n, s.about AS a",
+                                                 {"s": sorted({h.split(".", 1)[0] for h in hits})})}
+    return {s: about[s] for s in dict.fromkeys(h.split(".", 1)[0] for h in hits) if about.get(s)} or None
 
 
 STOP = set("""the and for you your can could would please with from this that what when how are was will have has
@@ -1324,7 +1350,8 @@ RETURN d.name AS d ORDER BY sh IS NULL, coalesce(sh, h), CASE WHEN sh IS NULL TH
 # generator, a converter); the agent can write the argument itself, and each such edge pulls in that server's own
 # optional subtree (neo4j.rl: the Cypher write tools -> the data-modeling query generators -> their validators,
 # converters and file reads filled every write chain to the 15-tool cap).
-OPTIONAL_RULES = {None: "", "same-server": "r.required OR r.kind = 'fix' OR a.server = b.server"}
+OPTIONAL_RULES = {None: "", "same-server": "r.required OR r.kind = 'fix' OR a.server = b.server",
+                  "required": "r.required OR r.kind = 'fix'"}  # serve.other_servers: another server's tool, its required steps
 
 
 def path_pattern(closure, hops, optional=None):
@@ -1405,7 +1432,8 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
         if none_ok and os.environ.get("OPENAI_API_KEY"):  # the same no-match check on the whole request, then per action
             hits = search(db, task)
             try:
-                if not hits or pick_main(task, list(hits)[:10], hits, True) is None:
+                none = "part" if config(db)["nomatch"] == "any-part" else True
+                if not hits or pick_main(task, list(hits)[:10], hits, none, server_notes(db, list(hits)[:10])) is None:
                     return []
             except (Exception, SystemExit) as e:
                 print(f"main-tool pick failed ({str(e)[:120]}); no no-match check", file=sys.stderr)
@@ -1417,7 +1445,8 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
     main = next(iter(hits))
     if os.environ.get("OPENAI_API_KEY"):
         try:
-            main = pick_main(task, list(hits)[:10], hits, none_ok)
+            none = "part" if none_ok and config(db)["nomatch"] == "any-part" else none_ok
+            main = pick_main(task, list(hits)[:10], hits, none, server_notes(db, list(hits)[:10]))
         except (Exception, SystemExit) as e:
             print(f"main-tool pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
             PICK_NOTE = f"the main-tool pick failed ({str(e)[:80]}): the top search hit is the main tool"

@@ -49,8 +49,9 @@ def embed_one(text):
     return _cached("emb", f"{tg.EMBEDDER}|{text}", lambda: tg.api("/embeddings", {"model": tg.EMBEDDER, "input": [text]})["data"][0]["embedding"])
 
 
-def pick(task, hits, describe):
-    return _cached("pick", f"{tg.LLM}|{task}|{'|'.join(hits)}", lambda: tg.pick_main(task, hits, describe))
+def pick(task, hits, describe, servers=None):
+    key = f"{tg.LLM}|{task}|{'|'.join(hits)}" + (f"|{json.dumps(servers, sort_keys=True)}" if servers else "")
+    return _cached("pick", key, lambda: tg.pick_main(task, hits, describe, servers=servers))
 
 
 def seeds(task, names, tool_vecs, describe, main):
@@ -127,13 +128,13 @@ def find(db, task, k=15, mode="graph+actions", mains=None, hits=None):
         return []
     cfg = tg.config(db)
     try:  # as toolgraph.find: a failing model call (wrong key or base URL) falls back to the top search hit
-        found = [tg.pick_main(task, list(hits)[:10], hits)]
+        found = [tg.pick_main(task, list(hits)[:10], hits, servers=tg.server_notes(db, list(hits)[:10]))]
         for s in steps(task):
             # (:Meta).actions = in-context: an action ("Create the node in the graph") is searched and picked with the
             # request it came from, whose words (which system, which store) the split drops
             s = f"{s} (part of: {task})" if cfg["actions"] == "in-context" and s != task else s
             h = tg.search(db, s)
-            p = h and pick(s, list(h)[:20], h)
+            p = h and pick(s, list(h)[:20], h, tg.server_notes(db, list(h)[:20]))
             if p and p not in found:
                 found.append(p)
     except (Exception, SystemExit) as e:
