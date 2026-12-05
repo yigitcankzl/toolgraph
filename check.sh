@@ -53,6 +53,7 @@ $P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
 $P grain.py | grep -q "grain: ok"; $P tests/test_grain.py 2>/dev/null | grep -q "grain-mcp: ok"  # TOOLGRAPH_GRAIN: data profile + grain notes, in process and over stdio (off by default; PREREG "Grain guard")
+$P fsindex.py | grep -q "fsindex: ok"; $P tests/test_fsindex.py 2>/dev/null | grep -q "fsindex-mcp: ok"  # TOOLGRAPH_FSINDEX: file contents as graph data, grep_files and the coverage line, in process and over stdio (off by default; PREREG "File contents in the graph")
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
 $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "

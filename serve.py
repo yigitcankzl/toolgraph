@@ -16,6 +16,10 @@ a host that asks toolgraph/ledger when the agent replies gets one line if the se
 TOOLGRAPH_GRAIN=on (PREREG "Grain guard", off by default; grain.py): an SQL server's data profile (rows per key, history
 tables, common values) in find_tools' answer, and one note on an SQL result that aggregates at the wrong grain, with the
 multiplier measured on that query (TOOLGRAPH_GRAIN_STORE=<path> keeps the profile and the flagged queries as a graph).
+TOOLGRAPH_FSINDEX=on (PREREG "File contents in the graph", off by default; fsindex.py): a file server's text files, line
+by line, as graph data with a full-text index (TOOLGRAPH_FSINDEX_STORE=<path> keeps it); one more tool, grep_files (every
+matching file and line, counted), one line about it in find_tools' answer, and after a read a coverage line about the
+last search; re-read after a write.
 
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
@@ -44,6 +48,7 @@ import relate
 
 import contracts
 import facts
+import fsindex
 import grain
 import hybrid
 import ledger as ledger_mod
@@ -389,6 +394,8 @@ EXPOSE = os.environ.get("TOOLGRAPH_EXPOSE", "off") == "on"  # PREREG "Using the 
 STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG section: live state as graph data (facts.py)
 LEDGER = os.environ.get("TOOLGRAPH_LEDGER", "off") == "on"  # PREREG "The session's effect ledger": off until measured
 GRAIN = os.environ.get("TOOLGRAPH_GRAIN", "off") == "on"  # PREREG "Grain guard": data profile + grain notes (grain.py)
+FSINDEX = os.environ.get("TOOLGRAPH_FSINDEX", "off") == "on"  # PREREG "File contents in the graph": grep_files (fsindex.py)
+GREP_NAMES = ("grep_files", "toolgraph.grep_files", "toolgraph__grep_files")  # call_tool(name=...) spellings of the extra tool
 EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
                "The tools it returns are added to your tools: call each one directly by its own name. "
                "Call find_tools again for another part of the request.")
@@ -1011,6 +1018,9 @@ def main(servers_path, store):
     state = facts.Facts(request, facts.catalog(db)) if STATE else None  # TOOLGRAPH_STATE=on: live state (facts.py)
     ledger = ledger_mod.Ledger() if LEDGER else None  # TOOLGRAPH_LEDGER=on: each call's effect, the session's tally
     gr = grain.Grain(request, facts.catalog(db), os.environ.get("TOOLGRAPH_GRAIN_STORE")) if GRAIN else None  # grain.py
+    fsx = fsindex.FsIndex(request, facts.catalog(db), os.environ.get("TOOLGRAPH_FSINDEX_STORE"), set(specs)) if FSINDEX else None
+    fsx = fsx if fsx and fsx.providers else None  # TOOLGRAPH_FSINDEX=on and this host runs a file server: grep_files
+    grep = [fsindex.GREP] if fsx else []
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
         msg = json.loads(line)
@@ -1027,7 +1037,7 @@ def main(servers_path, store):
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else listing(shown) if EXPOSE else [FIND, PLAN, RUN, CALL]}
+                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND, PLAN, RUN, CALL]) + grep}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -1045,6 +1055,8 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                     if gr and (note := gr.for_answer(plan[0], a["task"])):  # rows per key, history tables, common values
                         result["content"].append({"type": "text", "text": note})
+                    if fsx and (note := fsx.for_answer(plan[0], a["task"])):  # once per file server: grep_files exists
+                        result["content"].append({"type": "text", "text": note})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
             elif m == "tools/call" and p["name"] == "plan_code":
@@ -1052,13 +1064,15 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "run_code":
                 warn, ran = preflight_covered(db, check_plan(db, a["code"]), a["code"]), []
                 kinds = []  # TOOLGRAPH_LEDGER=on: the program's calls are recorded as they run
-                logged = lambda n, x: (r := call(n, x), ledger and kinds.append(ledger.record(n, x, r)))[0]
+                logged = lambda n, x: (r := call(n, x), ledger and kinds.append(ledger.record(n, x, r)), fsx and fsx.after(n, x, r))[0]
                 fenced = lambda n, x: {**text(no), "isError": True} if (no := out_of_scope(plan[0], n)) else ran.extend(preflight(pdb, call, n, done)) or logged(n, x)
                 out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], fenced)}
                 out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
                 if "write" in kinds and (note := ledger.tally()):
                     result["content"].append({"type": "text", "text": note})
+            elif m == "tools/call" and fsx and (p["name"] in GREP_NAMES or p["name"] == "call_tool" and a.get("name") in GREP_NAMES):
+                result = fsx.grep(a if p["name"] in GREP_NAMES else a.get("arguments"))  # the file contents index (fsindex.py)
             elif m == "tools/call" and (p["name"] == "call_tool" or p["name"] in shown):
                 name, args, result = (a.get("name"), a.get("arguments"), None) if p["name"] == "call_tool" else (p["name"], a, None)
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
@@ -1078,6 +1092,7 @@ def main(servers_path, store):
                         result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
                         result = ledger.after(name, args, result) if ledger else result  # the tally after a write
                         result = gr.after(name, args, result) if gr else result  # a grain note on an SQL result
+                        result = fsx.after(name, args, result) if fsx else result  # reads recorded (coverage line), writes re-indexed
             elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
                 if mem is not None:
                     with mlock:
