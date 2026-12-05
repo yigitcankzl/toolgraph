@@ -179,51 +179,103 @@
 }
 @media (max-width: 760px) { .demo-body .panel-head { display: none; } }
 
-/* the opening example on the graph (Demo.jsx MugGraph): search alone's calls in grey, the required step it skipped in red,
-   Toolgraph's calls in violet; each line and dot appears with the call that lights it, its motion plays once */
-.mg { border-top: 1px solid var(--line); padding-top: 16px; }
-.mg svg { display: block; width: 100%; max-width: 520px; height: auto; overflow: visible; }
-.mg-edge .mg-line { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; }
-.mg-edge .mg-head { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.mg-edge.opt .mg-line { stroke-dasharray: 4 4; }
-.mg-edge.req .mg-line { stroke: var(--node); stroke-width: 1.75; }
-.mg-edge.req .mg-head { stroke: var(--node); }
-.mg-edge.fl .mg-line, .mg-edge.fl .mg-head { stroke: var(--mute); stroke-width: 2; }
-.mg-edge.tg .mg-line, .mg-edge.tg .mg-head { stroke: var(--violet); stroke-width: 2; animation: mg-fade .3s ease-out both; }
-.mg-edge.skip .mg-line, .mg-edge.skip .mg-head { stroke: var(--bad); stroke-width: 2.25; animation: mg-pulse .5s ease-in-out 2; }
-.mg-skip { font: 12px var(--sans); fill: var(--bad); animation: mg-fade .3s ease-out both; }
-.mg.is-route .mg-edge.skip, .mg.is-route .mg-edge.fl, .mg.is-route .mg-node.past { opacity: .45; transition: opacity .3s; }
-/* a short bright dash runs once along each line into the step Toolgraph just called, in run order */
-.mg-flow { fill: none; stroke: var(--violet-hi); stroke-width: 3; stroke-linecap: round; stroke-dasharray: .14 2; stroke-dashoffset: -1;
-           animation: mg-flow .6s cubic-bezier(.45, 0, .55, 1) calc(.2s + var(--k, 0) * .25s) both; }
-[data-theme="light"] .mg-flow { stroke: var(--ink); stroke-width: 1.75; }
-@keyframes mg-flow { from { stroke-dashoffset: .14; } to { stroke-dashoffset: -1; } }
-@keyframes mg-pulse { 50% { stroke-width: 5; } }
+/* the opening example's stage (Demo.jsx Stage): one lane per run on the same graph. Grey numbered dots: search alone's
+   calls; violet: Toolgraph's walk and calls; red only for the must-run-first step search alone skipped. Each line and dot
+   appears with the call that lights it; its motion plays once; reduced motion shows the end state */
+.stage { margin: 16px 18px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); scroll-margin-top: 72px; }
+.stage-head { padding: 12px 16px 11px; border-bottom: 1px solid var(--line); }
+.stage-title { display: inline; font-size: 15px; font-weight: 500; margin: 0 12px 0 0; }
+.stage-sub { display: inline; margin: 0; font-size: 13px; color: var(--label); max-width: none; }
+.stage-head .mg-legend { margin: 8px 0 0; }
+
+.lane { display: grid; grid-template-columns: 268px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "name graph" "text graph";
+        column-gap: 24px; padding: 12px 16px 8px; transition: opacity .3s; }
+.lane + .lane { border-top: 1px solid var(--line); }
+.lane.is-past { opacity: .5; }
+.lane-text { grid-area: text; min-width: 0; font-size: 14px; line-height: 1.5; }
+.lane-text p { margin: 0 0 8px; max-width: none; color: var(--mute); }
+.lane-text code { font-size: 12.5px; color: var(--text); }
+.lane-name { grid-area: name; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; color: var(--text); margin-bottom: 8px; }
+.lane-out { font-size: 13px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
+.lane-out.ok { color: var(--ok); border-color: var(--ok); }
+.lane-out.is-wait { display: none; }
+.lane-text .lane-quiet { color: var(--label); }
+.lane-text .lane-reply { color: var(--text); padding-left: 10px; border-left: 2px solid var(--line); }
+.lane-reply span { display: block; color: var(--label); font-size: 12.5px; }
+.lane-text .lane-src { font-size: 12.5px; color: var(--label); }
+.lane-why { color: var(--text); }
+.lane-why code { color: var(--bad-hi); }
+[data-theme="light"] .lane-why code { color: var(--bad); }
+.lane-text .lane-cypher { padding: 7px 9px; background: var(--sunk); border: 1px solid var(--line); border-radius: 3px; }
+.lane-cypher code { display: block; font-size: 11.5px; line-height: 1.45; color: var(--violet); overflow-wrap: anywhere; }
+.lane-cypher span { display: block; margin-top: 3px; font-size: 12.5px; color: var(--label); }
+.lane-graph { grid-area: graph; min-width: 0; align-self: center; }
+.stage-tabs { margin: 12px 12px 0; }
+
+.mg { display: block; width: 100%; height: auto; overflow: visible; }
+.mg-edge .mg-line, .mg-edge .mg-head { fill: none; stroke: var(--edge); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s, opacity .3s; }
+.mg-edge.opt .mg-line { stroke-dasharray: 5 5; }
+.mg-edge.req .mg-line, .mg-edge.req .mg-head { stroke: var(--node); stroke-width: 2; }
+.mg-edge.ran.fl .mg-line, .mg-edge.ran.fl .mg-head { stroke: var(--mute); stroke-width: 2.5; }
+.mg-edge.ran.tg .mg-line, .mg-edge.ran.tg .mg-head { stroke: var(--violet); stroke-width: 3; }
+.mg-edge.skip .mg-line, .mg-edge.skip .mg-head { stroke: var(--bad); stroke-width: 3; animation: mg-pulse 1.1s ease-in-out 3; }
+/* find_tools' walk: a dash runs back along each edge from the main tool, hop by hop, and leaves the edge violet */
+.mg-walk { fill: none; stroke: var(--violet); stroke-width: 1.75; stroke-linecap: round; opacity: .75; animation: mg-fade .4s ease-out both; }
+.mg-edge.opt .mg-walk { stroke-dasharray: 5 5; }
+.mg-edge.req .mg-walk { stroke-width: 2.25; }
+.mg-edge.ran .mg-walk { display: none; }
+.mg-walk-dash { fill: none; stroke: var(--violet-hi); stroke-width: 4; stroke-linecap: round; stroke-dasharray: .12 2; stroke-dashoffset: .12;
+                animation: mg-flow .8s cubic-bezier(.45, 0, .55, 1) both; }
+/* a short bright dash runs once along each line Toolgraph's agent ran along, into the step it just called */
+.mg-flow { fill: none; stroke: var(--violet-hi); stroke-width: 4; stroke-linecap: round; stroke-dasharray: .12 2; stroke-dashoffset: .12;
+           animation: mg-flow .7s cubic-bezier(.45, 0, .55, 1) .1s both; }
+[data-theme="light"] .mg-flow, [data-theme="light"] .mg-walk-dash { stroke: var(--violet-hi); stroke-width: 3; }
+@keyframes mg-flow { from { stroke-dashoffset: .12; } to { stroke-dashoffset: -1; } }
+@keyframes mg-pulse { 50% { stroke-width: 7; } }
 @keyframes mg-fade { from { opacity: 0; } }
 
-.mg-dot { fill: var(--sunk); stroke: var(--node); stroke-width: 1.5; }
-.mg-node.fl .mg-dot { fill: var(--mute); stroke: var(--mute); }
-.mg-node.tg .mg-dot { fill: var(--violet); stroke: var(--violet); transform-box: fill-box; transform-origin: center; animation: mg-pop .35s ease-out both; }
-.mg-num { font: 600 11px var(--sans); fill: var(--ink); pointer-events: none; }
-.mg-name { font: 12px var(--mono); fill: var(--text); }
-.mg-node.missed .mg-name { fill: var(--bad); }
-.mg-ring { fill: none; stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 3 3; animation: mg-fade .3s ease-out both; }
+.mg-dot { fill: var(--sunk); stroke: var(--node); stroke-width: 1.75; transition: fill .25s, stroke .25s; }
+.mg-node.called.fl .mg-dot { fill: var(--mute); stroke: var(--mute); }
+.mg-node.called.tg .mg-dot { fill: var(--violet); stroke: var(--violet); transform-box: fill-box; transform-origin: center; animation: mg-pop .35s ease-out both; }
+.mg-node.start .mg-dot { stroke: var(--violet); stroke-width: 2.5; }
+.mg-num { font: 600 13px var(--sans); fill: var(--ink); pointer-events: none; }
+.mg-name { font: 14px var(--mono); fill: var(--text); }
+.mg-node.missed .mg-name { fill: var(--bad-hi); }
+.mg-skip { font: 13px var(--sans); fill: var(--bad-hi); animation: mg-fade .3s ease-out both; }
+[data-theme="light"] .mg-node.missed .mg-name, [data-theme="light"] .mg-skip { fill: var(--bad); }
+.mg-ring { fill: none; stroke: var(--bad); stroke-width: 2; stroke-dasharray: 3 3; animation: mg-fade .3s ease-out both; }
+.mg-got { fill: none; stroke: var(--violet); stroke-width: 2; animation: mg-fade .4s ease-out both; }
 @keyframes mg-pop { from { transform: scale(.3); } }
+.mg.is-narrow .mg-name { font-size: 12.5px; }
+.mg.is-narrow .mg-num { font-size: 12px; }
+.mg-call div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.mg-call p { margin: 0; font: 13px/1.4 var(--sans); color: var(--text); max-width: none; animation: mg-fade .5s ease-out .3s both; }
+.mg-call b { display: block; font-weight: 500; color: var(--bad-hi); }
+[data-theme="light"] .mg-call b { color: var(--bad); }
 
-.mg-legend { margin: 10px 0 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: none; }
-.mg-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mg-legend i { display: inline-block; flex: none; }
-.mg-legend .l-req { width: 18px; border-top: 2px solid var(--node); }
-.mg-legend .l-opt { width: 18px; border-top: 2px dashed var(--edge); }
-.mg-legend .d-fl, .mg-legend .d-tg { width: 10px; height: 10px; border-radius: 50%; background: var(--mute); }
+.mg-legend { margin: 10px 0 0; font-size: 13px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 4px 18px; max-width: none; }
+.mg-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.mg-legend i { display: inline-block; flex: none; font-style: normal; }
+.mg-legend .l-req, .mg-legend .l-opt, .mg-legend .l-walk, .mg-legend .l-skip { width: 20px; border-top: 2px solid var(--node); }
+.mg-legend .l-opt { border-top-style: dashed; border-color: var(--edge); }
+.mg-legend .l-walk { border-color: var(--violet); border-top-style: dashed; }
+.mg-legend .l-skip { border-top-width: 3px; border-color: var(--bad); }
+.mg-legend .d-fl, .mg-legend .d-tg { width: 17px; height: 17px; border-radius: 50%; background: var(--mute); color: var(--ink); font: 600 10.5px/17px var(--sans); text-align: center; }
 .mg-legend .d-tg { background: var(--violet); }
-.mg-note { margin: 12px 0 0; font-size: 14px; line-height: 1.55; color: var(--text); max-width: none; }
-.mg-note.bad { padding-left: 12px; border-left: 2px solid var(--bad); }
-.mg-note span { color: var(--label); }
-.mg-note code, .mg-meta code { font-size: 12.5px; }
-.mg-fold { margin-top: 12px; }
-.mg-fold > summary { font-size: 14px; color: var(--text); }
+.mg-fold { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.mg-fold > summary { font-size: 14px; color: var(--text); cursor: pointer; }
+.mg-fold > summary code { font-size: 12.5px; }
 .mg-cypher { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 3px; }
 .mg-meta { margin: 6px 0 0; font-size: 13px; color: var(--label); max-width: none; }
 .mg-meta .mono { font-size: 12px; color: var(--mute); word-break: break-word; }
-@media (prefers-reduced-motion: reduce) { .mg * { animation: none !important; transition: none !important; } }
+@media (max-width: 1060px) { .lane { grid-template-columns: 220px minmax(0, 1fr); column-gap: 16px; } }
+@media (max-width: 760px) {
+  .stage { margin: 14px 12px 0; }
+  .stage-head { grid-template-columns: 1fr; padding: 12px; }
+  .lane { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "name" "graph" "text"; row-gap: 4px; padding: 12px; }
+  .lane-graph { margin-bottom: 8px; }
+  .lane.is-past { opacity: 1; }
+  .mg-legend { gap: 4px 14px; font-size: 12.5px; }
+  .mg-fold { padding: 10px 12px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .stage *, .mg * { animation: none !important; transition: none !important; } }

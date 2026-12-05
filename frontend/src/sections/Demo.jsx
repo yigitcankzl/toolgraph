@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJSON, short } from "../api.js";
 import { Fold, NARROW, useMedia } from "../layout.jsx";
+import { reducedMotion } from "../motion.jsx";
 import "./Demo.css";
 
 // Recorded agent runs, replayed: search alone first, then the same agent with Toolgraph.
@@ -160,10 +161,12 @@ export default function Demo() {
   useEffect(() => {
     if (!playing) return;
     if (now >= end) { if (narrow) setPane("time"); return setPlaying(false); } // a phone: the end shows the outcome tab
-    const ms = now === 0 ? 300 : now === nf ? 900 : now === nf + 1 ? 3400 : 650;
+    // the opening example holds longer on its graph: the skipped edge's reason (step 2), find_tools' walk (its first call)
+    const ms = now === 0 ? 300 : now === nf ? (s.graph ? 1000 : 900) : now === nf + 1 ? (s.graph ? 5200 : 3400)
+      : s.graph ? (now === nf + 2 ? 3400 : now > nf ? 1200 : 900) : 650;
     const id = setTimeout(() => setT(now + 1), ms);
     return () => clearTimeout(id);
-  }, [playing, now, end, nf, narrow]);
+  }, [playing, now, end, nf, narrow, s]);
 
   // keep the newest line in view while playing; after a step click, show that step's lines
   useEffect(() => {
@@ -178,8 +181,18 @@ export default function Demo() {
   const play = () => { if (now >= end) setT(0); setPlaying(!playing || now >= end); };
   const restart = () => { setT(0); setPlaying(true); setMark(null); setPane("log"); };
   const choose = (k) => { setKey(k); restart(); };
-  // a phone, the opening example: what went wrong is on the graph, in the timeline tab
-  const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); if (narrow && i === 1 && s?.graph) setPane("time"); };
+    const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
+
+  // the opening example: when what went wrong comes up, bring the whole graph on screen if part of it is off screen
+  const stageRef = useRef(null);
+  useEffect(() => {
+    if (!stageRef.current || step === 0) return;
+    const id = setTimeout(() => { // once the step's lines are laid out
+      const el = stageRef.current, r = el?.getBoundingClientRect();
+      if (r && (r.top < 64 || r.bottom > window.innerHeight)) el.scrollIntoView({ block: r.height > window.innerHeight - 64 ? "start" : "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    }, 250);
+    return () => clearTimeout(id);
+  }, [step, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scoreboard.jsx and Domains.jsx (detail.source names it): a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
   // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
@@ -260,6 +273,8 @@ export default function Demo() {
 
               <div className="demo-caption"><p aria-live="polite">{caption(s, step, now >= end)}</p></div>
 
+              {s.graph && <Stage s={s} now={now} nf={nf} end={end} step={step} narrow={narrow} stageRef={stageRef} />}
+
               {narrow && (
                 <div className="demo-tabs" role="group" aria-label="Show">
                   {[["log", "What the agent did"], ["time", "Timeline and outcome"]].map(([k, name]) => (
@@ -286,7 +301,6 @@ export default function Demo() {
                       {newTables(s).length > 0 && now > nf && <><i className="odd" /> worked, on a made-up table</>}
                     </p>
                     {s.key === "cold" && <Shop s={s} now={now} nf={nf} end={end} />}
-                    {s.graph && <MugGraph s={s} now={now} nf={nf} narrow={narrow} />}
                     <Reasons s={s} now={now} nf={nf} end={end} />
                   </div>
                 </div>
@@ -513,114 +527,223 @@ function skipped(s) {
   return s.graph.edges.filter((e) => e.required && calls.some((t, i) => t === e.tool && !calls.slice(0, i).includes(e.needs)));
 }
 
-const LAYOUT = { wide: { w: 480, h: 200, x: 60, top: 48, bottom: 150 }, narrow: { w: 340, h: 204, x: 48, top: 48, bottom: 156 } };
 
-// levels in run order: a tool sits one column right of the furthest tool it needs
+// Node places for the stage's graph: columns in run order (a tool one column right of the furthest tool it needs; a
+// first step that is not needed until a later column moves up to the column before it), one tool in a column sits in
+// the middle row, two at the top and the bottom.
+const LAYOUT = {
+  wide: { w: 720, h: 226, x0: 70, x1: 650, rows: [44, 116, 188], r: 13 },
+  narrow: { w: 340, h: 252, x0: 34, x1: 306, rows: [52, 136, 214], r: 11 },
+};
+
 function place(g, narrow) {
   const L = LAYOUT[narrow ? "narrow" : "wide"];
+  const needs = (t) => g.edges.filter((e) => e.tool === t).map((e) => e.needs);
+  const users = (t) => g.edges.filter((e) => e.needs === t).map((e) => e.tool);
   const level = {};
-  const lv = (t, seen = []) => level[t] ??= Math.max(0, ...g.edges.filter((e) => e.tool === t && !seen.includes(e.needs)).map((e) => lv(e.needs, [...seen, t]) + 1));
+  const lv = (t, seen = []) => level[t] ??= Math.max(0, ...needs(t).filter((n) => !seen.includes(n)).map((n) => lv(n, [...seen, t]) + 1));
   g.tools.forEach((t) => lv(t));
-  const last = Math.max(...Object.values(level));
+  g.tools.forEach((t) => { if (!needs(t).length && users(t).length) level[t] = Math.max(level[t], Math.min(...users(t).map((u) => level[u])) - 1); });
+  const last = Math.max(1, ...Object.values(level));
   const pos = {};
   for (let k = 0; k <= last; k++) {
     const col = g.tools.filter((t) => level[t] === k);
-    const x = L.x + (last ? (k * (L.w - 2 * L.x)) / last : 0);
-    // two in a column: top and bottom; one: the top row in between (lines from the left pass under it), the middle at the end
-    col.forEach((t, i) => { pos[t] = { x, y: col.length > 1 ? [L.top, L.bottom][i] ?? L.bottom : k === last ? (L.top + L.bottom) / 2 : L.top }; });
+    const x = L.x0 + (k * (L.x1 - L.x0)) / last;
+    const ys = col.length === 1 ? [L.rows[1]] : col.map((_, i) => L.rows[0] + (i * (L.rows[2] - L.rows[0])) / (col.length - 1));
+    col.forEach((t, i) => { pos[t] = { x, y: ys[i], col: k, top: ys[i] < L.rows[1] - 1, first: k === 0, last: k === last }; });
   }
   return [L, pos];
 }
 
 // a line from a to b, cut short of both dots, and its arrowhead at b
-function line(a, b, r = 13) {
+function line(a, b, r) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
   const x1 = a.x + ux * r, y1 = a.y + uy * r, x2 = b.x - ux * r, y2 = b.y - uy * r;
-  const h = 6, head = `M${x2 - ux * h - uy * h * .7},${y2 - uy * h + ux * h * .7}L${x2},${y2}L${x2 - ux * h + uy * h * .7},${y2 - uy * h - ux * h * .7}`;
-  return { d: `M${x1},${y1}L${x2},${y2}`, head };
+  const h = 7, head = `M${x2 - ux * h - uy * h * .7},${y2 - uy * h + ux * h * .7}L${x2},${y2}L${x2 - ux * h + uy * h * .7},${y2 - uy * h - ux * h * .7}`;
+  return { d: `M${x1},${y1}L${x2},${y2}`, back: `M${x2},${y2}L${x1},${y1}`, head };
 }
 
-function MugGraph({ s, now, nf, narrow }) {
+// find_tools' walk on the payload's edges: from the main tool along DEPENDS_ON (tool -> the step it needs), 1 to 4 deep,
+// as the statement's {1,4} pattern; an edge's hop is how deep its far end is. (The store's kind "fix" edges among these
+// tools are left out of the payload; on this graph they lead to no tool the walk does not already reach.)
+function walk(g) {
+  const main = g.walk?.params?.ns?.[0];
+  if (!main) return { main: null, hop: new Map(), deepest: 0 };
+  const depth = { [main]: 0 }, hop = new Map();
+  for (let d = 0; d < 4; d++) {
+    g.edges.filter((e) => depth[e.tool] === d && !hop.has(e)).forEach((e) => { hop.set(e, d + 1); depth[e.needs] ??= d + 1; });
+  }
+  return { main, hop, deepest: Math.max(0, ...hop.values()) };
+}
+
+// the statement's path pattern, quoted as it is (the whole statement folds below the stage)
+const pattern = (cypher) => cypher?.match(/OPTIONAL MATCH p = \S+/)?.[0];
+const names = (list) => list.map((t, i) => <span key={t + i}>{i ? (i === list.length - 1 ? " and " : ", ") : ""}<code>{short(t)}</code></span>);
+const thenNames = (list) => list.map((t, i) => <span key={t + i}>{i ? ", then " : ""}<code>{short(t)}</code></span>);
+
+// The opening example's graph as the demo's stage, between the caption and the panels: one lane per run on the same
+// graph, so the two runs' call numbers never share a node. Search alone's calls are grey and numbered; the step that must
+// run first it skipped is the only red, with the store's reason on the edge. Toolgraph's lane first draws find_tools'
+// walk back from the main tool (its first call), then its calls in violet, numbered as in the log. A phone shows one lane
+// at a time, the one the replay is on, behind a switch.
+function Stage({ s, now, nf, end, step, narrow, stageRef }) {
   const g = s.graph;
   const [L, pos] = useMemo(() => place(g, narrow), [g, narrow]);
-  const flatAll = s.flat.calls.map((c) => c.tool).filter((t) => pos[t]);
-  const tgAll = s.tg.calls.map((c) => c.tool).filter((t) => pos[t]);
-  const flatShown = s.flat.calls.slice(0, Math.min(now, nf)).map((c) => c.tool).filter((t) => pos[t]);
-  const tgCalls = s.tg.calls.slice(0, Math.max(0, now - nf - 1));
-  const tgShown = tgCalls.map((c) => c.tool).filter((t) => pos[t]);
-  const review = now > nf, route = now > nf + 1;
+  const w = useMemo(() => walk(g), [g]);
+  const [pick, setPick] = useState(null); // a phone: the lane the reader chose, else the one the replay is on
+  useEffect(() => { if (now === 0) setPick(null); }, [now]);
+  const review = now > nf, asked = now > nf + 1, finished = now >= end;
+  const flatN = Math.min(now, nf), tgN = Math.max(0, Math.min(now - nf - 1, s.tg.calls.length));
   const skip = review ? skipped(s) : [];
-  const asked = tgCalls.some((c) => c.tool === "find_tools");
-  const num = (list, t) => list.indexOf(t) + 1; // the run's step that first called t
-  // an edge is on a run's path when the run called the tool after the step it needs
-  const on = (list, e) => list.includes(e.tool) && list.includes(e.needs) && list.indexOf(e.needs) < list.indexOf(e.tool);
-  const isSkip = (e) => skip.includes(e);
-  const kind = (e) => (e.required ? "must run first" : "optional");
-  const label = `The ${g.tools.length} sqlite tools the two recorded runs called, of the server's ${g.server_tools}, and the store's edges between them: `
-    + g.edges.map((e) => `${short(e.tool)} needs ${short(e.needs)} (${e.required ? "required" : "optional"})`).join(", ") + ". "
-    + `Search alone called ${flatAll.map(short).join(", then ")}`
-    + (skipped(s).length ? `, skipping ${skipped(s).map((e) => `${short(e.needs)} before ${short(e.tool)}`).join(" and ")}` : "") + ". "
-    + `Toolgraph called ${tgAll.map(short).join(", then ")}.`;
-  const tsep = (p) => (p.y < (L.top + L.bottom) / 2 - 1 ? -18 : 26); // labels above the top row, below the rest
+  const lane = pick ?? (step === 2 ? "tg" : "flat");
+  const tgFirst = s.tg.calls[0]?.tool === "find_tools";
+  const answer = g.walk?.answer?.[0]?.pre ?? [];
+  const tgCalled = s.tg.calls.slice(0, tgN).map((c) => c.tool).filter((t) => pos[t]);
+  const flatCalled = s.flat.calls.slice(0, flatN).map((c) => c.tool).filter((t) => pos[t]);
+  const sr = (who, list) => `${who} on the graph of the ${g.tools.length} sqlite tools the two runs called (of the server's ${g.server_tools}) and the store's edges between them: `
+    + g.edges.map((e) => `${short(e.tool)} needs ${short(e.needs)} (${e.required ? "must run first" : "optional"})`).join(", ") + ". "
+    + `Its calls: ${list.map(short).join(", then ")}.`;
+  const reply = tidy(s.flat.reply);
   return (
-    <div className={`mg${route ? " is-route" : ""}`}>
-      <h3 className="shop-title">The recorded calls on the graph</h3>
-      <svg viewBox={`0 0 ${L.w} ${L.h}`} className={narrow ? "is-narrow" : ""} role="img" aria-label={label}>
+    <div className={`stage${asked ? " is-tg" : ""}${finished ? " is-end" : ""}`} ref={stageRef}>
+      <div className="stage-head">
+        <h3 className="stage-title">The two runs on the graph</h3>
+        <p className="stage-sub">
+          The {g.tools.length} sqlite tools the runs called (the server has {g.server_tools}) and the store’s edges between
+          them; arrows point from the step that runs first.
+        </p>
+        <p className="mg-legend">
+          <span><i className="l-req" />must run first</span>
+          <span><i className="l-opt" />optional</span>
+          <span><i className="d-fl">1</i>{sideA(s).toLowerCase()}’s calls</span>
+          <span><i className="d-tg">2</i>Toolgraph’s calls</span>
+          <span><i className="l-walk" />find_tools’ walk, optional edges too</span>
+          <span><i className="l-skip" />must run first, skipped</span>
+        </p>
+      </div>
+      {narrow && (
+        <div className="demo-tabs stage-tabs" role="group" aria-label="Show the graph of">
+          {[["flat", sideA(s)], ["tg", "Toolgraph"]].map(([k, name]) => (
+            <button key={k} type="button" aria-pressed={lane === k} onClick={() => setPick(k)}>{name}</button>
+          ))}
+        </div>
+      )}
+
+      <div className={`lane lane-fl${step === 2 && !finished ? " is-past" : ""}`} hidden={narrow && lane !== "flat"}>
+        <div className="lane-name">{sideA(s)}<Outcome done={review ? s.flat.done : null} /></div>
+        <div className="lane-text">
+          {flatN === 0 ? <p className="lane-quiet">Press play to replay the run.</p>
+            : <p>Called {thenNames(flatCalled)}.</p>}
+          {review && reply && <p className="lane-reply"><span>It replied</span>“{cut(reply, 96)}”</p>}
+          {skip.map((e) => (
+            <p key={e.tool + e.needs} className="lane-src">
+              {narrow && <span className="lane-why">The store says <code>{short(e.needs)}</code> must run before <code>{short(e.tool)}</code>: “{e.reason}”. </span>}
+              Edge source {e.source}{BEFORE.has(`${e.tool}>${e.needs}`) ? ", in stores/large.rl before this run was recorded" : ""}.
+            </p>
+          ))}
+        </div>
+        <Lane L={L} pos={pos} g={g} narrow={narrow} label={sr(sideA(s), flatCalled)}
+              calls={s.flat.calls.slice(0, flatN)} kind="fl" skip={skip} />
+      </div>
+
+      <div className={`lane lane-tg${asked ? " is-on" : ""}`} hidden={narrow && lane !== "tg"}>
+        <div className="lane-name">Toolgraph<Outcome done={finished ? s.tg.done : null} /></div>
+        <div className="lane-text">
+          {!asked ? <p className="lane-quiet">Its run plays in step 3.</p> : (
+            <>
+              {tgFirst && w.main && (
+                <p>
+                  Call 1, <code>find_tools</code>, walks the edges back from <code>{short(w.main)}</code>, optional ones
+                  too, and gets {names(answer)} to run first.
+                </p>
+              )}
+              {g.walk && pattern(g.walk.cypher) && (
+                <p className="lane-cypher"><code>{pattern(g.walk.cypher)}</code><span>{g.walk.rows} row in {g.walk.ms} ms on Relate</span></p>
+              )}
+              {tgCalled.length > 0 && <p>Then it called {thenNames(tgCalled)}.</p>}
+            </>
+          )}
+        </div>
+        <Lane L={L} pos={pos} g={g} narrow={narrow} label={sr("Toolgraph", tgCalled)}
+              calls={s.tg.calls.slice(0, tgN)} kind="tg" walked={asked && tgFirst ? w : null} answer={answer} />
+      </div>
+
+      {asked && g.walk && (
+        <details className="mg-fold">
+          <summary>The whole statement <code>find_tools</code> runs on Relate</summary>
+          <pre className="log mg-cypher"><code>{g.walk.cypher}</code></pre>
+          <p className="mg-meta">
+            <span className="mono">$ns = {JSON.stringify(g.walk.params.ns)}</span>, returns{" "}
+            <span className="mono">pre = {JSON.stringify(answer)}</span>, {g.walk.rows} row in {g.walk.ms} ms. Re-run without
+            a key on stores/large.rl for this page; the run’s own find_tools answer is recorded cut at 200 characters.
+          </p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const Outcome = ({ done }) => (
+  <span className={`lane-out${done == null ? " is-wait" : done ? " ok" : ""}`}>{done == null ? "" : done ? "Done" : "Not done"}</span>
+);
+
+// one run's lane: the same nodes and edges, that run's calls numbered as in the log (a run's call number of a tool is
+// its first call of it), the route edges it ran along, and in Toolgraph's lane find_tools' walk before the calls
+function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null, answer = [] }) {
+  const list = calls.map((c) => c.tool);
+  const num = (t) => list.indexOf(t) + 1;
+  const on = (e) => list.includes(e.tool) && list.includes(e.needs) && list.indexOf(e.needs) < list.indexOf(e.tool);
+  const r = L.r;
+  const hopDelay = (h) => `${0.25 + (h - 1) * 0.9}s`;
+  const ringDelay = walked ? `${0.25 + walked.deepest * 0.9}s` : "0s";
+  const anchor = (p) => (!narrow ? "middle" : p.first ? "start" : p.last ? "end" : "middle");
+  const lx = (p) => (anchor(p) === "start" ? p.x - r : anchor(p) === "end" ? p.x + r : p.x);
+  const callout = !narrow && skip[0];
+  return (
+    <div className="lane-graph">
+      <svg viewBox={`0 0 ${L.w} ${L.h}`} role="img" aria-label={label} className={`mg mg-${kind}${narrow ? " is-narrow" : ""}`}>
         {g.edges.map((e) => {
-          const l = line(pos[e.needs], pos[e.tool]);
-          const tg = on(tgShown, e), fl = on(flatShown, e), bad = isSkip(e);
+          const l = line(pos[e.needs], pos[e.tool], r + 4);
+          const ran = on(e), bad = skip.includes(e), h = walked?.hop.get(e);
           return (
-            <g key={e.tool + e.needs} className={`mg-edge${e.required ? " req" : " opt"}${tg ? " tg" : fl ? " fl" : ""}${bad ? " skip" : ""}`}>
-              <title>{`${short(e.tool)} needs ${short(e.needs)}, ${kind(e)}: ${e.reason}`}</title>
+            <g key={e.tool + e.needs} className={`mg-edge${e.required ? " req" : " opt"}${ran ? ` ran ${kind}` : ""}${bad ? " skip" : ""}${h ? " walked" : ""}`}>
+              <title>{`${short(e.tool)} needs ${short(e.needs)}, ${e.required ? "must run first" : "optional"}: ${e.reason}`}</title>
               <path className="mg-line" d={l.d} />
               <path className="mg-head" d={l.head} />
-              {tg && <path className="mg-flow" d={l.d} pathLength="1" style={{ "--k": tgShown.indexOf(e.needs) }} />}
+              {h && <path className="mg-walk" d={l.d} style={{ animationDelay: hopDelay(h) }} />}
+              {h && <path className="mg-walk-dash" d={l.back} pathLength="1" style={{ animationDelay: hopDelay(h) }} />}
+              {ran && kind === "tg" && <path className="mg-flow" d={l.d} pathLength="1" />}
             </g>
           );
         })}
         {g.tools.map((t) => {
-          const p = pos[t], k = num(tgShown, t), f = num(flatShown, t);
+          const p = pos[t], k = num(t);
           const missed = skip.some((e) => e.needs === t) && !k;
+          const got = walked && answer.includes(t);
+          const start = walked && walked.main === t;
+          const below = p.y + r + (narrow ? 17 : 21);
           return (
-            <g key={t} className={`mg-node${k ? " tg" : f ? " fl" : ""}${missed ? " missed" : ""}${route && f && !k ? " past" : ""}`}>
-              {missed && <circle className="mg-ring" cx={p.x} cy={p.y} r="14" />}
-              <circle className="mg-dot" cx={p.x} cy={p.y} r="10" />
-              {(k || f) ? <text className="mg-num" x={p.x} y={p.y + 3.5} textAnchor="middle">{k || f}</text> : null}
-              <text className="mg-name" x={p.x} y={p.y + tsep(p)} textAnchor="middle">{short(t)}</text>
-              {missed && <text className="mg-skip" x={p.x} y={p.y + 30} textAnchor="middle">skipped</text>}
+            <g key={t} className={`mg-node${k ? ` called ${kind}` : ""}${missed ? " missed" : ""}${start ? " start" : ""}`}>
+              {missed && <circle className="mg-ring" cx={p.x} cy={p.y} r={r + 5} />}
+              {got && <circle className="mg-got" cx={p.x} cy={p.y} r={r + 5} style={{ animationDelay: ringDelay }} />}
+              <circle className="mg-dot" cx={p.x} cy={p.y} r={r} />
+              {k ? <text className="mg-num" x={p.x} y={p.y + (narrow ? 4 : 4.5)} textAnchor="middle">{k}</text> : null}
+              <text className="mg-name" x={lx(p)} y={p.top ? p.y - r - (narrow ? 9 : 11) : below} textAnchor={anchor(p)}>{short(t)}</text>
+              {missed && <text className="mg-skip" x={lx(p)} y={below + (narrow ? 15 : 18)} textAnchor={anchor(p)}>skipped</text>}
             </g>
           );
         })}
+        {callout && (() => {
+          const a = pos[callout.needs], b = pos[callout.tool];
+          // above the red edge, over its first half: the space the layout leaves over a first step; the text sits on the edge
+          const wdt = a.x + (b.x - a.x) * 0.5 - 8, hgt = a.y + ((b.y - a.y) * wdt) / (b.x - a.x) - ((b.y - a.y) * a.x) / (b.x - a.x) - 6;
+          return (
+            <foreignObject x="0" y="0" width={wdt} height={hgt} className="mg-call">
+              <div xmlns="http://www.w3.org/1999/xhtml"><p><b>Skipped, must run first</b>“{callout.reason}”</p></div>
+            </foreignObject>
+          );
+        })()}
       </svg>
-      <p className="mg-legend">
-        <span><i className="l-req" />must run first</span><span><i className="l-opt" />optional</span>
-        <span><i className="d-fl" />{sideA(s).toLowerCase()}, in call order</span><span><i className="d-tg" />Toolgraph, in call order</span>
-      </p>
-      {skip.map((e) => (
-        <p key={e.tool + e.needs} className="mg-note bad">
-          {sideA(s)} called <code>{short(e.tool)}</code> without <code>{short(e.needs)}</code>. The store says it must
-          run first: “{e.reason}”.{" "}
-          <span>Edge source {e.source}{BEFORE.has(`${e.tool}>${e.needs}`) ? ", in stores/large.rl before this run was recorded" : ""}.</span>
-        </p>
-      ))}
-      {asked && g.walk && (
-        <>
-          <p className="mg-note">
-            Toolgraph’s first call, <code>find_tools</code>, walks the graph back from the main tool,{" "}
-            <code>{short(g.walk.params.ns[0])}</code>, and gets{" "}
-            {g.walk.answer[0]?.pre.map((t, i) => <span key={t}>{i ? ", " : ""}<code>{short(t)}</code></span>)} to run first.
-            {tgShown.length > 0 && <> The agent ran {tgShown.map((t, i) => <span key={t}>{i ? ", then " : ""}<code>{short(t)}</code></span>)}.</>}
-          </p>
-          <Fold className="mg-fold" summary={<span>The Cypher it runs on Relate, {g.walk.rows} row in {g.walk.ms} ms</span>}>
-            <pre className="log mg-cypher"><code>{g.walk.cypher}</code></pre>
-            <p className="mg-meta">
-              <span className="mono">$ns = {JSON.stringify(g.walk.params.ns)}</span>, returns{" "}
-              <span className="mono">pre = {JSON.stringify(g.walk.answer[0]?.pre ?? [])}</span>. Re-run without a key on
-              stores/large.rl for this page; the run's own find_tools answer is recorded cut at 200 characters.
-            </p>
-          </Fold>
-        </>
-      )}
     </div>
   );
 }
