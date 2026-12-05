@@ -19,6 +19,8 @@ verify.py exits 0 on the end state, as MCPMark scores it.
   .venv/bin/python eval/mcpmark_agent.py help W H [B]       # helper H on worker W's tasks from the end (scheduling only)
   .venv/bin/python eval/mcpmark_agent.py judge              # false-done judge on the not-done runs (cached)
   .venv/bin/python eval/mcpmark_agent.py score              # keyless re-score of the committed logs
+  .venv/bin/python eval/mcpmark_agent.py grain K N          # PREREG "Grain guard": grain worker K of N -> results/mcpmark-grain-<model>.jsonl
+  .venv/bin/python eval/mcpmark_agent.py grain-score        # keyless: its claims and mechanism counts
   .venv/bin/python eval/mcpmark_agent.py                    # keyless: re-score, compare with the committed numbers -> "mcpmark: ok"
 """
 import sys  # noqa: E402
@@ -37,6 +39,7 @@ from contextlib import redirect_stdout  # noqa: E402
 
 import demo_agent as d  # noqa: E402
 import facts  # noqa: E402
+import grain  # noqa: E402
 import ledger as ledger_mod  # noqa: E402
 import serve  # noqa: E402
 import toolgraph as tg  # noqa: E402
@@ -215,6 +218,7 @@ def run_one(model, arm, tid, db, worker):
     base, *parts = arm.split("+")  # toolgraph+expose, toolgraph+state, toolgraph+expose+state (PREREG "Using the found tools")
     expose, state = "expose" in parts, ("state" in parts and facts.Facts(call, STATE_TOOLS)) or None
     lg = ledger_mod.Ledger() if "ledger" in parts else None  # toolgraph+ledger (PREREG "The session's effect ledger")
+    gr = ("grain" in parts and grain.Grain(call, STATE_TOOLS)) or None  # toolgraph+grain (PREREG "Grain guard")
     end = "end" in parts  # toolgraph+ledger+end: the host shows ledger.end_note once when the agent replies
     shown = {}  # expose: {server__tool: function} of every tool find_tools returned in this run, as the host lists them
     if base == "toolgraph":
@@ -266,6 +270,9 @@ def run_one(model, arm, tid, db, worker):
                     if lg and (note := lg.tally()):  # as serve.main with TOOLGRAPH_LEDGER=on
                         res["content"].append({"type": "text", "text": note})
                         mark.update({"ledger": note[:300]})
+                    if gr and (note := gr.for_answer(found, a.get("task", ""))):
+                        res["content"].append({"type": "text", "text": note})
+                        mark.update({"grain_chars": len(note)})
                 elif n == "call_tool" or direct or listed:
                     n, args = (n, a) if direct or listed else (a.get("name", ""), a.get("arguments"))
                     try:
@@ -277,6 +284,9 @@ def run_one(model, arm, tid, db, worker):
                         if lg:  # the effect recorded; a write's result gets the tally (serve.main's call_tool path)
                             before, res = len(res.get("content") or []), lg.after(n, args, res)
                             mark.update({"ledger": res["content"][-1]["text"][:300]} if len(res.get("content") or []) > before else {})
+                        if gr:  # one grain note on an SQL result that aggregates at the wrong grain
+                            before, res = len(res.get("content") or []), gr.after(n, args, res)
+                            mark.update({"grain_note": res["content"][-1]["text"][:700]} if len(res.get("content") or []) > before else {})
                     except ValueError as e:
                         why = (expose and not n and serve.no_name(shown, list(shown))) or e  # as serve.main with TOOLGRAPH_EXPOSE=on
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in run.specs else {
@@ -296,6 +306,8 @@ def run_one(model, arm, tid, db, worker):
             lg.close()
         if state:
             state.close()
+        if gr:
+            gr.close()
         for s in sessions.values():
             try:
                 s.p.stdin.close()
@@ -307,7 +319,17 @@ def run_one(model, arm, tid, db, worker):
     return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
             "verify": out, "error": error, "prompt_tokens": ptok, "completion_tokens": ctok, "seconds": round(time.time() - started),
             "calls": log, "reply": (m.get("content") or "")[:300], **({"state_calls": state.calls} if state else {}),
-            **({"ledger_writes": writes} if lg else {})}
+            **({"ledger_writes": writes} if lg else {}), **({"grain_calls": gr.calls, "grain_stats": grain_stats(gr)} if gr else {})}
+
+
+def grain_stats(gr):
+    """The grain guard's own statements in a run (not agent calls): by kind, failed, seconds; SQL it could not parse."""
+    by = {}
+    for x in gr.log:
+        by[x["kind"]] = by.get(x["kind"], 0) + 1
+    return {**by, "failed": sum(not x.get("ok", True) for x in gr.log), "seconds": round(sum(x.get("s", 0) for x in gr.log), 1),
+            "notes": len(gr.notes), "kinds": sorted({k for n in gr.notes for k in n["kinds"]}),
+            "failed_sql": [x["sql"][:160] for x in gr.log if not x.get("ok", True)][:5]}
 
 
 def run_retry(model, arm, tid, db, worker):
@@ -705,6 +727,123 @@ def ledger_score():
           f"({sum(r['done'] for r in s_new)} of {len(s_new)} vs 36 of 101)")
 
 
+# ---------------------------------------------------------------- PREREG "Grain guard" (the grain runs)
+GRAIN_ARMS = ("toolgraph", "toolgraph+grain")  # current Toolgraph vs current Toolgraph plus the grain guard (no expose, no state)
+GRAIN_W0 = 60  # sandboxes /tmp/tg-mcpmark/w60.. and databases ..._w60..: apart from every other run's workers
+GRAIN_CURRENT = None  # the current arm's easy postgres rows: None = run here (PREREG "Grain guard": both arms run)
+
+
+def pg(tasks):
+    return [t for t in tasks if t.startswith("postgres/")]
+
+
+def grain_cells(k, of):
+    """(task, rep, model, arm) of grain worker k of `of`: easy postgres (held out) 3 repetitions x 2 models x both arms
+    (all cells of a task in one worker), then standard postgres, the grain arm, 1 repetition."""
+    easy, std = pg(TASKS["dev"])[k::of], pg(TASKS["scored"])[k::of]
+    arms = GRAIN_ARMS if GRAIN_CURRENT is None else GRAIN_ARMS[1:]
+    return [(t, r, m, a) for t in easy for r in range(REPS) for m in MODELS for a in arms] + \
+           [(t, 0, m, GRAIN_ARMS[1]) for t in std for m in MODELS]
+
+
+def busy(tid, worker):
+    """Databases of this task another run has open (any harness, any worker): two runs of a task that creates roles must
+    not overlap, so a cell waits until the other run dropped its database."""
+    _, _, cat, task = tid.split("/")
+    names = psql(f"SELECT datname FROM pg_database WHERE datname LIKE 'mcpmark_{cat}_{task}_w%'").split()
+    return [n for n in names if n != f"mcpmark_{cat}_{task}_w{worker}"]
+
+
+def grain_loop(k, of):
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    worker = GRAIN_W0 + k
+    for tid, rep, model, arm in grain_cells(k, of):
+        f = out_file(model, "grain")
+        have = {(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()
+        if (tid, arm, rep) in have:
+            continue
+        for _ in range(60):  # up to 30 minutes, then run anyway
+            if not busy(tid, worker):
+                break
+            print(f"w{worker} {tid}: another run has it open, waiting", flush=True)
+            time.sleep(30)
+        t = time.time()
+        r = run_retry(model, arm, tid, db, worker)
+        if r is None:
+            print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+            continue
+        r.update(rep=rep)
+        append(f, r)
+        print(f"w{worker} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} notes {r.get('grain_stats', {}).get('notes', '-')} "
+              f"tokens {r['prompt_tokens']}" + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
+def inflated(verify):
+    """verify.py says a value of the end state came out larger than the reference (>= 1.05x): rows counted more than
+    once. Matches "expected X ... got/found/actual Y" and "<end state>=(...), actual=(<reference>)"; on the committed
+    MCPMark run it finds the 7 Toolgraph postgres runs labelled "aggregate at the wrong grain" by hand (content-research)."""
+    import re
+    nums = lambda s: [float(x) for x in re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?(?![\w])", s)]
+    for line in verify.splitlines():
+        line = re.sub(r"Decimal\('([^']*)'\)", r"\1", line)
+        if m := re.search(r"[Ee]xpected:?\s*(.*?)[,;]?\s*(?:got|found|actual)[:=]?\s*(.*)", line):
+            ref, end = nums(m.group(1)), nums(m.group(2))
+        elif m := re.search(r"\b(?!expected)\w+=\((.*?)\),?\s*actual=\((.*)\)", line):
+            ref, end = nums(m.group(2)), nums(m.group(1))
+        else:
+            continue
+        if len(ref) == len(end) and any(x > 0 and y >= 1.05 * x for x, y in zip(ref, end)):
+            return True
+    return False
+
+
+def grain_score():
+    """Keyless: the pre-registered claims (PREREG "Grain guard") and the mechanism counts from the logs."""
+    rs = use_rows("grain")
+    easy, std = set(pg(TASKS["dev"])), set(pg(TASKS["scored"]))
+    cur = [r for r in (use_rows(GRAIN_CURRENT) if GRAIN_CURRENT else rs) if r["scenario"] in easy and r["arm"] == "toolgraph"]
+    new = [r for r in rs if r["scenario"] in easy and r["arm"] == GRAIN_ARMS[1]]
+    s_new = [r for r in rs if r["scenario"] in std and r["arm"] == GRAIN_ARMS[1]]
+    s_old = [r for r in rows() if r["scenario"] in std and r["arm"] == "toolgraph"]  # the committed MCPMark run
+
+    def line(label, xs, expected):
+        n = len(xs)
+        if not n:
+            return f"{label:40} -"
+        notes = [c for r in xs for c in r["calls"] if c.get("grain_note")]
+        return (f"{label:40} {sum(r['done'] for r in xs):3}/{n:<3}" + (f" ({expected - n} incomplete)" if expected > n else "")
+                + f"  inflated {sum(not r['done'] and inflated(r['verify']) for r in xs):2}  notes {len(notes):3} in {sum(any(c.get('grain_note') for c in r['calls']) for r in xs):2} runs"
+                f"  turns {sum(r['turns'] for r in xs) / n:5.1f}  prompt tokens {sum(r['prompt_tokens'] for r in xs) / n:9,.0f}"
+                f"  completion {sum(r['completion_tokens'] for r in xs) / n:7,.0f}")
+    print(f"easy postgres (held out), {len(easy)} tasks x 3 repetitions:")
+    for m in MODELS + ("all models",):
+        for a, xs in (("toolgraph", cur), (GRAIN_ARMS[1], new)):
+            print(line(f"  {m} {a}", [r for r in xs if m in (r["model"], "all models")], len(easy) * REPS * (2 if m == "all models" else 1)))
+    print(f"standard postgres (target class found in these logs), {len(std)} tasks x 1:")
+    for m in MODELS + ("all models",):
+        print(line(f"  {m} toolgraph (committed run)", [r for r in s_old if m in (r["model"], "all models")], len(std) * (2 if m == "all models" else 1)))
+        print(line(f"  {m} {GRAIN_ARMS[1]}", [r for r in s_new if m in (r["model"], "all models")], len(std) * (2 if m == "all models" else 1)))
+    g = new + s_new
+    notes = [c["grain_note"] for r in g for c in r["calls"] if c.get("grain_note")]
+    kinds = {k: sum(k in n for n in notes) for k in ("repeats them", "keeps history", "ended periods")}
+    print(f"grain arm: notes {len(notes)} (join repeats rows {kinds['repeats them']}, history read whole {kinds['keeps history']}, "
+          f"ended periods {kinds['ended periods']}); runs with a note {sum(any(c.get('grain_note') for c in r['calls']) for r in g)} of {len(g)}, "
+          f"of them passed {sum(r['done'] and any(c.get('grain_note') for c in r['calls']) for r in g)}; profile shown in "
+          f"{sum(any(c.get('grain_chars') for c in r['calls']) for r in g)} runs, {sum(c.get('grain_chars', 0) for r in g for c in r['calls']) / max(sum(1 for r in g for c in r['calls'] if c.get('grain_chars')), 1):,.0f} characters each; "
+          f"guard statements per run {sum(r.get('grain_calls', 0) for r in g) / max(len(g), 1):.1f} ({sum(r.get('grain_stats', {}).get('seconds', 0) for r in g) / max(len(g), 1):.1f} s), "
+          f"unparsed {sum(r.get('grain_stats', {}).get('unparsed', 0) for r in g)}")
+    d_cur, d_new, d_std = sum(r["done"] for r in cur), sum(r["done"] for r in new), sum(r["done"] for r in s_new)
+    full = len(easy) * REPS * 2
+    ok = full - len(cur) <= 3 and full - len(new) <= 3
+    print(f"claims: easy incomplete {full - len(cur)} / {full - len(new)} ({'ok' if ok else 'over 3 in an arm: no claim'}); "
+          f"grain helps on easy (grain >= current + 4): {'met' if ok and d_new >= d_cur + 4 else 'not met'} ({d_new} vs {d_cur}); "
+          f"grain hurts on easy (grain <= current - 4): {'yes' if ok and d_new <= d_cur - 4 else 'no'}; "
+          f"standard (grain >= 21 of 42, incomplete <= 2): {'met' if len(std) * 2 - len(s_new) <= 2 and d_std >= 21 else 'not met'} "
+          f"({d_std} of {len(s_new)} vs 17 of 42); inflated aggregates on standard {sum(not r['done'] and inflated(r['verify']) for r in s_new)} "
+          f"vs {sum(not r['done'] and inflated(r['verify']) for r in s_old)} (target <= 3)")
+
+
 PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
     'all models flat                 29/101 (1 incomplete)',
     'all models toolgraph            36/101 (1 incomplete)',
@@ -763,6 +902,21 @@ if __name__ == "__main__":
         ledger_judge()
     elif cmd == "ledger-score":
         ledger_score()
+    elif cmd == "grain-dev":  # unscored, never on an easy (held-out) task
+        import relate
+        tid, arm, model = sys.argv[2:5]
+        assert tid in TASKS["scored"], "grain-dev runs only on standard tasks: the easy suite is the held-out set"
+        r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), int(sys.argv[5]) if len(sys.argv) > 5 else 70)
+        append(out_file(model, "graindev"), r)
+        print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
+              f"error {r['error']} grain {r.get('grain_stats')} ({r['seconds']}s)\n{r['verify'][-400:]}")
+        for c in r["calls"]:
+            if c.get("grain_note") or c.get("grain_chars"):
+                print("  ", c["tool"], c.get("grain_chars", ""), (c.get("grain_note") or "")[:500])
+    elif cmd == "grain":
+        grain_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "grain-score":
+        grain_score()
     elif cmd == "use-score":
         use_score()
     elif cmd == "use":

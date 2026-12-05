@@ -2494,3 +2494,114 @@ run; tally lines and end notes shown.
 and have fewer files, so there is less to miss. The tally only helps when the model compares it with the request; wrong
 content (the largest class) is out of its reach. Guess: current 60-90 of 114; ledger within 6 of it either way; "helps"
 less likely met than not (about 1 in 4); prompt tokens per run up under 3%.
+
+## Grain guard: the schema graph knows the grain (2026-12-05, written before any scored run)
+
+Question: on MCPMark's postgres tasks the largest single cause of "every call fine, content wrong" is an aggregate at
+the wrong grain: valid SQL over the right joins, but a SUM/COUNT over rows a 1:N join repeated, or over every period of
+a history table. Does a check that knows each table's grain, run on every SQL result, make more runs pass, on MCPMark
+tasks never used to design it? Product code `grain.py` behind `TOOLGRAPH_GRAIN=on` (off by default) in `serve.py`, and
+the same functions in the harness's call path (`eval/mcpmark_agent.py`, arm `toolgraph+grain`; commands `grain`,
+`grain-dev`, `grain-score`), committed with this section. Checks: `grain.py` (keyless self-check on a temp sqlite
+database) and `tests/test_grain.py` (over stdio with the real sqlite MCP server), both in `check.sh`.
+
+**How the target class was found (disclosed).** By reading the `verify.py` output of the committed MCPMark standard
+run (`results/mcpmark-<model>.jsonl`; breakdown outside the repo, `relate/content-research.md` section 0): of the 24
+failed Toolgraph runs labelled "wrong content, every call fine", 7 are aggregates at the wrong grain, all on postgres
+(7 of the 12 such postgres runs): invoice totals summed once per invoice line (330.66 vs 35.64), employees counted
+once per salary or department period (1,137,726 vs 120,051; 331,603 assignments vs 240,124). The same mistake appears
+in both models and in the all-tools arm. **The rules below are generic**: built from the database's own catalog and
+data (keys, row counts, distinct counts, a far-future date as a "current" marker) and from the agent's SQL, never from
+a task text, a check, or a table, column or database name.
+
+**The mechanism (E)**, independent of B and C (works on current Toolgraph, no `TOOLGRAPH_EXPOSE` / `TOOLGRAPH_STATE`):
+- **Profile as graph data**, read through the SQL server's own tool on first use (the first find_tools answer with a
+  tool of that server, or its first SQL call), again for new tables after a write. Neo4j Labs Neocarta's vocabulary:
+  `(:Database)-[:HAS_SCHEMA]->(:Schema)-[:HAS_TABLE]->(:Table {rows, history, current_filter})-[:HAS_COLUMN]->
+  (:Column {distinct, null_share, unique, max, sentinel})-[:HAS_VALUE {share}]->(:Value)` and
+  `(:Column)-[:REFERENCES {fanout_avg, fanout_max}]->(:Column)` per foreign key. Per column: distinct count, null share,
+  the top 5 values of a column with at most 12 distinct values, the maximum of a date column; a date column whose
+  maximum is after the year 2200 is a sentinel. A **history table** has a foreign key whose values repeat (more than one
+  row per key) and a sentinel date column; its current rows are `marker = sentinel`. (Postgres statements get `SET LOCAL
+  statement_timeout`; the profile takes 0.6-5 s per sample database.)
+- **Profile shown** once per session: the first find_tools answer with a tool of an SQL server gets one extra text
+  block: history tables with their current filter, foreign keys that repeat rows (rows per referenced row, average and
+  maximum), common values and sentinels; tables the request's words name first; at most 1,200 characters per server.
+- **Grain guard**: each SQL statement the agent runs through that server (call_tool or a direct call) is parsed with
+  `sqlglot` (30.38.0, MIT; added to requirements.txt); per SELECT, also inside INSERT ... SELECT, CREATE ... AS and CTEs.
+  Three rules: (1) **join repeats rows**: SUM/AVG/COUNT(col) (not COUNT(DISTINCT), not COUNT(*), not window functions)
+  over a column of a table whose rows a join repeats (the join column on the other side is not unique; composite joins
+  count as one edge; cycles skipped); (2) **history read whole**: a SUM/AVG/COUNT that does not itself test the marker,
+  or a write that copies rows, over a history table whose marker is in no WHERE/ON condition; (3) **ended periods**: a
+  `marker <> sentinel` (or NOT =, < sentinel) condition, when at least 20% of the keys with an ended row also have a
+  current row. For (1) and (2) Toolgraph runs **one measuring statement** over the same FROM, JOINs and WHERE
+  (COUNT(*), COUNT(DISTINCT row id) of the repeated table; for history also the current rows and distinct keys) and
+  stays **silent** unless the rows really repeat on that query (>= 1.05x; for history: more than one row per key read,
+  and not all current). Result: one in-band note appended to the server's result ("Toolgraph grain check: SUM(i."Total")
+  reads Invoice rows, and the join to InvoiceLine repeats them ... Measured on this query: 2,240 joined rows for 412
+  Invoice rows (5.4x) ..."), at most two findings, on plain-text results too; errors pass through untouched. No agent
+  turn, no LLM call. SQL sqlglot cannot read is not checked (logged). Flagged queries are stored as
+  `(:Query)-[:FANS_OUT {aggregate, factor_measured}]->(:Table)` / `(:Query)-[:READS_HISTORY]->(:Table)`
+  (`TOOLGRAPH_GRAIN_STORE=<path>` keeps the graph; `tests/test_grain.py` runs the judge's Cypher on it).
+- The profile and measuring statements are **not agent calls**: counted per run as `grain_calls`, summarised in
+  `grain_stats` (by kind, failed, seconds, notes); each note is logged on its call (`grain_note`), the profile block's
+  size on the find_tools call (`grain_chars`).
+
+**Development (before this section, standard tasks and our own data only).** (a) The rules were written on a temp
+sqlite database of our own (`grain.py` self-check). (b) **Offline replay on the target set**: every SQL statement of
+the committed standard postgres runs (Toolgraph and all-tools arms; the employees, chinook, dvdrental, sports and lego
+tasks: 73 runs) was passed through the guard against fresh copies of the five sample databases (our own databases
+`tgx_grain_dev_*`; only the guard's own read-only statements ran). Final rules: in the Toolgraph arm the guard fires in
+8 of 21 failed runs, including all 7 hand-labelled grain runs, and in 1 of 15 passed runs (management_structure_analysis,
+a COUNT(*) over all past department managers); all-tools arm 6 of 21 failed, 3 of 16 passed. Changes made because of
+the replay (so the standard set is **not** independent of E): a nullable end date alone no longer marks a history table
+(dvdrental's rentals with no return date are open rentals, not current periods); COUNT(*) is not attributed to the FROM
+table (counting lines per order is usually meant); history stays silent when one row per key is read (a period picked
+on purpose, e.g. the first salary) and checks distinct rows of the history table, not joined rows. (c) Two dev runs on
+standard tasks with the grain arm (`grain-dev`, which refuses an easy task; `results/mcpmark-graindev-<model>.jsonl`):
+qwen `chinook/sales_and_music_charts` (**done**; both earlier arms failed it with invoice totals summed per line: here
+2 notes on `SUM(i."Total")` over Invoice JOIN InvoiceLine, "2,240 joined rows for 412 Invoice rows (5.4x)", then the
+model rewrote the query; 74 guard statements, 3.5 s), gpt-oss `employees/employee_retention_analysis` (not done: the
+call_tool protocol broke, 12 calls with no name, the table stayed empty; no note, the profile block of 871 characters
+came with each of its 11 find_tools answers). Change after these two: the profile is shown **once per session** per
+server (and two fixes that do not change any note: sentinel detection no longer stops at the cap on top-value queries;
+one redundant re-read removed). Then one run with the final code: qwen `employees/employee_project_tracking` (**done**,
+no note; the earlier Toolgraph run copied all 331,603 department rows; the profile names the current filter;
+48 guard statements, 16 s). 3 dev runs, 2 done; none on an easy task. The 3 failed guard statements per run are
+profile attempts on the other SQL servers find_tools named (sqlite on an empty scratch file, the reference `postgres`
+server this host does not run); since then the harness logs them (`grain_stats.failed_sql`).
+
+**Held-out tasks (primary).** MCPMark's `easy` postgres tasks (10, IDs in `data/mcpmark-tasks.json` "dev"). Their task
+texts, checks and every log of them (the MCPMark entry's dev run, the B+C runs in progress) were **not opened** for
+this work; only their IDs were read (some names suggest index, security and update tasks where a grain note cannot
+matter). **Arms**: `toolgraph` (current, exactly as in the MCPMark run) and `toolgraph+grain`; same store
+(`stores/mcpmark.rl`), models gpt-oss-120b and qwen3.6-35b-a3b, prompts, limits (100 turns, 3,600 s, 40,000 characters
+per tool result) and API retry rule (4 tries from a fresh reset, then incomplete). B+C's current-arm easy rows were not
+committed when this was written, so **both arms run here** (`GRAIN_CURRENT = None`). **Runs**: easy postgres, 10 tasks
+x 2 models x 3 repetitions x 2 arms = 120; then **secondary**, standard postgres, 21 tasks x 2 models x 1 of the grain
+arm = 42 (labelled "target class found in these logs"; the current arm is the committed MCPMark run, 17/42, not rerun).
+`eval/mcpmark_agent.py grain K 5`, five workers in one `systemd-run CPUQuota=200% MemoryMax=4G nice` scope, worker K
+with the easy tasks `K::5` (all cells of a task in one worker), then its standard tasks; sandboxes and databases
+`..._w60`-`_w64`, apart from the other runs; before each cell a worker waits (up to 30 min) while another run has the
+same task's database open (tasks that create roles must not overlap) -> `results/mcpmark-grain-<model>.jsonl`. No
+change to product, store, harness, prompts or checks after the first scored run; only a crash of the new code may be
+fixed (disclosed). No rerun of a completed run.
+
+**Metric**: MCPMark's own, `verify.py` exits 0 on the end state, pooled over both models and 3 repetitions.
+Mechanism counts (no claim): failed runs whose `verify.py` shows an inflated value (`inflated()`: a value of the end
+state >= 1.05x the reference; on the committed Toolgraph standard run it finds exactly the 7 hand-labelled grain runs),
+notes fired per rule, runs with a note, notes in runs that passed, profile size, guard statements and seconds per run,
+prompt and completion tokens per run, turns.
+
+**Claim rules (fixed now)**, `eval/mcpmark_agent.py grain-score` prints them:
+- **"The grain guard helps on MCPMark easy postgres" only if grain >= current + 4** (of 60 runs each), with at most 3
+  runs of either arm incomplete (else no claim). **"It hurts" if grain <= current - 4.** Otherwise: no measured
+  difference.
+- Secondary, standard postgres: "helps on standard postgres too" only if the grain arm passes **>= 21 of 42** (the
+  committed run's 17 + 4), at most 2 incomplete; and inflated-value failures 7 -> **<= 3**. Labelled as the tasks whose
+  logs the target class came from (and whose SQL the rules were replayed on).
+
+**Expectation, written now.** The easy postgres names suggest few aggregates over joins, so the guard may rarely fire
+there; the profile block adds about 300-1,200 characters once per run. Guess: current 25-45 of 60, grain
+within 4 of it (claim "helps" met about 1 in 5); on standard, grain 18-22 of 42 with inflated failures 7 -> 2-4, notes in
+most employees/chinook runs and in a few passed runs; prompt tokens per run up under 3%.
