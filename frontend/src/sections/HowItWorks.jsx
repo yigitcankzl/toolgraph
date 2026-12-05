@@ -25,9 +25,10 @@ const EDGES = [
 const STEPS = [
   [1, "list_tables", "optional: Read the list of existing tables to confirm the table referenced in the query"],
   [1, "read_query", "Optionally fetch current rows to decide how to modify them"],
-  [2, "create_table", "optional: The target table must exist before an INSERT/UPDATE/DELETE can succeed"],
-  [3, "write_query", "the tool that does the task"],
+  [2, "write_query", "the tool that does the task"],
 ];
+// optional steps that change state are not numbered: find_tools lists them as only if needed
+const ONLY_IF = ["create_table", "only if needed, it changes state: The target table must exist before an INSERT/UPDATE/DELETE can succeed"];
 const CONFIG = `{"mcpServers": {"toolgraph": {
   "command": "/path/to/toolgraph/.venv/bin/python",
   "args": ["/path/to/toolgraph/serve.py",
@@ -89,7 +90,7 @@ function MapDiagram() {
 function CallDiagram() {
   const [ref, draw] = useDraw();
   return (
-    <div ref={ref} className={`dg dg-stack ${draw}`} role="img" aria-label="The agent calls find_tools once. Its steps for write_query, recomputed from large.rl: step 1 list_tables and read_query, step 2 create_table, step 3 write_query, the prerequisites all optional. It ran list_tables, read_query and write_query, and the row landed in the items table.">
+    <div ref={ref} className={`dg dg-stack ${draw}`} role="img" aria-label="The agent calls find_tools once. Its steps for write_query, recomputed from large.rl: step 1 list_tables and read_query, step 2 write_query, the prerequisites optional; create_table only if needed, since it changes state. It ran list_tables, read_query and write_query, and the row landed in the items table.">
       <div className="dg-box">
         <span className="dg-faint">your agent, in the Graph Mug run</span>
         find_tools("Add a product called 'Graph Mug' that costs 12.5 to the shop database.")
@@ -102,6 +103,7 @@ function CallDiagram() {
             <li key={tool} value={n}><code>{tool}</code><span>{why}</span></li>
           ))}
         </ol>
+        <span className="dg-faint"><code>{ONLY_IF[0]}</code> {ONLY_IF[1]}</span>
       </div>
       <i className="dg-arrow dg-down" style={{ "--i": 2 }} />
       <div className="dg-box dg-ok">
