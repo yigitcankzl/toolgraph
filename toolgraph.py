@@ -1409,9 +1409,9 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
     batch = "+" not in cfg["closure"]  # closures that read the request (+ask, +hits, +conv: dev trials) walk per hit
     pre, out = {}, []
     for i, hit in enumerate(hits):
-        if batch and hit not in pre:  # the chains of the first k hits in one statement (each hit takes a slot at most);
-            # past them, only when earlier hits were already in the list: as many next hits as slots left
-            pre.update(walk_many(db, hits[i:i + k - len(out)], cfg["closure"], cfg["hops"], cfg.get("optional")))
+        if batch and hit not in pre:  # the main tool's chain first; then, in one statement, as many next hits as slots left
+            # (walking the first k hits at once read chains the list never reached: reproduce.py 46 s instead of 15 s)
+            pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"], cfg.get("optional")))
         for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20], cfg.get("optional"))):
             if n not in out:
                 out.append(n)

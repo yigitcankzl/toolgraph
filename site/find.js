@@ -191,7 +191,7 @@ function rankTools(ex, ranking, k = 15, cfg = null) {
   const hits = cfg.fill ? ranking : ranking.slice(0, 1), pre = {}, out = [];
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
-    if (!(hit in pre)) Object.assign(pre, walkMany(ex, hits.slice(i, i + k - out.length), cfg.closure, cfg.hops));  // the first k hits at once
+    if (!(hit in pre)) Object.assign(pre, walkMany(ex, hits.slice(i, i + (i === 0 ? 1 : k - out.length)), cfg.closure, cfg.hops));  // the main tool's chain first
     for (const n of [hit, ...(pre[hit] || [])]) {
       if (!out.includes(n)) out.push(n);
       if (out.length === k) return out;
