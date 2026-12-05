@@ -9,6 +9,7 @@ and the working directory off the import path and only the checkout's `src` pack
   .venv/bin/python eval/mcpmark_official.py summarize RESULTS EXP_PLAIN EXP_TOOLGRAPH [OUT]   # MCPMark's result files -> jsonl
   .venv/bin/python eval/mcpmark_official.py score                     # keyless: re-score the committed jsonl, the claim rule
   .venv/bin/python eval/mcpmark_official.py score2                    # keyless: the run after the fix (official2), its rule
+  .venv/bin/python eval/mcpmark_official.py score-data                # keyless: PREREG "The data graph" (easy postgres, k=3)
 (scripts/mcpmark_official.sh runs the jobs.)
 
 Both arms: MCPMark's postgres command `pipx run postgres-mcp==0.3.0` cannot install today (postgres-mcp 0.3.0 pins
@@ -21,6 +22,7 @@ servers file under the name the store uses (filesystem, postgres-mcp), and the h
 over it instead: `PY ROOT/serve.py servers.json <fresh copy of STORE>`. The copy is per task (nothing a session's
 experience memory records carries to the next task) and is deleted when the session ends; serve.py's call log stays
 in the task's box. Every TOOLGRAPH_* variable is removed from the environment first (product defaults).
+--arm toolgraph-data: the same, then TOOLGRAPH_DATA=on (PREREG "The data graph").
 Nothing else in the harness is touched: prompts, temperature, max_tokens, turns, timeouts, tool-result format, setup,
 verify and the result files are MCPMark's.
 """
@@ -51,9 +53,14 @@ RETRYABLE = ("ratelimit", "agent execution failed", "unavailable", "internal ser
              "account balance", "mcp network error", "state duplication error", "thought_signature", "overloaded.")  # src/errors.py
 
 
+DATA_KINDS = {"changed": " changed ", "matched 0": " matched 0 rows", "did you mean": "did you mean", "grain": "Toolgraph grain check:",
+              "changed after a matched 0": None}
+
+
 def calls_of(messages):
-    """(tool names called, calls whose result was an error, call_tool requests without a name) from messages.json."""
-    names, errors, no_name, flat = [], 0, 0, 0
+    """(tool names called, calls whose result was an error, call_tool requests without a name, flat call_tool requests,
+    Toolgraph data lines per kind) from messages.json."""
+    names, errors, no_name, flat, data = [], 0, 0, 0, dict.fromkeys(DATA_KINDS, 0)
     for m in messages:
         if m.get("type") == "function_call":
             names.append(m.get("name") or "")
@@ -65,35 +72,47 @@ def calls_of(messages):
                 no_name += m.get("name") == "call_tool"
         elif m.get("type") == "function_call_output":
             text = json.loads(m["output"]).get("text", "") if m.get("output", "").startswith("{") else m.get("output", "")
+            try:  # the result as MCPMark stores it: the server's CallToolResult as JSON text
+                lines = [line for c in json.loads(text)["content"] for line in c.get("text", "").splitlines()]
+            except (ValueError, TypeError, KeyError, AttributeError):
+                lines = text.splitlines()
+            for line in lines:
+                if line.lstrip().startswith(("Toolgraph data:", "Toolgraph grain check:")):
+                    for kind, mark in DATA_KINDS.items():
+                        data[kind] += bool(mark) and mark in line
+                    data["changed after a matched 0"] += data["matched 0"] > 0 and DATA_KINDS["changed"] in line
             try:
                 errors += bool(json.loads(text).get("isError"))
             except (ValueError, AttributeError):
                 errors += text.startswith("Error:")
-    return names, errors, no_name, flat
+    return names, errors, no_name, flat, data
 
 
 def summarize(results, exps, out):
     """One row per run from MCPMark's own files (meta.json, messages.json); no task text, no verify output."""
     rows = []
-    for arm, exp in zip(ARMS, exps):
+    for exp in exps:
+        arm = exp.split("-", 1)[1]  # the runner names experiments EXP-ARM
         for model in MODELS:
             for d in sorted((Path(results) / exp / "openai").glob(f"{model.replace('.', '-')}__*")):  # <service>[-easy]
                 service, _, suite = d.name.split("__", 1)[1].partition("-")
-                for meta_path in sorted((d / "run-1").glob("*/meta.json")):
+                for meta_path in sorted(d.glob("run-*/*/meta.json")):
                     meta = json.loads(meta_path.read_text())
                     category, task = meta_path.parent.name.split("__", 1)
                     ex = meta["execution_result"]
                     msgs = meta_path.with_name("messages.json")
-                    names, errors, no_name, flat = calls_of(json.loads(msgs.read_text()) if msgs.exists() else [])
+                    names, errors, no_name, flat, data = calls_of(json.loads(msgs.read_text()) if msgs.exists() else [])
                     err = ex.get("error_message")
-                    rows.append({"arm": arm, "model": model, "task": f"{service}/{suite or 'standard'}/{category}/{task}", "run": 1,
+                    rows.append({"arm": arm, "model": model, "task": f"{service}/{suite or 'standard'}/{category}/{task}",
+                                 "run": int(meta_path.parent.parent.name.split("-")[1]),
                                  "pass": bool(ex["success"]), "error": (err or None) and err[:200],
                                  "retryable": any(p in str(err or "").lower() for p in RETRYABLE),
                                  "turns": meta.get("turn_count"), **{k: meta.get("token_usage", {}).get(k, 0) for k in (
                                      "input_tokens", "output_tokens", "reasoning_tokens")},
                                  "agent_seconds": round(meta.get("agent_execution_time") or 0, 1), "calls": len(names),
                                  "tools": {n: names.count(n) for n in sorted(set(names))}, "tool_errors": errors,
-                                 "call_tool_no_name": no_name, "call_tool_flat": flat, "litellm_model": meta.get("litellm_run_model_name")})
+                                 "call_tool_no_name": no_name, "call_tool_flat": flat,
+                                 **({"data_lines": data} if any(data.values()) or arm == "toolgraph-data" else {}), "litellm_model": meta.get("litellm_run_model_name")})
     with open(out, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
@@ -147,6 +166,7 @@ def score(path=RESULTS):
 
 
 RESULTS2 = REPO / "results/mcpmark-official2.jsonl"
+RESULTS_DATA = REPO / "results/mcpmark-data.jsonl"
 
 
 def score2(path=RESULTS2):
@@ -183,7 +203,39 @@ def score2(path=RESULTS2):
           f"still hurts if <= mean - 5, else matches; at most 5 incomplete per arm): {verdict}")
 
 
+def score_data(path=RESULTS_DATA):
+    """Keyless: PREREG "The data graph", easy postgres, k=3: toolgraph vs toolgraph-data, and its rule."""
+    rows = [json.loads(line) for line in open(path)]
+    ids = [t for t in json.load(open(REPO / "data/mcpmark-tasks.json"))["dev"] if t.startswith("postgres/")]
+    arms = ("toolgraph", "toolgraph-data")
+    for arm in arms:
+        for model in MODELS:
+            got = sorted((r["task"], r["run"]) for r in rows if r["arm"] == arm and r["model"] == model)
+            assert got == sorted((t, k) for t in ids for k in (1, 2, 3)), (arm, model, len(got))
+    cols = {arm: [r for r in rows if r["arm"] == arm] for arm in arms}
+    row = lambda label, fmt: print(f"{label:<34}" + "".join(fmt(c).rjust(16) for c in cols.values()))
+    print("MCPMark's own harness, 10 easy postgres tasks x 2 models x k=3")
+    print(f"{'':<34}" + "".join(k.rjust(16) for k in cols))
+    row("all", lambda c: f"{sum(r['pass'] for r in c)}/{len(c)}")
+    for model in MODELS:
+        row(model, lambda c, m=model: f"{sum(r['pass'] for r in c if r['model'] == m)}/{sum(r['model'] == m for r in c)}")
+    row("incomplete (retryable err)", lambda c: str(sum(r["retryable"] for r in c)))
+    for kind in DATA_KINDS:
+        row(f"data lines: {kind}", lambda c, k=kind: str(sum(r.get("data_lines", {}).get(k, 0) for r in c)))
+    row("runs with a matched 0 line", lambda c: str(sum(r.get("data_lines", {}).get("matched 0", 0) > 0 for r in c)))
+    row("input tokens per run", lambda c: f"{sum(r['input_tokens'] for r in c) / len(c) / 1000:.0f}k")
+    row("tool errors per run", lambda c: f"{sum(r['tool_errors'] for r in c) / len(c):.2f}")
+    t, d = (sum(r["pass"] for r in cols[a]) for a in arms)
+    inc = max(sum(r["retryable"] for r in c) for c in cols.values())
+    verdict = ("no claim (more than 3 incomplete in an arm)" if inc > 3 else "helps" if d >= t + 4
+               else "hurts" if d <= t - 4 else "no measured difference")
+    print(f"claim rule (toolgraph-data {d} vs toolgraph {t} of 60; helps if >= toolgraph + 4, hurts if <= toolgraph - 4; "
+          f"at most 3 incomplete per arm, most {inc}): {verdict}")
+
+
 def main():
+    if sys.argv[1:2] == ["score-data"]:
+        return score_data()
     if sys.argv[1:2] == ["score2"]:
         return score2()
     if sys.argv[1:2] == ["summarize"]:
@@ -192,17 +244,19 @@ def main():
         return score()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--mcpmark", type=Path, required=True, help="the MCPMark checkout (a copy, not this repo)")
-    ap.add_argument("--arm", choices=("plain", "toolgraph"), required=True)
+    ap.add_argument("--arm", choices=("plain", "toolgraph", "toolgraph-data"), required=True)
     ap.add_argument("--toolgraph", type=Path, help="Toolgraph code to run serve.py from (a fixed snapshot)")
     ap.add_argument("--python", help="the Python that runs serve.py (Toolgraph's venv)")
     ap.add_argument("--store", type=Path, help="the store to copy per task (stores/mcpmark.rl)")
     ap.add_argument("--boxes", type=Path, help="where each task's servers file, store copy and call log go")
     a, rest = ap.parse_known_args()
     rest = rest[1:] if rest[:1] == ["--"] else rest
-    if a.arm == "toolgraph" and not all((a.toolgraph, a.python, a.store, a.boxes)):
+    if a.arm != "plain" and not all((a.toolgraph, a.python, a.store, a.boxes)):
         ap.error("--arm toolgraph needs --toolgraph, --python, --store and --boxes")
     for k in [k for k in os.environ if k.startswith("TOOLGRAPH_")]:
         del os.environ[k]
+    if a.arm == "toolgraph-data":
+        os.environ["TOOLGRAPH_DATA"] = "on"  # serve.py inherits it (MCPStdioServer merges os.environ)
     bench = a.mcpmark.resolve()
     os.chdir(bench)
     sys.path.insert(0, str(bench))
