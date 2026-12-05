@@ -2684,3 +2684,36 @@ server reads per run. Conduct: `fsidx-check` and its pinned lines were added aft
 no change to the run path); the official-harness MCPMark run shared the machine. The flag stays off.
 `results/mcpmark-fsindex-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py fsidx-score` (no key; check.sh
 `mcpmark-fsindex: ok`).
+
+## BFCL multi-turn base, an external benchmark: its simulators, its checker (eval/bfcl_agent.py; PREREG "BFCL multi-turn base: an external benchmark, its simulators and its checker")
+
+BFCL v4 `multi_turn_base` (gorilla `6ea5797`, Apache-2.0), 150 seeded test tasks, its 8 simulated services pooled
+into one 128-tool catalog (our change), checked by BFCL's unmodified `multi_turn_checker`. 2 models x 1 repetition,
+0 of 900 runs incomplete. Passed (both models): **10 nearest 136/300, Toolgraph 66/300, all 128 tools 183/300**
+(gpt-oss 64 / 26 / 73, qwen 72 / 40 / 110). Prompt tokens per run: 19.8k / 79.8k / 168.9k. **All three pre-registered
+claims are missed**: Toolgraph trails search by 70 and all tools by 117, and costs 4x search's tokens (0.47 of all's,
+the bar was 1/3). Calibration on dev (qwen3.6-35b-a3b, only the involved services' tools, no system prompt): 33/50
+(66%), next to BFCL's published Qwen3-30B-A3B-Instruct-2507 FC 43.5% (context only).
+- **Turns left without a call** (checker `empty_turn_model_response`): Toolgraph 93 runs, flat 31, all 11. In 52 of
+  the 93 the model made no call in that turn at all: it answered from the conversation or did the arithmetic itself,
+  having only find_tools/call_tool in view. In the other 41 it called find_tools and then nothing reached the
+  simulator. In 35 of those 41 the run's last find_tools answer put a login (`authenticate_travel`, `trading_login`, ...)
+  first, where the ground truth logs in nowhere, and the model stopped or asked for credentials. In 4 the answer was
+  `[]`: the LLM no-match check refused "unlock vehicle doors" and "retrieve current fuel level". The harness passed
+  that `[]` on raw, where serve.py's MCP loop answers "No tool ... Nearest tools: ..." (the same gap as
+  mcpmark_agent.py).
+- **Extra setup calls** (score's setup line, added after the run): 113 Toolgraph runs called a setup function the
+  ground truth does not (flat 49, all 81). Most are logins (`authenticate_travel` 27, `trading_login` 15,
+  `message_login` 13, `authenticate_twitter` 13), from the builder's required login edges; BFCL's initial states are
+  already signed in. 42 of Toolgraph's 101 state mismatches are runs with such a login (flat 3 of 98, all 0 of 79). On
+  TravelAPI a fresh `authenticate_travel` rewrites `access_token`, `token_expires_in` and `token_scope` (27 runs). On
+  the car, the builder's wrong required edges show up as `parkingBrakeStatus` 15 and `distanceToNextVehicle` 14
+  mismatches (all tools: 2 and 0).
+- **Run conduct, disclosed:** workers w2 and w5 crashed at about 23:00 when the model passed find_tools
+  `main="fuel.get_current"`, a name not in the catalog: serve.find_tools raised ValueError, which run_one did not
+  catch. The harness now answers `[{"error": ...}]`, as serve.py's MCP loop answers an error instead of crashing, and
+  w2 and w5 were relaunched; the loop skips cells it already has. Runs before the crash are unaffected; runs after it
+  got that error reply where they would have crashed. One cell (qwen `multi_turn_base_54` Toolgraph) hit 4 API
+  timeouts before the crash and ran again on the relaunch (not passed).
+  `eval/bfcl_agent.py rescore` (BFCL's checker on every logged run, needs the clone): 958 runs, 0 differ;
+  `eval/bfcl_agent.py` keyless -> `bfcl: ok`.
