@@ -2608,3 +2608,46 @@ This run can't tell them apart.
      The never-break fix (`0f5533e`) predates it.
 - `eval/mcpmark_agent.py grain-score` re-scores all of this keyless. `grain-check` compares its pinned lines, and
   `check.sh` runs it ("grain-eval: ok").
+
+## MCPMark's own harness: plain vs Toolgraph in front of the same server (eval/mcpmark_official.py; PREREG "MCPMark's own harness: plain vs Toolgraph in front of the same server")
+
+MCPMark's own `pipeline.py` and `MCPMarkAgent` at `cd45b7f`, its defaults unchanged (temperature 1.0, max_tokens 32,768,
+100 turns, 3,600 s, its prompts, its `verify.py`); the only change is the MCP server command (Toolgraph arm: `serve.py`
+from a snapshot at `09dabb6`, product defaults, over the same server). 51 standard tasks x 2 models x k=1, run
+2026-12-05 17:49-19:52; 0 incomplete, no resume retries. **Metric: MCPMark's own success flag.**
+
+| | plain (the task's server only) | Toolgraph in front |
+|---|---|---|
+| **passes, both models** | **40/102** | **32/102** |
+| gpt-oss-120b (filesystem / postgres) | 13/51 (5/30, 8/21) | 6/51 (3/30, 3/21) |
+| qwen3.6-35b-a3b (filesystem / postgres) | 27/51 (12/30, 15/21) | 26/51 (15/30, 11/21) |
+| runs ended on tool-call JSON MCPMark could not parse | 3 | 27 (all gpt-oss) |
+| tool errors per run | 0.51 | 3.74 |
+| turns / input tokens per run | 19.7 / 428k | 18.6 / 420k |
+
+**Pre-registered claim: "hurts" met** (32 <= 40 - 5). Read plainly: in MCPMark's own harness, where the host already has
+exactly the one right server (9 or 14 tools), Toolgraph's server in front loses 8 runs; the loss is gpt-oss (-7) and
+postgres (-9), qwen filesystem gains 3. Our earlier 36-36 tie (RESULTS "MCPMark, an external benchmark") was our
+harness, which tolerated the two things below. Causes, from the run files (`eval/mcpmark_official.py score`):
+- **run_code**: 61 of the 102 Toolgraph runs used it (420 calls; 22 passes): the model writes one blind script with every
+  step and guessed column names, sees "No results" for each write and reports success without looking at the schema
+  (qwen `employee_hierarchy_management` 4 turns vs plain's 26; gpt-oss `transactional_inventory_transfer` 2 turns).
+  Our harness never offered run_code or plan_code.
+- **Real tool names refused**: 236 calls in 48 runs used a tool's own name (`execute_sql`, `search_files`, ...); serve.py
+  answered every one "unknown method tools/call" (it routes only `call_tool` and listed names). Our harness ran them.
+- Also: 27 gpt-oss runs ended because `call_tool`'s nested arguments were not valid JSON (MCPMark's loop ends the run);
+  one SQL statement over 60 s blocked serve.py's single request loop, so every later call in that session timed out
+  (2 qwen postgres runs, 25 timeouts); a Relate panic at serve.py's exit (14 sessions, after the agent's last turn, 4 of
+  them passed) is shutdown noise. Traceback counts per arm come from these, not from the harness or the glue.
+
+Lost postgres tasks (plain passed, Toolgraph failed): gpt-oss `customer_data_migration` (guessed `run_sql`, real names
+refused, then a 28 KB INSERT in call_tool with bad JSON), `employee_hierarchy_management` (bad JSON at turn 3),
+`employee_performance_analysis` (6 real-name calls refused, then bad JSON; table never created),
+`transactional_inventory_transfer` (bad JSON at turn 2), `rls_business_access` (no tool call: the SQL written in the
+reply); qwen `employee_hierarchy_management` (one run_code script, wrong column, no check), `employee_demographics_report`
+(a 60 s timeout blocked serve.py, 24 timeouts after), `employee_retention_analysis` and `executive_dashboard_automation`
+(wrong values from run_code scripts, 11 and 25 turns vs plain's 37 and 32), `baseball_player_analysis` (385 rows vs 382).
+Gained: qwen `employee_performance_analysis` (plain ended on a request body too large).
+
+`results/mcpmark-official.jsonl` (one row per run), smoke runs `results/mcpmark-official-smoke.jsonl`;
+`.venv/bin/python eval/mcpmark_official.py score` re-scores keyless. Published MCPMark numbers stay context only (PREREG).
