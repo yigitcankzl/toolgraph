@@ -2994,3 +2994,83 @@ runs ended on tool-call JSON, call_tool calls in the flat vs the nested form, pe
 blind-script path that cost most of its postgres losses, and gpt-oss's malformed calls drop (run_code gone, call_tool
 flat) but do not vanish (long SQL in one string can still break). Guess: plain run 2 35-45; toolgraph-v2 35-44, i.e.
 "matches" more likely than not, "helps" unlikely (about 1 in 7); gpt-oss postgres close to plain.
+
+## The data graph: write effects and names checked against the data (2026-12-05 22:55, written before any scored run)
+
+Question: in MCPMark's own harness, Toolgraph runs fail on postgres with every call "fine": postgres-mcp answers "No
+results" to every UPDATE, INSERT and DELETE, so a write that matched no rows looks like success; a column is quoted in
+the wrong case; an aggregate is taken over rows a join repeated. Does one passive line on the call's own result,
+checked against the data, make more runs pass than current Toolgraph, on tasks never used to build it? Product code
+`datagraph.py` behind `TOOLGRAPH_DATA=on` (off by default) in `serve.py`, committed with this section. Checks:
+`datagraph.py check` (in process, temp sqlite) and `tests/test_datagraph.py` (over stdio with the real sqlite MCP
+server, and a PostgreSQL-like stand-in), both in `check.sh`.
+
+**How the targets were found (disclosed).** From the committed first run in MCPMark's own harness and the files of the
+run after the fix (standard tasks only): a chinook UPDATE ... WHERE "Title" = 'IT Staff' read as done; `ADD COLUMN
+"Salary"` where the check reads `salary`; hiring counts 17,725 vs 35,316 and 385 rows vs 382 from joins. The rules are
+generic: from the database's catalog, the agent's SQL and counts the server returns, never from a task, a check, or a
+table, column or database name.
+
+**The mechanism.** No new agent-facing tool (exposing tools and run_code both cost accuracy before). Per call through
+an SQL server (call_tool, or a tool called by its own name), parsed with sqlglot:
+- **Write effect.** Before an UPDATE or DELETE with a WHERE is forwarded, `SELECT count(*)` with the same FROM and WHERE
+  through the server's SQL tool (postgres: `SET LOCAL statement_timeout = 5000`). After it, one line: `Toolgraph data:
+  UPDATE "Employee" WHERE "EmployeeId" = 1 changed 1 row.`, or `... matched 0 rows, so it changed nothing; "Title" values
+  seen: 'Sales Support Agent' (3), ...` (the top 6 values of each column the WHERE compares with a literal, read before
+  the write). Not counted: UPDATE ... FROM, DELETE ... USING, a statement after one sqlglot cannot read, and a statement
+  whose table an earlier statement of the same call writes (its count before the call would be wrong). No line when the
+  call failed.
+- **Names.** The catalog is read once per server (facts.py's information_schema / sqlite_master query) into
+  `(:Table)-[:HAS_COLUMN]->(:Column)`, again after DDL. A column or table the statement names that the catalog does not
+  have as written (PostgreSQL: quoted names match exactly, unquoted names in lower case), with a close real name, gets
+  `Toolgraph data: "Salary" is not a column of Employee as written; did you mean "salary"?`. Skipped for a statement
+  whose columns may come from elsewhere (CTE, subquery in FROM, UNNEST, LATERAL, a table not in the catalog).
+- **Fan-out.** grain.py's guard runs on the same flag, its note unchanged (`Toolgraph grain check: ...`); its profile
+  block in find_tools' answer stays with `TOOLGRAPH_GRAIN` only.
+- **Profile.** Each result that reads as rows becomes `(:Dataset)-[:HAS_FIELD]->(:Field {exact_case, type, distinct,
+  nulls, top})`; a file read becomes `(:File)-[:HAS_LINE]->(:Line)` (fsindex.py's index). Nothing about it is shown in
+  a run, except files loaded with `toolgraph data add` (none in this measurement).
+- The checks never block a write and never break a call: on any exception the result is forwarded as before. At most 6
+  lines per result. Our statements are not agent calls (`DataGraph.calls`, `DataGraph.log`, `DataGraph.notes`).
+
+**Development (before this section, no easy task).** The rules were written on a temp sqlite database of our own.
+Offline replay of the names rule on the 342 SQL strings of the official Toolgraph runs' chinook and employees tasks
+(standard), against hand-written catalogs of those two databases: 9 hints, each on a name the database rejected
+(unquoted `Invoice` / `customer`, `department_name` for `dept_name`); none on a statement that ran. The write-effect
+rule was not replayed (it needs the databases). The flag was never run on an MCPMark task.
+
+**Held-out tasks: no clean set exists.** Every keyless MCPMark task has been run before. `standard` (51) is where the
+targets were found. `easy` (20) was the held-out set of three earlier entries ("Using the found tools", "The session's
+effect ledger", "Grain guard", all in our harness), so its per-task pass rates are known; in MCPMark's own harness it
+had 4 smoke runs (2 postgres: `dvdrental/create_payment_index`, `chinook/update_employee_info`). For this work no easy
+task text, check or log was opened; only the IDs were read. **Primary: MCPMark easy postgres** (10 tasks,
+`data/mcpmark-tasks.json` "dev"), labelled "not used to build the data graph; used as a test set before". The
+filesystem tasks are left out: on them the flag shows nothing (no SQL, no loaded files), so they could only add noise.
+
+**Harness and arms.** MCPMark's own harness exactly as in PREREG "MCPMark's own harness, after the fix" (MCPMark at
+`cd45b7f`, its defaults, the glue `eval/mcpmark_official.py`, postgres-mcp with the disclosed overrides, the same
+endpoint and models, MCPMark's resume twice, a fresh copy of `stores/mcpmark.rl` per task), serve.py from a snapshot of
+the commit that adds the arm. Arms: `toolgraph` (current: every `TOOLGRAPH_*` unset) and `toolgraph-data` (the same,
+plus `TOOLGRAPH_DATA=on` in serve.py's environment). The glue strips every `TOOLGRAPH_*` today, so the arm needs one
+small glue change, committed with a one-run smoke test on a **standard** postgres task before the first scored run.
+
+**Runs.** 10 easy postgres tasks x 2 models (gpt-oss-120b, qwen3.6-35b-a3b) x k=3 x 2 arms = **120 runs, 60 per arm**,
+the two arms side by side on their own containers. Secondary: standard postgres, 21 tasks x 2 models x k=1, data arm
+only, against the run after the fix (toolgraph-v2) once its rows are committed; labelled "targets found in these
+tasks". Start only when at most one other scored run is going on this machine; heavy jobs in one `systemd-run --user
+--scope -p CPUQuota=200% -p MemoryMax=4G nice` scope. No change to product, store, glue or snapshot after the first
+scored run; only a crash of the new code may be fixed (disclosed). No rerun of a completed run.
+
+**Metric**: MCPMark's own success flag (`verify.py` exit 0), pooled over both models and 3 repetitions.
+Mechanism counts (no claim): lines per kind (changed N, matched 0, did you mean, grain), runs with a "matched 0" line
+and whether a later write in that run changed rows, count statements and their seconds, check errors, prompt tokens
+per run.
+
+**Claim rules (fixed now)**, only if at most 3 runs of either arm are incomplete:
+- **"The data graph helps on MCPMark easy postgres" only if toolgraph-data >= toolgraph + 4** (of 60);
+- **"It hurts" if toolgraph-data <= toolgraph - 4**; otherwise no measured difference.
+- Secondary (standard postgres, not held out): reported with its pass count next to toolgraph-v2's; no claim.
+
+**Expectation, written now.** Easy postgres passed 52 of 60 in both arms of the grain entry (our harness), so there is
+little room. A few easy task names suggest updates where a 0-row line can matter. Guess: the two arms within 4 of each
+other ("helps" about 1 in 6, "hurts" about 1 in 8); "matched 0 rows" in a few runs; prompt tokens up under 2%.
