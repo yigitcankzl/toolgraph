@@ -10,3 +10,6 @@ data/skills/raw/
 data/sources-1k/
 large1k.rl.part*
 dist-static/
+catalogs/catalog.appworld.json
+stores/appworld*.rl
+results/appworld-*.jsonl

@@ -1,0 +1,2129 @@
+{
+ "feeds": {
+  "pairs": 82,
+  "exact_source": 55,
+  "best_source": 47,
+  "argument_has_edge": 74,
+  "occurrences": 428,
+  "exact_occurrences": 330
+ },
+ "retrieval": {
+  "tasks": 57,
+  "table": {
+   "flat": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.399
+   },
+   "toolgraph": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.469
+   },
+   "toolgraph+feeds": {
+    "complete@10": 7,
+    "complete@20": 16,
+    "recall@20": 0.767
+   },
+   "actions": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.55
+   },
+   "actions+feeds": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.55
+   },
+   "flat (keyless)": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.335
+   },
+   "toolgraph (keyless)": {
+    "complete@10": 0,
+    "complete@20": 0,
+    "recall@20": 0.515
+   },
+   "toolgraph+feeds (keyless)": {
+    "complete@10": 6,
+    "complete@20": 10,
+    "recall@20": 0.815
+   }
+  },
+  "per_task": [
+   {
+    "task": "50e1ac9_1",
+    "required": 9,
+    "flat": [
+     1,
+     3
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     5
+    ],
+    "actions+feeds": [
+     4,
+     5
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "50e1ac9_2",
+    "required": 9,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     5
+    ],
+    "actions+feeds": [
+     4,
+     5
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "50e1ac9_3",
+    "required": 9,
+    "flat": [
+     1,
+     3
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     5
+    ],
+    "actions+feeds": [
+     4,
+     5
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "fac291d_1",
+    "required": 6,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "fac291d_2",
+    "required": 6,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "fac291d_3",
+    "required": 6,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "530b157_1",
+    "required": 8,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     7
+    ]
+   },
+   {
+    "task": "530b157_2",
+    "required": 8,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     4,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     7
+    ]
+   },
+   {
+    "task": "530b157_3",
+    "required": 8,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     4,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     7
+    ]
+   },
+   {
+    "task": "4ec8de5_1",
+    "required": 6,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "4ec8de5_2",
+    "required": 6,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     3,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     5
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "4ec8de5_3",
+    "required": 6,
+    "flat": [
+     3,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     4,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "b119b1f_1",
+    "required": 6,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "b119b1f_2",
+    "required": 6,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "b119b1f_3",
+    "required": 6,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "d4e9306_1",
+    "required": 8,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     6,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "d4e9306_2",
+    "required": 8,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     6,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "d4e9306_3",
+    "required": 8,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     6,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     6,
+     6
+    ]
+   },
+   {
+    "task": "0d8a4ee_1",
+    "required": 7,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "0d8a4ee_2",
+    "required": 7,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "0d8a4ee_3",
+    "required": 7,
+    "flat": [
+     1,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "37a8675_1",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     0,
+     1
+    ],
+    "toolgraph (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     6
+    ]
+   },
+   {
+    "task": "37a8675_2",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     0,
+     1
+    ],
+    "toolgraph (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     6
+    ]
+   },
+   {
+    "task": "37a8675_3",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     0,
+     1
+    ],
+    "toolgraph (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     6
+    ]
+   },
+   {
+    "task": "3ab5b8b_1",
+    "required": 6,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     2,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "3ab5b8b_2",
+    "required": 6,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "3ab5b8b_3",
+    "required": 6,
+    "flat": [
+     1,
+     3
+    ],
+    "toolgraph": [
+     3,
+     4
+    ],
+    "toolgraph+feeds": [
+     4,
+     6
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "df61dc5_1",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     1,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     3,
+     4
+    ]
+   },
+   {
+    "task": "df61dc5_2",
+    "required": 7,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     3,
+     4
+    ]
+   },
+   {
+    "task": "df61dc5_3",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     1,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     3,
+     4
+    ]
+   },
+   {
+    "task": "383cbac_1",
+    "required": 6,
+    "flat": [
+     0,
+     0
+    ],
+    "toolgraph": [
+     0,
+     1
+    ],
+    "toolgraph+feeds": [
+     2,
+     3
+    ],
+    "actions": [
+     0,
+     1
+    ],
+    "actions+feeds": [
+     0,
+     1
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "383cbac_2",
+    "required": 6,
+    "flat": [
+     0,
+     1
+    ],
+    "toolgraph": [
+     1,
+     1
+    ],
+    "toolgraph+feeds": [
+     3,
+     3
+    ],
+    "actions": [
+     2,
+     2
+    ],
+    "actions+feeds": [
+     2,
+     2
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "383cbac_3",
+    "required": 6,
+    "flat": [
+     0,
+     0
+    ],
+    "toolgraph": [
+     0,
+     1
+    ],
+    "toolgraph+feeds": [
+     2,
+     3
+    ],
+    "actions": [
+     0,
+     1
+    ],
+    "actions+feeds": [
+     0,
+     1
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "23cf851_1",
+    "required": 4,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     2,
+     2
+    ],
+    "actions+feeds": [
+     2,
+     2
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "23cf851_2",
+    "required": 4,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     2,
+     2
+    ],
+    "actions+feeds": [
+     2,
+     2
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "23cf851_3",
+    "required": 4,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     2,
+     2
+    ],
+    "toolgraph+feeds": [
+     4,
+     4
+    ],
+    "actions": [
+     2,
+     2
+    ],
+    "actions+feeds": [
+     2,
+     2
+    ],
+    "flat (keyless)": [
+     1,
+     1
+    ],
+    "toolgraph (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     4
+    ]
+   },
+   {
+    "task": "57c3486_1",
+    "required": 7,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     2,
+     3
+    ],
+    "toolgraph+feeds": [
+     4,
+     5
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "57c3486_2",
+    "required": 7,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     2,
+     3
+    ],
+    "toolgraph+feeds": [
+     4,
+     5
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "57c3486_3",
+    "required": 7,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     2,
+     3
+    ],
+    "toolgraph+feeds": [
+     4,
+     5
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph (keyless)": [
+     4,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "68ee2c9_1",
+    "required": 6,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "68ee2c9_2",
+    "required": 6,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     6,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "68ee2c9_3",
+    "required": 6,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     4,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     6
+    ],
+    "actions": [
+     4,
+     4
+    ],
+    "actions+feeds": [
+     4,
+     4
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "6bdbc26_1",
+    "required": 5,
+    "flat": [
+     3,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "6bdbc26_2",
+    "required": 5,
+    "flat": [
+     3,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "6bdbc26_3",
+    "required": 5,
+    "flat": [
+     3,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "6171bbc_1",
+    "required": 8,
+    "flat": [
+     3,
+     3
+    ],
+    "toolgraph": [
+     4,
+     5
+    ],
+    "toolgraph+feeds": [
+     5,
+     7
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "6171bbc_2",
+    "required": 8,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     4,
+     5
+    ],
+    "toolgraph+feeds": [
+     7,
+     7
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph (keyless)": [
+     5,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     7,
+     7
+    ]
+   },
+   {
+    "task": "6171bbc_3",
+    "required": 8,
+    "flat": [
+     3,
+     4
+    ],
+    "toolgraph": [
+     4,
+     5
+    ],
+    "toolgraph+feeds": [
+     7,
+     7
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph (keyless)": [
+     5,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     7
+    ]
+   },
+   {
+    "task": "6c2c621_1",
+    "required": 7,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     3,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "6c2c621_2",
+    "required": 7,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     3,
+     5
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     5
+    ],
+    "actions+feeds": [
+     3,
+     5
+    ],
+    "flat (keyless)": [
+     2,
+     4
+    ],
+    "toolgraph (keyless)": [
+     4,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "6c2c621_3",
+    "required": 7,
+    "flat": [
+     2,
+     4
+    ],
+    "toolgraph": [
+     3,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     5,
+     5
+    ],
+    "actions+feeds": [
+     5,
+     5
+    ],
+    "flat (keyless)": [
+     3,
+     4
+    ],
+    "toolgraph (keyless)": [
+     4,
+     5
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     6
+    ]
+   },
+   {
+    "task": "396c5a2_1",
+    "required": 6,
+    "flat": [
+     1,
+     1
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "396c5a2_2",
+    "required": 6,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     3,
+     4
+    ],
+    "toolgraph+feeds": [
+     5,
+     6
+    ],
+    "actions": [
+     3,
+     4
+    ],
+    "actions+feeds": [
+     3,
+     4
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "396c5a2_3",
+    "required": 6,
+    "flat": [
+     1,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     1,
+     2
+    ],
+    "toolgraph (keyless)": [
+     2,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     4,
+     5
+    ]
+   },
+   {
+    "task": "4fab96f_1",
+    "required": 7,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "4fab96f_2",
+    "required": 7,
+    "flat": [
+     2,
+     3
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   },
+   {
+    "task": "4fab96f_3",
+    "required": 7,
+    "flat": [
+     2,
+     2
+    ],
+    "toolgraph": [
+     3,
+     3
+    ],
+    "toolgraph+feeds": [
+     5,
+     5
+    ],
+    "actions": [
+     3,
+     3
+    ],
+    "actions+feeds": [
+     3,
+     3
+    ],
+    "flat (keyless)": [
+     2,
+     2
+    ],
+    "toolgraph (keyless)": [
+     3,
+     3
+    ],
+    "toolgraph+feeds (keyless)": [
+     5,
+     5
+    ]
+   }
+  ]
+ },
+ "feeds_handcheck": {
+  "how": "30 FEEDS edges into the dev tasks' required APIs, random.Random(7).sample of 143, judged by hand: does that field of that result hold a valid value for the argument",
+  "sampled": 30,
+  "correct": 17,
+  "rank0": {
+   "sampled": 15,
+   "correct": 15
+  },
+  "rank1_2": {
+   "sampled": 15,
+   "correct": 2
+  }
+ },
+ "graph": {
+  "tools": 457,
+  "depends_on": 1015,
+  "depends_on_required": 365,
+  "feeds": 1926,
+  "feeds_best": 849
+ }
+}
