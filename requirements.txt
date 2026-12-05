@@ -1,3 +1,4 @@
 relate-db==1.5.0
 numpy
 tiktoken
+sqlglot==30.38.0

@@ -13,6 +13,9 @@ paths; the directory tree) to find_tools' answer and "did you mean" to a call th
 TOOLGRAPH_LEDGER=on (ledger.py; PREREG "The session's effect ledger") records each call's effect as graph data, (:Call)
 -[:READ|WROTE]->(:File|:Dir|:Table), and adds the session's running tally to each write's result and to find_tools' answer;
 a host that asks toolgraph/ledger when the agent replies gets one line if the session wrote nothing.
+TOOLGRAPH_GRAIN=on (PREREG "Grain guard", off by default; grain.py): an SQL server's data profile (rows per key, history
+tables, common values) in find_tools' answer, and one note on an SQL result that aggregates at the wrong grain, with the
+multiplier measured on that query (TOOLGRAPH_GRAIN_STORE=<path> keeps the profile and the flagged queries as a graph).
 
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
@@ -41,6 +44,7 @@ import relate
 
 import contracts
 import facts
+import grain
 import hybrid
 import ledger as ledger_mod
 import memory
@@ -350,6 +354,7 @@ def with_verify(db, name, out):
 EXPOSE = os.environ.get("TOOLGRAPH_EXPOSE", "off") == "on"  # PREREG "Using the found tools": off until measured
 STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG section: live state as graph data (facts.py)
 LEDGER = os.environ.get("TOOLGRAPH_LEDGER", "off") == "on"  # PREREG "The session's effect ledger": off until measured
+GRAIN = os.environ.get("TOOLGRAPH_GRAIN", "off") == "on"  # PREREG "Grain guard": data profile + grain notes (grain.py)
 EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
                "The tools it returns are added to your tools: call each one directly by its own name. "
                "Call find_tools again for another part of the request.")
@@ -934,6 +939,7 @@ def main(servers_path, store):
 
     state = facts.Facts(request, facts.catalog(db)) if STATE else None  # TOOLGRAPH_STATE=on: live state (facts.py)
     ledger = ledger_mod.Ledger() if LEDGER else None  # TOOLGRAPH_LEDGER=on: each call's effect, the session's tally
+    gr = grain.Grain(request, facts.catalog(db), os.environ.get("TOOLGRAPH_GRAIN_STORE")) if GRAIN else None  # grain.py
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
         msg = json.loads(line)
@@ -965,6 +971,8 @@ def main(servers_path, store):
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
+                        result["content"].append({"type": "text", "text": note})
+                    if gr and (note := gr.for_answer(plan[0], a["task"])):  # rows per key, history tables, common values
                         result["content"].append({"type": "text", "text": note})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
@@ -998,6 +1006,7 @@ def main(servers_path, store):
                         result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
                         result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
                         result = ledger.after(name, args, result) if ledger else result  # the tally after a write
+                        result = gr.after(name, args, result) if gr else result  # a grain note on an SQL result
             elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
                 if mem is not None:
                     with mlock:
