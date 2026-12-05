@@ -1,6 +1,6 @@
 """The Toolgraph page: find the tools for a task, replay the recorded agent runs, skills, learning from runs, drift.
 
-  .venv/bin/python app.py              # stores/demo.rl, plus large.rl, large1k.rl and the skill store when present; http://127.0.0.1:8000
+  .venv/bin/python app.py              # stores/demo.rl, plus large.rl, large1k.rl, neo4j.rl and the skill store when present; http://127.0.0.1:8000
   .venv/bin/python app.py my.rl 8011   # another store and port (a bare name is looked up in stores/ too)
   .venv/bin/python app.py 8011         # demo.rl on another port
 """
@@ -68,7 +68,8 @@ class Stores:
     """The stores the page switches between, opened read-only once (learned and drift: reopened after each live run)."""
     def __init__(self, main):
         self.paths = {"main": Path(main)}
-        for k, p in (("large", ROOT / "stores/large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "stores/large1k.rl")):
+        for k, p in (("large", ROOT / "stores/large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "stores/large1k.rl"),
+                     ("neo4j", ROOT / "stores/neo4j.rl")):
             if p.exists() and p.resolve() != Path(main).resolve():
                 self.paths[k] = p
         self.open = {}

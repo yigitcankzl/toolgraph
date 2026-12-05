@@ -39,6 +39,9 @@ SKILLLOOP = ROOT / "results/skill-loop-run.txt"
 RECORDED = ["stores", "coldopen", "runs", "falsedone", "scoreboard", "domains", "provenance?store=large", "drift"]
 GRAPHS = True  # /api/graph?store=<id> for each store /api/stores lists
 LIVE = {"find", "why", "tool"}  # answered in the browser (frontend/src/static.js)
+# stores app.py serves that the static site leaves out: neo4j.rl's (:Meta) sets optional "same-server" (toolgraph.config),
+# which site/find.js does not port, so its find answers would differ from app.py's (tests/test_site.py: 4 of 5 tasks)
+NOT_STATIC = {"neo4j"}
 STREAMED = {"skillloop": SKILLLOOP}  # streamed by app.py; the static site plays the recording
 
 # a store's export for Relate WebAssembly: what find_tools, why and tool read (no vectors, schemas or run memory)
@@ -119,9 +122,11 @@ def uncovered():
 
 def answers(srv):
     """{recorded file: bytes} for every saved URL."""
-    stores = json.loads(srv.get("stores"))
+    stores = [s for s in json.loads(srv.get("stores")) if s["id"] not in NOT_STATIC]
     paths = RECORDED + ([f"graph?store={s['id']}" for s in stores] if GRAPHS else [])
-    return stores, {recorded_file(p): srv.get(p) for p in paths}
+    files = {recorded_file(p): srv.get(p) for p in paths}
+    files[recorded_file("stores")] = json.dumps(stores).encode()
+    return stores, files
 
 
 def export(out=OUT):

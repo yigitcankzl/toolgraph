@@ -8,7 +8,7 @@ import "./Explorer.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
 const LINKS = [["Overview", page("/")], ["Real runs", page("/#demo")], ["How it works", page("/#how-it-works")], ["Relate", page("/#relate")], ["GitHub", REPO]];
-const ORDER = ["large", "main", "skills", "large1k"];
+const ORDER = ["large", "main", "skills", "large1k", "neo4j"];
 const ALIAS = { demo: "main", "1k": "large1k" };
 const KIND = { parameter: "gives it a value", precondition: "must hold first", state_read: "reads the state it changes", fix: "runs when a check fails" };
 const api = (path, store, args) => getJSON(`/api/${path}?store=${store}&` + new URLSearchParams(args).toString());
