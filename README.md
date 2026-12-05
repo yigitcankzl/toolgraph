@@ -287,10 +287,10 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
 - **Not claimed:** the experience-memory trials ([trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py)); `feeds` is a hint, the value an agent passed
   was in the named tool's output 14 of 61 times ([data flow](RESULTS.md#data-flow-does-feeds-name-the-tool-a-value-came-from-evalfeeds_evalpy-prereg-data-flow)).
 - **Without a key, search matches words** (main tool right 25 of 40; on large.rl some tasks land on the wrong server,
-  so the 126-tool results need a key; when under half of the request's words match the main tool and another
-  server's tool scores close, the answer says so and lists each server's top three search hits, which can miss the
-  right tool: for the Graph Mug request sqlite's three are `create_table`, `read_query`, `append_insight`, not
-  `write_query`; a shorter wording isn't flagged); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+  so the 126-tool results need a key; when few words match, another server's tool scores close, a tool of the same
+  server names the request's verb, or only the verb matches, the answer says so, numbers no steps and lists each
+  server's top three search hits, write tools first for a write request; these flags were set after the fact and miss
+  7 of the 28 wrong picks on demo.rl's requests ([keyless quality](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording))); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - **ToolLinkOS favours graphs** (prerequisites far from the request, fictional tools); on five other benchmarks the
   gain is smaller, a hand-made graph still scores higher (98.1% vs 80.0%), and its test split was looked at 14 times.
 

@@ -1027,6 +1027,29 @@ LLM picks among the top 10 hits. Measured, no tuning, gpt-oss-120b as the LLM:
 Keyless wrong picks stay a limitation (README): someone has to click, and an agent has to notice; with a key the main
 tool comes from vector search and the LLM's pick.
 
+**Keyless answer quality after judge panel 10** (2026-12-05; rules written after the panel's requests were seen, so post
+hoc; no main pick, `other_matches` or search changed, so the numbers above stay). Four changes to the keyless answer,
+in `serve.find_tools` and `site/find.js` alike (tests/test_weak.py, tests/test_site.py):
+- **A rival of the same server:** the main tool is also flagged weak when the request's action (its first verb of
+  `contracts.READ_VERBS`/`WRITE_VERBS`, not a question) is a write verb its name lacks and a tool of its own server
+  among the top 10 hits has it (`close_matches`). "Commit my staged changes" (with or without "with the message fix
+  typo"): `git_diff_staged`, now flagged, `close_matches: [git.git_commit]`. On the demo.rl request sets: wrong picks
+  flagged 18 -> 21 of 28 ("git commit", "git add .", "switch to main and merge feature-x into it"), right picks flagged
+  14 of 52 unchanged, near-catalog requests 27 of 30 unchanged; off-catalog 7/8 and 8/8 unchanged.
+- **Only the verb matches:** flagged also when none of the request's other words (names in capitals or quotes left
+  out) are in the tool's name or description and another server's tool scores close. "Add the Graph Mug to the shop":
+  `memory.add_observations` (add, and graph from the product's name) is now flagged. It flags nothing more on the
+  demo.rl sets.
+- **Per-server choices for a write request:** `by_server` orders each server's hits by the request's write verb in the
+  tool's name, then by a name that changes something, then by score. Graph Mug: sqlite's three are now `create_table`,
+  `append_insight`, `write_query` (were `create_table`, `read_query`, `append_insight`).
+- **No numbered steps when unsure, no numbered optional writes:** a flagged answer's steps are `null` over MCP too
+  (`unconfirmed`; `plan_code` writes no program). A step no tool requires that changes state (`t.mutates`, else by its
+  name), and what is reached only through it, has no step number and comes with `only_if_needed` and its reason:
+  "Merge my branch into main" no longer numbers `git_reset` (and the `git_diff_staged` read that only serves it); the
+  cold open with `main=sqlite.write_query` gives list_tables and read_query (1), write_query (2), and `create_table` only
+  if needed (the recorded run's answer numbered it 2).
+
 ## Data flow: does `feeds` name the tool a value came from? (eval/feeds_eval.py; PREREG "Data flow")
 
 Keyless, on the recorded 126-tool runs (v1, v2, v3 x both models), Toolgraph arm, done runs: 138 runs, 61 pairs (a

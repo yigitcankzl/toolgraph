@@ -110,6 +110,11 @@ Every table, the rejected variants and each test look: [RESULTS.md](../RESULTS.m
     10 of 15 near-catalog ones ("Make deploy.sh executable"), and wrongly 1 of 24 and 7 of 54 in-catalog ones (the
     sets the threshold was set on). The page then draws nothing and asks which tool, if any; an agent is told to ask
     the user. An unflagged pick that deletes or overwrites data gets `confirm`. `call_tool` blocks neither.
+  - Added after judge panel 10 (post hoc): a pick is also flagged when another tool of its server names the request's
+    write verb ("Commit my staged changes": `git_diff_staged`, `close_matches: [git.git_commit]`; wrong picks flagged
+    18 -> 21 of 28 on demo.rl's requests, right ones 14 of 52 unchanged) or when it shares only the verb with the
+    request and another server scores close. A flagged answer has no step numbers over MCP either, and an optional
+    step that changes state is `only_if_needed`, not a numbered step ([RESULTS](../RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - The builder can over-link. On real servers a cross-server edge should be kept only if the other tool produces one of
   the inputs (an LLM check at build time); `contracts.py check --invariants` finds those that slipped through (1 on
   large.rl, `git_log -> list_allowed_directories`; 18 of 108 on large1k.rl). Every edge carries its reason and is one

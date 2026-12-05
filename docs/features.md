@@ -141,7 +141,12 @@ away). Numbers: [RESULTS](../RESULTS.md#keyless-search-on-everyday-wording-evalk
 
 Without a key, search matches words:
 - the main tool is right 25 of 40 times on our wordings, and the right one is among the five shown 34 of 40 (click it);
-- "No confident match" means few words matched: pick the tool; a pick that deletes or overwrites data asks you to confirm;
+- "No confident match" means few words matched, another server's tool scored close, another tool of the same server
+  names the request's verb ("Commit my staged changes": `git_diff_staged`, with `git_commit` in `close_matches`), or
+  only the verb matched: pick the tool. Over MCP such an answer has no step numbers (`unconfirmed`) until `main` is set;
+  a pick that deletes or overwrites data asks you to confirm;
+- an optional step that changes state ("Merge my branch into main": `git_reset`) has no step number: it comes with
+  `only_if_needed` and its reason;
 - known miss: "undo my last commit" gets the commit chain (with a key the LLM picks `git_reset`, which unstages; the git
   server has no tool that undoes a commit). With a key an LLM picks (35-36 of 40, test split).
 
