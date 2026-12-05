@@ -2605,3 +2605,106 @@ prompt and completion tokens per run, turns.
 there; the profile block adds about 300-1,200 characters once per run. Guess: current 25-45 of 60, grain
 within 4 of it (claim "helps" met about 1 in 5); on standard, grain 18-22 of 42 with inflated failures 7 -> 2-4, notes in
 most employees/chinook runs and in a few passed runs; prompt tokens per run up under 3%.
+
+## MCPMark's own harness: plain vs Toolgraph in front of the same server (2026-12-05 14:15, written before any scored run)
+
+Question: every MCPMark number so far came from our harness (`eval/mcpmark_agent.py`: our loop, temperature 0, our
+system prompt, a tolerant `call_tool`, 133 tools on the host). Run in **MCPMark's own harness** (its `pipeline.py`,
+`MCPMarkAgent` LiteLLM loop, its task setup, prompts, limits and `verify.py` scoring), with only the task's one MCP
+server on the host as MCPMark sets it up, does putting Toolgraph's MCP server (`serve.py`) in front of that same server
+change how many tasks pass? It also gives the first same-harness MCPMark baseline for our two models. Glue
+`eval/mcpmark_official.py`, jobs `scripts/mcpmark_official.sh` (committed before this section).
+
+**Harness.** MCPMark (github.com/eval-sys/mcpmark) at `cd45b7f` ("MCPMark Verified"), copied outside this repo
+(`relate/extbench/mcpmark-run`; untrusted code, run with `python -I` from its own venv with the dependencies of its
+`pyproject.toml`: litellm 1.80.0, openai-agents 0.2.11, mcp 1.30.0; playwright, seaborn, matplotlib, pixi and ruff are
+not installed, nothing on the filesystem/postgres path imports them). Model access as its pipeline handles a model it does
+not list: `--models openai/<id>` with `OPENAI_BASE_URL` and `OPENAI_API_KEY` in its `.mcp_env` (the free
+OpenAI-compatible endpoint of every earlier run; `OPENAI_API_BASE` too, which serve.py reads). **MCPMark's defaults,
+unchanged**: agent `mcpmark`; its system prompt; the task prompt as its task managers build it (`description.md` plus
+its note: filesystem "solve the task all at once by yourself...", postgres "Use PostgreSQL MCP tools..."); per
+request `temperature 1.0`, `max_tokens 32768`, `enforcer_mode`/`think_mode` "on", `tool_choice auto`, no
+`reasoning_effort`; assistant messages sent back whole (`model_dump()`); **100 turns**; `--timeout 3600` per task; 1,800
+s per model request, 3 consecutive request failures end the run; 60 s per tool call; tool results as
+`json.dumps(CallToolResult)`, uncut; compaction off; a tool call whose arguments are not JSON ends the run (verify still
+runs); `verify.py` runs after every run, whatever ended it; `--k 1`, `--task-suite standard`, `--tasks all`. **The
+endpoint accepted every field** (the smoke runs below): no change for the endpoint.
+
+**Deviations, all disclosed and the same for both arms:**
+1. postgres-mcp: MCPMark launches `pipx run postgres-mcp==0.3.0 --access-mode=unrestricted`, which cannot install
+   (postgres-mcp 0.3.0 pins `pglast==7.2.0`, gone from PyPI: HTTP 404). The glue swaps only that command for `uvx
+   --python 3.12 --overrides data/mcpmark-pg-overrides.txt postgres-mcp==0.3.0 --access-mode=unrestricted` (pglast 7.25,
+   mcp[cli] 1.30.0), as every earlier MCPMark run here; same arguments, same `DATABASE_URI`.
+2. Task states: the same `storage.mcpmark.ai` files, from our SHA-256-checked copies (`scripts/mcpmark_fetch.sh`)
+   instead of a fresh download: the 10 folders copied with timestamps kept into its `test_environments/`; the five
+   sample databases restored once inside each container (`pg_restore` 17, as the fetch script; MCPMark's own restore
+   step finds them and skips). Its per-task copies are its own (a copied folder per task; `CREATE DATABASE ... WITH
+   TEMPLATE`, or an empty database plus `prepare_environment.py`).
+3. Two postgres containers (MCPMark's image `pgvector/pgvector:0.8.0-pg17-bookworm`, 127.0.0.1:55434 for the plain
+   arm, :55435 for the Toolgraph arm), apart from the other runs' containers; each runs one model at a time. Reason
+   (found in the smoke runs): MCPMark names a task's database `mcpmark_<category>_<task>_<time in seconds>`, so two jobs
+   starting the same task in the same second on one cluster collide ("State Duplication Error"), and the security
+   tasks create and drop roles, which are per cluster.
+
+**Arms.** `plain`: MCPMark's harness as above; the host has only the task's server (filesystem
+`@modelcontextprotocol/server-filesystem@2025.12.18` on the task's folder copy, 14 tools; or postgres-mcp 0.3.0 on the
+task's database, 9 tools). `toolgraph`: the same, except the MCP server command: the glue writes the server MCPMark
+built for the task (command, arguments, its env entries) into a servers file under the store's name for it
+(`filesystem` / `postgres-mcp`) and the harness starts `serve.py servers.json mcpmark.rl` instead, the way
+`toolgraph init` wraps a user's config. The host then lists Toolgraph's tools (find_tools, plan_code, run_code,
+call_tool); find_tools offers only the one server the host runs. **Product defaults**: every `TOOLGRAPH_*` variable is
+removed (expose, state, ledger, grain, verify, gate, scope, preflight, mode at their defaults; experience memory on);
+the key is in the environment, so find_tools uses the LLM pick (gpt-oss-120b) and embeddings as the product does with a
+key; MCPMark gives the model no Toolgraph usage note (it does not pass server instructions), only the tool
+descriptions. Store: `stores/mcpmark.rl` as committed (unchanged since the MCPMark entry), a read-only copy, copied
+fresh for each task and deleted after it (nothing the memory records in one task reaches the next). serve.py runs from
+a snapshot of this repo at the commit that adds this section (`git archive`), not from a working tree. Nothing else
+in the harness changes: same prompts, limits, endpoint, scoring, result files.
+
+**Disclosure.** Toolgraph's later work (PREREG "Using the found tools", "The session's effect ledger", "Grain guard")
+read our own logs of these 51 tasks; those components are off in this arm, and serve.py's default path was not tuned
+on these tasks, but the tasks are not new to the project. The plain arm involves no Toolgraph code.
+
+**Smoke runs before this section** (MCPMark's `easy` suite, not scored; `results/mcpmark-official-smoke.jsonl`):
+plain gpt-oss `file_property/largest_rename` (pass, 5 turns) and `dvdrental/create_payment_index` (pass, 4 turns);
+plain qwen `student_database/duplicate_name` (pass, 7 turns) and `chinook/update_employee_info` (pass, 10 turns);
+Toolgraph qwen `largest_rename` (pass: find_tools, plan_code, 5 run_code calls), Toolgraph gpt-oss
+`create_payment_index` (first try: State Duplication Error at setup, it started in the same second as the plain job on
+one container, which led to deviation 3; rerun on its own container: pass, find_tools then call_tool); then a test of
+`scripts/mcpmark_official.sh job` (Toolgraph gpt-oss `largest_rename`: pass, then two resume passes that skipped it).
+8 runs. No standard task was run in this harness before this section.
+
+**Runs.** 51 standard tasks (filesystem 30, postgres 21; `data/mcpmark-tasks.json` "scored") x 2 models (gpt-oss-120b,
+qwen3.6-35b-a3b) x 2 arms, **k=1: 204 runs, 102 per arm**. `scripts/mcpmark_official.sh all official`, one
+`systemd-run --user --scope CPUQuota=200% MemoryMax=4G nice` scope: the 4 filesystem jobs at once; postgres, one job per
+container at a time (gpt-oss then qwen). Each job is MCPMark's pipeline run three times: the first pass runs every task,
+passes 2 and 3 are MCPMark's resume, which reruns only results whose error matches its `RETRYABLE_PATTERNS` (rate limit,
+"agent execution failed", unavailable, 500, "state duplication error", ...); every other result stands, pass or fail.
+A run still carrying such an error after pass 3 is **incomplete** (scored as MCPMark's file says, a fail, and counted).
+Start: only once at most one other MCPMark scored run is going on this machine. No change to the glue, harness copy,
+store or Toolgraph snapshot after the first scored run; only a crash of the glue may be fixed (disclosed). If time
+allows after both arms finish: **plain arm runs 2-4** (`--k 4` semantics: same exp, `run-2..4`), context only (the spread
+of the plain arm across runs), never part of the claim.
+
+**Metric**: MCPMark's own, `execution_result.success` in each task's `meta.json` as its harness writes it (`verify.py`
+exit 0), pass@1 over k=1, per arm pooled over both models; also per model and per service. Secondary (no claim): turns,
+input/output tokens per run, tool errors per run, how runs ended (turn cap, timeout, other error), Toolgraph's
+call_tool requests without a name. `eval/mcpmark_official.py summarize` writes `results/mcpmark-official.jsonl` (one row
+per run: pass, MCPMark's error message, turns, tokens, tool names and counts; no task text, no verify output);
+`eval/mcpmark_official.py score` re-scores it keyless (in `check.sh`).
+
+**Claim rule (fixed now)**: **"Toolgraph helps inside MCPMark's own harness" only if toolgraph >= plain + 5** (of 102
+runs each); **"Toolgraph hurts there" if toolgraph <= plain - 5**; otherwise no measured difference; no claim at all if
+either arm has more than 5 incomplete runs. Reported per model and service whatever comes out, per task, in RESULTS.
+
+**Not comparable, context only.** MCPMark's published numbers are not this setup: the paper and the legacy leaderboard
+are k=4 means on the pre-Verified versions of these tasks through other providers (gpt-oss-120b: filesystem 5.83%,
+postgres 7.14%; qwen3.6-35b-a3b is not listed); the Verified leaderboard is k=1 on these task versions but only for
+frontier models. Our earlier arms (all 133 tools, Toolgraph, 10 nearest; RESULTS "MCPMark, an external benchmark")
+ran in our harness with other settings (temperature 0, our prompt, tolerant calls, 133 tools on the host).
+
+**Expectation, written now.** The plain arm hands the model exactly the right server with 9-14 tools, so there is no
+tool choice for Toolgraph to improve; it adds a find_tools step and a nested call_tool for every action, without a usage
+note and with no tolerance for direct calls (a call to a tool name the host did not list fails). Guess: plain gpt-oss
+15-35% (MCPMark's own harness ends a run on malformed tool-call JSON, which gpt-oss produced with long SQL in our runs),
+plain qwen 40-65%; Toolgraph 3-15 runs below plain over 102; "helps" unlikely (about 1 in 6), "hurts" about even odds.
