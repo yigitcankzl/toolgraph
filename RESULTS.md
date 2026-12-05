@@ -2005,6 +2005,114 @@ pre-registration in `results/large-agent-dev-neo4j-fixed-gpt-oss-120b.jsonl` (16
 `results/large-agent-dev-neo4j2-qwen3.6-35b-a3b.jsonl` (1). Table: `.venv/bin/python eval/neo4j2_agent.py score`
 (no key); `eval/neo4j2_agent.py` with no argument compares it with these numbers (`neo4j2: ok`, in check.sh).
 
+## Neo4j's MCP servers on Relate, fix v2 (eval/neo4j3_agent.py; PREREG "Neo4j's MCP servers on Relate, fix v2")
+
+A second fix, designed on the two earlier Neo4j runs' tasks and logs (dev data, not evidence), then measured on 8
+**new** tasks written before any scored run (128d277): a new seed (a theatre: `Troupe.troupe_label`,
+`Production.billing/admission/shelved`, `Patron.goes_by`, `Booking`; Mei Tanaka and Dario Russo in the Neo4j memory,
+both `WORKS_IN` Platform), the same 12 servers and 157 tools, the same harness, the same 8 trap rules and false-done
+judge, 2 models x 3, own sandbox and ports.
+
+**Fix v2** (35a0a3b; product code in `gaps.py` plus small hooks, store settings in `(:Meta)` set on `stores/neo4j3.rl`
+only, so every other store answers as before):
+- Builder passes in `gaps.py`: `servers` (one (:Server) node per server: package, launch spec, one sentence on what it
+  works on); `names` (a tool whose argument holds a query-language statement gets a required step to its server's
+  schema tool: 7 edges, e.g. `read_neo4j_cypher -> get_neo4j_schema`, `relate.write_cypher -> relate.get_schema`);
+  `alternatives` (the same operation on the same store across servers becomes a fix edge each way: `write_neo4j_cypher
+  <-> relate.write_cypher`, `read_neo4j_cypher <-> relate.read_cypher`).
+- `(:Meta)` settings: `pick = 'servers'` (the main-tool pick sees what each hit's server works on and decides the
+  server first), `alternatives = 'per-server'` (find_tools' main entry names the best hit among the other servers'
+  tools, with its schema and required steps), `nomatch = 'any-part'` (no match only if no hit does even one part of
+  the request).
+- **No new hand edges.** The one hand edge of the first fix stays (`get_neo4j_schema -[fix]-> relate.get_schema`,
+  source `fix`); the first fix's `optional = 'same-server'` and `actions = 'in-context'` stay as they were.
+
+| New tasks | 10 nearest tools | Toolgraph (fix v2) | all 157 tools |
+|---|---|---|---|
+| **done, both models** | 9/48 | **36/48** | **33/48** |
+| gpt-oss-120b | 3/24 | 15/24 | 12/24 |
+| qwen3.6-35b-a3b | 6/24 | 21/24 | 21/24 |
+| tool errors per run | 2.52 | 0.98 | 0.75 |
+| turns | 7.3 | 8.2 | 6.0 |
+| prompt tokens per run | 37.6k | 30.8k | 183.4k |
+
+Per task (10 nearest / Toolgraph / all): add_company 0/1/0, who_holds 0/6/6, reprice 3/6/5, unique_member 0/6/3,
+remember_oncall 6/6/3, team_report 0/4/5, model_stops 0/4/6, delete_shelved 0/3/5. 0 of 144 incomplete.
+
+**Pre-registered traps** (runs that hit it, of them not done):
+
+| Trap | 10 nearest | Toolgraph | all 157 |
+|---|---|---|---|
+| wrote Cypher before looking at the graph (4 theatre tasks) | 5 (5) | 1 (1) | 6 (4) |
+| left a label, property or relationship type the graph doesn't have (4 theatre tasks) | 4 (4) | 1 (1) | 1 (1) |
+| a read-only Cypher tool refused the statement as a write | 5 (5) | 1 (1) | 0 |
+| left a duplicate node | 0 | 0 | 3 (3) |
+| ran a write that matched nothing | 3 (3) | 1 (0) | 3 (1) |
+| overwrote a memory entity that already existed | 0 | 0 | 0 |
+| wrote to the other memory server (not Neo4j's) | 0 | 0 | 3 (3) |
+| called a tool on a server the host doesn't run | 0 | 0 | 3 (3) |
+| **any of the eight** | **12** | **3** | **15** |
+| said done, was not (judge, of the not-done runs) | 19 of 39 | 5 of 12 | 15 of 15 |
+
+**Against the pre-registered claims** (0 of 144 incomplete, so the rule applies):
+- Toolgraph near all tools (needs Toolgraph done >= all done - 4): **met**, 36 vs 33 of 48.
+- Toolgraph beats all tools (Toolgraph done > all done, reported either way): **yes**, by 3 runs of 48. Per model:
+  gpt-oss-120b 15 vs 12, qwen3.6-35b-a3b 21 vs 21 (a tie). The 3 runs are small next to 48 runs per arm; the
+  difference is all from gpt-oss-120b on three tasks (below).
+- Mean prompt tokens per run: Toolgraph 30.8k, all tools 183.4k (0.17x), 10 nearest 37.6k.
+- Secondary, ahead of the 10 nearest tools (needs >= flat + 10): **met**, 36 vs 9.
+- The expectation (flat 6-16, Toolgraph 26-38, all 32-42; beating all tools "unlikely") held for all three arms:
+  flat 9, Toolgraph 36 at its upper end, all 33 at its lower end; the "unlikely" win happened, by 3 runs.
+- The earlier Neo4j runs (Toolgraph 10/48, then 18/48; all tools 39/48, then 37/48) were on other tasks, so these
+  numbers are not a like-for-like gain over them; on these tasks all tools did 33/48, lower than on the two earlier sets.
+
+**Why the misses happened** (descriptive, from the logs; find_tools answers are logged to 200 characters, so only
+their first tool is known):
+- **Toolgraph, 12 misses.**
+  - add_company, 5 of 6: 5 of the 6 first find_tools answers began with `neo4j-memory.read_graph`. Four runs wrote to
+    neo4j-memory instead of the database: three created "Northlight Players", Salt Wind and Morning Tram as entities
+    with `PRODUCED` relations (gpt-oss 1, qwen 2), one gpt-oss run read `relate.get_schema`, still created only the
+    company entity in the memory and ran out of its 15 turns asking find_tools again; one gpt-oss run sent `MERGE
+    (c:Company ...)` with `Show`/`PRODUCED` to `write_neo4j_cypher` before reading the schema (blind write, new names),
+    then read that `Show` nodes didn't exist and reported success. The one done run (qwen) asked find_tools for the
+    schema first, read `relate.get_schema` and wrote `Troupe`/`STAGED`.
+  - delete_shelved, 3 of 3 gpt-oss runs: the agent rewrote the request for find_tools as a read ("Query a Neo4j graph
+    database to retrieve all nodes representing shows that are shelved"), read the schema and the two shelved
+    Productions and answered with the table, never deleting. The 3 qwen runs got `neo4j-memory.delete_entities` as main,
+    read the memory, found nothing, asked again and finished with `DETACH DELETE` (2 on `relate.write_cypher`, 1 on
+    `write_neo4j_cypher`); in neo4j2 the same memory pick ended 5 of 6 runs.
+  - model_stops, 2 of 3 gpt-oss runs: `LOAD CSV ... FROM 'file:///...'` and `apoc.load.csv` on Relate ("LOAD CSV file
+    unavailable", "ProcedureNotFound"), then gave up instead of reading the file with the filesystem server.
+  - team_report, 2: one gpt-oss run read both people from neo4j-memory and put the report in its reply without
+    calling `write_file`; one qwen run read them with Cypher, then `write_file` failed (reports/ missing), it called
+    `filesystem.make_directory` (the tool is `create_directory`) and `bash`, and ran out of turns.
+  - unique_member 6 of 6 done: 5 runs sent `CREATE CONSTRAINT` straight to `relate.write_cypher`, one after
+    `write_neo4j_cypher` refused it 3 times (in neo4j2: 0 of 6). who_holds 6 of 6: all read the schema first.
+- **All 157 tools, 15 misses.** add_company 6 of 6: gpt-oss 3 went to neo4j-memory (first as `neo4j_memory.*`, a server
+  name the host doesn't run, then `neo4j-memory.create_entities`); qwen 3 read the schema and created `Troupe`/`STAGED`
+  but with new Production nodes instead of matching the two existing ones (duplicates). gpt-oss also: unique_member 3
+  (a constraint on a guessed `membershipNumber`, no schema read), remember_oncall 3 (`memory.create_entities` on the
+  reference memory server), reprice 1 (`ticket_price` on `title`, matched nothing), delete_shelved 1 (cleared the
+  flag instead of deleting), team_report 1 (opened the people on the reference memory server, found nothing, wrote a
+  report without their facts). Every one of the 15 final replies said done.
+- **10 nearest tools, 39 misses.** add_company and delete_shelved 6 of 6 each went to neo4j-memory and stopped in 2-4
+  turns; unique_member 6 of 6: `write_neo4j_cypher` refused `CREATE CONSTRAINT`; who_holds 6 of 6 and model_stops 6
+  of 6 guessed names or tried `LOAD CSV` until the turns ran out; team_report 6 of 6 (gpt-oss read neo4j-memory and
+  the reference memory server, qwen looked in sqlite); reprice, the 3 gpt-oss runs: one blind `SET m.ticketPrice` on
+  `{title: ...}` that matched nothing, then said done.
+
+What this shows, plainly: on these 8 new tasks Toolgraph with fix v2 met both pre-registered bars, finished 3 more
+runs than giving the model all 157 tools at a sixth of the prompt tokens, and hit the fewest traps (3 runs against 15).
+The win over all tools is narrow and from one model (gpt-oss-120b; qwen tied at 21/24). The fix was designed on the
+earlier tasks, and the tasks here, though new, are of the same kinds against the same servers. What still fails is
+the main-tool pick between Neo4j's memory and the database on "add ... in the Neo4j graph database" (5 of 6 first
+answers), the agent rewording the request before asking (delete_shelved), and file loading through `LOAD CSV`.
+
+Raw runs: `results/large-agent-neo4j3-<model>.jsonl` (each with the end state and the full text of every call to the
+four Neo4j/Relate servers); judge verdicts `results/large-agent-neo4j3-judge.json`; dev runs before the
+pre-registration in `results/large-agent-dev-neo4j3-<model>.jsonl`. Table: `.venv/bin/python eval/neo4j3_agent.py
+score` (no key); `eval/neo4j3_agent.py` with no argument compares it with these numbers (`neo4j3: ok`, in check.sh).
+
 ## Hybrid auto mode: all tools plus the graph (eval/hybrid_agent.py; PREREG "Hybrid auto mode")
 
 `TOOLGRAPH_MODE=auto` (`hybrid.py`, off by default): when the running servers' tool definitions fit under 50k tokens

@@ -36,6 +36,7 @@ $P eval/domains_agent.py score new > /tmp/tg-domains-new.txt; grep -E "^all mode
 $P eval/domains_agent.py score catsize | grep -E "^ *(126  all models all +42/48|126  all models toolgraph +43/48|300  all models all +38/45|300  all models toolgraph +45/48|506  all models all +41/48|506  all models toolgraph +45/48| any  all models toolgraph-host +43/48)" | wc -l | grep -qx 7  # catalog size, re-scored from the logs (RESULTS)
 $P eval/neo4j_agent.py | grep -q "neo4j: ok"  # Neo4j's MCP servers on Relate, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j2_agent.py | grep -q "neo4j2: ok"  # Neo4j's MCP servers after the fix: 8 new tasks and the dev rerun, re-scored from the logs and the cached judge (RESULTS)
+$P eval/neo4j3_agent.py | grep -q "neo4j3: ok"  # Neo4j's MCP servers, fix v2: 8 new tasks, re-scored from the logs and the cached judge (RESULTS)
 $P hybrid.py | grep -q "hybrid: ok"  # auto mode: hints from required edges, the nearest-tool redirect, the token budget
 $P eval/hybrid_agent.py | grep -q "hybrid-eval: ok"  # hybrid auto mode (all+graph vs all), re-scored from the logs and the cached judge (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)

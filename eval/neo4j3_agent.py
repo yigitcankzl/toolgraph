@@ -329,7 +329,17 @@ def judge():
     na.judge()
 
 
-COMMITTED = []  # the numbers in RESULTS ("Neo4j's MCP servers on Relate, fix v2"): lines `score` must print; set after the run
+COMMITTED = [  # the numbers in RESULTS ("Neo4j's MCP servers on Relate, fix v2"): lines `score` must print
+    "all models flat                                9/48 ",
+    "all models toolgraph                          36/48 ",
+    "all models all                                33/48 ",
+    "per task (flat/toolgraph/all): add_company 0/1/0; who_holds 0/6/6; reprice 3/6/5; unique_member 0/6/3; remember_oncall 6/6/3; "
+    "team_report 0/4/5; model_stops 0/4/6; delete_shelved 0/3/5",
+    "any trap           flat 12  toolgraph 3  all 15",
+    "said done, was not flat 19 of 39  toolgraph 5 of 12  all 15 of 15",
+    "claims: incomplete 0 of 144 (ok); near all tools (toolgraph >= all - 4): met (36/48 vs 33/48); beats all tools (toolgraph > all): yes; "
+    "ahead of 10 nearest (toolgraph >= flat + 10): met (36 vs 9/48); prompt tokens per run toolgraph / all: 30.8k / 183.4k",
+]
 
 
 def check_committed():
