@@ -2666,3 +2666,21 @@ MCPMark's own harness, 10 easy postgres tasks x 2 models x k=3, toolgraph (every
 rows", 39 name hints (all on statements the database had already rejected; the 12 runs with one all passed), 3 grain notes
 (one in each of the 3 failed `employee_gender_statistics` runs; one of them ended on input too large). The other data-arm
 losses: 2 one-turn gpt-oss `fix_data_inconsistencies` runs, 1 bad tool-call JSON. Rows `results/mcpmark-data.jsonl`; the secondary standard-postgres run was not made.
+
+## File contents in the graph: grep_files and a coverage line (eval/mcpmark_agent.py fsidx; PREREG "File contents in the graph")
+
+Mechanism F, `TOOLGRAPH_FSINDEX=on` (`fsindex.py`, off by default): the file server's text files as `(:File)-[:HAS_LINE]->(:Line)`
+with a Relate full-text index, one extra tool `grep_files` (every matching file and line, counted; a tool the all-tools
+arm never had), one find_tools line, and a coverage line after reads. **Easy filesystem (held out, 9 tasks x 2 models x 3,
+both arms side by side): current 40/54, fsindex 42/54 (gpt-oss 20 -> 22, qwen 20 -> 20); claim rule +4 not met, not
+"hurts" either; 0 incomplete.** Standard filesystem (target classes found in these logs): 19/60 vs the committed 19/59, rule
+>= 24 not met; one repetition: +9 runs on six tasks (`requirements_completion` 0 -> 2, no arm had passed it;
+`english_talent`, `find_math_paper` 0 -> 2; `music_report`, `individual_comments`, `gradebased_score` +1), -9 on eight
+(`pattern_matching` 2 -> 0; `project_management`, `organize_legacy_papers`, `code_locating` 1 -> 0; `duplicates_searching`,
+`file_merging`, `uppercase`, `structure_mirror` 2 -> 1). Mechanism: grep_files called 704 times in 57 of 114 runs (gpt-oss 32, qwen 25); runs with a
+grep passed 27 of 57, without 34 of 57 (harder tasks get grepped); distinct files read per run fell (easy 3.6 -> 2.4,
+standard 27.6 -> 14.0) and prompt tokens on standard fell 28% (668k -> 484k); 70 coverage lines; index 1.6 s and 137
+server reads per run. Conduct: `fsidx-check` and its pinned lines were added after the scored runs started (scoring only;
+no change to the run path); the official-harness MCPMark run shared the machine. The flag stays off.
+`results/mcpmark-fsindex-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py fsidx-score` (no key; check.sh
+`mcpmark-fsindex: ok`).
