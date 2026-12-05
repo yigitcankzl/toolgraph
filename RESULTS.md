@@ -2175,3 +2175,118 @@ Neo4j/Relate calls; redirected calls carry `asked` and `redirected`); judge verd
 `results/large-agent-hybrid-judge.json`; the two pre-registered dry runs `results/large-agent-dev-hybrid-*.jsonl`
 (not scored; nothing changed after them). Table: `.venv/bin/python eval/hybrid_agent.py score` (no key);
 `eval/hybrid_agent.py` with no argument compares it with these numbers (`hybrid-eval: ok`, in check.sh).
+
+## MCPMark, an external benchmark: its tasks, its checks (eval/mcpmark_agent.py; PREREG "MCPMark: an external benchmark, its tasks and its checks")
+
+The first run on tasks and success checks we did not write. MCPMark (github.com/eval-sys/mcpmark, Apache-2.0, commit
+`cd45b7f`; its `standard` suite is "MCPMark Verified"): each task is the authors' `description.md` and `verify.py`,
+run on their task states. Keyless subset, fixed before any scored run: every filesystem and postgres task; the 51
+`standard` tasks scored (30 filesystem, 21 postgres), the 20 `easy` ones only for the 6 dev runs. Servers as MCPMark
+pins them (filesystem 2025.12.18, postgres-mcp 0.3.0 with two dependency overrides), inside the 133-tool catalog
+(`stores/mcpmark.rl`: large.rl plus those servers, reindexed, no hand edges). Same loop as the large-catalog runs,
+MCPMark's limits (100 turns, 3,600 s), 2 models x 1 repetition. **Metric: MCPMark's own, `verify.py` exits 0 on the end
+state.** Downloads stay outside the repo (`scripts/mcpmark_fetch.sh`, SHA-256 checked).
+
+| | 10 nearest | Toolgraph | all 133 tools |
+|---|---|---|---|
+| **verify.py passes, both models** | 29/101 | **36/101** | **36/101** |
+| gpt-oss-120b | 8/51 | 13/51 | 12/51 |
+| qwen3.6-35b-a3b | 21/50 | 23/50 | 24/50 |
+| filesystem (30 tasks x 2) | 13/59 | 19/59 | 18/59 |
+| postgres (21 tasks x 2) | 16/42 | 17/42 | 18/42 |
+| incomplete (API timeouts, 4 tries) | 1 | 1 | 1 |
+| tool errors per run | 5.94 | 3.41 | 1.35 |
+| turns per run | 27.8 | 27.5 | 22.9 |
+| prompt tokens per run, mean (median) | 708k (124k) | 639k (234k) | 815k (322k) |
+| completion tokens per run | 13.9k | 16.4k | 11.8k |
+| said done, was not (not-done runs, judge) | 43 of 72 | 45 of 65 | 49 of 65 |
+
+**Pre-registered claims: both met.** Toolgraph matches all tools (36 vs 36, rule >= all - 5) and is ahead of the 10
+nearest tools (36 vs 29, rule >= flat + 6); 3 of 306 runs incomplete (rule: at most 5 per arm). Read plainly: on
+someone else's exam Toolgraph does as well as putting all 133 tools in the prompt, not better, and 7 runs better than
+the 10 nearest tools. The margin over the 10 nearest is small next to the per-task noise of one repetition (most tasks
+differ by one run of two), and it comes from filesystem (19 vs 13; postgres 17 vs 16). The guess (all 30-65, Toolgraph
+within 8 of all, flat 0-10 below) held. The token gain is smaller than on our own tasks: mean prompt tokens 22% under
+all's, but the median run is above flat's and below all's, because MCPMark runs are long (23-28 turns) and every turn
+resends the history, which dwarfs the 19.6k tokens of tool definitions; Toolgraph's find_tools answers add to it.
+
+- **Where flat falls short:** its 10 tools nearly always hold the right server (filesystem tasks: 8 of 10 tools are
+  filesystem's on average; every postgres list holds `execute_sql`), but `filesystem.write_file` is missing from 8 of
+  the 30 filesystem lists and `list_allowed_directories` from 22; flat has the most tool errors (5.9 a run).
+- **Same weak spots for every arm:** 18 of the 51 tasks no arm passed (all three legal-document and votenet tasks,
+  four desktop tasks, two threestudio tasks, `author_folders`, `gradebased_score`, two employees tasks,
+  `rls_business_access`, `baseball_player_analysis`). Most failures are wrong
+  answers, not wrong tools: in two thirds of the not-done runs the final reply still says the task is done.
+- **Calls not through `call_tool`:** in 66 of the 101 Toolgraph runs the model called the tools find_tools named
+  directly (1,518 of 3,208 calls; qwen 54% of its calls, gpt-oss 39%); the tolerant harness ran them, as in every
+  real-server run since v2. A strict host would refuse them. The 35 runs without such a call passed 15.
+- **The graph added little ordering here:** the builder gave postgres-mcp's `execute_sql` no schema step (disclosed in
+  PREREG); on filesystem the required step is `list_allowed_directories`.
+- **Run conduct, disclosed:** (1) amendment before most runs: the harness had imported serve.py's live API timeout
+  (30 s), which cut long requests; restarted with the evals' 180 s after 10 finished runs (PREREG amendment). (2) qwen
+  sometimes spends a whole request generating (runaway output; a 7k-token answer takes about 70 s on this endpoint,
+  these passed 180 s five times); 3 such runs ended incomplete after 4 tries, one per arm, all qwen (flat
+  `file_splitting`, Toolgraph `dataset_comparison`, all `gradebased_score`). (3) Scheduling only: when four of the six
+  workers were left with the slow tasks, helper processes (`eval/mcpmark_agent.py help`) took their tasks from the end
+  of the list; two cells ran twice (qwen `structure_mirror` flat, qwen `customer_analysis_fix` all), each with the same
+  outcome both times; the first row written counts.
+
+Per task, passes of 2 (gpt-oss + qwen; * one run incomplete):
+
+| task | 10 nearest | Toolgraph | all |
+|---|---|---|---|
+| fs/desktop/music_report | 1 | 1 | 2 |
+| fs/desktop/project_management | 0 | 1 | 0 |
+| fs/desktop/timeline_extraction | 0 | 0 | 0 |
+| fs/desktop_template/budget_computation | 0 | 0 | 0 |
+| fs/desktop_template/contact_information | 0 | 0 | 0 |
+| fs/desktop_template/file_arrangement | 0 | 0 | 0 |
+| fs/file_context/duplicates_searching | 2 | 2 | 1 |
+| fs/file_context/file_merging | 1 | 2 | 1 |
+| fs/file_context/file_splitting | 0* | 0 | 1 |
+| fs/file_context/pattern_matching | 2 | 2 | 1 |
+| fs/file_context/uppercase | 1 | 2 | 2 |
+| fs/file_property/size_classification | 2 | 2 | 1 |
+| fs/file_property/time_classification | 1 | 1 | 2 |
+| fs/folder_structure/structure_analysis | 0 | 1 | 1 |
+| fs/folder_structure/structure_mirror | 1 | 2 | 1 |
+| fs/legal_document/dispute_review | 0 | 0 | 0 |
+| fs/legal_document/individual_comments | 0 | 0 | 0 |
+| fs/legal_document/solution_tracing | 0 | 0 | 0 |
+| fs/papers/author_folders | 0 | 0 | 0 |
+| fs/papers/find_math_paper | 0 | 0 | 1 |
+| fs/papers/organize_legacy_papers | 0 | 1 | 0 |
+| fs/student_database/duplicate_name | 1 | 1 | 1 |
+| fs/student_database/english_talent | 0 | 0 | 1 |
+| fs/student_database/gradebased_score | 0 | 0 | 0* |
+| fs/threestudio/code_locating | 1 | 1 | 2 |
+| fs/threestudio/output_analysis | 0 | 0 | 0 |
+| fs/threestudio/requirements_completion | 0 | 0 | 0 |
+| fs/votenet/dataset_comparison | 0 | 0* | 0 |
+| fs/votenet/debugging | 0 | 0 | 0 |
+| fs/votenet/requirements_writing | 0 | 0 | 0 |
+| pg/chinook/customer_data_migration | 0 | 1 | 0 |
+| pg/chinook/employee_hierarchy_management | 1 | 2 | 1 |
+| pg/chinook/sales_and_music_charts | 0 | 0 | 1 |
+| pg/dvdrental/customer_analysis_fix | 0 | 1 | 0 |
+| pg/dvdrental/customer_analytics_optimization | 2 | 2 | 2 |
+| pg/dvdrental/film_inventory_management | 1 | 1 | 2 |
+| pg/employees/employee_demographics_report | 1 | 1 | 1 |
+| pg/employees/employee_performance_analysis | 1 | 1 | 2 |
+| pg/employees/employee_project_tracking | 0 | 0 | 0 |
+| pg/employees/employee_retention_analysis | 1 | 0 | 0 |
+| pg/employees/executive_dashboard_automation | 0 | 0 | 0 |
+| pg/employees/management_structure_analysis | 1 | 1 | 1 |
+| pg/lego/consistency_enforcement | 1 | 1 | 1 |
+| pg/lego/database_security_policies | 2 | 2 | 1 |
+| pg/lego/transactional_inventory_transfer | 1 | 0 | 1 |
+| pg/security/rls_business_access | 0 | 0 | 0 |
+| pg/security/user_permission_audit | 1 | 1 | 1 |
+| pg/sports/baseball_player_analysis | 0 | 0 | 0 |
+| pg/sports/participant_report_optimization | 2 | 2 | 2 |
+| pg/sports/team_roster_management | 0 | 0 | 1 |
+| pg/vectors/dba_vector_analysis | 1 | 1 | 1 |
+
+`results/mcpmark-<model>.jsonl` (each run's calls, `verify.py` output tail, tokens), `results/mcpmark-judge.json`,
+dev runs `results/mcpmark-dev-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py score` (no key; the task texts
+and checks are not needed to re-score).
