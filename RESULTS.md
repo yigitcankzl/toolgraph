@@ -2290,3 +2290,75 @@ Per task, passes of 2 (gpt-oss + qwen; * one run incomplete):
 `results/mcpmark-<model>.jsonl` (each run's calls, `verify.py` output tail, tokens), `results/mcpmark-judge.json`,
 dev runs `results/mcpmark-dev-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py score` (no key; the task texts
 and checks are not needed to re-score).
+
+## The session's effect ledger (eval/mcpmark_agent.py ledger; PREREG "The session's effect ledger")
+
+Mechanism D, `TOOLGRAPH_LEDGER=on` (`ledger.py`, off by default): every call through Toolgraph is recorded as graph data
+in a per-session Relate store, `(:Call)-[:READ]->(:File|:Dir|:Table)` and `(:Call)-[:WROTE {op}]->(...)`, derived from
+the call alone (SQL statements by their verb and the tables they name; other tools by the first word of their name and
+their path arguments; a failed call has no effect). A successful write's result and a later find_tools answer get one
+line with the running tally ("Toolgraph ledger, this session so far: read 5 files in X (...); wrote 4 files in
+X/uppercase (...)"; "changed t (create, insert)"). No extra turn. Aimed at runs that stop early or say done when they
+are not. Measured alone on current Toolgraph (no B, no C), both arms run side by side in the same workers on a second
+postgres container, MCPMark easy without `file_context/uppercase` (the lead had read that task's logs), 19 tasks x 2
+models x 3 repetitions; standard (51 tasks, the diagnosis read their logs) x 2 x 1 of the ledger arm.
+**Metric: MCPMark's own, `verify.py` exits 0.**
+
+| MCPMark easy, 19 tasks x 3 | toolgraph (current) | toolgraph + ledger |
+|---|---|---|
+| **verify.py passes, both models** | **93/114** | **91/114** |
+| gpt-oss-120b | 42/57 | 40/57 |
+| qwen3.6-35b-a3b | 51/57 | 51/57 |
+| filesystem (9 tasks) / postgres (10 tasks) | 41/54 / 52/60 | 39/54 / 52/60 |
+| incomplete | 0 | 0 |
+| said done, was not (not-done runs, judge) | 13 of 21 | 12 of 23 |
+| gpt-oss / qwen | 10 of 15 / 3 of 6 | 9 of 17 / 3 of 6 |
+| runs with no successful write (all failed) | 7 | 10 |
+| turns per run | 11.2 | 10.9 |
+| prompt tokens per run, mean (median) | 85.7k (31.1k) | 90.4k (29.3k) |
+| gpt-oss / qwen, mean | 48.7k / 122.8k | 51.4k / 129.3k |
+| tool errors per run | 0.85 | 0.73 |
+
+**Pre-registered claim: not met.** The rule was ledger >= current + 5 passes and fewer said-done-when-not; the ledger
+arm passed 2 fewer (91 vs 93) and said done when not in 12 runs against 13, of more not-done runs (23 vs 21). Not
+"hurts" either (rule: <= current - 5). Read plainly: on these tasks the running tally changed nothing measurable. The
+difference is inside the noise: the use run (PREREG "Using the found tools"), on the same 19 tasks with the same
+current arm a few hours earlier on the other container, passed 89 of 114 (gpt-oss 41, qwen 48), 4 fewer than this
+run's current arm. Easy left little to gain: the current arm already passed 82%, and 16 of the 19 tasks had the same count in both arms; the three differences are pattern_matching 4 -> 5,
+duplicate_name 6 -> 4, recommender_name 4 -> 3. The guess (current 60-90, within 6, "helps" about 1 in 4) held except
+that current was above 90.
+
+- **What the ledger saw:** a tally line in 105 of the 114 easy ledger runs (3.7 a run, about 210 characters). Prompt tokens: the median run is 6% lower with the
+  ledger, the mean 5% higher; the means are carried by a few qwen `file_splitting` runs of up to 2.1M tokens (long runs, some at
+  the turn cap) in both arms (no arm passed `file_splitting`).
+- **Misses:** the class it was built for did not shrink. Runs with no write went 7 -> 10 (all of them failed, both
+  arms); in the two duplicate_name runs the ledger lost, gpt-oss wrote the answer in its reply and never called
+  write_file. The passive line comes after a write or with a later find_tools answer, so a run that reads and
+  then replies without calling either never sees it.
+- **Standard (the diagnosis read these logs), secondary, not met:** ledger arm 29 of 100 (2 incomplete; gpt-oss 9/51,
+  qwen 20/49) against the committed current run's 36 of 101 (gpt-oss 13/51, qwen 23/50) (rule: >= 41). That comparison is not side by side (the
+  committed run is days older, on the first container), so the 7-run gap is not a measured harm, but nothing here
+  points the other way. Said done, was not: 47 of 71 not-done runs (committed current run: 45 of 65). Filesystem 13/59
+  (current 19/59), postgres 16/41 (current 17/42). Prompt tokens per run 669k mean, 208k median (current 639k, 234k).
+- **Exploratory, no claim: the end note** (`toolgraph+ledger+end`, one line once when the agent replies after zero
+  writes and the request asks for a change), on the 19 easy tasks x 2 x 1: 32 of 38 passed, said done when not 3 of
+  6. It fired once: gpt-oss on `lego/fix_data_inconsistencies` had written its SQL in the reply; after the note it ran
+  the statements and the run passed. One repetition; the passive arms' one-repetition share is about 30-31 of 38.
+  Left out of the measured arm from the dev runs (5 notes, 1 write, 0 passes).
+- **Run conduct, disclosed:** (1) Scheduling only, added after the scored run started (no change to how a run goes):
+  workers 0-2 started first, 3-5 a few minutes later; `ledger-help` helpers took slow workers' tasks from the end of
+  their lists, and `ledger-cell` ran single cells (the qwen `file_splitting` cells, `papers_counting`,
+  `department_summary_view`, `create_performance_indexes`) in their own sandboxes. Two cells ran twice
+  (`lego/database_security_policies` qwen, both passed, running at the same time in one cluster; easy `file_splitting`
+  qwen rep 1, both failed); the first row written counts. (2) Workers 0 and 5 were stopped by hand at the end while
+  they repeated cells their helpers were already running (author_folders, baseball_player_analysis, qwen); a guard
+  stopped worker 0 from starting the one cell that had already ended incomplete. (3) 2 incomplete, both qwen standard
+  runs of the ledger arm (`chinook/customer_data_migration`, `student_database/gradebased_score`): 4 tries, each cut
+  by request timeouts. (4) The exploratory arm started while 3 standard cells of the scored run were still going.
+  (5) The harness leaves `mcp-server-sqlite` processes behind after a run (the uvx wrapper is killed, its child is
+  not); orphans from these sandboxes were stopped by PID during the run.
+
+`results/mcpmark-ledger-<model>.jsonl` (each run's calls with the tally lines, `verify.py` tail, tokens, writes),
+`results/mcpmark-ledger-end-<model>.jsonl`, `results/mcpmark-ledger-judge.json`, dev runs
+`results/mcpmark-ledgerdev-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py ledger-score` (no key) and
+`ledger-check` ("mcpmark-ledger: ok", in check.sh).
