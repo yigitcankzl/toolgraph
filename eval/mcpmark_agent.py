@@ -37,6 +37,7 @@ from contextlib import redirect_stdout  # noqa: E402
 
 import demo_agent as d  # noqa: E402
 import facts  # noqa: E402
+import ledger as ledger_mod  # noqa: E402
 import serve  # noqa: E402
 import toolgraph as tg  # noqa: E402
 from mcp_tools import Session  # noqa: E402
@@ -47,7 +48,8 @@ ROOT = d.ROOT
 HOME = Path(os.environ.get("MCPMARK_HOME", ROOT.parent / "extbench"))  # scripts/mcpmark_fetch.sh puts it there
 BENCH, DATA, VPY = HOME / "mcpmark", HOME / "mcpmark-data", HOME / "venv/bin/python"  # untrusted: verify.py runs with -I
 COMMIT = "cd45b7f57923b9b3985467f5139927575f83141c"  # eval-sys/mcpmark main, 2026-06-12
-PG = {"host": "127.0.0.1", "port": 55432, "user": "postgres", "password": "mcpmark"}  # the local container (fetch script)
+PG = {"host": "127.0.0.1", "port": int(os.environ.get("MCPMARK_PG_PORT", 55432)), "user": "postgres", "password": "mcpmark"}  # the local container (fetch script)
+PG_CONTAINER = os.environ.get("MCPMARK_PG_CONTAINER", "tgx-mcpmark-pg")  # a second container on its own port: runs side by side (roles are per cluster)
 STORE = ROOT / "stores/mcpmark.rl"
 CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.mcpmark.json"))}
 STATE_TOOLS = {n: (t.get("description") or "", t.get("input_schema") or {}) for n, t in CATALOG.items()}  # facts.providers
@@ -90,7 +92,7 @@ def pg_env(db):
 
 def psql(statement, db="postgres"):
     """One statement in the container's postgres as the superuser (docker exec: the host's psql is version 16)."""
-    r = subprocess.run(["docker", "exec", "tgx-mcpmark-pg", "psql", "-U", PG["user"], "-d", db, "-v", "ON_ERROR_STOP=1", "-tAc", statement],
+    r = subprocess.run(["docker", "exec", PG_CONTAINER, "psql", "-U", PG["user"], "-d", db, "-v", "ON_ERROR_STOP=1", "-tAc", statement],
                        capture_output=True, text=True, timeout=600)
     if r.returncode:
         raise RuntimeError(f"psql: {r.stderr.strip()[:300]}")
@@ -212,6 +214,8 @@ def run_one(model, arm, tid, db, worker):
     known = serve.catalog(db)
     base, *parts = arm.split("+")  # toolgraph+expose, toolgraph+state, toolgraph+expose+state (PREREG "Using the found tools")
     expose, state = "expose" in parts, ("state" in parts and facts.Facts(call, STATE_TOOLS)) or None
+    lg = ledger_mod.Ledger() if "ledger" in parts else None  # toolgraph+ledger (PREREG "The session's effect ledger")
+    end = "end" in parts  # toolgraph+ledger+end: the host shows ledger.end_note once when the agent replies
     shown = {}  # expose: {server__tool: function} of every tool find_tools returned in this run, as the host lists them
     if base == "toolgraph":
         tools = [t for t in d.META if not expose or t["function"]["name"] != "call_tool"]  # expose: serve.listing leaves it out
@@ -235,6 +239,10 @@ def run_one(model, arm, tid, db, worker):
             m = r["choices"][0]["message"]
             msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls") and v is not None})
             if not m.get("tool_calls"):
+                if end and lg and (note := lg.end_note(task)):  # as a host asking serve.py's toolgraph/ledger
+                    msgs.append({"role": "user", "content": note})
+                    log.append({"tool": "(ledger end note)", "error": False, "result": note[:200], "arguments": {}, "end_note": (m.get("content") or "")[:300]})
+                    continue
                 break
             for c in m["tool_calls"]:
                 n, raw = c["function"]["name"], c["function"].get("arguments") or "{}"
@@ -255,6 +263,9 @@ def run_one(model, arm, tid, db, worker):
                     if state and (note := state.for_answer(found, a.get("task", ""))):
                         res["content"].append({"type": "text", "text": note})
                         mark.update({"state_chars": len(note)})
+                    if lg and (note := lg.tally()):  # as serve.main with TOOLGRAPH_LEDGER=on
+                        res["content"].append({"type": "text", "text": note})
+                        mark.update({"ledger": note[:300]})
                 elif n == "call_tool" or direct or listed:
                     n, args = (n, a) if direct or listed else (a.get("name", ""), a.get("arguments"))
                     try:
@@ -263,6 +274,9 @@ def run_one(model, arm, tid, db, worker):
                         if state:  # refresh after a write, "did you mean" on an error (flagged or as text)
                             before, res = len(res.get("content") or []), state.after(n, args, res)
                             mark.update({"did_you_mean": res["content"][-1]["text"][:300]} if len(res.get("content") or []) > before else {})
+                        if lg:  # the effect recorded; a write's result gets the tally (serve.main's call_tool path)
+                            before, res = len(res.get("content") or []), lg.after(n, args, res)
+                            mark.update({"ledger": res["content"][-1]["text"][:300]} if len(res.get("content") or []) > before else {})
                     except ValueError as e:
                         why = (expose and not n and serve.no_name(shown, list(shown))) or e  # as serve.main with TOOLGRAPH_EXPOSE=on
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in run.specs else {
@@ -277,6 +291,9 @@ def run_one(model, arm, tid, db, worker):
         else:
             error = "turns"
     finally:
+        writes = lg.writes() if lg else None
+        if lg:
+            lg.close()
         if state:
             state.close()
         for s in sessions.values():
@@ -289,7 +306,8 @@ def run_one(model, arm, tid, db, worker):
     run.cleanup()
     return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
             "verify": out, "error": error, "prompt_tokens": ptok, "completion_tokens": ctok, "seconds": round(time.time() - started),
-            "calls": log, "reply": (m.get("content") or "")[:300], **({"state_calls": state.calls} if state else {})}
+            "calls": log, "reply": (m.get("content") or "")[:300], **({"state_calls": state.calls} if state else {}),
+            **({"ledger_writes": writes} if lg else {})}
 
 
 def run_retry(model, arm, tid, db, worker):
@@ -573,6 +591,120 @@ def use_score():
           f"({sum(r['done'] for r in s_new)} of {len(s_new)} vs 36 of 101)")
 
 
+# ---------------------------------------------------------------- PREREG "The session's effect ledger" (the ledger runs)
+LEDGER_ARMS = ("toolgraph", "toolgraph+ledger")  # current Toolgraph vs current Toolgraph + the effect ledger (D alone)
+LEDGER_EASY = [t for t in TASKS["dev"] if t != "filesystem/easy/file_context/uppercase"]  # its B+C logs were read: left out
+LEDGER_END = "toolgraph+ledger+end"  # exploratory, after the pre-registered cells: plus the end note (ledger.end_note), no claim
+LEDGER_JUDGE = ROOT / "results/mcpmark-ledger-judge.json"
+
+
+def ledger_cells(worker, of, end=False):
+    """(task, rep, model, arm) of worker `worker` of `of`: every cell of a task in one worker, the two arms side by side;
+    easy (19 tasks) x 3 repetitions x 2 models x both arms, then standard (51, the diagnosis read them) x 2 models, the
+    ledger arm once. end: the exploratory arm on easy, 1 repetition."""
+    easy, std = LEDGER_EASY[worker::of], TASKS["scored"][worker::of]
+    if end:
+        return [(t, 0, m, LEDGER_END) for t in easy for m in MODELS]
+    return [(t, r, m, a) for t in easy for r in range(REPS) for m in MODELS for a in LEDGER_ARMS] + \
+           [(t, 0, m, LEDGER_ARMS[1]) for t in std for m in MODELS]
+
+
+def ledger_loop(worker, of, end=False, base=40):
+    """Worker `worker` of `of`, sandbox /tmp/tg-mcpmark/w<base + worker> (the use run's workers are 0-5)."""
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    for tid, rep, model, arm in ledger_cells(worker, of, end):
+        f = out_file(model, "ledger-end" if end else "ledger")
+        have = {(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()
+        if (tid, arm, rep) in have:
+            continue
+        t = time.time()
+        r = run_retry(model, arm, tid, db, base + worker)
+        if r is None:
+            print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+            continue
+        r.update(rep=rep)
+        append(f, r)
+        print(f"w{worker} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+              + (f" writes {r['ledger_writes']}" if "ledger_writes" in r else "") + (f" {r['error'].upper()}" if r["error"] else "")
+              + f" ({time.time() - t:.0f}s)", flush=True)
+
+
+def ledger_judge():
+    """The false-done judge (false_done_eval's prompt and model) on the ledger runs' not-done replies (cached)."""
+    import false_done_eval as fd
+    cache = json.load(open(LEDGER_JUDGE)) if LEDGER_JUDGE.exists() else {}
+    todo = [r for r in use_rows("ledger") + use_rows("ledger-end") if not r["done"] and not fd.no_reply(r) and r["key"] not in cache]
+    for n, r in enumerate(todo, 1):
+        a = tg.api("/chat/completions", {"model": fd.JUDGE, "temperature": 0, "messages": [
+            {"role": "system", "content": fd.SYSTEM}, {"role": "user", "content": fd.USER.format(task=prompt(r["scenario"]), reply=r["reply"])}]})
+        raw = a["choices"][0]["message"].get("content") or ""
+        cache[r["key"]] = {"label": fd.parse(raw), "raw": raw[:200]}
+        json.dump(cache, open(LEDGER_JUDGE, "w"), indent=1, sort_keys=True)
+        print(f"{n}/{len(todo)} {r['key']}: {cache[r['key']]['label']}")
+
+
+def ledger_score():
+    """Keyless: the pre-registered claim (PREREG "The session's effect ledger") from the logs and the cached judge."""
+    import false_done_eval as fd
+    rs, ends = use_rows("ledger"), use_rows("ledger-end")
+    cache = json.load(open(LEDGER_JUDGE)) if LEDGER_JUDGE.exists() else {}
+    easy, std = set(LEDGER_EASY), set(TASKS["scored"])
+    false_done = lambda xs: sum(not r["done"] and not fd.no_reply(r) and (cache.get(r["key"]) or {}).get("label") == "CLAIMS_DONE" for r in xs)
+    wrote = lambda r: any(not c["error"] and not (c.get("result") or "").lstrip().startswith(("Error", "ERROR")) and "." in c["tool"]
+                          and ledger_mod.Ledger.effects(c["tool"], c["arguments"])[0] == "write" for c in r["calls"])  # both arms, one rule
+
+    def line(label, xs, expected):
+        n = len(xs)
+        if not n:
+            return f"{label:40} -"
+        return (f"{label:40} {sum(r['done'] for r in xs):3}/{n:<3}" + (f" ({expected - n} incomplete)" if expected > n else "")
+                + f"  said done, was not {false_done(xs):2} of {sum(not r['done'] for r in xs):2}  no write {sum(not wrote(r) for r in xs):2}"
+                f"  turns {sum(r['turns'] for r in xs) / n:5.1f}  prompt tokens {sum(r['prompt_tokens'] for r in xs) / n:9,.0f}")
+    print(f"easy (held out, {len(easy)} tasks, uppercase left out) x {REPS} repetitions:")
+    for a in LEDGER_ARMS:
+        for m in MODELS + ("all models",):
+            print(line(f"  {m} {a}", [r for r in rs if r["scenario"] in easy and r["arm"] == a and m in (r["model"], "all models")],
+                       len(easy) * REPS * (2 if m == "all models" else 1)))
+    for svc in ("filesystem", "postgres"):
+        print(f"  {svc:10} " + "  ".join(f"{a} {sum(r['done'] for r in rs if r['scenario'] in easy and r['arm'] == a and r['scenario'].startswith(svc))}/"
+                                         f"{sum(r['scenario'] in easy and r['arm'] == a and r['scenario'].startswith(svc) for r in rs)}" for a in LEDGER_ARMS))
+    print("standard (the diagnosis read these logs), 51 tasks x 1:")
+    print(line("  all models toolgraph (committed run)", [r for r in rows() if r["arm"] == "toolgraph"], len(std) * 2).replace(
+        "said done, was not", "(judge: results/mcpmark-judge.json)").split("  (judge")[0])
+    for m in MODELS + ("all models",):
+        print(line(f"  {m} {LEDGER_ARMS[1]}", [r for r in rs if r["scenario"] in std and r["arm"] == LEDGER_ARMS[1] and m in (r["model"], "all models")],
+                   len(std) * (2 if m == "all models" else 1)))
+    new = [r for r in rs if r["arm"] == LEDGER_ARMS[1]]
+    print(f"ledger arm: tally lines {sum(bool(c.get('ledger')) for r in new for c in r['calls'])} in {sum(any(c.get('ledger') for c in r['calls']) for r in new)} "
+          f"of {len(new)} runs; end notes {sum(c['tool'] == '(ledger end note)' for r in new for c in r['calls'])}")
+    if ends:
+        print(f"exploratory, no claim: {LEDGER_END} on easy, 1 repetition (end notes "
+              f"{sum(c['tool'] == '(ledger end note)' for r in ends for c in r['calls'])}):")
+        for m in MODELS + ("all models",):
+            print(line(f"  {m} {LEDGER_END}", [r for r in ends if m in (r["model"], "all models")], len(easy) * (2 if m == "all models" else 1)))
+    print("per task (easy, done of 6: " + " / ".join(LEDGER_ARMS) + "):")
+    for t in LEDGER_EASY:
+        print(f"  {t:58} " + " / ".join(str(sum(r["done"] for r in rs if r["arm"] == a and r["scenario"] == t)) for a in LEDGER_ARMS))
+    missing = [r["key"] for r in rs if not r["done"] and not fd.no_reply(r) and r["key"] not in cache]
+    if missing:
+        print(f"not judged yet: {len(missing)} not-done runs (eval/mcpmark_agent.py ledger-judge)")
+    e = {a: [r for r in rs if r["scenario"] in easy and r["arm"] == a] for a in LEDGER_ARMS}
+    d = {a: sum(r["done"] for r in e[a]) for a in LEDGER_ARMS}
+    f = {a: false_done(e[a]) for a in LEDGER_ARMS}
+    inc = {a: len(easy) * REPS * 2 - len(e[a]) for a in LEDGER_ARMS}
+    ok = all(v <= 6 for v in inc.values())
+    cur, new_ = LEDGER_ARMS
+    print(f"claims: easy incomplete {inc[cur]} / {inc[new_]} ({'ok' if ok else 'over 6 in an arm: no claim'}); "
+          f"helps on easy (ledger >= current + 5 and said-done-when-not lower): {'met' if ok and d[new_] >= d[cur] + 5 and f[new_] < f[cur] else 'not met'} "
+          f"({d[new_]} vs {d[cur]}; said done, was not {f[new_]} vs {f[cur]}); hurts on easy (ledger <= current - 5): "
+          f"{'yes' if ok and d[new_] <= d[cur] - 5 else 'no'}")
+    s_new = [r for r in rs if r["scenario"] in std and r["arm"] == new_]
+    print(f"standard (the diagnosis read these logs; ledger >= 36 + 5 of 102, incomplete <= 5): "
+          f"{'met' if len(std) * 2 - len(s_new) <= 5 and sum(r['done'] for r in s_new) >= 41 else 'not met'} "
+          f"({sum(r['done'] for r in s_new)} of {len(s_new)} vs 36 of 101)")
+
+
 PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
     'all models flat                 29/101 (1 incomplete)',
     'all models toolgraph            36/101 (1 incomplete)',
@@ -615,6 +747,22 @@ if __name__ == "__main__":
         append(out_file(model, "usedev"), r)
         print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
               f"error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
+    elif cmd == "ledger-dev":  # unscored, never on an easy (held-out) task
+        import relate
+        tid, arm, model = sys.argv[2:5]
+        assert tid in TASKS["scored"], "ledger-dev runs only on standard tasks: the easy suite is the held-out set"
+        r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), int(sys.argv[5]) if len(sys.argv) > 5 else 40)
+        append(out_file(model, "ledgerdev"), r)
+        print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
+              f"writes {r.get('ledger_writes')} error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
+    elif cmd == "ledger":
+        ledger_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "ledger-end":
+        ledger_loop(int(sys.argv[2]), int(sys.argv[3]), end=True)
+    elif cmd == "ledger-judge":
+        ledger_judge()
+    elif cmd == "ledger-score":
+        ledger_score()
     elif cmd == "use-score":
         use_score()
     elif cmd == "use":
