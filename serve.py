@@ -10,6 +10,9 @@ Off by default until measured (PREREG "Using the found tools"): TOOLGRAPH_EXPOSE
 as a tool of its own (server__tool, its own input schema; tools/list_changed), called through the same path as
 call_tool; TOOLGRAPH_STATE=on adds the live state of the answer's servers (facts.py: tables, columns, foreign keys, join
 paths; the directory tree) to find_tools' answer and "did you mean" to a call that failed on a name or path.
+TOOLGRAPH_LEDGER=on (ledger.py; PREREG "The session's effect ledger") records each call's effect as graph data, (:Call)
+-[:READ|WROTE]->(:File|:Dir|:Table), and adds the session's running tally to each write's result and to find_tools' answer;
+a host that asks toolgraph/ledger when the agent replies gets one line if the session wrote nothing.
 
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
@@ -39,6 +42,7 @@ import relate
 import contracts
 import facts
 import hybrid
+import ledger as ledger_mod
 import memory
 import toolgraph as tg
 from mcp_tools import Session
@@ -345,6 +349,7 @@ def with_verify(db, name, out):
 
 EXPOSE = os.environ.get("TOOLGRAPH_EXPOSE", "off") == "on"  # PREREG "Using the found tools": off until measured
 STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG section: live state as graph data (facts.py)
+LEDGER = os.environ.get("TOOLGRAPH_LEDGER", "off") == "on"  # PREREG "The session's effect ledger": off until measured
 EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
                "The tools it returns are added to your tools: call each one directly by its own name. "
                "Call find_tools again for another part of the request.")
@@ -928,6 +933,7 @@ def main(servers_path, store):
                     verify_later(mem, mlock, specs, run, trail, queued)
 
     state = facts.Facts(request, facts.catalog(db)) if STATE else None  # TOOLGRAPH_STATE=on: live state (facts.py)
+    ledger = ledger_mod.Ledger() if LEDGER else None  # TOOLGRAPH_LEDGER=on: each call's effect, the session's tally
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
         msg = json.loads(line)
@@ -958,16 +964,22 @@ def main(servers_path, store):
                     result = text(json.dumps(plan[0], indent=1) if plan[0] else no_match(db, a["task"]))
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
+                    if ledger and (note := ledger.tally()):  # what this session read and changed so far
+                        result["content"].append({"type": "text", "text": note})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":
                 warn, ran = preflight_covered(db, check_plan(db, a["code"]), a["code"]), []
-                fenced = lambda n, x: {**text(no), "isError": True} if (no := out_of_scope(plan[0], n)) else ran.extend(preflight(pdb, call, n, done)) or call(n, x)
+                kinds = []  # TOOLGRAPH_LEDGER=on: the program's calls are recorded as they run
+                logged = lambda n, x: (r := call(n, x), ledger and kinds.append(ledger.record(n, x, r)))[0]
+                fenced = lambda n, x: {**text(no), "isError": True} if (no := out_of_scope(plan[0], n)) else ran.extend(preflight(pdb, call, n, done)) or logged(n, x)
                 out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], fenced)}
                 out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
+                if "write" in kinds and (note := ledger.tally()):
+                    result["content"].append({"type": "text", "text": note})
             elif m == "tools/call" and (p["name"] == "call_tool" or p["name"] in shown):
                 name, args, result = (a.get("name"), a.get("arguments"), None) if p["name"] == "call_tool" else (p["name"], a, None)
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
@@ -985,11 +997,15 @@ def main(servers_path, store):
                         ran = preflight(db, call, name, done)
                         result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
                         result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
+                        result = ledger.after(name, args, result) if ledger else result  # the tally after a write
             elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
                 if mem is not None:
                     with mlock:
                         memory.outcome(mem, run, bool(p["done"]))
                 result = {"recorded": mem is not None}
+            elif m == "toolgraph/ledger":  # the host, when the agent replies: one line if the session changed nothing
+                note = ledger.end_note(p.get("task") or task[0]) if ledger else None
+                result = {"tally": ledger.tally() if ledger else None, "note": note}
             elif m == "ping":
                 result = {}
             else:
