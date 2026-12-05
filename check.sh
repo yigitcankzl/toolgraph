@@ -42,6 +42,7 @@ $P eval/hybrid_agent.py | grep -q "hybrid-eval: ok"  # hybrid auto mode (all+gra
 $P eval/mcpmark_agent.py | grep -q "mcpmark: ok"  # MCPMark (external benchmark, its verify.py checks): the 306 runs re-scored from the logs and the cached judge (RESULTS)
 $P eval/mcpmark_agent.py use-check | grep -q "mcpmark-use: ok"  # "Using the found tools": the 340 scored runs (easy both arms, standard new arm) and the 240 exploratory ablation runs re-scored from the logs, the claim line pinned (RESULTS)
 $P eval/mcpmark_agent.py ledger-check | grep -q "mcpmark-ledger: ok"  # the effect ledger on MCPMark easy (19 tasks x 2 x 3, both arms) and standard, re-scored from the logs and the cached judge (RESULTS)
+$P eval/mcpmark_agent.py grain-check | grep -q "grain-eval: ok"  # the grain guard on MCPMark easy postgres (10 tasks x 2 x 3, both arms) and standard postgres, re-scored from the logs, the claim line pinned (RESULTS "Grain guard")
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
 echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, skills, init, plan)"
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")

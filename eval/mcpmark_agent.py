@@ -952,6 +952,26 @@ def grain_score():
           f"vs {sum(not r['done'] and inflated(r['verify']) for r in s_old)} (target <= 3)")
 
 
+GRAIN_PINNED = [  # lines of `grain-score` pinned after the grain run (RESULTS "Grain guard")
+    'all models toolgraph                    52/60   inflated  1  notes   0 in  0 runs  turns   8.6  prompt tokens    42,763  completion   1,957',
+    'all models toolgraph+grain              52/60   inflated  0  notes   0 in  0 runs  turns   8.1  prompt tokens    43,674  completion   1,933',
+    'gpt-oss-120b toolgraph+grain             6/21   inflated  2  notes   4 in  3 runs  turns  22.9  prompt tokens   314,065  completion  11,054',
+    'qwen3.6-35b-a3b toolgraph+grain         14/21   inflated  1  notes  13 in  3 runs  turns  33.6  prompt tokens   522,749  completion  11,498',
+    'all models toolgraph (committed run)    17/42   inflated  7  notes   0 in  0 runs  turns  31.9  prompt tokens   598,779  completion  13,226',
+    'all models toolgraph+grain              20/42   inflated  3  notes  17 in  6 runs  turns  28.2  prompt tokens   418,407  completion  11,276',
+    'grain arm: notes 17 (join repeats rows 1, history read whole 9, ended periods 7); runs with a note 6 of 102, of them passed 2; profile shown in 94 runs, 822 characters each; guard statements per run 56.2 (6.7 s), unparsed 0',
+    'claims: easy incomplete 0 / 0 (ok); grain helps on easy (grain >= current + 4): not met (52 vs 52); grain hurts on easy (grain <= current - 4): no; standard (grain >= 21 of 42, incomplete <= 2): not met (20 of 42 vs 17 of 42); inflated aggregates on standard 3 vs 7 (target <= 3)',
+]
+
+
+def grain_check():
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        grain_score()
+    miss = [p for p in GRAIN_PINNED if p not in buf.getvalue()]
+    print("grain-eval: ok" if GRAIN_PINNED and not miss else f"grain-eval: MISMATCH {miss or 'nothing pinned'}")
+
+
 # ---------------------------------------------------------------- PREREG "File contents in the graph" (the fsindex runs)
 FS_ARMS = ("toolgraph", "toolgraph+fsindex")  # current Toolgraph vs current Toolgraph plus grep_files over the content index
 FS_EASY = [t for t in TASKS["dev"] if t.startswith("filesystem/") and t != "filesystem/easy/file_context/uppercase"]  # its logs were read
@@ -1204,6 +1224,8 @@ if __name__ == "__main__":
         grain_score()
     elif cmd == "ledger-check":
         ledger_check()
+    elif cmd == "grain-check":
+        grain_check()
     elif cmd == "use-score":
         use_score()
     elif cmd == "use-check":  # keyless: re-score the use runs, compare with the committed numbers
