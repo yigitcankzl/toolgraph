@@ -2184,3 +2184,86 @@ the remaining misses there were the model ignoring the schema it read, which no 
 for "add ... in the Neo4j graph database" is still made (other_server only offers the way out). New task kinds
 (add_observations, a team read) are untested. Guess: flat 6-16, Toolgraph 26-38, all 32-42; the claim (>= all - 4) a
 little more likely met than not; beating all tools unlikely.
+
+## MCPMark: an external benchmark, its tasks and its checks (2026-12-05 04:10, written before any scored run)
+
+Question: every earlier agent run used tasks and checks we wrote. On a public benchmark whose tasks **and** success
+checks were written by others, does Toolgraph keep up with giving the model every tool, and does it beat the 10 nearest
+tools? Script: `eval/mcpmark_agent.py` (committed with this section).
+
+**Benchmark.** MCPMark (github.com/eval-sys/mcpmark, Apache-2.0; its `standard` suite is "MCPMark Verified"), commit `cd45b7f57923b9b3985467f5139927575f83141c`
+(2026-06-12). Each task is `description.md` (the prompt) + `verify.py` (a script that checks the end state and exits 0 on
+success), both by MCPMark's authors; task states are their downloads (`storage.mcpmark.ai`: 10 folder zips, 5 Postgres
+backups; SHA-256 in `data/mcpmark-sha256.txt`). Not copied into this repo: `scripts/mcpmark_fetch.sh` downloads the
+pinned commit and the states outside it, checks the hashes, and starts MCPMark's Postgres image
+(`pgvector/pgvector:0.8.0-pg17-bookworm`, 127.0.0.1:55432) with the five sample databases restored as MCPMark does.
+Checked and not taken (each fails a requirement): MCP-Bench (Accenture; LLM judge, no license file, many servers need
+keys), MCP-Universe (Salesforce; most domains need Google Maps, GitHub, SerpAPI or Blender; its finance tasks are 2
+servers with live Yahoo data), LiveMCPBench and MCP-AgentBench (LLM-judged outcomes), MCPToolBench++ (mostly single
+calls matched to a reference), TOUCAN (training data, no checks).
+
+**Subset rule (mechanical, fixed now):** every MCPMark task of the services that need no account or key: `filesystem`
+and `postgres` (notion, github, playwright, playwright_webarena, supabase, insforge need tokens, a browser or web
+sites). **Scored: the `standard` suite, 51 tasks** (filesystem 30, postgres 21); **dev: the `easy` suite, 20 tasks**,
+never scored. IDs in `data/mcpmark-tasks.json`. `selftest` (keyless, no model): each of the 71 checks fails on its fresh
+state (0 of 71 pass; run before this entry).
+
+**Servers, as MCPMark pins them.** `@modelcontextprotocol/server-filesystem@2025.12.18` (14 tools) on a copy of the
+task's folder (filesystem tasks) and `postgres-mcp==0.3.0 --access-mode=unrestricted` (9 tools) on a fresh copy of the
+task's database (postgres tasks: `CREATE DATABASE ... TEMPLATE <sample>`, or an empty database plus the task's
+`prepare_environment.py` for `security` and `vectors`, as MCPMark). Disclosed deviation: postgres-mcp 0.3.0 pins
+`pglast==7.2.0`, which is no longer on PyPI (`uvx postgres-mcp==0.3.0`: "no version of pglast==7.2.0"), so it runs with uv overrides
+`pglast==7.25` and `mcp[cli]==1.30.0` (`data/mcpmark-pg-overrides.txt`; mcp 2.x removed the module it imports). Every
+run starts the same host: these two (filesystem on a scratch folder for postgres tasks, postgres-mcp on an empty scratch
+database for filesystem tasks) and the 7 other keyless servers of the 126-tool catalog on a scratch sandbox, each started
+on its first call. Servers and checks get no API key in their environment. Checks and prepare scripts run with
+`python -I` in their own venv (psycopg2-binary, numpy).
+
+**Catalog and store.** `catalogs/catalog.mcpmark.json`: the 126-tool catalog with its filesystem server replaced by the
+pinned version (16 -> 14 tools; `append_file`, `copy_file` gone, all 14 definitions changed) plus postgres-mcp's 9:
+**133 tools** (about 19.6k tokens of definitions: the catalog fits, so the all-tools arm runs). `stores/mcpmark.rl`
+(26 MB): a copy of large.rl, then `toolgraph.py reindex catalogs/catalog.mcpmark.json stores/mcpmark.rl` (the product
+path, builder gpt-oss-120b; 23 tools rebuilt, 2 deleted, 27 edges on the rebuilt tools; no hand edges, no refine-checks,
+as neo4j.rl). Built from the tool definitions only, never from MCPMark's tasks or checks; read before this entry and
+left as built. Disclosed: the builder gave postgres-mcp no schema step for `execute_sql` (its only edges are optional
+`get_object_details -> list_objects -> list_schemas`), so on the postgres tasks Toolgraph's graph adds little ordering;
+on filesystem most tools need `list_allowed_directories` (required) and `move_file` needs `create_directory`.
+`(:Meta)` mode graph+actions, as large.rl.
+
+**Arms** (large_agent.py's v2+ loop, `run_one` in the script: tolerant `call_tool`, temperature 0, demo_agent's system
+prompt; the task text is MCPMark's prompt as its harness builds it, `description.md`, plus its one-line note on postgres
+tasks; no sandbox path is given): `flat` (the 10 tools nearest to the task text, from mcpmark.rl), `toolgraph`
+(find_tools + call_tool on mcpmark.rl, the whole store, no host filter), `all` (all 133 tools as functions). Limits as
+MCPMark's harness: **100 turns, 3,600 s**; a tool result over 40,000 characters is cut with a note (MCPMark cuts nothing;
+one huge result would otherwise end a run on the context limit; the same for every arm). An agent request the API
+rejects for its length ends the run there (scored by verify.py as it stands). API timeouts: up to 4 tries from a fresh
+reset, 120 s apart; then the run is incomplete, not rerun.
+
+**Runs.** gpt-oss-120b and qwen3.6-35b-a3b, **1 repetition** (decided now, from time: MCPMark tasks run up to 100
+turns), 51 tasks x 3 arms x 2 models = **306 runs, 102 per arm** -> `results/mcpmark-<model>.jsonl`. Six workers at
+once (`eval/mcpmark_agent.py run W 6`, one `systemd-run CPUQuota=200% MemoryMax=4G nice` scope), each with the scored
+tasks `W::6` in file order and each task's six cells (per model, the arms flat, toolgraph, all) in turn, so no task runs
+in two workers at once. No change to the product, store, harness, prompts or checks after the first scored run; no
+rerun of a completed run. Dev before this entry, on dev tasks only (`results/mcpmark-dev-<model>.jsonl`): `postgres/easy/
+employees/hiring_year_summary` x 3 arms with gpt-oss (3 done) and `filesystem/easy/papers/papers_counting` x 3 arms
+with qwen (flat and toolgraph done, all not: it counted 84 files, not 83). Only a crash of the new code may be fixed
+after the first scored run (disclosed in RESULTS).
+
+**Scoring.** Primary: **MCPMark's own metric**, a run passes when the task's `verify.py` exits 0 on the end state
+(pass@1 over 1 repetition), per arm pooled over both models, per model, per service, per task. Secondary (ours): said
+done when not, the same false-done judge on the not-done runs' final replies (gpt-oss-120b, temperature 0, cached in
+`results/mcpmark-judge.json`); prompt and completion tokens per run; turns; how runs ended (turn cap, timeout, context).
+No order scorer: MCPMark has no reference tool order.
+
+**Claim rules (fixed now)**, only if at most 5 runs of any arm are incomplete (else no claim):
+- "Toolgraph matches all tools on MCPMark": toolgraph passes >= all passes - 5 (of 102), reported with prompt tokens
+  per run;
+- "Toolgraph is ahead of the 10 nearest tools on MCPMark": toolgraph passes >= flat passes + 6.
+`eval/mcpmark_agent.py score` prints both. Reported whatever comes out, per task, in RESULTS.
+
+**Expectation, written now.** The `standard` suite at this commit is "MCPMark Verified" (environments pinned, verifiers
+stabilized); its README reports, over all its services, gpt-5.5 (xhigh) 92.9% and kimi-k2.7 81.1% (older task versions:
+gpt-5-high 51.6%). Our two models are smaller and the subset has no notion/github tasks. Guess: all 30-65 of 102,
+toolgraph within 8 of all, flat 0-10 below toolgraph (on filesystem tasks the 10 nearest tools are mostly filesystem's
+own 14; on postgres, postgres-mcp has 9 tools, with sqlite and the reference postgres server as look-alikes).
+Toolgraph's prompt tokens per run well under all's, more turns than all.

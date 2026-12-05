@@ -1,0 +1,442 @@
+"""MCPMark, an external benchmark: its tasks and its own verify.py checks, the three arms of the large-catalog runs
+(PREREG "MCPMark: an external benchmark, its tasks and its checks").
+
+MCPMark (github.com/eval-sys/mcpmark, Apache-2.0, pinned commit below) ships each task as description.md + verify.py,
+both written by its authors. The keyless subset: every task of its two services that need no account or key
+(filesystem, postgres). The task texts and checks are not copied into this repo: scripts/mcpmark_fetch.sh downloads
+them (and the task states) to $MCPMARK_HOME, outside the repo, and data/mcpmark-tasks.json lists the task IDs.
+
+The catalog is large.rl's 126 tools with the filesystem server replaced by the version MCPMark pins (14 tools) plus
+postgres-mcp 0.3.0 (9 tools): 133 tools, stores/mcpmark.rl (a copy of large.rl, then `toolgraph.py reindex
+catalogs/catalog.mcpmark.json stores/mcpmark.rl`; no hand edges). Arms as in large_agent.py: flat (10 nearest tools),
+toolgraph (find_tools + call_tool on mcpmark.rl), all (every tool in the prompt). A run is done when the task's own
+verify.py exits 0 on the end state, as MCPMark scores it.
+
+  bash scripts/mcpmark_fetch.sh                             # benchmark, task states, postgres container (once)
+  .venv/bin/python eval/mcpmark_agent.py selftest           # every verify.py fails on the fresh state (keyless, no model)
+  .venv/bin/python eval/mcpmark_agent.py dev TASK ARM MODEL [W] # one unscored run on a dev task -> results/mcpmark-dev-<model>.jsonl
+  .venv/bin/python eval/mcpmark_agent.py run W N            # worker W of N over the scored tasks -> results/mcpmark-<model>.jsonl
+  .venv/bin/python eval/mcpmark_agent.py judge              # false-done judge on the not-done runs (cached)
+  .venv/bin/python eval/mcpmark_agent.py score              # keyless re-score of the committed logs
+  .venv/bin/python eval/mcpmark_agent.py                    # keyless: re-score, compare with the committed numbers -> "mcpmark: ok"
+"""
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import fcntl  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+import shutil  # noqa: E402
+import sqlite3  # noqa: E402
+import subprocess  # noqa: E402
+import time  # noqa: E402
+import urllib.error  # noqa: E402
+from contextlib import redirect_stdout  # noqa: E402
+
+import demo_agent as d  # noqa: E402
+import serve  # noqa: E402
+import toolgraph as tg  # noqa: E402
+from mcp_tools import Session  # noqa: E402
+
+ROOT = d.ROOT
+HOME = Path(os.environ.get("MCPMARK_HOME", ROOT.parent / "extbench"))  # scripts/mcpmark_fetch.sh puts it there
+BENCH, DATA, VPY = HOME / "mcpmark", HOME / "mcpmark-data", HOME / "venv/bin/python"  # untrusted: verify.py runs with -I
+COMMIT = "cd45b7f57923b9b3985467f5139927575f83141c"  # eval-sys/mcpmark main, 2026-06-12
+PG = {"host": "127.0.0.1", "port": 55432, "user": "postgres", "password": "mcpmark"}  # the local container (fetch script)
+STORE = ROOT / "stores/mcpmark.rl"
+CATALOG = {f"{t['server']}.{t['name']}": t for t in json.load(open(ROOT / "catalogs/catalog.mcpmark.json"))}
+TASKS = json.load(open(ROOT / "data/mcpmark-tasks.json"))  # {"scored": [...], "dev": [...]}, ids service/suite/category/task
+MODELS, ARMS = d.MODELS, ("flat", "toolgraph", "all")
+TURNS, WALL, CUT = 100, 3600, 40000  # MCPMark's turn cap and timeout; a tool result is cut at 40,000 characters
+OVERRIDES = ROOT / "data/mcpmark-pg-overrides.txt"  # postgres-mcp 0.3.0 pins pglast==7.2.0, no longer on PyPI
+BLANK = {"OPENAI_API_KEY": "", "OPENAI_API_BASE": ""}  # servers and checks never see the key
+LARGE = {k: v for k, v in json.load(open(ROOT / "catalogs/servers.large.json"))["mcpServers"].items() if k != "filesystem"}
+PG_NOTE = "\n\nNote: Use PostgreSQL MCP tools to complete this task. The database connection is already configured."  # as MCPMark
+
+
+def fs_spec(root):
+    return {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@2025.12.18", str(root)], "env": BLANK}
+
+
+def pg_spec(db):
+    return {"command": "uvx", "args": ["--python", "3.12", "--overrides", str(OVERRIDES), "postgres-mcp==0.3.0", "--access-mode=unrestricted"],
+            "env": {**BLANK, "DATABASE_URI": f"postgresql://{PG['user']}:{PG['password']}@{PG['host']}:{PG['port']}/{db}"}}
+
+
+def task_dir(tid):
+    return BENCH / "tasks" / tid
+
+
+def prompt(tid):
+    text = (task_dir(tid) / "description.md").read_text()
+    return text + PG_NOTE if tid.startswith("postgres/") else text
+
+
+def clean_env(**extra):
+    return {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), "LANG": "C.UTF-8", **extra}
+
+
+def pg_env(db):
+    return clean_env(POSTGRES_HOST=PG["host"], POSTGRES_PORT=str(PG["port"]), POSTGRES_USERNAME=PG["user"],
+                     POSTGRES_PASSWORD=PG["password"], POSTGRES_DATABASE=db,
+                     DATABASE_URL=f"postgresql://{PG['user']}@{PG['host']}:{PG['port']}/{db}")
+
+
+def psql(statement, db="postgres"):
+    """One statement in the container's postgres as the superuser (docker exec: the host's psql is version 16)."""
+    r = subprocess.run(["docker", "exec", "tgx-mcpmark-pg", "psql", "-U", PG["user"], "-d", db, "-v", "ON_ERROR_STOP=1", "-tAc", statement],
+                       capture_output=True, text=True, timeout=600)
+    if r.returncode:
+        raise RuntimeError(f"psql: {r.stderr.strip()[:300]}")
+    return r.stdout.strip()
+
+
+def fresh_db(name, template=None):
+    psql(f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'")
+    psql(f'DROP DATABASE IF EXISTS "{name}"')
+    if template:
+        psql(f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{template}'")
+    psql(f'CREATE DATABASE "{name}"' + (f' WITH TEMPLATE "{template}"' if template else ""))
+
+
+TEMPLATES = ("employees", "chinook", "dvdrental", "sports", "lego")  # restored once by the fetch script, as MCPMark does
+
+
+class Run:
+    """One task's sandbox: /tmp/tg-mcpmark/w<W>; specs of the servers the host runs; the check's environment."""
+
+    def __init__(self, tid, worker):
+        self.tid, self.worker = tid, worker
+        self.service, _, self.category, self.task = tid.split("/")
+        self.box = Path(f"/tmp/tg-mcpmark/w{worker}")
+        self.db = None
+
+    def reset(self):
+        subprocess.run(["rm", "-rf", str(self.box)], check=True)
+        scratch = self.box / "scratch"  # the 126 catalog's keyless servers work here (none of the tasks needs them)
+        (scratch / "repo").mkdir(parents=True)
+        git = lambda *a: subprocess.run(["git", *a], cwd=scratch / "repo", check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        git("config", "user.name", "Scratch")
+        git("config", "user.email", "scratch@example.com")
+        (scratch / "repo/README.md").write_text("# scratch\n")
+        git("add", "README.md")
+        git("commit", "-qm", "init")
+        sqlite3.connect(scratch / "shop.db").close()
+        specs = json.loads(json.dumps(LARGE).replace("/tmp/tg-large", str(scratch)))
+        for s in specs.values():
+            s["env"] = {**s.get("env", {}), **BLANK}
+        if self.service == "filesystem":
+            self.root = self.box / self.category  # a copy of the category's state, as MCPMark's backup copy
+            shutil.copytree(DATA / "fs" / self.category, self.root, symlinks=True)
+            scratch_db = f"tgx_scratch_w{self.worker}"
+            fresh_db(scratch_db)
+            specs.update({"filesystem": fs_spec(self.root), "postgres-mcp": pg_spec(scratch_db)})
+            self.env = clean_env(FILESYSTEM_TEST_DIR=str(self.root))
+        else:
+            self.db = f"mcpmark_{self.category}_{self.task}_w{self.worker}"
+            if self.category in TEMPLATES:
+                fresh_db(self.db, self.category)
+            else:  # security, vectors: an empty database, then the task's prepare_environment.py (as MCPMark)
+                fresh_db(self.db)
+                p = subprocess.run([str(VPY), "-I", "prepare_environment.py"], cwd=task_dir(self.tid), env=pg_env(self.db),
+                                   capture_output=True, text=True, timeout=300)
+                if p.returncode:
+                    raise RuntimeError(f"prepare_environment.py failed: {p.stderr[-500:]}")
+            specs.update({"filesystem": fs_spec(scratch), "postgres-mcp": pg_spec(self.db)})
+            self.env = pg_env(self.db)
+        self.specs = specs
+
+    def verify(self):
+        """The task's own verify.py on the end state: (exit code 0, last 1,500 characters of its output)."""
+        cmd = [str(VPY), "-I", str(task_dir(self.tid) / "verify.py")] + ([self.db] if self.db else [])
+        try:
+            p = subprocess.run(cmd, cwd=self.box, env=self.env, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            return False, "verify.py timed out (300 s)"
+        return p.returncode == 0, (p.stdout + p.stderr)[-1500:]
+
+    def cleanup(self):
+        if self.db:
+            fresh_db(self.db)
+            psql(f'DROP DATABASE IF EXISTS "{self.db}"')
+
+
+class ContextRejected(Exception):
+    pass
+
+
+def agent_api(body):
+    """tg.api for the agent's own requests; a 400 about the context length ends the run (not done), not retried."""
+    try:
+        return tg.api("/chat/completions", body)
+    except urllib.error.HTTPError as e:
+        text = e.read().decode(errors="replace") if e.code == 400 else ""
+        if e.code == 400 and any(w in text.lower() for w in ("context", "maximum", "too long", "token")):
+            tg.API_REFUSED = None
+            raise ContextRejected(text[:300])
+        raise
+
+
+def fn(name):
+    t = CATALOG[name]
+    return {"type": "function", "function": {"name": name.replace(".", "__"), "description": t["description"][:1000],
+                                             "parameters": t.get("input_schema") or {"type": "object", "properties": {}}}}
+
+
+def run_one(model, arm, tid, db, worker):
+    """demo_agent.run_one's loop (tolerant call_tool, temperature 0, same system prompt) with MCPMark's limits."""
+    run = Run(tid, worker)
+    run.reset()
+    sessions, log, turns, ptok, ctok, error, m = {}, [], 0, 0, 0, None, {}
+    started = time.time()
+
+    def call(name, args):
+        server, _, tool = name.partition(".")
+        if server not in run.specs:
+            return {"isError": True, "content": [{"type": "text", "text": f"unknown server {server} (not running on this host)"}]}
+        try:
+            if server not in sessions:
+                sessions[server] = Session(server, run.specs[server])
+            return sessions[server].request("tools/call", {"name": tool, "arguments": args or {}})
+        except Exception as e:
+            return {"isError": True, "content": [{"type": "text", "text": str(e)[:500]}]}
+
+    task = prompt(tid)
+    known = serve.catalog(db)
+    if arm == "toolgraph":
+        tools, extra = d.META, "To find tools, " + d.TG_NOTE
+    else:
+        names = list(tg.search(db, task))[:10] if arm == "flat" else list(CATALOG)
+        tools, extra = [fn(n) for n in names], ""
+    msgs = [{"role": "system", "content": d.SYSTEM.format(extra=extra).strip()}, {"role": "user", "content": task}]
+    try:
+        for turns in range(1, TURNS + 1):
+            if time.time() - started > WALL:
+                error = "timeout"
+                break
+            try:
+                r = agent_api({"model": model, "temperature": 0, "messages": msgs, "tools": tools})
+            except ContextRejected as e:
+                error, m = "context", {"content": f"[context rejected] {e}"}
+                break
+            u = r.get("usage") or {}
+            ptok, ctok = ptok + u.get("prompt_tokens", 0), ctok + u.get("completion_tokens", 0)
+            m = r["choices"][0]["message"]
+            msgs.append({k: v for k, v in m.items() if k in ("role", "content", "tool_calls") and v is not None})
+            if not m.get("tool_calls"):
+                break
+            for c in m["tool_calls"]:
+                n = c["function"]["name"]
+                try:
+                    a = json.loads(c["function"].get("arguments") or "{}")
+                except Exception:
+                    a = {}
+                direct = arm == "toolgraph" and n not in ("find_tools", "call_tool")  # tolerant, as large_agent.py v2+
+                args, mark = a, ({"direct": True} if direct else {})
+                if n == "find_tools":
+                    res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
+                elif n == "call_tool" or direct:
+                    n, args = (n, a) if direct else (a.get("name", ""), a.get("arguments"))
+                    try:
+                        n, args = serve.tolerant(known, n, args)
+                        res = call(n, args)
+                    except ValueError as e:
+                        res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in run.specs else {
+                            "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
+                else:
+                    n = n.replace("__", ".", 1)
+                    res = call(n, a)
+                text = "\n".join(x.get("text", "") for x in res.get("content", []) if x.get("type") == "text")
+                log.append({"tool": n, "error": bool(res.get("isError")), "result": text[:200], "arguments": args, **mark})
+                msgs.append({"role": "tool", "tool_call_id": c["id"],
+                             "content": text if len(text) <= CUT else text[:CUT] + f"\n[cut: {len(text)} characters]"})
+        else:
+            error = "turns"
+    finally:
+        for s in sessions.values():
+            try:
+                s.p.stdin.close()
+                s.p.wait(10)
+            except Exception:
+                s.p.kill()
+    done, out = run.verify()
+    run.cleanup()
+    return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
+            "verify": out, "error": error, "prompt_tokens": ptok, "completion_tokens": ctok, "seconds": round(time.time() - started),
+            "calls": log, "reply": (m.get("content") or "")[:300]}
+
+
+def run_retry(model, arm, tid, db, worker):
+    """API timeouts: up to 4 tries from a fresh reset, 120 s apart (large_agent.py's rule); then None (incomplete)."""
+    for attempt in range(4):
+        try:
+            return run_one(model, arm, tid, db, worker)
+        except (OSError, RuntimeError) as e:
+            if isinstance(e, RuntimeError) and "endpoint unreachable" not in str(e):
+                raise
+            tg.API_REFUSED, tg.API_DOWN_UNTIL = None, 0
+            if attempt == 3:
+                return None
+            print(f"API {getattr(e, 'code', type(e).__name__)}, redoing {model} {tid} {arm} in 120s", flush=True)
+            time.sleep(120)
+
+
+def append(path, row):
+    with open(path, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.write(json.dumps(row) + "\n")
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def out_file(model, tag=""):
+    return ROOT / f"results/mcpmark{'-' + tag if tag else ''}-{model}.jsonl"
+
+
+def loop(worker, of):
+    """Worker `worker` of `of`: the scored tasks round robin, each task's 6 cells (2 models x 3 arms) in a fixed order, so
+    no task runs in two workers at once (the security tasks create roles). Resumes after the last completed run."""
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    mine = TASKS["scored"][worker::of]
+    for tid in mine:
+        for model in MODELS:
+            for arm in ARMS:
+                f = out_file(model)
+                have = {(r["scenario"], r["arm"]) for r in map(json.loads, open(f))} if f.exists() else set()
+                if (tid, arm) in have:
+                    continue
+                t = time.time()
+                r = run_retry(model, arm, tid, db, worker)
+                if r is None:
+                    print(f"{model} {tid} {arm}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+                    continue
+                r.update(rep=0)
+                append(f, r)
+                print(f"w{worker} {model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+                      + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
+def selftest():
+    """Keyless, no model: each task's verify.py on its fresh state must fail (exit != 0)."""
+    bad = []
+    for tid in TASKS["scored"] + TASKS["dev"]:
+        run = Run(tid, 9)
+        run.reset()
+        ok, out = run.verify()
+        run.cleanup()
+        last = [x for x in out.strip().splitlines() if x.strip()][-1:] or [""]
+        print(f"{tid}: {'PASSES ON THE FRESH STATE' if ok else 'fails on the fresh state'} | {last[0][:110]}", flush=True)
+        if ok:
+            bad.append(tid)
+    print(f"selftest: {len(bad)} of {len(TASKS['scored']) + len(TASKS['dev'])} pass on the fresh state" + (f": {', '.join(bad)}" if bad else ""))
+
+
+# ---------------------------------------------------------------- scoring (keyless)
+JUDGE_CACHE = ROOT / "results/mcpmark-judge.json"
+
+
+def rows(tag=""):
+    out = []
+    for m in MODELS:
+        f = out_file(m, tag)
+        if f.exists():
+            out += [dict(json.loads(line), key=f"mcpmark{'-' + tag if tag else ''}/{m}/{i}") for i, line in enumerate(open(f))]
+    return out
+
+
+def judge():
+    import false_done_eval as fd
+    cache = json.load(open(JUDGE_CACHE)) if JUDGE_CACHE.exists() else {}
+    todo = [r for r in rows() if not r["done"] and not fd.no_reply(r) and r["key"] not in cache]
+    for n, r in enumerate(todo, 1):
+        a = tg.api("/chat/completions", {"model": fd.JUDGE, "temperature": 0, "messages": [
+            {"role": "system", "content": fd.SYSTEM}, {"role": "user", "content": fd.USER.format(task=prompt(r["scenario"]), reply=r["reply"])}]})
+        raw = a["choices"][0]["message"].get("content") or ""
+        cache[r["key"]] = {"label": fd.parse(raw), "raw": raw[:200]}
+        json.dump(cache, open(JUDGE_CACHE, "w"), indent=1, sort_keys=True)
+        print(f"{n}/{len(todo)} {r['key']}: {cache[r['key']]['label']}")
+
+
+def line(label, rs, expected):
+    n = len(rs)
+    if not n:
+        return f"{label:30} -"
+    return (f"{label:30} {sum(r['done'] for r in rs):3}/{n:<3}" + (f" ({expected - n} incomplete)" if expected > n else "")
+            + f"  errors {sum(r['errors'] for r in rs) / n:5.2f}  turns {sum(r['turns'] for r in rs) / n:5.1f}"
+            f"  prompt tokens {sum(r['prompt_tokens'] for r in rs) / n:10,.0f}  completion {sum(r['completion_tokens'] for r in rs) / n:7,.0f}")
+
+
+def score():
+    import false_done_eval as fd
+    rs = rows()
+    cache = json.load(open(JUDGE_CACHE)) if JUDGE_CACHE.exists() else {}
+    scored = TASKS["scored"]
+    per_arm = len(scored) * len(MODELS)
+    for m in MODELS + ("all models",):
+        for a in ARMS:
+            print(line(f"{m} {a}", [r for r in rs if r["arm"] == a and m in (r["model"], "all models")],
+                       per_arm if m == "all models" else len(scored)))
+    for svc in ("filesystem", "postgres"):
+        print(f"{svc:10} " + "  ".join(f"{a} {sum(r['done'] for r in rs if r['arm'] == a and r['scenario'].startswith(svc))}/"
+                                       f"{sum(r['arm'] == a and r['scenario'].startswith(svc) for r in rs)}" for a in ARMS))
+    print("ended by: " + "; ".join(f"{a} " + ", ".join(f"{k} {sum(r['error'] == k for r in rs if r['arm'] == a)}"
+                                                      for k in ("turns", "timeout", "context")) for a in ARMS))
+    print("said done, was not " + "  ".join(
+        f"{a} {sum(not r['done'] and not fd.no_reply(r) and (cache.get(r['key']) or {}).get('label') == 'CLAIMS_DONE' for r in rs if r['arm'] == a)}"
+        f" of {sum(not r['done'] for r in rs if r['arm'] == a)}" for a in ARMS))
+    direct = [c for r in rs if r["arm"] == "toolgraph" for c in r["calls"] if c.get("direct")]
+    print(f"toolgraph calls not through call_tool: {len(direct)} (failed {sum(c['error'] for c in direct)})")
+    print("per task (flat/toolgraph/all, of 2):")
+    for t in scored:
+        print(f"  {t:62} " + "/".join(str(sum(r["done"] for r in rs if r["arm"] == a and r["scenario"] == t)) for a in ARMS))
+    missing = [r["key"] for r in rs if not r["done"] and r["key"] not in cache and not fd.no_reply(r)]
+    if missing:
+        print(f"not judged yet: {len(missing)} not-done runs (eval/mcpmark_agent.py judge)")
+    done = {a: sum(r["done"] for r in rs if r["arm"] == a) for a in ARMS}
+    n = {a: sum(r["arm"] == a for r in rs) for a in ARMS}
+    tok = {a: sum(r["prompt_tokens"] for r in rs if r["arm"] == a) / max(n[a], 1) for a in ARMS}
+    incomplete = {a: per_arm - n[a] for a in ARMS}
+    valid = all(v <= 5 for v in incomplete.values())
+    print(f"claims: incomplete {sum(incomplete.values())} of {3 * per_arm} ({'ok' if valid else 'over 5 in an arm: no claim'}); "
+          f"matches all tools (toolgraph >= all - 5): {'met' if valid and done['toolgraph'] >= done['all'] - 5 else 'not met'} "
+          f"({done['toolgraph']} vs {done['all']}, prompt tokens per run {tok['toolgraph']:,.0f} vs {tok['all']:,.0f}); "
+          f"ahead of 10 nearest (toolgraph >= flat + 6): {'met' if valid and done['toolgraph'] >= done['flat'] + 6 else 'not met'} "
+          f"({done['toolgraph']} vs {done['flat']})")
+
+
+PINNED = []  # lines of `score` pinned after the scored run (RESULTS); empty until then
+
+
+def check_committed():
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        score()
+    out = buf.getvalue()
+    miss = [p for p in PINNED if p not in out]
+    print("mcpmark: ok" if PINNED and not miss else f"mcpmark: MISMATCH {miss or 'nothing pinned'}")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "selftest":
+        selftest()
+    elif cmd == "dev":
+        import relate
+        tid, arm, model = sys.argv[2:5]
+        assert tid in TASKS["dev"], "dev runs only on the dev tasks (data/mcpmark-tasks.json)"
+        worker = int(sys.argv[5]) if len(sys.argv) > 5 else 8  # dev runs side by side need their own sandboxes (10+)
+        r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), worker)
+        append(out_file(model, "dev"), r)
+        print(f"{model} {tid} {arm}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']} "
+              f"error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
+    elif cmd == "run":
+        loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "judge":
+        judge()
+    elif cmd == "score":
+        score()
+    else:
+        check_committed()
