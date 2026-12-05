@@ -1130,6 +1130,26 @@ def ledger_check():
     print("mcpmark-ledger: ok" if not miss else f"mcpmark-ledger: MISMATCH {miss}")
 
 
+FS_PINNED = [  # lines of `fsidx-score` pinned after the scored run (RESULTS "File contents in the graph")
+    "  all models toolgraph                    40/54   runs with grep_files  0",
+    "  gpt-oss-120b toolgraph+fsindex          22/27   runs with grep_files 13",
+    "  qwen3.6-35b-a3b toolgraph+fsindex       20/27   runs with grep_files  7",
+    "  all models toolgraph+fsindex            42/54   runs with grep_files 20",
+    "  all models toolgraph+fsindex            19/60   runs with grep_files 37",
+    "fsindex arm: grep_files calls 704 in 57 of 114 runs (passed 27; without a grep passed 34 of 57); coverage lines 70; find_tools notes 106",
+    "claims: easy incomplete 0 / 0 (ok); fsindex helps on easy filesystem (fsindex >= current + 4): not met (42 vs 40); "
+    "fsindex hurts on easy filesystem (fsindex <= current - 4): no; standard filesystem (fsindex >= 24 of 60, incomplete <= 3): not met (19 of 60 vs 19 of 59)",
+]
+
+
+def fs_check():
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        fs_score()
+    miss = [p for p in FS_PINNED if p not in buf.getvalue()]
+    print("mcpmark-fsindex: ok" if FS_PINNED and not miss else f"mcpmark-fsindex: MISMATCH {miss or 'nothing pinned'}")
+
+
 def check_committed():
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -1218,6 +1238,8 @@ if __name__ == "__main__":
         fs_loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "fsidx-score":
         fs_score()
+    elif cmd == "fsidx-check":  # keyless: re-score the fsindex runs, compare with the committed numbers
+        fs_check()
     elif cmd == "grain":
         grain_loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "grain-score":
