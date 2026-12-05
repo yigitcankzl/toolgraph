@@ -294,7 +294,10 @@ def run_one(model, arm, entry, db):
                 for c, a in parsed:
                     n, mark = c["function"]["name"], {}
                     if arm == "toolgraph" and n == "find_tools":
-                        found = serve.find_tools(db, a.get("task", ""), a.get("main"))
+                        try:  # serve.py's MCP loop answers an error, not a crash (a main the catalog lacks)
+                            found = serve.find_tools(db, a.get("task", ""), a.get("main"))
+                        except ValueError as e:
+                            found = [{"error": str(e)}]
                         replies[c["id"]] = json.dumps(found)
                         log.append({"step": count, "tool": "find_tools", "task": a.get("task", ""), "main": a.get("main"),
                                     "found": [f.get("name") for f in found if isinstance(f, dict)]})
@@ -498,6 +501,11 @@ def score():
         f"{k.split(':')[-1]} {n}" for k, n in sorted(count(r["check_error"] or "passed" for r in rs if r["arm"] == a).items())) for a in ARMS))
     print("ended by: " + "; ".join(f"{a} " + ", ".join(f"{k} {sum(r['error'] == k for r in rs if r['arm'] == a)}"
                                                       for k in ("steps", "context")) for a in ARMS))
+    called = lambda r: {x["call"].split("(", 1)[0] for x in r["log"] if "call" in x and not x.get("error")}
+    print("setup calls (added after the run, descriptive): runs missing a setup function their ground truth calls / runs calling one "
+          "it does not: " + "  ".join(f"{a} {sum(bool(set(info[r['scenario']]['setup']) - called(r)) for r in rs if r['arm'] == a)}"
+                                      f" / {sum(bool((called(r) & set(SETUP)) - set(info[r['scenario']]['setup'])) for r in rs if r['arm'] == a)}"
+                                      for a in ARMS))
     tg_rows = [r for r in rs if r["arm"] == "toolgraph"]
     fts = [x for r in tg_rows for x in r["log"] if x.get("tool") == "find_tools"]
     print(f"toolgraph: find_tools calls per run {len(fts) / max(len(tg_rows), 1):.2f}, calls not through call_tool "
@@ -538,7 +546,15 @@ def rescore():
     print(f"rescore: {n} runs, {len(diff)} differ" + ("".join(f"\n  {x}" for x in diff) if diff else ""))
 
 
-PINNED = []  # lines of `score` pinned after the scored run (RESULTS)
+PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
+    'all models flat                136/300  errors  1.19  model steps  10.5  prompt tokens    19,805  completion  2,152',
+    'all models toolgraph            66/300  errors  0.84  model steps  13.0  prompt tokens    79,823  completion  3,543',
+    'all models all                 183/300  errors  0.79  model steps  11.0  prompt tokens   168,877  completion  1,650',
+    'checker verdicts: flat empty_turn_model_response 31, execution_response_mismatch 34, force_terminated 1, instance_state_mismatch 98, passed 136; toolgraph empty_turn_model_response 93, execution_response_mismatch 35, force_terminated 5, instance_state_mismatch 101, passed 66; all empty_turn_model_response 11, execution_response_mismatch 26, force_terminated 1, instance_state_mismatch 79, passed 183',
+    'setup calls (added after the run, descriptive): runs missing a setup function their ground truth calls / runs calling one it does not: flat 54 / 49  toolgraph 46 / 113  all 21 / 81',
+    "claims: incomplete 0 of 900 (ok); ahead of 10 nearest (toolgraph >= flat + 15): not met (66 vs 136); matches all tools (toolgraph >= all - 5): not met (66 vs 183); at a third of the tokens (prompt tokens per run <= all's / 3): not met (79,823 vs 168,877)",
+    "calibration (dev) qwen3.6-35b-a3b official  33/50   errors  1.00  model steps  11.8  prompt tokens    53,031  completion  2,889  = 66.0% (BFCL's Qwen3-30B-A3B-Instruct-2507 FC row: 43.5%)",
+]
 
 
 def check_committed():
