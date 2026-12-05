@@ -2509,3 +2509,102 @@ stops rise with C (9 alone, 12 with B) and not with B alone (4); C also cuts pro
 `results/mcpmark-use-<model>.jsonl` (each run's calls, raw arguments when not JSON, state reads, `verify.py` tail),
 `results/mcpmark-use-ablate-<model>.jsonl` (the exploratory ablation); `.venv/bin/python eval/mcpmark_agent.py
 use-score` (no key; check.sh `mcpmark-use: ok` pins the scored lines).
+
+## Grain guard: the schema graph knows the grain (eval/mcpmark_agent.py grain; PREREG "Grain guard")
+
+Mechanism E, `TOOLGRAPH_GRAIN=on` (`grain.py`, off by default). Toolgraph reads a profile of each SQL server's data
+through that server's own tool and stores it as graph data in Neocarta's vocabulary. The profile covers rows per
+foreign key (`REFERENCES {fanout_avg, fanout_max}`), distinct counts, null shares, common values, far-future sentinel
+dates and history tables. Find_tools' answer shows it once per server, capped at 1,200 characters. Every SQL statement
+the agent runs is parsed with sqlglot. A SUM/AVG/COUNT over rows that a 1:N join repeats, or over every period of a
+history table, gets one in-band note with the multiplier measured on that query; the note is silent below 1.05x.
+No extra turn and no LLM call. It is measured alone on current Toolgraph (no B, C or D). Both arms ran side by side in
+the same five workers on MCPMark easy postgres, whose texts, checks and logs were never opened for this work: 10 tasks
+x 2 models x 3 repetitions. Standard postgres (the target class was found in these logs, and the rules were replayed
+on their SQL) ran for the grain arm only: 21 tasks x 2 x 1, against the committed MCPMark run.
+**Metric: MCPMark's own, `verify.py` exits 0.**
+
+| MCPMark easy postgres, 10 tasks x 3 (held out) | toolgraph (current) | toolgraph + grain |
+|---|---|---|
+| **verify.py passes, both models** | **52/60** | **52/60** |
+| gpt-oss-120b | 22/30 | 22/30 |
+| qwen3.6-35b-a3b | 30/30 | 30/30 |
+| incomplete | 0 | 0 |
+| failed runs with an inflated value (`inflated()`) | 1 | 0 |
+| grain notes fired | - | 0 (in 0 runs) |
+| turns per run | 8.6 | 8.1 |
+| prompt tokens per run, mean | 42.8k | 43.7k |
+| gpt-oss / qwen, median | 19.1k / 32.7k | 20.1k / 30.0k |
+| completion tokens per run, mean | 1,957 | 1,933 |
+
+**Pre-registered claim on easy: not met.** The rule was grain >= current + 4 passes. Both arms passed 52 of 60, with
+the same count per model, so "hurts" (<= current - 4) is not met either. Per task, gpt-oss differed on two tasks only:
+`employee_gender_statistics` 0 -> 1 and `hiring_year_summary` 1 -> 0. Read plainly, the guard never fired on these
+tasks. It raised no note in 60 runs, so the only thing that could have moved them was the profile block, and nothing
+moved. The guess was "rarely fires, within 4", with current at 25-45. Current came in higher (52) because qwen passed
+every run.
+
+| MCPMark standard postgres, 21 tasks x 1 (target class found in these logs) | toolgraph (committed run) | toolgraph + grain |
+|---|---|---|
+| **verify.py passes, both models** | **17/42** | **20/42** |
+| gpt-oss-120b | 4/21 | 6/21 |
+| qwen3.6-35b-a3b | 13/21 | 14/21 |
+| incomplete | 0 | 0 |
+| failed runs with an inflated value (gpt-oss / qwen) | 7 (2 / 5) | 3 (2 / 1) |
+| grain notes fired (runs) | - | 17 (6) |
+| turns per run | 31.9 | 28.2 |
+| prompt tokens per run, mean | 599k | 418k |
+| gpt-oss / qwen, median | 268k / 340k | 87k / 301k |
+
+**Secondary claim on standard: not met.** The rule was >= 21 of 42 passes (at most 2 incomplete) and inflated-value
+failures 7 -> <= 3. The inflated half was met (3), but passes reached 20, one short. This comparison is not side by
+side: the committed run is days older. **No pass/fail change on standard came in a run with
+a note.** Every flip happened in a run where the guard said nothing:
+- gpt-oss: +3 (`customer_data_migration`, `film_inventory_management`, `employee_project_tracking`), -1
+  (`database_security_policies`).
+- qwen: +3 (`sales_and_music_charts`, `employee_project_tracking`, `team_roster_management`), -2
+  (`customer_data_migration`; `employee_performance_analysis`, which hit the 100-turn cap).
+
+So the +3 is not evidence for the guard's notes. It may come from the profile block or from one-repetition variation.
+This run can't tell them apart.
+
+- **Notes fired (grain arm, 102 runs):** 17. Join repeats rows: 1. History read whole: 9. Ended periods: 7. They came
+  in 6 runs, all on the employees and chinook databases; easy produced none. Two of the 6 runs passed. Qwen
+  `employee_demographics_report` (4 history notes) and `management_structure_analysis` (2) read the notes and still
+  passed. Those are notes the task did not need, with no measured harm. The same task's gpt-oss run (1 history note)
+  failed, as it did in the committed run.
+- **Misses, on the class it was built for.** All 3 inflated failures left in the grain arm had notes. The guard saw
+  the mistake; the agent did not fix it:
+  - gpt-oss `sales_and_music_charts`: the join-repeats note came on the agent's own `INSERT ... SELECT` ("Measured on
+    this query: 2,240 joined rows for 412 Invoice rows (5.4x)"). That is the exact mistake, measured right. The agent
+    then counted the rows it had written and finished with the inflated totals (334.62 vs 37.62 per month). The note
+    arrives after the write, and nothing makes the agent redo it.
+  - `employee_retention_analysis`, both models (gpt-oss 2 ended-period notes, qwen 2 history plus 5 ended-period
+    notes): the agents changed their queries but never got to one row per employee, and both runs failed with
+    inflated counts (e.g. 76,385 vs 1,288 departures for 1989).
+  - Of the 4 other inflated runs in the committed run (all qwen), 3 passed and 1 failed differently, all with no note.
+    So the drop from 7 to 3 is not the guard's doing either.
+- **Cost:** the profile adds about 822 characters to the first find_tools answer, in 94 of the 102 runs. In the other
+  8, find_tools never named a SQL tool (e.g. gpt-oss `fix_data_inconsistencies`, 0/3 in both arms). About 56 guard
+  statements run per run (catalog, stats, fan-out and measuring). They are not agent calls, cost 6.7 s per run (at
+  most 51 s), and none failed to parse. About 2.7 guard statements per run fail. These are profile attempts on the
+  other SQL servers that find_tools named: an empty sqlite scratch file, and a reference server that was not running.
+  They are logged in `grain_stats.failed_sql` and change no answer. Prompt tokens on easy: +2% mean. On standard,
+  prompt tokens per run fell (599k -> 418k mean), mostly because runs had fewer turns, not because of anything the
+  guard adds.
+- **Run conduct, disclosed:**
+  1. Concurrent load. B+C's `use-ablate` workers ran on the same postgres container for the whole run, and D's ledger
+     run used its own container.
+  2. Before each cell, a worker waits for up to 30 minutes while another run has that task's database open, then runs
+     anyway. This happened twice, on `sports/baseball_player_analysis` (both models). Both runs then shared the
+     cluster with B+C's run of the same task, each in its own database (`_w5`, `_w62`). Both failed, as they did in
+     the committed run.
+  3. API timeouts: 2 qwen standard cells were redone from a fresh reset (`customer_data_migration` and
+     `baseball_player_analysis`). The baseball retry then hit the 3,600 s run limit and counts as failed. No run was
+     incomplete.
+  4. The `grain-check` command and `GRAIN_PINNED` (re-scoring only; nothing about how a run goes) were written while
+     the scored run was going, and committed with the pins.
+  5. No rerun of a completed run, and no change to product, store, harness or prompts after the first scored run.
+     The never-break fix (`0f5533e`) predates it.
+- `eval/mcpmark_agent.py grain-score` re-scores all of this keyless. `grain-check` compares its pinned lines, and
+  `check.sh` runs it ("grain-eval: ok").
