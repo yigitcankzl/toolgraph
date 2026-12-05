@@ -329,7 +329,7 @@ def grain_stats(gr):
         by[x["kind"]] = by.get(x["kind"], 0) + 1
     return {**by, "failed": sum(not x.get("ok", True) for x in gr.log), "seconds": round(sum(x.get("s", 0) for x in gr.log), 1),
             "notes": len(gr.notes), "kinds": sorted({k for n in gr.notes for k in n["kinds"]}),
-            "failed_sql": [x["sql"][:160] for x in gr.log if not x.get("ok", True)][:5]}
+            "failed_sql": [x["sql"][:160] + (f" | {x['why']}" if x.get("why") else "") for x in gr.log if not x.get("ok", True)][:5]}
 
 
 def run_retry(model, arm, tid, db, worker):

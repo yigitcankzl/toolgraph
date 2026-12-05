@@ -254,7 +254,11 @@ class Grain:
     # ---------------------------------------------------------------- what the agent sees: the profile in find_tools
     def for_answer(self, found, task=""):
         servers = [s for s in dict.fromkeys(t["name"].split(".", 1)[0] for t in found if "." in t.get("name", "")) if s not in self.shown]
-        parts = [r for s in servers if s in self.providers and self.profile(s) and (r := self.render(s, task))]
+        try:
+            parts = [r for s in servers if s in self.providers and self.profile(s) and (r := self.render(s, task))]
+        except Exception as e:  # never breaks find_tools: no profile this time (logged)
+            self.log.append({"kind": "profile-error", "sql": "", "why": f"{type(e).__name__}: {e}"[:200], "ok": False})
+            return None
         self.shown.update(s for s in servers if s in self.prof)
         return ("Toolgraph, data profile read just now (rows per key, history tables, common values):\n" + "\n".join(parts)) if parts else None
 
@@ -308,7 +312,11 @@ class Grain:
             self.stale.add(server)
         if facts.is_error(out, text) or sqlglot is None:
             return out
-        note = self.check(server, sql)
+        try:
+            note = self.check(server, sql)
+        except Exception as e:  # the guard never breaks a call: an SQL shape it can't follow is logged, not checked
+            self.log.append({"kind": "guard-error", "sql": sql[:300], "why": f"{type(e).__name__}: {e}"[:200], "ok": False})
+            note = None
         return {**out, "content": list(out.get("content") or []) + [{"type": "text", "text": note}]} if note else out
 
     def check(self, server, sql):
