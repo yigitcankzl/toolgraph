@@ -192,6 +192,13 @@ The agent calls `find_tools("commit my changes")`, gets `git_commit` with what i
 tool through `call_tool`. For your own servers (needs a key), four commands list their tools, build the graph and
 serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers).
 
+Data graph (off by default, not measured yet: PREREG "The data graph"). `TOOLGRAPH_DATA=on` keeps the data the tools
+return as graph data (datasets and fields, tables and columns, files and lines) and adds one line to a call's result:
+the rows an UPDATE or DELETE changed ("matched 0 rows" with the values the column holds), or "did you mean" for a column
+or table name the database does not have as written. No new tool. `toolgraph data add <file-or-dir>` loads CSV, JSON,
+JSONL and text files into the same graph with no MCP server (`--store PATH`, default `~/.toolgraph/data.rl`); serve
+with `TOOLGRAPH_DATA_STORE=<path>` and find_tools' answer lists their fields ([datagraph.py](datagraph.py)).
+
 ## Where the data lives
 
 | Path | What |

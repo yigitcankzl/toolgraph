@@ -22,6 +22,10 @@ TOOLGRAPH_FSINDEX=on (PREREG "File contents in the graph", off by default; fsind
 by line, as graph data with a full-text index (TOOLGRAPH_FSINDEX_STORE=<path> keeps it); one more tool, grep_files (every
 matching file and line, counted), one line about it in find_tools' answer, and after a read a coverage line about the
 last search; re-read after a write.
+TOOLGRAPH_DATA=on (PREREG "The data graph", off by default; datagraph.py): call results profiled into a data graph
+(datasets and fields, tables and columns, files and lines; TOOLGRAPH_DATA_STORE=<path> keeps it, or serves what
+`toolgraph data add` loaded); an UPDATE/DELETE gets one line with the rows it changed ("matched 0 rows" with the values
+seen), a name the catalog doesn't have as written gets "did you mean", and grain.py's fan-out note runs too. No new tool.
 
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
@@ -49,6 +53,7 @@ from pathlib import Path
 import relate
 
 import contracts
+import datagraph
 import facts
 import fsindex
 import grain
@@ -423,6 +428,7 @@ STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG sect
 LEDGER = os.environ.get("TOOLGRAPH_LEDGER", "off") == "on"  # PREREG "The session's effect ledger": off until measured
 GRAIN = os.environ.get("TOOLGRAPH_GRAIN", "off") == "on"  # PREREG "Grain guard": data profile + grain notes (grain.py)
 FSINDEX = os.environ.get("TOOLGRAPH_FSINDEX", "off") == "on"  # PREREG "File contents in the graph": grep_files (fsindex.py)
+DATA = os.environ.get("TOOLGRAPH_DATA", "off") == "on"  # PREREG "The data graph": write effects, name hints, grain notes (datagraph.py)
 GREP_NAMES = ("grep_files", "toolgraph.grep_files", "toolgraph__grep_files")  # call_tool(name=...) spellings of the extra tool
 EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
                "The tools it returns are added to your tools: call each one directly by its own name. "
@@ -1046,7 +1052,8 @@ def main(servers_path, store):
 
     state = facts.Facts(request, facts.catalog(db)) if STATE else None  # TOOLGRAPH_STATE=on: live state (facts.py)
     ledger = ledger_mod.Ledger() if LEDGER else None  # TOOLGRAPH_LEDGER=on: each call's effect, the session's tally
-    gr = grain.Grain(request, facts.catalog(db), os.environ.get("TOOLGRAPH_GRAIN_STORE")) if GRAIN else None  # grain.py
+    gr = grain.Grain(request, facts.catalog(db), os.environ.get("TOOLGRAPH_GRAIN_STORE")) if GRAIN or DATA else None  # grain.py
+    dg = datagraph.DataGraph(request, facts.catalog(db), os.environ.get("TOOLGRAPH_DATA_STORE"), set(specs)) if DATA else None
     fsx = fsindex.FsIndex(request, facts.catalog(db), os.environ.get("TOOLGRAPH_FSINDEX_STORE"), set(specs)) if FSINDEX else None
     fsx = fsx if fsx and fsx.providers else None  # TOOLGRAPH_FSINDEX=on and this host runs a file server: grep_files
     grep = [fsindex.GREP] if fsx else []
@@ -1082,9 +1089,11 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
                         result["content"].append({"type": "text", "text": note})
-                    if gr and (note := gr.for_answer(plan[0], a["task"])):  # rows per key, history tables, common values
+                    if GRAIN and (note := gr.for_answer(plan[0], a["task"])):  # rows per key, history tables, common values
                         result["content"].append({"type": "text", "text": note})
                     if fsx and (note := fsx.for_answer(plan[0], a["task"])):  # once per file server: grep_files exists
+                        result["content"].append({"type": "text", "text": note})
+                    if dg and (note := dg.for_answer(plan[0], a["task"])):  # once: what `toolgraph data add` loaded
                         result["content"].append({"type": "text", "text": note})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
@@ -1120,7 +1129,9 @@ def main(servers_path, store):
                 if result is None:
                     with mlock:
                         ran = preflight(db, call, name, done)
+                        pre = dg.before(name, args) if dg else None  # rows an UPDATE/DELETE will match, read before it runs
                         result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
+                        result = dg.after(name, args, result, pre) if dg else result  # profiled; rows changed, did you mean
                         result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
                         result = ledger.after(name, args, result) if ledger else result  # the tally after a write
                         result = gr.after(name, args, result) if gr else result  # a grain note on an SQL result

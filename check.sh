@@ -57,6 +57,7 @@ $P tests/test_direct.py | grep -q "direct: ok"  # a tools/call by a tool's own n
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
 $P grain.py | grep -q "grain: ok"; $P tests/test_grain.py 2>/dev/null | grep -q "grain-mcp: ok"  # TOOLGRAPH_GRAIN: data profile + grain notes, in process and over stdio (off by default; PREREG "Grain guard")
 $P fsindex.py | grep -q "fsindex: ok"; $P tests/test_fsindex.py 2>/dev/null | grep -q "fsindex-mcp: ok"  # TOOLGRAPH_FSINDEX: file contents as graph data, grep_files and the coverage line, in process and over stdio (off by default; PREREG "File contents in the graph")
+$P datagraph.py check | grep -q "datagraph: ok"; $P tests/test_datagraph.py 2>/dev/null | grep -q "datagraph-mcp: ok"  # TOOLGRAPH_DATA: profiled results, rows an UPDATE/DELETE changed, "did you mean", toolgraph data add; in process and over stdio (off by default; PREREG "The data graph")
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
 $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
