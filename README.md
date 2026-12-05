@@ -12,9 +12,10 @@ order, each with its reason.**
 ![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
 With two open models, Toolgraph's share of finished runs was 2-7x search's on our held-out, new-domain and latest
-Neo4j tasks, and as high or higher than loading every tool's, at a fifth to a sixth of the prompt tokens; on an
-outside benchmark (MCPMark) it tied with every tool and passed 7 more of 101 runs than search. It finished fewer than
-every tool on long tasks and on our first two Neo4j task sets.
+Neo4j tasks, and matched loading every tool's at a fifth to a sixth of the prompt tokens (margins of 2-3 runs of 48
+are within run-to-run noise: re-run in the hybrid eval, all tools finished 45/48 held-out tasks, as many as
+Toolgraph); on an outside benchmark (MCPMark) it tied with every tool and passed 7 more of 101 runs than search. It
+finished fewer than every tool on long tasks and on our first two Neo4j task sets.
 
 Real MCP servers, end state checked on the servers, 2 models x 3 runs per task (MCPMark: x 1), each rule written before
 its run:
@@ -30,8 +31,10 @@ its run:
   tokens (the pre-registered bar, 6 more done than all tools, was missed).
 - **[Neo4j's MCP servers, 157 tools](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2):** after a second, general fix to the
   graph builder, on 8 new tasks: 10 nearest tools 9/48, Toolgraph **36/48** at 30.8k tokens a run, all tools 33/48 at
-  183.4k. It matches or slightly beats loading every tool at about 6x fewer tokens; the edge comes from one model
-  (gpt-oss 15 vs 12, qwen 21 vs 21). The two earlier Neo4j runs lost to all tools (10/48 and 18/48 vs 39 and 37).
+  183.4k. It matches loading every tool at about 6x fewer tokens: the +3 is one model (gpt-oss 15 vs 12, qwen 21 vs
+  21), the size of all tools' own run-to-run change (re-run in the hybrid eval: 43 -> 45 of 48 held-out, 37 -> 36 on
+  the earlier Neo4j tasks). Fix v2's server pick is an LLM call, so this result needs a key; without one the store
+  gives the earlier answers. The two earlier Neo4j runs lost to all tools (10/48 and 18/48 vs 39 and 37).
 - **[MCPMark, an outside benchmark](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks):**
   its authors' tasks and `verify.py` checks (51 filesystem and postgres tasks, 133 tools, 2 models x 1): 10 nearest
   tools 29/101 passed, Toolgraph **36/101**, all tools 36/101. Toolgraph matches all tools and is 7 ahead of search;
@@ -69,10 +72,12 @@ Without a key, search matches words: the main tool is right 25 of 40 times on ou
 
 "What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
 working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
-fails or guesses. Loading the whole catalog doesn't fix it: shown all 573 tools and asked which ones a request needs,
-models name the main tool and skip its prerequisites (their picks hold every needed tool 2-5% of the time, on a
-300-request sample), and the 573 definitions take 60,554 tokens; the 15 tools Toolgraph returns take 942 on average
-(`eval/tokens.py`).
+fails or guesses. In a pick test on ToolLinkOS (573 fictional tools, nothing run), models shown all 573 tools and
+asked which ones a request needs named the main tool and skipped its prerequisites (their picks held every needed tool
+2-5% of the time, on a 300-request sample). On real MCP servers, loading every tool finishes about as many tasks as
+Toolgraph; there the difference is cost: the 573 definitions take 60,554 tokens, the 15 tools Toolgraph returns 942 on
+average (`eval/tokens.py`), and on the real-server task sets Toolgraph's runs used about 5x to 26x fewer prompt tokens
+(MCPMark's long runs: 22% fewer on average).
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
 shop database."* Given the 10 nearest tools, the agent made a new `products` table, wrote the mug there and said it
@@ -279,8 +284,10 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
 - **Not claimed:** the experience-memory trials ([trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py)); `feeds` is a hint, the value an agent passed
   was in the named tool's output 14 of 61 times ([data flow](RESULTS.md#data-flow-does-feeds-name-the-tool-a-value-came-from-evalfeeds_evalpy-prereg-data-flow)).
 - **Without a key, search matches words** (main tool right 25 of 40; on large.rl some tasks land on the wrong server,
-  so the 126-tool results need a key; when another server matches about as well, the answer says so and lists the
-  matches by server); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+  so the 126-tool results need a key; when under half of the request's words match the main tool and another
+  server's tool scores close, the answer says so and lists each server's top three search hits, which can miss the
+  right tool: for the Graph Mug request sqlite's three are `create_table`, `read_query`, `append_insight`, not
+  `write_query`; a shorter wording isn't flagged); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - **ToolLinkOS favours graphs** (prerequisites far from the request, fictional tools); on five other benchmarks the
   gain is smaller, a hand-made graph still scores higher (98.1% vs 80.0%), and its test split was looked at 14 times.
 

@@ -120,7 +120,8 @@ function CatalogSize({ c }) {
       </table>
       <p className="dm-left">
         The bar set before the run, Toolgraph at least {c.bar.need} runs ahead at {big.tools} tools, was missed:{" "}
-        {big.toolgraph.done} against {big.all.done}. The 8 held-out tasks, two models, three runs each.{" "}
+        {big.toolgraph.done} against {big.all.done}. The 8 held-out tasks, two models, three runs each; every size
+        is this test's own run, so the {c.sizes[0].tools}-tool row is not the held-out headline run.{" "}
         <a href={BLOB + c.link}>Catalog size in RESULTS</a>
       </p>
     </div>
@@ -147,14 +148,15 @@ function Beyond({ rows }) {
       <p className="dm-cs-msg">
         On Neo4j's own MCP servers the first {kinds(lost)} runs lost to loading every tool. After a second fix to how the
         graph is built, on 8 new tasks Toolgraph finished {v2.arms.toolgraph.done} of {v2.arms.toolgraph.runs} against{" "}
-        {v2.arms.all.done}, at {Math.round(v2.arms.all.tokens / v2.arms.toolgraph.tokens)}x fewer prompt tokens
+        {v2.arms.all.done}, at {Math.round(v2.arms.all.tokens / v2.arms.toolgraph.tokens)}x fewer prompt tokens, with
+        a model picking the server (it needs a key)
         {diff.length === 1 && <>; the edge is one model's
           ({MODEL(diff[0])} {v2.arms.toolgraph.models[diff[0]].done} against {v2.arms.all.models[diff[0]].done}
           {same.map((m) => `, ${MODEL(m)} ${v2.arms.all.models[m].done} both ways`).join("")})</>}.
         On MCPMark, whose tasks and checks others wrote, Toolgraph passed {mm.arms.toolgraph.done === mm.arms.all.done ? "as many runs as" : `${mm.arms.toolgraph.done} runs against ${mm.arms.all.done} for`} loading
         every tool and {mm.arms.toolgraph.done - mm.arms.flat.done} more than search, at{" "}
-        {Math.round((1 - mm.arms.toolgraph.tokens / mm.arms.all.tokens) * 100)}% fewer prompt tokens: one run per task
-        and model, a small margin.
+        {Math.round((1 - mm.arms.toolgraph.tokens / mm.arms.all.tokens) * 100)}% fewer prompt tokens on average (the
+        mean of the runs): one run per task and model, a small margin.
       </p>
       <Fold bare className="dm-bx-fold" summary={<span>Each run set, done and prompt tokens a run</span>}>
       <table className="dm-table dm-table-bx">

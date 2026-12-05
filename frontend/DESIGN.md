@@ -79,14 +79,15 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   at 189.7k, Toolgraph 18/48 at 27.8k. Fix v2 (general builder passes in gaps.py, three store settings, no new hand
   edges; 8 new tasks written after the fix): 9/48, all 33/48 at 183.4k, Toolgraph 36/48 at 30.8k (both pre-registered
   claims met; about 6x fewer tokens; the +3 is gpt-oss only, 15 vs 12, qwen 21 vs 21). Say: the first two runs lost
-  to loading every tool; now Toolgraph matches or slightly beats it, the edge from one model.
+  to loading every tool; now Toolgraph matches it, the +3 from one model and within run-to-run noise (all tools
+  re-run: 43 -> 45 held-out, 37 -> 36 on the first-fix tasks). Fix v2's server pick is an LLM call: say it needs a key.
 - MCPMark (outside benchmark: its authors' tasks and verify.py checks, Apache-2.0, commit cd45b7f; 51 standard
   filesystem and postgres tasks, 133-tool catalog, 2 models x 1): verify.py passes 10 nearest 29/101, Toolgraph
   36/101, all tools 36/101 (both pre-registered claims met); mean prompt tokens 708k / 639k / 815k (Toolgraph 22% under
-  all, long runs); 3 incomplete, one per arm; 66 of 101 Toolgraph runs also called tools directly (tolerant harness);
+  all, long runs; say it is the mean); 3 incomplete, one per arm; 66 of 101 Toolgraph runs also called tools directly (tolerant harness);
   18 of 51 tasks no arm passed. Say: matches all tools, 7 ahead of search; one repetition, a small margin.
 - Hybrid auto mode (TOOLGRAPH_MODE=auto, off by default; not on the page): all tools re-run 45/48 vs all tools plus the
-  graph 48/48 on the held-out tasks, 36 vs 36 on Neo4j's fix v2 tasks; bar (+4) missed by one run; the gain came from
+  graph 48/48 on the held-out tasks, 36 vs 36 on Neo4j's first-fix tasks (first run 37); bar (+4) missed by one run; the gain came from
   call_tool redirects of tool names that don't exist, not the hints.
 - Verify before done (domains.json "verify" from results/verify.json, RESULTS "Verify before done"): with the opt-in
   verify step (VERIFIED_BY edges), 10 nearest tools on the first 8 tasks: said done when not 12 -> 4, done 24 -> 32 of

@@ -68,7 +68,7 @@
   <text x="894" y="218" fill="#e6edf3" font-size="15">"Add the Graph Mug, 12.50,</text>
   <text x="894" y="238" fill="#e6edf3" font-size="15">to the shop database."</text>
   <g font-size="15" fill="#e6edf3">
-    <text x="880" y="284" fill="#8b949e" font-size="13.5">One call to Toolgraph returns, in order:</text>
+    <text x="880" y="284" fill="#8b949e" font-size="13.5">With a key, one call returns, in order:</text>
     <text x="880" y="312">1. list the tables</text>
     <text x="880" y="338">2. read the items table</text>
     <text x="880" y="364">3. write the row <tspan fill="#7ee787">✓ right table</tspan></text>

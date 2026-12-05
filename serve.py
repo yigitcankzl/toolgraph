@@ -293,9 +293,9 @@ def other_servers(db, task, main):
     rest = [h for h in hits if h.split(".", 1)[0] != own][:10]
     try:
         alt = rest and tg.pick_main(task, rest, hits, True, tg.server_notes(db, rest))
-    except (Exception, SystemExit) as e:
+    except (Exception, SystemExit) as e:  # no key, or the call failed: say so to the agent, not only on stderr
         print(f"other-server pick failed ({str(e)[:120]})", file=sys.stderr)
-        alt = None
+        return {"other_server_pick": f"the other-server pick is an LLM call and failed ({str(e)[:80]}): no other server's tool is named"}
     if not alt:
         return {}
     row = next(iter(db.execute("MATCH (t:Tool {name: $n}) OPTIONAL MATCH (s:Server {name: t.server}) "
