@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     p, ask, notes = session(d, True)
     caps = ask("initialize", {"protocolVersion": "2025-06-18"})[0]["result"]["capabilities"]
     assert caps["tools"] == {"listChanged": True}, caps
-    assert [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools", "plan_code", "run_code", "call_tool"]
+    assert [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools", "plan_code", "run_code"]  # no call_tool listed
     found = json.loads(ask("tools/call", task)[0]["result"]["content"][0]["text"])
     assert notes() == ["notifications/tools/list_changed"]
     listed = {t["name"]: t for t in ask("tools/list")[0]["result"]["tools"]}
@@ -61,6 +61,8 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     assert notes() == []  # the same answer again: nothing new, no notification
     out = ask("tools/call", {"name": "git__git_commit", "arguments": {"repo_path": "/tmp/x", "message": "m"}})[0]
     assert out["result"]["isError"] and "Toolgraph: git.git_commit failed. It needs first: git.git_add" in json.dumps(out), out  # the call_tool path (checked_call)
+    out = ask("tools/call", {"name": "call_tool", "arguments": {}})[0]  # what a host sends when the model's JSON did not parse
+    assert "not valid JSON" in out["result"]["content"][0]["text"] and "call git__git_status" in out["result"]["content"][0]["text"], out
     out = ask("tools/call", {"name": "git__not_found", "arguments": {}})[0]
     assert "error" in out, out  # only the answer's tools are listed and callable by their own name
     p.stdin.close(), p.wait(10)

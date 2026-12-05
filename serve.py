@@ -348,6 +348,22 @@ STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG sect
 EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
                "The tools it returns are added to your tools: call each one directly by its own name. "
                "Call find_tools again for another part of the request.")
+NO_NAME = ("call_tool got no tool name. If you sent one, the call's arguments were not valid JSON (often a closing brace "
+           "missing after a long value). The tools find_tools returned are your own tools now: call {names} directly, "
+           "with their own arguments.")
+
+
+def listing(shown):
+    """tools/list with TOOLGRAPH_EXPOSE=on: find_tools and the program tools, then every tool find_tools returned in this
+    session; call_tool is left out of the list (the found tools are called by their own names; a call_tool request still
+    runs, as before)."""
+    return [FIND, PLAN, RUN] + list(shown.values())
+
+
+def no_name(shown, names=None):
+    """call_tool without a name while tools are listed: why that happens and what to call instead (else None)."""
+    names = names or [d["name"] for d in shown.values()]
+    return NO_NAME.format(names=", ".join(names[:6]) + (", ..." if len(names) > 6 else "")) if names else None
 
 
 def exposed_name(name):
@@ -928,7 +944,7 @@ def main(servers_path, store):
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else [FIND, PLAN, RUN, CALL] + list(shown.values())}
+                result = {"tools": auto[1] if auto else listing(shown) if EXPOSE else [FIND, PLAN, RUN, CALL]}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -960,7 +976,8 @@ def main(servers_path, store):
                     if str(name).split(".", 1)[0] in specs and "." in str(name):  # a tool the store doesn't know (yet): as before
                         args = coerce({}, args)
                     else:
-                        result = {**text(f"Toolgraph: not called. {not_a_tool(plan[0], name) or e}"), "isError": True}
+                        why = not_a_tool(plan[0], name) or (EXPOSE and not name and no_name(shown)) or e
+                        result = {**text(f"Toolgraph: not called. {why}"), "isError": True}
                 if result is None and (no := out_of_scope(plan[0], name)):
                     result = {**text(no), "isError": True}
                 if result is None:
