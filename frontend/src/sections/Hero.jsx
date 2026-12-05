@@ -5,12 +5,12 @@ import "./Hero.css";
 
 const STORE = "large";
 // each one checked on the 126-tool store without a key: a confident main tool, and search alone misses a required
-// step whose reason holds (a channel id, a pull request number, the allowed folders, a clean working tree)
+// step whose reason holds (a channel id, a pull request number, a clean working tree, a page loaded in the browser)
 const EXAMPLES = [
   "Reply to the latest message in a Slack thread",
   "Show the files changed in a pull request",
   "Merge my branch into main",
-  "Read the README file",
+  "Fill in a form on a website",
 ];
 const find = (t, main) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}${main ? `&main=${encodeURIComponent(main)}` : ""}`);
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

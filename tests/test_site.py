@@ -51,6 +51,7 @@ console.log(JSON.stringify(tasks.map(([t, m]) => find(ex, t, stop, m).tools.map(
 # per store: [task, main or None]; the hero's four examples first on large
 STATIC = {
     "large": [[t, None] for t in ["Reply to the latest message in a Slack thread", "Show the files changed in a pull request",
+                                  "Merge my branch into main", "Fill in a form on a website",
                                   "Open a pull request on GitHub", "Read the README file", "commit my changes to git",
                                   "add a product to the shop database", "post a message to the team channel", "delete the old branch",
                                   "what time is it in Tokyo", "send an email to my boss", "a", "list the issues assigned to me on GitLab",
