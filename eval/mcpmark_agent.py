@@ -39,6 +39,8 @@ import serve  # noqa: E402
 import toolgraph as tg  # noqa: E402
 from mcp_tools import Session  # noqa: E402
 
+tg.TRIES, tg.TIMEOUT, tg.LIVE = 5, 180, False  # PREREG amendment: importing serve.py set the live-request values (2 tries, 30 s)
+
 ROOT = d.ROOT
 HOME = Path(os.environ.get("MCPMARK_HOME", ROOT.parent / "extbench"))  # scripts/mcpmark_fetch.sh puts it there
 BENCH, DATA, VPY = HOME / "mcpmark", HOME / "mcpmark-data", HOME / "venv/bin/python"  # untrusted: verify.py runs with -I

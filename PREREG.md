@@ -2267,3 +2267,14 @@ gpt-5-high 51.6%). Our two models are smaller and the subset has no notion/githu
 toolgraph within 8 of all, flat 0-10 below toolgraph (on filesystem tasks the 10 nearest tools are mostly filesystem's
 own 14; on postgres, postgres-mcp has 9 tools, with sqlite and the reference postgres server as look-alikes).
 Toolgraph's prompt tokens per run well under all's, more turns than all.
+
+### Amendment: MCPMark restarted with the evals' API timeout (2026-12-05 03:50, written before the restart)
+
+Ten minutes into the scored run, 10 runs had finished (all gpt-oss-120b, 0 passed, kept: a finished run is not
+rerun) and 7 had been redone after API timeouts. Cause: the harness imports `serve.py`, which sets the model API to its
+live-request values (2 tries, 30 s per request, `tg.TRIES, tg.TIMEOUT, tg.LIVE = 2, 30, True`); MCPMark's long runs
+send requests that take longer than 30 s (the all-tools arm's prompts pass 100k tokens), so they were being cut and
+redone, more often for the longer arms. The earlier agent runs had the same setting (their tasks were 15 turns).
+Change, nothing else: `eval/mcpmark_agent.py` sets the values toolgraph.py gives builds and evals (5 tries, 180 s,
+not live) after its imports. The workers were stopped (the runs in progress were dropped, not written) and restarted
+with the same order, resuming after the 10 finished runs; the claim rules, arms, limits and everything else as above.
