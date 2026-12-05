@@ -39,8 +39,9 @@ SKILLLOOP = ROOT / "results/skill-loop-run.txt"
 RECORDED = ["stores", "coldopen", "runs", "falsedone", "scoreboard", "domains", "provenance?store=large", "drift"]
 GRAPHS = True  # /api/graph?store=<id> for each store /api/stores lists
 LIVE = {"find", "why", "tool"}  # answered in the browser (frontend/src/static.js)
-# stores app.py serves that the static site leaves out: neo4j.rl's (:Meta) sets optional "same-server" (toolgraph.config),
-# which site/find.js does not port, so its find answers would differ from app.py's (tests/test_site.py: 4 of 5 tasks)
+# stores app.py serves that the static site leaves out: neo4j3.rl's (:Meta) settings (optional "same-server", pick
+# "servers", alternatives "per-server"; toolgraph.config) are not ported to site/find.js, so its find answers would differ
+# from app.py's (on neo4j.rl, before fix v2, tests/test_site.py: 4 of 5 tasks)
 NOT_STATIC = {"neo4j"}
 STREAMED = {"skillloop": SKILLLOOP}  # streamed by app.py; the static site plays the recording
 

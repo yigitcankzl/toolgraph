@@ -351,7 +351,7 @@ export default function Explorer({ params }) {
   const tools = names.size, servers = graph && !graph.error ? new Set(graph.nodes.filter((n) => !n.skill).map((n) => n.server)).size : 0;
   const label = `The tool graph of ${info?.file || "the store"}: ${tools} tools from ${servers} MCP servers, grouped by server, a line from a tool to one it needs first.` +
     (lit ? ` Lit: ${lit.steps.map((s) => (s.num != null ? `${s.num}, ${short(s.name)}` : short(s.name))).join("; ")}.` : "");
-  const storeLabel = (s) => (s.skills ? `${fmt(s.tools)} tools, ${s.skills} skills` : `${fmt(s.tools)} tools`);
+  const storeLabel = (s) => (s.skills ? `${fmt(s.tools)} tools, ${s.skills} skills` : `${fmt(s.tools)} tools`) + (s.note ? `, ${s.note}` : "");
 
   return (
     <>

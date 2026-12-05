@@ -64,12 +64,15 @@ def graph_of(db):
     return g
 
 
+NOTES = {"neo4j": "Neo4j fix v2"}  # the explorer's tab label next to the tool count
+
+
 class Stores:
     """The stores the page switches between, opened read-only once (learned and drift: reopened after each live run)."""
     def __init__(self, main):
         self.paths = {"main": Path(main)}
         for k, p in (("large", ROOT / "stores/large.rl"), ("skills", ROOT / "skills/demo-skills.rl"), ("large1k", ROOT / "stores/large1k.rl"),
-                     ("neo4j", ROOT / "stores/neo4j.rl")):
+                     ("neo4j", ROOT / "stores/neo4j3.rl")):  # Neo4j's servers after fix v2 (RESULTS "fix v2"), not neo4j.rl
             if p.exists() and p.resolve() != Path(main).resolve():
                 self.paths[k] = p
         self.open = {}
@@ -86,7 +89,7 @@ class Stores:
         self.paths[k] = path
 
     def info(self):
-        return [{"id": k, "file": self.paths[k].name, "tools": sum(1 for n in self.get(k)[1]["nodes"] if not n.get("skill")),
+        return [{"id": k, "file": self.paths[k].name, **({"note": NOTES[k]} if k in NOTES else {}), "tools": sum(1 for n in self.get(k)[1]["nodes"] if not n.get("skill")),
                  "skills": sum(1 for n in self.get(k)[1]["nodes"] if n.get("skill")), "edges": len(self.get(k)[1]["edges"])}
                 for k in self.paths]
 

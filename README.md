@@ -59,9 +59,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   call (10 nearest tools vs Toolgraph), every run scored, where it works by domain, and two live demos: *Run it live*
   (the graph writes a skill from a failed run on the real git MCP server, under 10 seconds, needs `uvx`) and *Change git_add
   upstream* (its edges turn stale and the check exits 1).
-- **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, or 1,003)
-  grouped by server; click a tool for what it needs first and what needs it (kind, required, reason, source, stale),
-  describe a task to light its steps, ask why one tool needs another (a shortest path), each with its Cypher.
+- **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, 1,003, or Neo4j's
+  157 after fix v2) grouped by server; click a tool for what it needs first and what needs it (kind, required, reason,
+  source, stale), describe a task to light its steps, ask why one tool needs another (a shortest path), each with its
+  Cypher.
 - `./check.sh` (about 2 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every number re-checked.
 
@@ -198,7 +199,9 @@ serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers).
 | `stores/demo.rl` | The demo graph (single file): 43 real tools of 5 MCP servers, 79 `DEPENDS_ON` edges with reasons and sources, vectors, full-text index, graph type, call edges mined from real runs |
 | `stores/large.rl` | 126 real tools of 15 official MCP servers, built with no labels (the agent runs on real servers) |
 | `stores/large1k.rl` | The 1,003-tool graph (single file, 46 MB): 1,003 tools, 2,547 nodes, 6,611 relationships (157 of them `VERIFIED_BY`) |
-| `stores/large1k-checked.rl`, `stores/neo4j.rl` | The 1,003-tool map after the refine-checks pass; `large.rl` plus Neo4j's MCP servers (157 tools, for that experiment) |
+| `stores/large1k-checked.rl`, `stores/neo4j.rl` | The 1,003-tool map after the refine-checks pass; `large.rl` plus Neo4j's MCP servers (157 tools; the store of the first two Neo4j runs) |
+| `stores/neo4j3.rl` | `neo4j.rl` after Neo4j fix v2 (the `gaps.py` passes and three `(:Meta)` settings): the store behind 36/48, and the explorer's Neo4j tab |
+| `stores/mcpmark.rl` | `large.rl` plus MCPMark's servers, reindexed, no hand edges (133 tools; the MCPMark runs) |
 | `stores/demo.edges.txt`, `stores/large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; `check.sh` checks they match (`stores/*.verified.txt`: the same for `VERIFIED_BY`) |
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
