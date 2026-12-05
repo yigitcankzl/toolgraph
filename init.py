@@ -208,7 +208,7 @@ def main(argv):
 
 
 def cli():
-    """The `toolgraph` console script: init, serve <servers.json> <store.rl>, or a toolgraph.py command (plan, index, drift...)."""
+    """The `toolgraph` console script: init, serve <servers.json> <store.rl>, data add <file-or-dir>, or a toolgraph.py command (plan, index, drift...)."""
     import runpy
     cmd, rest = (sys.argv[1:2] or ["-h"])[0], sys.argv[2:]
     if cmd == "init":
@@ -216,12 +216,16 @@ def cli():
     elif cmd == "serve":
         sys.argv = [str(tg.ROOT / "serve.py"), *rest]
         runpy.run_module("serve", run_name="__main__")
+    elif cmd == "data":  # toolgraph data add <file-or-dir>: files into a data graph, no MCP server needed
+        import datagraph
+        datagraph.cli(rest)
     elif cmd in ("plan", "index", "drift", "reindex", "impact", "find"):
         sys.argv = [str(tg.ROOT / "toolgraph.py"), cmd, *rest]
         runpy.run_module("toolgraph", run_name="__main__")
     else:
         sys.exit("usage: toolgraph init [--config PATH] [--store PATH] [--write | --undo]\n"
-                 "       toolgraph serve <servers.json> <store.rl>\n" + tg.__doc__.replace(".venv/bin/python toolgraph.py", "toolgraph"))
+                 "       toolgraph serve <servers.json> <store.rl>\n"
+                 "       toolgraph data add <file-or-dir> ... [--store PATH]\n" + tg.__doc__.replace(".venv/bin/python toolgraph.py", "toolgraph"))
 
 
 def check():
