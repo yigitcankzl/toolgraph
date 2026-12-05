@@ -2789,7 +2789,9 @@ the MCPMark run) and `toolgraph+fsindex`; same store (`stores/mcpmark.rl`, uncha
 qwen3.6-35b-a3b, system prompt (unchanged: grep_files is announced only by its tool description and the find_tools
 line), limits (100 turns, 3,600 s, 40,000 characters per tool result) and API retry rule (4 tries from a fresh reset,
 then incomplete). **Both arms run here, side by side** (the earlier current-arm rows ran under other machine and API
-conditions and are not reused). **Runs**: easy filesystem, 9 tasks x 2 models x 3 repetitions x 2 arms = 108; then
+conditions and are not reused; also, "current" means serve.py at the commit of this section, whose find_tools has changed
+since the MCPMark run: dee7682 gives an optional state-changing step no run-order number, bb95ef5 changes keyless
+flags only; both arms get the same find_tools). **Runs**: easy filesystem, 9 tasks x 2 models x 3 repetitions x 2 arms = 108; then
 **secondary**, standard filesystem, 30 tasks x 2 models x 1 of the fsindex arm = 60 (labelled "target classes found in
 these logs"; the current arm is the committed MCPMark run, 19/59, not rerun). `eval/mcpmark_agent.py fsidx K 5`, five
 workers in one `systemd-run CPUQuota=200% MemoryMax=4G nice` scope, worker K with the easy tasks `K::5` (all cells of a
