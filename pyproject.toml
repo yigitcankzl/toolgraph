@@ -16,4 +16,5 @@ toolgraph = "init:cli"  # toolgraph init | serve <servers.json> <store.rl> | pla
 
 [tool.hatch.build.targets.wheel]  # flat modules, laid out as in the repo (serve.py finds skills/ and init.py stores/large.rl next to it)
 only-include = ["init.py", "toolgraph.py", "serve.py", "mcp_tools.py", "memory.py", "contracts.py", "skills.py", "decompose.py",
+                "facts.py", "fsindex.py", "grain.py", "hybrid.py", "ledger.py",
                 "stores/large.rl", "skills/toolgraph"]
