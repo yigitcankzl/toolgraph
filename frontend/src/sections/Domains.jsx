@@ -1,5 +1,5 @@
-// Where it works: the recorded real-server runs by kind of work, catalog size against loading every tool, and the
-// public benchmarks where the graph is what helps. Every number comes from /api/domains (eval/domains_eval.py,
+// Where it works: the recorded real-server runs by kind of work, catalog size against loading every tool, Neo4j's
+// servers and MCPMark against loading every tool, and the public benchmarks where the graph is what helps. Every number comes from /api/domains (eval/domains_eval.py,
 // results/domains.json); the headline is counted from its per-domain verdicts. See frontend/DESIGN.md.
 import { useEffect, useState } from "react";
 import { getJSON } from "../api.js";
@@ -127,6 +127,69 @@ function CatalogSize({ c }) {
   );
 }
 
+// beyond the 126-tool sets: Neo4j's MCP servers (three runs) and MCPMark, all tools against Toolgraph, from the logs
+function Beyond({ rows }) {
+  const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+  const v2 = by.neo4j3, mm = by.mcpmark;
+  const lost = rows.filter((r) => r.key.startsWith("neo4j") && r !== v2 && r.arms.toolgraph.done < r.arms.all.done).length;
+  const ms = Object.keys(v2.arms.all.models);
+  const diff = ms.filter((m) => v2.arms.toolgraph.models[m].done !== v2.arms.all.models[m].done);
+  const same = ms.filter((m) => !diff.includes(m));
+  const f = (x) => (
+    <>
+      <b>{x.done}</b> of {x.runs}
+      <span className="dm-meta">{tokens(x.tokens)} tokens{x.incomplete ? `, ${x.incomplete} incomplete` : ""}</span>
+    </>
+  );
+  return (
+    <div className="dm-bx">
+      <h3>Against loading every tool, on Neo4j's servers and an outside benchmark</h3>
+      <p className="dm-cs-msg">
+        On Neo4j's own MCP servers the first {kinds(lost)} runs lost to loading every tool. After a second fix to how the
+        graph is built, on 8 new tasks Toolgraph finished {v2.arms.toolgraph.done} of {v2.arms.toolgraph.runs} against{" "}
+        {v2.arms.all.done}, at {Math.round(v2.arms.all.tokens / v2.arms.toolgraph.tokens)}x fewer prompt tokens
+        {diff.length === 1 && <>; the edge is one model's
+          ({MODEL(diff[0])} {v2.arms.toolgraph.models[diff[0]].done} against {v2.arms.all.models[diff[0]].done}
+          {same.map((m) => `, ${MODEL(m)} ${v2.arms.all.models[m].done} both ways`).join("")})</>}.
+        On MCPMark, whose tasks and checks others wrote, Toolgraph passed {mm.arms.toolgraph.done === mm.arms.all.done ? "as many runs as" : `${mm.arms.toolgraph.done} runs against ${mm.arms.all.done} for`} loading
+        every tool and {mm.arms.toolgraph.done - mm.arms.flat.done} more than search, at{" "}
+        {Math.round((1 - mm.arms.toolgraph.tokens / mm.arms.all.tokens) * 100)}% fewer prompt tokens: one run per task
+        and model, a small margin.
+      </p>
+      <Fold bare className="dm-bx-fold" summary={<span>Each run set, done and prompt tokens a run</span>}>
+      <table className="dm-table dm-table-bx">
+        <thead>
+          <tr>
+            <th scope="col">Tasks</th>
+            <th scope="col" className="dm-n">10 nearest tools</th>
+            <th scope="col" className="dm-n">All tools in the prompt</th>
+            <th scope="col" className="dm-n">Toolgraph</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row">
+                <span className="dm-name"><a href={BLOB + r.link}>{r.title}</a></span>
+                <span className="dm-meta">{r.tasks}, {r.tools} tools</span>
+              </th>
+              <td className="dm-n" data-label="10 nearest tools">{f(r.arms.flat)}</td>
+              <td className="dm-n" data-label="All tools in the prompt">{f(r.arms.all)}</td>
+              <td className="dm-n dm-strong" data-label="Toolgraph">{f(r.arms.toolgraph)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </Fold>
+      <p className="dm-left">
+        Two models; three runs a task on Neo4j's servers, one on MCPMark, passing only when MCPMark's own check does. On
+        MCPMark the model also called tools directly, not through Toolgraph, in {mm.direct.runs} of {mm.direct.of} runs;
+        this harness ran them, a strict host would refuse them.
+      </p>
+    </div>
+  );
+}
+
 export default function Domains() {
   const [d, setD] = useState(null);
   useEffect(() => { getJSON("/api/domains").then(setD).catch(() => {}); }, []);
@@ -181,6 +244,8 @@ export default function Domains() {
         {d.all_tools?.new && <AllTools a={d.all_tools} />}
 
         {d.catalog_size && <CatalogSize c={d.catalog_size} />}
+
+        {d.beyond?.length > 0 && <Beyond rows={d.beyond} />}
 
         <Fold className="dm-bench" summary={<h3>On public benchmarks, where the graph is what helps</h3>}>
           <table className="dm-table dm-table-b">

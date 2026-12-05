@@ -1372,6 +1372,240 @@
   "cost_ratio": 25.6,
   "link": "RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool"
  },
+ "beyond": [
+  {
+   "key": "neo4j",
+   "title": "Neo4j's MCP servers, first run",
+   "tasks": "8 tasks",
+   "tools": 157,
+   "arms": {
+    "flat": {
+     "done": 9,
+     "runs": 47,
+     "incomplete": 1,
+     "tokens": 47762,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 1,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 8,
+       "runs": 23
+      }
+     }
+    },
+    "toolgraph": {
+     "done": 10,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 50422,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 2,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 8,
+       "runs": 24
+      }
+     }
+    },
+    "all": {
+     "done": 39,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 184508,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 16,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 23,
+       "runs": 24
+      }
+     }
+    }
+   },
+   "link": "RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate"
+  },
+  {
+   "key": "neo4j2",
+   "title": "Neo4j's MCP servers, after the first fix",
+   "tasks": "8 new tasks",
+   "tools": 157,
+   "arms": {
+    "flat": {
+     "done": 9,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 35617,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 2,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 7,
+       "runs": 24
+      }
+     }
+    },
+    "toolgraph": {
+     "done": 18,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 27795,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 5,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 13,
+       "runs": 24
+      }
+     }
+    },
+    "all": {
+     "done": 37,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 189745,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 15,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 22,
+       "runs": 24
+      }
+     }
+    }
+   },
+   "link": "RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix"
+  },
+  {
+   "key": "neo4j3",
+   "title": "Neo4j's MCP servers, fix v2",
+   "tasks": "8 new tasks",
+   "tools": 157,
+   "arms": {
+    "flat": {
+     "done": 9,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 37602,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 3,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 6,
+       "runs": 24
+      }
+     }
+    },
+    "toolgraph": {
+     "done": 36,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 30768,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 15,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 21,
+       "runs": 24
+      }
+     }
+    },
+    "all": {
+     "done": 33,
+     "runs": 48,
+     "incomplete": 0,
+     "tokens": 183375,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 12,
+       "runs": 24
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 21,
+       "runs": 24
+      }
+     }
+    }
+   },
+   "link": "RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2"
+  },
+  {
+   "key": "mcpmark",
+   "title": "MCPMark, an outside benchmark (its tasks and checks)",
+   "tasks": "51 tasks",
+   "tools": 133,
+   "arms": {
+    "flat": {
+     "done": 29,
+     "runs": 101,
+     "incomplete": 1,
+     "tokens": 708433,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 8,
+       "runs": 51
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 21,
+       "runs": 50
+      }
+     }
+    },
+    "toolgraph": {
+     "done": 36,
+     "runs": 101,
+     "incomplete": 1,
+     "tokens": 639189,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 13,
+       "runs": 51
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 23,
+       "runs": 50
+      }
+     }
+    },
+    "all": {
+     "done": 36,
+     "runs": 101,
+     "incomplete": 1,
+     "tokens": 814834,
+     "models": {
+      "gpt-oss-120b": {
+       "done": 12,
+       "runs": 51
+      },
+      "qwen3.6-35b-a3b": {
+       "done": 24,
+       "runs": 50
+      }
+     }
+    }
+   },
+   "link": "RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks",
+   "direct": {
+    "runs": 66,
+    "of": 101
+   }
+  }
+ ],
  "verify": {
   "flat": {
    "base": {

@@ -73,6 +73,21 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - Catalog size (domains.json "catalog_size", RESULTS "Catalog size"): the 8 held-out tasks; all tools in the prompt 42/48
   at 85k tokens a run (126 tools), 38/45 at 322k (300), 41/48 at 650k (506); Toolgraph 43/48 at 18.4k, 45/48 at 23.6k,
   45/48 at 25.4k (26x fewer tokens at 506). The pre-registered bar (Toolgraph >= all + 6 at 506) was missed, 45 vs 41.
+- Beyond the 126-tool sets (domains.json "beyond", counted from the logs and checked against RESULTS by
+  eval/domains_eval.py): Neo4j's MCP servers, 157 tools, 2 models x 3. First run (8 tasks): 10 nearest 9/47 (1
+  incomplete), all tools 39/48 at 184.5k, Toolgraph 10/48 at 50.4k. After the first fix (8 new tasks): 9/48, all 37/48
+  at 189.7k, Toolgraph 18/48 at 27.8k. Fix v2 (general builder passes in gaps.py, three store settings, no new hand
+  edges; 8 new tasks written after the fix): 9/48, all 33/48 at 183.4k, Toolgraph 36/48 at 30.8k (both pre-registered
+  claims met; about 6x fewer tokens; the +3 is gpt-oss only, 15 vs 12, qwen 21 vs 21). Say: the first two runs lost
+  to loading every tool; now Toolgraph matches or slightly beats it, the edge from one model.
+- MCPMark (outside benchmark: its authors' tasks and verify.py checks, Apache-2.0, commit cd45b7f; 51 standard
+  filesystem and postgres tasks, 133-tool catalog, 2 models x 1): verify.py passes 10 nearest 29/101, Toolgraph
+  36/101, all tools 36/101 (both pre-registered claims met); mean prompt tokens 708k / 639k / 815k (Toolgraph 22% under
+  all, long runs); 3 incomplete, one per arm; 66 of 101 Toolgraph runs also called tools directly (tolerant harness);
+  18 of 51 tasks no arm passed. Say: matches all tools, 7 ahead of search; one repetition, a small margin.
+- Hybrid auto mode (TOOLGRAPH_MODE=auto, off by default; not on the page): all tools re-run 45/48 vs all tools plus the
+  graph 48/48 on the held-out tasks, 36 vs 36 on Neo4j's fix v2 tasks; bar (+4) missed by one run; the gain came from
+  call_tool redirects of tool names that don't exist, not the hints.
 - Verify before done (domains.json "verify" from results/verify.json, RESULTS "Verify before done"): with the opt-in
   verify step (VERIFIED_BY edges), 10 nearest tools on the first 8 tasks: said done when not 12 -> 4, done 24 -> 32 of
   47; Toolgraph on the held-out tasks 0 -> 1, done 45 -> 43, so TOOLGRAPH_VERIFY is off by default.
@@ -98,7 +113,8 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
 - GET /api/why?store=&a=&b= -> {query, path: {chain: [names], reasons: [..], sources: [..]}}
 - GET /api/domains -> {domains: [{domain, name, verdict, tasks, arms: {flat, toolgraph, all}: {done, runs, incomplete},
   trap, toolgraph_trap, replay: {set, model, line, pair, rep}}], all_tools: {text, new}, catalog_size, verify, skills,
-  benchmarks, benchmarks_excluded, results}.
+  beyond: [{key, title, tasks, tools, arms: {flat, toolgraph, all}: {done, runs, incomplete, tokens, models}, link,
+  direct? (MCPMark)}], benchmarks, benchmarks_excluded, results}.
 - GET /api/falsedone -> {pooled: [{arm, runs, not_done, claims_done, no_reply, ...}], examples: [{key, model, task,
   reply, calls: [{tool, failed}], check_false}], ...}. GET /api/skillloop -> streamed lines of demos/skill_loop_demo.py, last
   line "__done__ ok {skill, skill_md, cypher, rows, find_tools, failed_calls_after, ...}" or "__done__ failed".

@@ -296,6 +296,50 @@ def catalog_size():
     return out
 
 
+# Against loading every tool beyond the 126-tool sets: Neo4j's MCP servers (three runs) and MCPMark, counted from their
+# logs (results/large-agent-neo4j*-<model>.jsonl, results/mcpmark-<model>.jsonl) and checked against their RESULTS tables
+BEYOND = [  # key, run file pattern, title, tasks, tools, runs per arm, RESULTS heading
+    ("neo4j", "large-agent-neo4j-{m}.jsonl", "Neo4j's MCP servers, first run", "8 tasks", 157, 48,
+     "Neo4j's MCP servers on Relate (eval/neo4j_agent.py; PREREG \"Neo4j's MCP servers on Relate\")"),
+    ("neo4j2", "large-agent-neo4j2-{m}.jsonl", "Neo4j's MCP servers, after the first fix", "8 new tasks", 157, 48,
+     "Neo4j's MCP servers on Relate, after the fix (eval/neo4j2_agent.py; PREREG \"Neo4j's MCP servers on Relate, after the fix\")"),
+    ("neo4j3", "large-agent-neo4j3-{m}.jsonl", "Neo4j's MCP servers, fix v2", "8 new tasks", 157, 48,
+     "Neo4j's MCP servers on Relate, fix v2 (eval/neo4j3_agent.py; PREREG \"Neo4j's MCP servers on Relate, fix v2\")"),
+    ("mcpmark", "mcpmark-{m}.jsonl", "MCPMark, an outside benchmark (its tasks and checks)", "51 tasks", 133, 102,
+     "MCPMark, an external benchmark: its tasks, its checks (eval/mcpmark_agent.py; PREREG \"MCPMark: an external benchmark, its tasks and its checks\")"),
+]
+
+
+def beyond():
+    text = (ROOT / RESULTS).read_text()
+    out = []
+    for key, pattern, title, tasks, tools, per_arm, head in BEYOND:
+        rs, seen = [], set()
+        for m in MODELS:
+            for line in open(ROOT / "results" / pattern.format(m=m)):
+                r = json.loads(line)
+                cell = (r["model"], r["scenario"], r["arm"], r.get("rep", 0))
+                if cell not in seen:  # MCPMark: a cell a helper and its worker both ran counts once, the first row (mcpmark_agent.rows)
+                    seen.add(cell)
+                    rs.append(r)
+        count = lambda xs: {"done": sum(r["done"] for r in xs), "runs": len(xs)}
+        arms = {a: dict(count([r for r in rs if r["arm"] == a]), incomplete=per_arm - sum(r["arm"] == a for r in rs),
+                        tokens=round(sum(r["prompt_tokens"] for r in rs if r["arm"] == a) / sum(r["arm"] == a for r in rs)),
+                        models={m: count([r for r in rs if r["arm"] == a and r["model"] == m]) for m in MODELS}) for a in ARMS}
+        start = text.index("## " + head)
+        sec = text[start:text.find("\n## ", start + 3)]
+        k = (lambda t: f"{t / 1000:.0f}k") if key == "mcpmark" else (lambda t: f"{t / 1000:.1f}k")
+        for a in ARMS:  # each count and mean prompt tokens as its RESULTS table states them
+            assert f"{arms[a]['done']}/{arms[a]['runs']}" in sec and f"{k(arms[a]['tokens'])}" in sec, (key, a, arms[a])
+        row = {"key": key, "title": title, "tasks": tasks, "tools": tools, "arms": arms, "link": f"{RESULTS}#{slug(head)}"}
+        if key == "mcpmark":  # Toolgraph runs where the model also called a tool directly, not through call_tool (tolerant harness)
+            tg = [r for r in rs if r["arm"] == "toolgraph"]
+            row["direct"] = {"runs": sum(any(c.get("direct") for c in r["calls"]) for r in tg), "of": len(tg)}
+            assert f"in {row['direct']['runs']} of the {row['direct']['of']} Toolgraph runs" in sec, row["direct"]
+        out.append(row)
+    return out
+
+
 # Two results the page states in one line each, from their committed files
 VERIFY = "Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG \"Verify before done\")"
 LONG2 = "Long tasks, learning from done runs only (eval/long_learn.py learn2, large_agent.py long-learned2; PREREG \"Long tasks, learning from done runs only\")"
@@ -353,7 +397,7 @@ def measure():
                 {"domain": d["domain"], "arms": {a: {k: v for k, v in c.items() if k != "said_done"} for a, c in d["arms"].items()}}
                 for d in breakdown(rs, [s], mp)]} for s in mp["sets"]["per_set"]],
             "all_tools": {"text": ALL_TOOLS["text"], "link": f"{RESULTS}#{slug(HERE)}", "new": new_domains(rs)},
-            "catalog_size": catalog_size(), "verify": verify_step(), "skills": skills_learned(),
+            "catalog_size": catalog_size(), "beyond": beyond(), "verify": verify_step(), "skills": skills_learned(),
             "benchmarks": inc, "benchmarks_excluded": exc,
             "results": f"{RESULTS}#{slug(HERE)}"}
 

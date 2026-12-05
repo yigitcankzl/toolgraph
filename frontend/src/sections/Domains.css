@@ -53,6 +53,14 @@
 .dm-inc { font-size: 12px; color: var(--label); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Neo4j's servers and MCPMark against loading every tool */
+.dm-bx { margin-top: 36px; }
+.dm-bx h3 { font-size: 17px; font-weight: 400; color: var(--text); }
+.dm-bx .dm-cs-msg { margin-top: 8px; max-width: 72ch; }
+.dm-table-bx td b { font-weight: 400; color: var(--text); }
+.dm-table-bx td .dm-meta { font-size: 12px; color: var(--label); white-space: normal; }
+.dm-table-bx tbody th .dm-meta { font-size: 12px; color: var(--label); }
+
 /* the benchmarks (a fold: open on a wide screen) */
 .dm-bench { margin-top: 32px; }
 .dm-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; line-height: 1.45; }
@@ -93,4 +101,6 @@
   .dm-table .dm-trap { margin: 6px 0 10px; }
   .dm-table td.dm-n { text-align: left !important; white-space: normal; }
   .dm-table td.dm-n::before { content: attr(data-label); display: block; font-size: 12px; color: var(--label); }
+  .dm-table.dm-table-bx tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dm-bx-fold { margin-top: 12px; font-size: 14px; }
 }
