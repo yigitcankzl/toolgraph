@@ -2818,3 +2818,129 @@ duplicates), where reading everything is already feasible and a search helps mai
 pick an extra tool (qwen ignored it in 2 of 3 dev runs). Guess: current 34-44 of 54, fsindex within 4 of it ("helps" met about
 1 in 4); on standard, fsindex 19-25 of 60 (the dev runs passed one task no arm had passed); prompt tokens per run down
 where grep_files replaces reading files, up where its answers are long.
+
+## BFCL multi-turn base: an external benchmark, its simulators and its checker (2026-12-05, written before any scored run)
+
+Question: MCPMark checked end states, but its tasks rarely hide a setup step. BFCL's multi-turn tasks do: files must be
+reached with `cd` first, Twitter/ticket/trading/messaging/travel actions need a login, `send_message` needs the
+receiver's ID from `get_user_id`, and the car only starts with the doors locked and the brake pressed. On a public
+benchmark whose tasks, simulators and checker were written by others, with all of its services pooled into one
+catalog, does Toolgraph beat the 10 nearest tools and keep up with giving the model every tool? Script:
+`eval/bfcl_agent.py` (committed with this section).
+
+**Benchmark.** BFCL v4 (github.com/ShishirPatil/gorilla, `berkeley-function-call-leaderboard`, Apache-2.0), commit
+`6ea57973c7a6097fd7c5915698c54c17c5b1b6c8` (2026-03-23), category `multi_turn_base`: 200 tasks, each 1-7 user turns
+(no simulated user: the turns are fixed), over 8 simulated services that are plain Python classes (GorillaFileSystem,
+MathAPI, MessageAPI, TwitterAPI, TicketAPI, TradingBot, TravelAPI, VehicleControlAPI; 128 functions). Not copied into
+this repo: a sparse clone outside it (`relate/extbench/bfcl/g`: `bfcl_eval/data`, `eval_checker/multi_turn_eval`,
+`constants`) plus mpmath 1.3.0 (BFCL's pin; MathAPI imports it) in `relate/extbench/bfcl/deps`. The checker and
+executor were read in full and the 8 simulator files searched before anything ran (imports, I/O, process and network
+calls: none; `gorilla_file_system.py` imports `subprocess` and never uses it; the random ones are seeded per instance); BFCL's code runs only inside `eval/bfcl_agent.py`, started with `python -I`, the clone
+appended to `sys.path`. Nothing in the clone is modified. `selftest` (keyless, no model): on all 200 tasks the ground
+truth's own calls pass BFCL's checker and a run with no calls fails it (200 of 200, run before this entry).
+The miss_func / miss_param / long_context categories are not part of this run.
+
+**Checker, BFCL's own.** After each user turn, `multi_turn_checker` (unmodified) replays the model's calls and the
+ground truth's on fresh simulator instances: the state of every involved class must equal the ground truth's, and the
+ground-truth calls' results must all be among the model's results so far; a turn with ground-truth calls and no model
+call fails. A task passes only if every turn passes. The harness feeds it exactly what BFCL's `eval_runner` would:
+per turn, per model step, the calls as `name(arg=repr(value), ...)` strings (BFCL's `convert_to_function_call`), empty
+steps skipped, fewer turns than the ground truth (a force-quit) failing the task.
+
+**Catalog and store.** `catalogs/catalog.bfcl.json`: the 128 functions of the 8 services' `multi_turn_func_doc` files,
+each as BFCL sends it to an OpenAI-style FC model (its Python-syntax note appended to the description, types mapped
+with its `GORILLA_TO_OPENAPI`), server = BFCL's class name, without the `response` field (our endpoint gets name,
+description, parameters; BFCL leaves `response` in the function object). Names are unique across services. The 128
+definitions cost 11.6k prompt tokens with gpt-oss-120b and 17.9k with qwen3.6-35b-a3b (measured: one request with and
+without them), so the all-tools arm fits. **Pooling all 8 services into one catalog is our change**: BFCL
+gives a model only the involved services' tools (18-60). `stores/bfcl.rl`: `toolgraph.py index
+catalogs/catalog.bfcl.json stores/bfcl.rl` (the product path for a new catalog: first pass, refine, fixes, cross-server
+check; builder gpt-oss-120b, embeddings qwen3-embedding-8b), from the definitions only, never from BFCL's tasks, ground
+truth or simulator code; no hand edges, no labels, no refine-checks pass, no learned edges (the memory/learn path is
+not used). Read before this entry and left as built: **222 edges**, 134 required. What the builder caught and missed
+of the setup steps above:
+- caught: login before the actions of TwitterAPI (`authenticate_twitter`), TicketAPI (`ticket_login`), TradingBot
+  (`trading_login`), MessageAPI (`message_login`) and TravelAPI (`authenticate_travel`), all required;
+  `get_symbol_by_name` before `get_stock_info` / `add_to_watchlist` (required); `get_user_id` before `send_message`,
+  `get_nearest_airport_by_city` before `book_flight`, and `cd` before `cat`/`grep`/`mv`/`rm`/`sort`/`tail`/`wc`, all as
+  optional edges (not numbered steps);
+- missed: `lockDoors` and `pressBrakePedal` before `startEngine` (no edge out of `startEngine`; the rule exists only in
+  the simulator's error text, as expected), `cd` before `diff`/`cp`/`touch`/`echo`/`mkdir`;
+- wrong (kept, disclosed): `pressBrakePedal -> startEngine` (inverted), and required edges to state-changing tools that
+  BFCL's state check punishes when they are not asked for: `adjustClimateControl`, `check_tire_pressure`,
+  `setHeadlights`, `set_navigation`, `setCruiseControl`, `find_nearest_tire_shop`, `get_current_speed` -> `startEngine`;
+  `fillFuelTank -> activateParkingBrake`; `purchase_insurance -> book_flight`; `register_credit_card` is a step before
+  `book_flight` (via `get_all_credit_cards`). The builder's candidate list shows each tool's first 110 characters of
+  description, which for BFCL is the service's shared preamble, so it judged candidates mostly by name.
+
+**Split (fixed, committed).** `data/bfcl-split.json`: `random.Random(20261205).sample` of the 200 IDs in file order,
+**50 dev, 150 test**, with each task's involved services and which setup functions its ground truth calls (IDs and
+metadata only, no task text). Dev is used for smoke runs and the calibration run below, never scored; test only for
+the scored runs.
+
+**Harness** (`run_one`, BFCL's `inference_multi_turn_FC` with an arm's tools). Per task, BFCL's executor instantiates
+the involved classes from `initial_config`; each user turn is appended in order; a model step's calls run in order on
+those instances (so the state carries across turns); a reply without tool calls ends the turn; **at most 20 model
+steps per turn** (BFCL's `MAXIMUM_STEP_LIMIT`: more force-quits the task, which fails). As BFCL, a step whose call
+arguments are not a JSON object does not decode: nothing in it runs and the turn ends (the harness answers each such
+call with an error so the history stays valid). Temperature 0. A call to a function of a service the task does not
+involve is not executed and returns "Error during execution: X belongs to Y, which is not part of this session" (that
+class is not instantiated; the checker only compares involved classes); a name outside the catalog returns an error.
+API timeouts: up to 4 tries from the start, 120 s apart, then the run is incomplete, not rerun. A request the API
+rejects for its length ends the run (scored as it stands, its last turn missing). A tool result over 40,000 characters
+is cut (none expected).
+
+**Arms** (system prompt: demo_agent's, as every earlier agent run; BFCL's FC mode sends none):
+- `flat`: before each user turn, the 10 tools nearest that turn's text (embedding search on bfcl.rl), as functions
+  with BFCL's bare names; the list changes with the turn. A catalog function called by name although not listed this
+  turn still runs (as mcpmark_agent.py's flat arm).
+- `toolgraph`: find_tools + call_tool on bfcl.rl as the product serves them (tolerant `call_tool`: name resolution,
+  schema-typed arguments; a found tool called directly by name is tolerated, as large_agent.py v2+), the TG_NOTE usage
+  line in the system prompt. find_tools and its answer are not BFCL calls: only the calls that reach the simulators go
+  to the checker. **find_tools steps count toward the 20-step limit** (stricter for this arm).
+- `all`: all 128 tools as functions with BFCL's bare names.
+- `official` (calibration only, not part of any claim): dev split, qwen3.6-35b-a3b, only the involved services' tools,
+  **no system prompt**, otherwise the same loop: BFCL's own FC setup on our harness. BFCL's leaderboard lists
+  Qwen3-30B-A3B-Instruct-2507 (FC) at 43.5% on multi-turn base (no gpt-oss, no qwen3.6 row); our number is reported
+  next to it as context only (different model, 50 dev tasks, our endpoint).
+
+**Runs.** gpt-oss-120b and qwen3.6-35b-a3b, **1 repetition**: 150 test tasks x 3 arms x 2 models = **900 runs, 300
+per arm** -> `results/bfcl-<model>.jsonl`; calibration 50 runs -> `results/bfcl-calib-qwen3.6-35b-a3b.jsonl`. Workers
+`eval/bfcl_agent.py run W N` in one `systemd-run --user --scope CPUQuota=200% MemoryMax=4G nice` scope, each with the
+test tasks `W::N` in file order and each task's six cells (per model: flat, toolgraph, all) in turn. No change to the
+product, store, catalog, harness or prompts after the first scored run; no rerun of a completed run; only a crash of
+the new code may be fixed (disclosed in RESULTS). Dev before this entry (unscored, `results/bfcl-dev-<model>.jsonl`):
+8 runs on 8 dev tasks, **0
+passed**, each failure read and judged a model miss, not a harness fault: toolgraph gpt-oss `multi_turn_base_85`
+(vehicle; turn 2: after the engine refused to start it engaged the parking brake and set cruise control, which the
+ground truth does not: state mismatch), toolgraph gpt-oss `_198` (find_tools named `authenticate_travel` as a required
+step; the model asked for credentials instead of calling anything: empty turn; the ground truth does not log in to
+travel), toolgraph qwen `_27` (created the same ticket twice), flat gpt-oss `_5` (21 steps looking for a file in turn
+1: force-quit), flat qwen `_162` (wrong currency code), all gpt-oss `_85` (skipped `estimate_drive_feasibility_by_mileage`),
+all qwen `_104` (skipped `get_watchlist`), official qwen `_2` (wrote extra text into the new file). Changes after
+them, before this entry: the log's per-call error flag also counts a simulator's `{"error": ...}` result; a call whose
+argument names are not Python identifiers is answered with BFCL's syntax-error outcome and neither run nor replayed
+(BFCL `eval()`s the call string; none occurred).
+
+**Metric: BFCL's own**, a task passes when `multi_turn_checker` passes every turn (pass@1, 1 repetition), per arm
+pooled over both models, per model, per service; plus (descriptive, no claim) the test tasks whose ground truth calls
+a setup function (`cd`, a login, `get_user_id`, `get_symbol_by_name`, `get_nearest_airport_by_city`, `lockDoors`,
+`pressBrakePedal`: 89 of 150) vs the rest. Secondary: prompt and completion tokens per run, model steps, tool errors,
+the checker's failure kinds, force-quits. `eval/bfcl_agent.py score` prints everything, keyless, from the logs (IDs,
+the calls each run sent to the simulators, tokens, verdicts; no task text); `eval/bfcl_agent.py rescore` re-runs
+BFCL's checker on every logged run (needs the clone).
+
+**Claim rules (fixed now)**, only if at most 6 runs of any arm are incomplete (else no claim):
+- "Toolgraph is ahead of the 10 nearest tools on BFCL": toolgraph passes >= flat passes + 15 (of 300);
+- "Toolgraph matches all tools on BFCL": toolgraph passes >= all passes - 5 (of 300);
+- "... at a third of the tokens": toolgraph's mean prompt tokens per run <= 1/3 of all's (stated only together with
+  the rule above; reported either way).
+Reported whatever comes out, per model and service, in RESULTS.
+
+**Expectation, written now.** Search should lose clearly where a setup step is not close to the turn's text ("start
+the car" does not retrieve the brake or the doors; "move the report" may not retrieve `cd`). The builder's wrong
+required edges to `startEngine` and other state-changing tools may cost Toolgraph vehicle and travel tasks (BFCL's
+state check fails extra state changes), and find_tools steps eat into the 20-step budget. Guess (after 0 of 8 dev runs
+passed): all 15-40% of 300, toolgraph 5-20 runs below all, flat 5-25 runs below toolgraph; "ahead of search" about even odds, "matches all"
+unlikely (about 1 in 4); toolgraph's prompt tokens per run about 1/3 to 1/2 of all's (BFCL turns are short, so the
+fixed 12-18k of definitions dominates all's prompts, but every Toolgraph step carries find_tools' long answers).
