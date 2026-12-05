@@ -1,5 +1,6 @@
 """Keyless answer quality (judge panel 10): the weak flag on a tool of the same server, the per-server choices of a write
-request, and a weak answer without numbered steps. No key, large.rl and demo.rl as committed.
+request, a weak answer without numbered steps, and optional state changes outside the run order. No key, large.rl and
+demo.rl as committed.
 
   .venv/bin/python tests/test_weak.py      # -> weak: ok
 """
@@ -70,6 +71,27 @@ def test_weak_steps():
     assert "weak_match" not in main_of(found) and main_of(found)["step"] == 2
 
 
+def test_optional_writes():
+    """4. An optional step that changes state is not a numbered run-order step: only_if_needed with its reason."""
+    found = serve.find_tools(large, "Merge my branch into main")
+    by = {t["name"]: t for t in found}
+    assert by["git.git_reset"]["step"] is None and by["git.git_reset"]["only_if_needed"][0].startswith("before git.git_merge: ")
+    assert by["git.git_diff_staged"]["step"] is None  # reached only through git_reset
+    assert by["git.git_merge"]["step"] == 1 + max(t["step"] for t in found if t["role"] == "prerequisite" and t["step"])
+    code = serve.plan_code(large, "Merge my branch into main")
+    assert 'call("git.git_reset"' not in code and "# only if needed (not run here, it changes state): git_reset: " in code
+    assert "git.git_reset" not in serve.steps_not_run(found, "git.git_merge", {"git.git_merge"})
+    found = serve.find_tools(large, "Save the rows of the orders table to a CSV file", "sqlite.describe_table")
+    by = {t["name"]: t for t in found}
+    assert by["sqlite.write_query"]["step"] is None and by["sqlite.create_table"]["step"] is None, found
+    assert by["sqlite.write_query"]["only_if_needed"] and "only_if" not in by["sqlite.write_query"]
+    numbered = [t for t in found if t.get("step") is not None]
+    assert all(t["role"] == "main" or not serve.contracts.mutates_by_name(t["name"]) or "only_if" in t for t in numbered), numbered
+    # required state changes stay numbered: commit needs git_add first
+    by = {t["name"]: t for t in serve.find_tools(large, "Commit my changes")}
+    assert by["git.git_add"]["step"] == 1 and "only_if_needed" not in by["git.git_add"]
+
+
 def test_hero_and_counts():
     """The hero's four examples stay confident with numbered steps; the weak flag's counts on the demo.rl request sets."""
     for task in HERO:
@@ -84,6 +106,6 @@ def test_hero_and_counts():
 
 
 if __name__ == "__main__":
-    for f in (test_action, test_rival, test_by_server, test_weak_steps, test_hero_and_counts):
+    for f in (test_action, test_rival, test_by_server, test_weak_steps, test_optional_writes, test_hero_and_counts):
         f()
     print("weak: ok")

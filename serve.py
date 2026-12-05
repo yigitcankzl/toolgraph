@@ -236,6 +236,7 @@ OFF_OBJECT = ("this tool matches the request's verb but none of the words for wh
               "best matches of each server: call find_tools again with main set to the one that does the task")
 UNCONFIRMED = ("no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that "
                "does the task to get its steps in run order")
+ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds"
 
 
 # Edges the store's own invariants flag (contracts.py check --invariants: a required cycle, an edge to another server's
@@ -289,11 +290,12 @@ def weak_why(db, task, main):
 
 
 def settle(found):
-    """find_tools' answer as an agent should read it: a weak main pick's steps left out (UNCONFIRMED). Run again after
-    the steps are recomputed (with_learned)."""
+    """find_tools' answer as an agent should read it: a weak main pick's steps left out (UNCONFIRMED), and an optional
+    step that changes state (only_if_needed) not numbered. Run again after the steps are recomputed (with_learned)."""
     main = next((t for t in found if t.get("role") == "main"), None)
     for t in found:
-        if main and main.get("weak_match") and t.get("role") in ("main", "prerequisite") and t.get("kind") != "skill":
+        if t.get("kind") != "skill" and t.get("role") != "verify" and (
+                "only_if_needed" in t or (main and main.get("weak_match") and t.get("role") in ("main", "prerequisite"))):
             t["step"] = None
     if main and main.get("weak_match"):
         main["unconfirmed"] = UNCONFIRMED
@@ -483,22 +485,49 @@ def tool_entries(db, names, mains=()):
                 reach.add(n)
                 todo += [x["tool"] for x in needs[n] if x["tool"] in chain]
         chain = reach
-    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in chain] for n in names if n in chain},
-                         None if dropped or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
-                         {(n, x["tool"]) for n in chain for x in needs[n] if x.get("required")})
-    for n in chain:  # an optional edge that closed a cycle points against the run order the required ones set: left out
-        needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in chain or step[x["tool"]] < step[n]]
-    order = sorted(names, key=lambda n: (n not in chain, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
+    held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
+    numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
+    step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
+                         None if dropped or held or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
+                         {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")})
+    for n in numbered:  # an optional edge that closed a cycle points against the run order the required ones set: left out
+        needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in numbered or step[x["tool"]] < step[n]]
+    order = sorted(names, key=lambda n: (n not in chain, n in held, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
-    fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in chain}, {n: step[n] for n in chain if n in step},
-                          {n: {x["tool"] for x in needs[n]} for n in chain})  # which earlier step's output each argument takes
+    fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in numbered}, {n: step[n] for n in numbered if n in step},
+                          {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
+             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
              "needs": needs[n]} for n in order]
+
+
+def optional_writes(mains, chain, needs, rows):
+    """The chain tools no main tool requires (no path of required, non-fix edges) that change state (t.mutates, or by
+    name: contracts.mutates_by_name), and the tools reached only through them: {tool: ["before <tool>: <reason>"]}.
+    An optional reset or table creation is not a run-order step ("Merge my branch into main": git_reset)."""
+    need = lambda n: [x for x in needs[n] if x["tool"] in chain]
+    req, todo = set(mains), list(mains)
+    while todo:
+        for x in need(todo.pop()):
+            if x.get("required") is not False and x["kind"] != "fix" and x["tool"] not in req:
+                req.add(x["tool"])
+                todo.append(x["tool"])
+    writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
+    held = {n for n in chain - req if writes(n)}
+    reach, todo = set(), [m for m in mains if m in chain]  # what the main tools reach without passing a held tool
+    while todo:
+        n = todo.pop()
+        if n not in reach:
+            reach.add(n)
+            todo += [x["tool"] for x in need(n) if x["tool"] not in held]
+    held = chain - reach if held else set()
+    return {n: [f"{'if ' + u + ' reports a problem' if x['kind'] == 'fix' else 'before ' + u}: {x['reason']}"
+                for u in sorted(chain) for x in need(u) if x["tool"] == n] for n in sorted(held)}
 
 
 def plan_code(db, task, main=None):
@@ -547,6 +576,8 @@ def plan_code(db, task, main=None):
                         + "; ".join(r for _, k, r, _ in why[t["name"]] if k == "fix"),
                         "if " + " or ".join(f'problem(r["{c}"])' for c in cs) + ":",
                         f'    r["{t["name"]}"] = call("{t["name"]}", {args(t)})']
+    held = [t for t in found if t.get("only_if_needed")]
+    out += [f"# only if needed (not run here, it changes state): {short(t['name'])}: {'; '.join(t['only_if_needed'])}" for t in held]
     return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
 
 
@@ -725,10 +756,12 @@ def ran_first_note(ran):
 
 
 def steps_not_run(plan, name, done):
-    """After the plan's main tool ran: its prerequisite steps that never ran (conditional checks left out)."""
+    """After the plan's main tool ran: its prerequisite steps that never ran (conditional checks and optional state
+    changes left out)."""
     if not any(t.get("role") == "main" and t["name"] == name for t in plan):
         return []
-    return [t["name"] for t in plan if t.get("role") == "prerequisite" and "only_if" not in t and t["name"] not in done]
+    return [t["name"] for t in plan if t.get("role") == "prerequisite" and "only_if" not in t and "only_if_needed" not in t
+            and t["name"] not in done]
 
 
 def preflight_covered(db, warn, code):
@@ -838,12 +871,13 @@ def with_learned(db, mem, tools):
                     have[p] = {"name": p, "role": "prerequisite", "step": 0, "description": (row["d"] or "")[:300],
                                "input_schema": json.loads(row["s"] or "{}"), "needs": [], "source": "learned"}
     main = next(t["name"] for t in tools if t["role"] == "main")
-    needs = {n: [(x["tool"], x["kind"]) for x in t["needs"] if x["tool"] in have] for n, t in have.items()}
+    run = {n for n, t in have.items() if "only_if_needed" not in t}  # optional state changes stay unnumbered
+    needs = {n: [(x["tool"], x["kind"]) for x in have[n]["needs"] if x["tool"] in run] for n in run}
     step, checks = steps(main, {main: needs[main], **{n: v for n, v in needs.items() if n != main}})
     for n, t in have.items():
-        t["step"] = step[n]
-    main_step = max(t["step"] for t in have.values())
-    return skills + settle(sorted(have.values(), key=lambda t: (t["name"] == main, t["step"], t["name"] in checks))) + [
+        t["step"] = step.get(n)
+    main_step = max(t["step"] for t in have.values() if t["step"] is not None)
+    return skills + settle(sorted(have.values(), key=lambda t: (t["step"] is None, t["name"] == main, t["step"] or 0, t["name"] in checks))) + [
         {**v, "step": main_step + 1} if v["step"] is not None else v for v in ver]
 
 

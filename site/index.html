@@ -178,6 +178,7 @@ function search(chosen) {
   const {tools, ran} = find(ex, task, new Set(data.stop || []), chosen);
   const item = t => `<li><code>${esc(t.name)}</code><span class="tag ${t.role}">${t.role}</span>` +
     (t.only_if ? `<span class="tag cond">only if ${esc(t.only_if.join(", "))}</span>` : "") +
+    (t.only_if_needed ? `<div class="why">only if needed, it changes state: ${esc(t.only_if_needed.join("; "))}</div>` : "") +
     (t.weak_match ? `<div class="why weak">⚠ few of the request's words match this tool (word match only, no LLM here): it may not be able to do this task</div>` : "") +
     ((t.other_matches || []).length ? `<div class="why">wrong tool? other search matches: ${t.other_matches.map(m => `<a class="mainlink" data-m="${esc(m)}">${esc(m)}</a>`).join(" ")}</div>` : "") +
     t.needs.map(x => `<div class="why">needs <b>${esc(short(x.tool))}</b>: ${esc(x.reason)}${src(x.source)}</div>`).join("") + "</li>";
@@ -193,7 +194,7 @@ function search(chosen) {
   $("result").innerHTML = !tools.length ? "<p class='why'>No tools found.</p>" : unsure(steps.map(s => {
     const group = tools.filter(t => t.step === s), plain = group.filter(t => !t.only_if);
     const head = plain.length > 1 ? `, in parallel: ${plain.map(t => short(t.name)).join(", ")}` : group.some(t => t.role === "main") ? ", main tool" : "";
-    return `<p class="why">${s === null ? "Unconfirmed" : `Step ${s}${esc(head)}`}</p><ol>${group.map(item).join("")}</ol>`;
+    return `<p class="why">${s === null ? (top.weak_match ? "Unconfirmed" : "Only if needed") : `Step ${s}${esc(head)}`}</p><ol>${group.map(item).join("")}</ol>`;
   }).join(""));
   const hl = s => esc(s).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|LIMIT|CALL|YIELD|AND|IN|DESC|CASE|WHEN|THEN|ELSE|END|NULL|all|none|collect|min|max|count|coalesce|length|nodes|relationships)\b/g, '<span class="kw">$1</span>');
   $("queries").innerHTML = ran.map((q, i) => `<p class="meta">${i + 1}. ${esc(q.name)} · ${q.rows.length} row${q.rows.length === 1 ? "" : "s"} · ${q.ms.toFixed(1)} ms · ` +

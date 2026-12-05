@@ -989,6 +989,8 @@ def plan(task, store="stores/demo.rl", mcpfs=None, main=None):
             out += [f"# {t['name']} needs {x['tool']} first ({x['kind']}{', stale' if x.get('stale') else ''}): {' '.join(str(x['reason']).split())}"
                     for x in t["needs"] if x["tool"] in {u["name"] for u in tools} and x["kind"] != "fix"]
             out.append(f"# only if {' or '.join(c.split()[0] for c in t['only_if'])} reports a problem: {command(t)}" if t.get("only_if") else command(t))
+    held = [t for t in found if t.get("only_if_needed")]  # optional state changes: not a step
+    out += [""] * bool(held) + [f"# only if needed (it changes state): {'; '.join(t['only_if_needed'])}: {command(t)}" for t in held]
     return "\n".join(out)
 
 

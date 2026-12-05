@@ -60,7 +60,8 @@ STATIC = {
                                   "Commit my staged changes", "Commit my staged changes with the message fix typo",
                                   "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", "Add the Graph Mug to the shop",
                                   "Save the rows of the orders table to a CSV file"]]
-             + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"]],
+             + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"],
+                ["Save the rows of the orders table to a CSV file", "sqlite.describe_table"]],  # optional state changes: only_if_needed
     "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob"]] + [list(c) for c in [
         ["undo the staging of my files", "git.git_reset"]]],
     "skills": [[t, None] for t in ["write a docx report of the git history", "commit my changes", "make a pptx presentation of the notes",

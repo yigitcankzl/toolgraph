@@ -28,7 +28,7 @@ export const QUERIES = {
          "WITH t, max(length(p)) AS longest\n" +
          "OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(x:Tool) WHERE x.name IN $chain\n" +
          "RETURN t.name AS tool, t.description AS description, t.destructive AS destructive, coalesce(longest, 0) + 1 AS step,\n" +
-         "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason, source: d.source} END) AS needs",
+         "       collect(CASE WHEN x IS NULL THEN NULL ELSE {tool: x.name, kind: d.kind, reason: d.reason, source: d.source, required: d.required} END) AS needs",
 };
 
 // Returns {tools, ran}: tools as serve.find_tools returns them (name, role, step, only_if, needs), ran = [{name, cypher, params, rows, ms}].
@@ -119,11 +119,15 @@ export function find(ex, task, stop = new Set(), chosen = null) {
   const hits = run("search", {q: words});
   if (!hits.length) return {tools: [], ran};
   const main = chosen || hits[0].tool;
-  const chain = [main, ...run("prerequisites", {main}).map(r => r.tool)], all = chain;
-  const rows = Object.fromEntries(run("steps", {chain}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
+  const all = [main, ...run("prerequisites", {main}).map(r => r.tool)];
+  const rows = Object.fromEntries(run("steps", {chain: all}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
+  // serve.optional_writes: optional steps that change state (by name: graph.json has no mutates) are not numbered
+  const held = optionalWrites([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), rows, mutatesByName);
+  const chain = all.filter(n => !(n in held));
+  if (chain.length < all.length) for (const r of run("steps", {chain})) rows[r.tool].step = r.step;  // the run order without them
 
   // A tool reached only through "fix" edges runs only if its check reports a problem: it takes its check's step.
-  const edges = chain.flatMap(n => rows[n].needs.map(x => ({from: n, to: x.tool, kind: x.kind})));
+  const edges = chain.flatMap(n => rows[n].needs.filter(x => !(x.tool in held)).map(x => ({from: n, to: x.tool, kind: x.kind})));
   const fixOnly = new Set(edges.filter(e => e.kind === "fix").map(e => e.to)
     .filter(p => p !== main && !edges.some(e => e.to === p && e.kind !== "fix")));
   const step = {}, checks = {};
@@ -137,10 +141,11 @@ export function find(ex, task, stop = new Set(), chosen = null) {
   const close = rivals(task, main, scores);
   const weak = !chosen && (weakMatch(task, text, stop) || contested(task, text, main, scores, stop) || close.length > 0 ||
                            offObject(task, text, main, scores, stop).length > 0);
-  const key = n => [n === main ? 1 : 0, step[n], fixOnly.has(n) ? 1 : 0];
-  const order = [...chain].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak ? null : step[n],
+  const key = n => [n in held ? 1 : 0, n === main ? 1 : 0, step[n] || 0, fixOnly.has(n) ? 1 : 0];
+  const order = [...all].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
+  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak || n in held ? null : step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
+    ...(n in held ? {only_if_needed: held[n]} : {}),
     ...(n === main && weak ? {weak_match: true, ...(close.length ? {close_matches: close} : {})} : {}),
     ...(n === main && !chosen && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
     ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !all.includes(h)).slice(0, 4)} : {}),
@@ -188,6 +193,7 @@ export const OFF_OBJECT = (o) => `this tool matches the request's verb but none 
   "best matches of each server: call find_tools again with main set to the one that does the task";
 export const UNCONFIRMED = "no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that " +
   "does the task to get its steps in run order";
+export const ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds";
 const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order";
 
 // serve.Once: one find_tools call runs a statement with the same parameters once; a store's settings once per page
@@ -311,6 +317,26 @@ OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
 RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, t.destructive AS destructive, level, cycle,
        collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs`;
 
+// serve.optional_writes: chain tools no main tool requires that change state, and the tools reached only through
+// them: {tool: ["before <tool>: <reason>"]}
+function optionalWrites(mains, chain, needs, rows, mutates = (n) => rows[n].mutates ?? mutatesByName(n)) {
+  const need = (n) => needs[n].filter((x) => chain.has(x.tool));
+  const req = new Set(mains), todo = [...mains];
+  while (todo.length)
+    for (const x of need(todo.pop()))
+      if (x.required !== false && x.kind !== "fix" && !req.has(x.tool)) { req.add(x.tool); todo.push(x.tool); }
+  const writes = new Set([...chain].filter((n) => !req.has(n) && mutates(n)));
+  if (!writes.size) return {};
+  const reach = new Set(), stack = mains.filter((m) => chain.has(m));
+  while (stack.length) {
+    const n = stack.pop();
+    if (!reach.has(n)) { reach.add(n); for (const x of need(n)) if (!writes.has(x.tool)) stack.push(x.tool); }
+  }
+  const sorted = [...chain].sort();
+  return Object.fromEntries(sorted.filter((n) => !reach.has(n)).map((n) => [n, sorted.flatMap((u) => need(u).filter((x) => x.tool === n)
+    .map((x) => `${x.kind === "fix" ? "if " + u + " reports a problem" : "before " + u}: ${x.reason}`))]));
+}
+
 // serve.tool_entries: the main tool's chain with steps, then the other hits as candidates
 function toolEntries(ex, names) {
   const mains = names.slice(0, 1), cfg = {...config(ex), fill: false};
@@ -337,16 +363,19 @@ function toolEntries(ex, names) {
     }
     for (const n of [...chain]) if (!reach.has(n)) chain.delete(n);
   }
-  const required = new Set([...chain].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
-  const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => chain.has(n)).map((n) => [n, needs[n].filter((x) => chain.has(x.tool)).map((x) => [x.tool, x.kind])])),
-    dropped || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
-  for (const n of chain)  // an optional edge that closed a cycle points against the run order: left out
-    needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !chain.has(x.tool) || step[x.tool] < step[n]);
-  const key = (n) => [chain.has(n) ? 0 : 1, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
-  const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
+  const held = optionalWrites(mains.filter((m) => chain.has(m)).length ? mains.filter((m) => chain.has(m)) : names.slice(0, 1), chain, needs, rows);
+  const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
+  const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
+  const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
+    dropped || Object.keys(held).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
+  for (const n of numbered)  // an optional edge that closed a cycle points against the run order: left out
+    needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !numbered.has(x.tool) || step[x.tool] < step[n]);
+  const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
+  const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]; });
   const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
     ...(n in checks ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
+    ...(n in held ? {only_if_needed: held[n], how: ONLY_IF_NEEDED} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
     description: cut(rows[n].description, 300), needs: needs[n]}));
 }
@@ -434,11 +463,11 @@ function weakWhy(run, task, m, stop) {
   return obj.length ? [OFF_OBJECT(obj.join(", ")), []] : [null, []];
 }
 
-// serve.settle: a weak main pick's steps left out
+// serve.settle: a weak main pick's steps left out, an optional state change (only_if_needed) not numbered
 function settle(found) {
   const m = found.find((t) => t.role === "main");
   for (const t of found)
-    if (m?.weak_match && t.kind !== "skill" && (t.role === "main" || t.role === "prerequisite")) t.step = null;
+    if (t.kind !== "skill" && t.role !== "verify" && ("only_if_needed" in t || (m?.weak_match && (t.role === "main" || t.role === "prerequisite")))) t.step = null;
   if (m?.weak_match) m.unconfirmed = UNCONFIRMED;
   return found;
 }
