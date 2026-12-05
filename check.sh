@@ -47,6 +47,8 @@ $P eval/mcpmark_agent.py use-check | grep -q "mcpmark-use: ok"  # "Using the fou
 $P eval/mcpmark_agent.py ledger-check | grep -q "mcpmark-ledger: ok"  # the effect ledger on MCPMark easy (19 tasks x 2 x 3, both arms) and standard, re-scored from the logs and the cached judge (RESULTS)
 $P eval/mcpmark_agent.py grain-check | grep -q "grain-eval: ok"  # the grain guard on MCPMark easy postgres (10 tasks x 2 x 3, both arms) and standard postgres, re-scored from the logs, the claim line pinned (RESULTS "Grain guard")
 $P eval/mcpmark_agent.py fsidx-check | grep -q "mcpmark-fsindex: ok"  # file contents in the graph on MCPMark easy filesystem (9 tasks x 2 x 3, both arms) and standard filesystem, re-scored from the logs (RESULTS)
+$P eval/bfcl_agent.py | grep -q "bfcl: ok"  # BFCL multi-turn base (external benchmark, its simulators and checker): the 900 test runs and the 50 calibration runs re-scored from the logs' verdicts, the claim line pinned (RESULTS)
+B=${BFCL_HOME:-../extbench/bfcl}; if [ -d "$B/g" ]; then BFCL_HOME=$B $P -I eval/bfcl_agent.py rescore | grep -q " 0 differ"; fi  # with the BFCL clone present: its unmodified checker again on every logged run
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
 echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, skills, init, plan)"
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
