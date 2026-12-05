@@ -8,6 +8,7 @@ and the working directory off the import path and only the checkout's `src` pack
   <mcpmark venv>/bin/python -I eval/mcpmark_official.py --mcpmark DIR --arm toolgraph --toolgraph ROOT --python PY --store STORE --boxes DIR -- ...
   .venv/bin/python eval/mcpmark_official.py summarize RESULTS EXP_PLAIN EXP_TOOLGRAPH [OUT]   # MCPMark's result files -> jsonl
   .venv/bin/python eval/mcpmark_official.py score                     # keyless: re-score the committed jsonl, the claim rule
+  .venv/bin/python eval/mcpmark_official.py score2                    # keyless: the run after the fix (official2), its rule
 (scripts/mcpmark_official.sh runs the jobs.)
 
 Both arms: MCPMark's postgres command `pipx run postgres-mcp==0.3.0` cannot install today (postgres-mcp 0.3.0 pins
@@ -52,12 +53,14 @@ RETRYABLE = ("ratelimit", "agent execution failed", "unavailable", "internal ser
 
 def calls_of(messages):
     """(tool names called, calls whose result was an error, call_tool requests without a name) from messages.json."""
-    names, errors, no_name = [], 0, 0
+    names, errors, no_name, flat = [], 0, 0, 0
     for m in messages:
         if m.get("type") == "function_call":
             names.append(m.get("name") or "")
             try:
-                no_name += m.get("name") == "call_tool" and not json.loads(m.get("arguments") or "{}").get("name")
+                a = json.loads(m.get("arguments") or "{}") if m.get("name") == "call_tool" else {}
+                no_name += m.get("name") == "call_tool" and not a.get("name")
+                flat += bool(set(a) - {"name", "arguments"})  # the tool's arguments next to name
             except (ValueError, AttributeError):
                 no_name += m.get("name") == "call_tool"
         elif m.get("type") == "function_call_output":
@@ -66,7 +69,7 @@ def calls_of(messages):
                 errors += bool(json.loads(text).get("isError"))
             except (ValueError, AttributeError):
                 errors += text.startswith("Error:")
-    return names, errors, no_name
+    return names, errors, no_name, flat
 
 
 def summarize(results, exps, out):
@@ -81,7 +84,7 @@ def summarize(results, exps, out):
                     category, task = meta_path.parent.name.split("__", 1)
                     ex = meta["execution_result"]
                     msgs = meta_path.with_name("messages.json")
-                    names, errors, no_name = calls_of(json.loads(msgs.read_text()) if msgs.exists() else [])
+                    names, errors, no_name, flat = calls_of(json.loads(msgs.read_text()) if msgs.exists() else [])
                     err = ex.get("error_message")
                     rows.append({"arm": arm, "model": model, "task": f"{service}/{suite or 'standard'}/{category}/{task}", "run": 1,
                                  "pass": bool(ex["success"]), "error": (err or None) and err[:200],
@@ -90,7 +93,7 @@ def summarize(results, exps, out):
                                      "input_tokens", "output_tokens", "reasoning_tokens")},
                                  "agent_seconds": round(meta.get("agent_execution_time") or 0, 1), "calls": len(names),
                                  "tools": {n: names.count(n) for n in sorted(set(names))}, "tool_errors": errors,
-                                 "call_tool_no_name": no_name, "litellm_model": meta.get("litellm_run_model_name")})
+                                 "call_tool_no_name": no_name, "call_tool_flat": flat, "litellm_model": meta.get("litellm_run_model_name")})
     with open(out, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
@@ -143,7 +146,46 @@ def score(path=RESULTS):
             str(sum(r["pass"] for r in cell(a, lambda r, i=tid: r["task"] == i))).rjust(6) for a in ARMS))
 
 
+RESULTS2 = REPO / "results/mcpmark-official2.jsonl"
+
+
+def score2(path=RESULTS2):
+    """Keyless: the run after the fix (PREREG "MCPMark's own harness, after the fix") next to the first run, and its rule."""
+    one = [json.loads(line) for line in open(RESULTS)]
+    two = [json.loads(line) for line in open(path)]
+    ids = json.load(open(REPO / "data/mcpmark-tasks.json"))["scored"]
+    for arm in ARMS:
+        for model in MODELS:
+            assert sorted(r["task"] for r in two if r["arm"] == arm and r["model"] == model) == sorted(ids), (arm, model)
+    cols = {"plain-1": [r for r in one if r["arm"] == "plain"], "plain-2": [r for r in two if r["arm"] == "plain"],
+            "toolgraph-v1": [r for r in one if r["arm"] == "toolgraph"], "toolgraph-v2": [r for r in two if r["arm"] == "toolgraph"]}
+    row = lambda label, f, fmt=None: print(f"{label:<30}" + "".join((fmt(c) if fmt else (
+        lambda c: f"{sum(r['pass'] for r in c)}/{len(c)}")([r for r in c if f(r)])).rjust(14) for c in cols.values()))
+    print("MCPMark's own harness, k=1 per column, 51 standard tasks x 2 models")
+    print(f"{'':<30}" + "".join(k.rjust(14) for k in cols))
+    row("all", lambda r: True)
+    for model in MODELS:
+        for svc in ("filesystem", "postgres"):
+            row(f"{model} {svc}", lambda r, m=model, s=svc: r["model"] == m and r["task"].startswith(s))
+    TG = {"find_tools", "plan_code", "run_code", "call_tool"}
+    bad = lambda e: any(w in str(e) for w in ("Expecting", "Invalid \\escape", "Unterminated string", "Extra data", "Invalid control"))
+    row("incomplete (retryable err)", None, lambda c: str(sum(r["retryable"] for r in c)))
+    row("ended: bad tool-call JSON", None, lambda c: str(sum(bad(r["error"]) for r in c)))
+    row("run_code + plan_code calls", None, lambda c: str(sum(r["tools"].get("run_code", 0) + r["tools"].get("plan_code", 0) for r in c)))
+    row("calls by a tool's own name", None, lambda c: str(sum(k for r in c for n, k in r["tools"].items() if n not in TG)) if c[0]["arm"] == "toolgraph" else "-")
+    row("call_tool calls flat / all", None, lambda c: f"{sum(r.get('call_tool_flat', 0) for r in c)}/{sum(r['tools'].get('call_tool', 0) for r in c)}")
+    row("tool errors per run", None, lambda c: f"{sum(r['tool_errors'] for r in c) / len(c):.2f}")
+    p1, p2, t = (sum(r["pass"] for r in cols[k]) for k in ("plain-1", "plain-2", "toolgraph-v2"))
+    mean, inc = (p1 + p2) / 2, max(sum(r["retryable"] for r in cols[k]) for k in ("plain-2", "toolgraph-v2"))
+    verdict = ("no claim (more than 5 incomplete in an arm)" if inc > 5 else "helps" if t >= mean + 5
+               else "still hurts" if t <= mean - 5 else "matches")
+    print(f"claim rule (toolgraph-v2 {t} vs plain mean {mean:g} of 102 (runs {p1}, {p2}); helps if >= mean + 5, "
+          f"still hurts if <= mean - 5, else matches; at most 5 incomplete per arm): {verdict}")
+
+
 def main():
+    if sys.argv[1:2] == ["score2"]:
+        return score2()
     if sys.argv[1:2] == ["summarize"]:
         return summarize(sys.argv[2], sys.argv[3:5], sys.argv[5] if len(sys.argv) > 5 else RESULTS)
     if sys.argv[1:2] == ["score"]:
