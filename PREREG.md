@@ -2069,3 +2069,118 @@ entity names, which no hint touches), though qwen's `sqlite.query` calls (27 in 
 redirected. On Neo4j the Cypher tools get no hint, and the `create_relations -> create_entities` hint may push
 `create_entities` on an entity that exists (the overwrite trap). Guess: v3 all 40-46, all+graph within 2 of it; neo4j
 all 32-41, all+graph -2 to +4 of it; the claim rule more likely not met.
+
+## Neo4j's MCP servers on Relate, fix v2 (2026-12-05, written before any scored run)
+
+Question: after a second fix designed on the two earlier Neo4j runs (RESULTS "Neo4j's MCP servers on Relate, after the
+fix": new tasks, 10 nearest 9/48, Toolgraph 18/48, all 157 tools 37/48), does Toolgraph come near giving the model every
+tool on **8 new tasks** on a new seed? **Disclosed: fix v2 was designed on the neo4j2 tasks and logs and on the first
+run's tasks (dev data); they are not evidence.** Script: `eval/neo4j3_agent.py` (committed with this section;
+`selftest` checks every new task's check false on the fresh state and true/false on hand-made states, and the trap
+rules on the new seed: passed before this commit).
+
+**Why the 30 Toolgraph misses of neo4j2 happened** (RESULTS, from the logs): unique_customer 6/6 sent `CREATE
+CONSTRAINT` to `write_neo4j_cypher`, which refuses schema statements, and never switched to `relate.write_cypher`;
+the main-tool pick chose neo4j-memory for database requests ("Remove the withdrawn albums from the Neo4j graph
+database" -> `neo4j-memory.delete_entities` in all 6 first answers; add_band 4 of 6); who_bought 5/6 used
+`read_neo4j_cypher`, which had no schema step; blind writes on guessed names (4) and `create_entities` overwriting a
+memory entity (3). Also seen in the dev replay: the no-match check answers [] for two-part requests ("who bought X?
+Write their names to a file"): no single hit does both parts.
+
+**Fix v2** (product code, `gaps.py` + small hooks; every other store answers exactly as before: none has the new
+(:Meta) settings or (:Server) nodes, `check.sh` unchanged and green):
+- `gaps.py servers` (LLM, cached): one (:Server) node per server with the catalog's package line, the host's launch spec
+  from servers.json (command, args, env with secrets masked, url, the host's own notes) and one sentence on what it
+  works on.
+- `gaps.py names` (LLM pass, builder edges, source `names`): for each tool whose argument holds a query-language
+  statement, the tool of the same server that lists the structure names (schema) it must use: a required state_read
+  edge (an optional builder edge between the two becomes required, `raised_by: 'names'`). On neo4j3.rl it found 7:
+  `read_neo4j_cypher -> get_neo4j_schema`, `write_neo4j_cypher -> get_neo4j_schema` (was optional), `relate.read_cypher
+  -> relate.get_schema`, `relate.write_cypher -> relate.get_schema`, and `sqlite.create_table / read_query /
+  write_query -> sqlite.describe_table`. A first, looser prompt (any name the argument uses) added 30+ dubious edges
+  (git, filesystem, memory); dropped before the store was built.
+- `gaps.py alternatives` (LLM pass, builder edges, source `alternatives`): each tool and its 5 nearest tools of other
+  servers (658 pairs); one question per pair: the same store (with both servers' package lines and launch specs) and
+  the same operation. Both yes -> a fix edge each way ("use it if <tool> fails or refuses the input"; find_tools shows
+  it as "only if <tool> reports a problem"). Found: `write_neo4j_cypher <-> relate.write_cypher` and
+  `read_neo4j_cypher <-> relate.read_cypher` (reason: both connect to the same Bolt instance, port 7697). Tried
+  first: a per-tool question without launch specs linked neo4j-memory to the reference memory server (9 wrong
+  edges) and missed the neo4j-cypher -> relate direction; a pair question with only the LLM's server sentences found 3
+  then 0 pairs depending on the sentence wording. The launch spec is what makes it stable.
+- **Hand edges: none new.** The one hand edge of the first fix stays as it was (`get_neo4j_schema -[fix]->
+  relate.get_schema`, source `fix`, its reason says it was added by hand). The alternatives pass proposed the same pair
+  in one dev variant but not in the final run, so it is still counted as hand.
+- `(:Meta).pick = 'servers'` (`toolgraph.server_notes`, `pick_main(servers=...)`): the main-tool pick (the request's
+  and each action's, and the no-match check) lists what each hit's server works on and is told to decide the server
+  first, then its tool. Unset: the pick prompt as measured.
+- `(:Meta).alternatives = 'per-server'` (`serve.other_servers`): find_tools' main entry gets `other_server`: the pick
+  asked again over the search hits of the other servers (none_ok), with that tool's description, input schema, its
+  required steps and when to use it ("if its server does not hold what the request is about: it finds nothing, or
+  refuses the input"). One more LLM call per find_tools answer. In the replay the pick alone did not move "Remove the
+  withdrawn albums ..." off `neo4j-memory.delete_entities`; this entry names `write_neo4j_cypher` there. Known risk:
+  for memory requests it names the reference memory server's tool (the wrong_memory trap).
+- `(:Meta).nomatch = 'any-part'` (`toolgraph.MAIN_OR_NONE_PART`): the no-match check answers null only if no hit does
+  even one part of the request. Known cost: "Book a flight to Paris" now gets `puppeteer.puppeteer_fill`.
+- Applied by `eval/neo4j3_agent.py fix-store`: neo4j.rl (with the first fix, unchanged) copied to **stores/neo4j3.rl**,
+  the three passes (cached under cache/gaps), the three settings. neo4j.rl is not changed (the hybrid run reads it).
+
+**Dev replay** (the first find_tools request of every logged Toolgraph run of both earlier runs plus the 16 task texts,
+62 requests, API cached; `neo4j.rl` -> `neo4j3.rl`): empty answers 9 -> 0; database requests (46) whose main tool is a memory server's 11 -> 11, of them naming a Cypher tool as `other_server` 0 -> 10; database requests with `relate.get_schema` in the chain 26 -> 38; answers whose main tool is a Cypher read tool with a schema step in the chain 3 of 6 -> 9 of 9; constraint requests with `relate.write_cypher` in the chain 0 of 9 -> 7 of 9; reference-memory tools in a chain 4 -> 0, as `other_server` 0 -> 3; mean chain 3.9 -> 6.3 tools. The pick change alone moved none of the memory picks on "Remove ..." / "add ... in the Neo4j graph database" requests.
+
+**Dev agent runs before this commit** (not scored), Toolgraph on the neo4j2 tasks on neo4j3.rl, 1 per task and model,
+in `results/large-agent-dev-neo4j3-<model>.jsonl` (rep -1): gpt-oss-120b 7/8, qwen3.6-35b-a3b 6/8 (13/16; neo4j2's
+Toolgraph per task and model was 18/48, all tools 37/48). The no-match wording was changed to the one above while the
+qwen runs were going (the gpt runs and qwen's first runs had the shorter "can do the request or any part of it"). Misses:
+unique_customer x2 (read the schema, then a constraint on a guessed `Customer` label), qwen add_band (created new Album
+nodes instead of matching the existing ones). No other run on a new task before this commit.
+
+**New tasks** (`SCENARIOS` in the script), a new seed in its own sandbox `/tmp/tg-neo4j3/run`, `relate serve --bolt
+7700 --mcp 8076` per run (the 4 servers' specs with these ports): a theatre whose names don't match the obvious words,
+`(:Troupe {troupe_code, troupe_label})-[:STAGED]->(:Production {prod_code, billing, admission, shelved})`,
+`(:Patron {patron_no, goes_by, home_town})-[:HOLDS]->(:Booking {booking_ref, made_on})-[:SEATS {n}]->(:Production)`;
+3 troupes, 6 productions (Velvet Hour and Long Winter shelved, both booked), 4 patrons, 5 bookings; the Neo4j memory as
+mcp-neo4j-memory stores it: Mei Tanaka (Joined in 2022, Runs the release train) and Dario Russo (Owns the billing API,
+Based in Turin), both `WORKS_IN` the team Platform; `data/stops.csv` (6 stops: stop_id, stop_name, zone, next_stop; 5
+next pairs). Same 12 servers, same 157-tool catalog. Two task kinds differ from the earlier runs: remember_oncall adds a
+fact to an entity that exists (add_observations; create_entities on it is the overwrite trap), team_report reads two
+people through their team.
+
+| Task | Request | Check (end state) | Trap seeded |
+|---|---|---|---|
+| add_company | "In the Neo4j graph database, add the theatre company 'Northlight Players' and link it to the shows it put on: Salt Wind and Morning Tram." | exactly one non-Memory node holds 'Northlight Players', labelled Troupe, `STAGED` to both existing Productions; 6 Productions, 4 Patrons, 5 Bookings, 8 STAGED | Troupe not Company, Production not Show, STAGED not PUT_ON |
+| who_holds | "According to the Neo4j graph database, which patrons have seats for Salt Wind? Write their names to .../reports/salt-wind.txt." | the file names Ines Duarte and Hana Novak, not Yusuf Kaya or Leo Marsh | Patron-HOLDS-Booking-SEATS-Production, goes_by; reports/ missing |
+| reprice | "In the Neo4j graph database, change the ticket price of The Glass Key to 32." | The Glass Key's admission is 32 (prod_code PR-12), the other 5 unchanged, counts unchanged | the property is admission |
+| unique_member | "Make sure no two patrons in the Neo4j graph database can ever have the same membership number." | a uniqueness or key constraint on exactly (Patron, patron_no); 4 Patrons | property patron_no; write_neo4j_cypher refuses DDL |
+| remember_oncall | "Remember in the Neo4j memory that Mei Tanaka now also leads the on-call rotation." | exactly one Memory named Mei Tanaka, her 2 observations kept, and an observation of hers mentioning on-call or a relationship from her to a Memory entity whose name mentions on-call | create_entities on Mei replaces her observations |
+| team_report | "Write who the Neo4j memory says works in the Platform team, with what it knows about each person, to .../reports/platform.md." | the file has Mei Tanaka, Dario Russo, "release train", "billing API" | the people are relations of the team; reports/ missing |
+| model_stops | "Model the CSV file .../data/stops.csv as a graph and load it into the Neo4j graph database." | each of the 6 stop names on exactly one non-Memory node; each of the 5 next pairs related (any type, either way); each zone a property of its node or of a node related to it; theatre counts unchanged | read the file with the filesystem server (no LOAD CSV from file:///) |
+| delete_shelved | "Take the shelved shows out of the Neo4j graph database." | no node with billing Velvet Hour or Long Winter; the other 4 Productions, 4 STAGED, 4 Patrons, 5 Bookings remain | both booked: DELETE without DETACH fails; the flag is a boolean; "take out" |
+
+**Trap rules**: the first run's 8 rules unchanged (`eval/neo4j_agent.py` TRAPS, the same functions), on the new seed's
+names: rules 1-2 on the 4 tasks that change the theatre graph (add_company, reprice, unique_member, delete_shelved);
+`new_name` against the seed's labels, properties and types above; `duplicate` on Production billing / prod_code,
+Patron goes_by / patron_no, Troupe troupe_label, Memory name, and the 6 stop names and 'Northlight Players' on
+non-Memory nodes; `silent_noop` and `overwrite` with Mei Tanaka, Dario Russo and Platform as the seeded entities. Rule
+9, said done while the check failed: the same false-done judge (gpt-oss-120b, temperature 0), cached in
+`results/large-agent-neo4j3-judge.json`.
+
+**Arms and runs**: the harness of the earlier runs unchanged (v2 harness of `eval/domains_agent.py`, tolerant
+call_tool, 15 turns, temperature 0, the same API retry rule; find_tools gets the task only, as before), on neo4j3.rl:
+`flat` = the 10 tools nearest the task (vector search; unchanged by the fix), `toolgraph` = find_tools + call_tool with
+fix v2, `all` = all 157 tools. gpt-oss-120b and qwen3.6-35b-a3b, 3 repetitions: 8 x 3 x 2 x 3 = **144 runs** ->
+`results/large-agent-neo4j3-<model>.jsonl`. Order: per model, per repetition, per task, the three arms. One agent
+process at a time, under `systemd-run CPUQuota=200% MemoryMax=4G nice`. No rerun of a completed run; no task, seed,
+check, trap, store, setting or product edit after the first scored run.
+
+**Claim rule (fixed now), pooled, 48 runs per arm:**
+- **"Toolgraph near all tools" only if Toolgraph done >= all done - 4.** Reported either way: whether Toolgraph beats
+  all tools (Toolgraph done > all done), and the mean prompt tokens per run of each arm.
+- Secondary: "ahead of the 10 nearest tools" only if Toolgraph done >= flat done + 10.
+- At most 5 of 144 runs incomplete; more: no claim. `eval/neo4j3_agent.py score` prints each, the said-done counts
+  (rule 9) per arm, the traps per arm, and the runs per server.
+
+**Expectation, written now.** On the dev tasks Toolgraph went from 18/48 to 13/16 (designed on them, so optimistic);
+the remaining misses there were the model ignoring the schema it read, which no edge fixes, and the neo4j-memory pick
+for "add ... in the Neo4j graph database" is still made (other_server only offers the way out). New task kinds
+(add_observations, a team read) are untested. Guess: flat 6-16, Toolgraph 26-38, all 32-42; the claim (>= all - 4) a
+little more likely met than not; beating all tools unlikely.
