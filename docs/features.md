@@ -183,6 +183,18 @@ passed was found in the named tool's output 14 of 61 times, about as often as in
 most misses are file paths built under a directory the named tool returned)
 ([RESULTS](../RESULTS.md#data-flow-does-feeds-name-the-tool-a-value-came-from-evalfeeds_evalpy-prereg-data-flow)).
 `/api/feeds?store=large&task=...` returns the same chain as JSON.
+
+**FEEDS edges (off by default, not measured end to end yet).** `gaps.py feeds <store.rl> <catalog.json>` asks the LLM,
+tool by tool, which earlier result field each argument takes, and writes
+`(:Tool)-[:FEEDS {from_field, to_param, why, rank}]->(:Tool)` (up to 3 sources per argument, best first). Its
+candidates are the tool's `DEPENDS_ON` targets and tools whose declared result (MCP `outputSchema`, `output_schema` in
+the catalog, kept as `t.output`) has a field named like the argument; `contracts.py check --feeds <store.rl>` checks
+them (the argument and the field exist, a reason, one edge each, never against a required path). With
+`TOOLGRAPH_FEEDS=on`, a chain also takes each required argument's best source (login before an app's calls, the
+password list before login), and `feeds` becomes one line per argument, e.g.
+`access_token: from spotify.login -> access_token`, with a note to reuse a value already in hand. Dev numbers on
+AppWorld: [appworld-dev-notes.md](appworld-dev-notes.md).
+
 Each server records its runs in `<store>.memory.rl`, which one process holds at a time: give a second host on the
 same store `"env": {"TOOLGRAPH_MEMORY": "off"}`.
 

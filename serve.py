@@ -518,6 +518,18 @@ def tool_entries(db, names, mains=()):
     keep = lambda n, x: x["kind"] == "fix" or (n, x["tool"]) not in flag
     dropped = any(not keep(n, x) for n in chain for x in rows[n]["needs"] if x and x["tool"] in chain)
     needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x and keep(n, x)] for n in names}  # stale: toolgraph.py drift
+    fed = fed_args(db, names) if tg.FEEDS else {}
+    for n, args in fed.items():  # TOOLGRAPH_FEEDS: a required argument's best source orders the chain like a parameter edge
+        req = json.loads(rows[n]["schema"] or "{}").get("required", [])
+        for p, srcs in args.items():
+            a, field = srcs[0][0], srcs[0][1]
+            have = next((x for x in needs[n] if x["tool"] == a), None)
+            if p not in req or a not in names or srcs[0][2] != 0 or (have and have["kind"] == "fix"):
+                continue
+            if have:  # an optional edge to the source of a required argument (refine-checks: "login is a check") is required
+                have["required"] = True
+            else:
+                needs[n].append({"tool": a, "kind": "parameter", "reason": f"its result's {field} is the {p}", "source": "feeds", "required": True})
     if dropped:  # the chain without the flagged edges: what the main tools still reach (the rest stay as candidates)
         reach, todo = set(), [m for m in mains if m in chain] or names[:1]
         while todo:
@@ -529,22 +541,39 @@ def tool_entries(db, names, mains=()):
     held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
-                         None if dropped or held or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
+                         None if dropped or held or fed or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
                          {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")})
     for n in numbered:  # an optional edge that closed a cycle points against the run order the required ones set: left out
         needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in numbered or step[x["tool"]] < step[n]]
     order = sorted(names, key=lambda n: (n not in chain, n in held, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
-    fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in numbered}, {n: step[n] for n in numbered if n in step},
-                          {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
+    if tg.FEEDS:  # one line per argument: where its value comes from, the best FEEDS source only (on AppWorld dev the
+        # 2nd and 3rd sources were mostly wrong: another app's login, another user's profile)
+        fed = {n: [f"{p}: from {srcs[0][0]} -> {srcs[0][1]}" for p, srcs in args.items() if srcs[0][2] == 0] for n, args in fed.items()}
+    else:
+        fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in numbered}, {n: step[n] for n in numbered if n in step},
+                              {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
              **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED} if n in held else {}),
-             **({"feeds": fed[n]} if n in fed else {}),
+             **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
              "description": rows[n]["description"][:300], "input_schema": json.loads(rows[n]["schema"] or "{}"),
              "needs": needs[n]} for n in order]
+
+
+FED = """MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WHERE b.name IN $n
+RETURN b.name AS b, f.to_param AS param, a.name AS a, f.from_field AS field, f.rank AS rank ORDER BY b, param, rank"""
+FEEDS_NOTE = "where each argument's value comes from; reuse a value you already have (a token, an id) instead of calling its source again"
+
+
+def fed_args(db, names):
+    """{tool: {argument: [(source tool, field, rank)]}} from the FEEDS edges (gaps.py feeds) into these tools."""
+    out = {}
+    for r in db.execute(FED, {"n": list(names)}):
+        out.setdefault(r["b"], {}).setdefault(r["param"], []).append((r["a"], r["field"], r["rank"]))
+    return out
 
 
 def optional_writes(mains, chain, needs, rows):

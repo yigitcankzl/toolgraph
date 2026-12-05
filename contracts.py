@@ -8,6 +8,8 @@ the LLM (once; cached).
   contracts.py check --invariants <store.rl>...  # graph invariants, one Cypher query each, printed with their violating rows
                                                  # (required cycles, cross-server edges without data flow, reasons, sources,
                                                  # kinds, reasons that read backwards); exits 1 on any violation
+  contracts.py check --feeds <store.rl>...       # the same for FEEDS edges (gaps.py feeds): the argument and the field
+                                                 # exist, a reason, one edge each, never against a required DEPENDS_ON path
   contracts.py next <store.rl> <tool>            # which tools can consume what <tool> produces
   contracts.py why <store.rl> <tool> <prereq>    # the shortest chain of reasons from a tool to a prerequisite
   contracts.py learned <store.rl>                # call orders seen in use that the graph lacks, edges never used
@@ -35,12 +37,14 @@ import memory  # atomic: multi-statement writes as one Relate transaction
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL, server :: STRING NOT NULL, description :: STRING NOT NULL, schema :: STRING,
              parameters :: STRING, words :: STRING, asks :: STRING, emb :: LIST<FLOAT NOT NULL>, labelled :: BOOLEAN,
-             mutates :: BOOLEAN, destructive :: BOOLEAN, def_hash :: STRING}),
+             mutates :: BOOLEAN, destructive :: BOOLEAN, def_hash :: STRING, output :: STRING}),
   (:Type => {name :: STRING NOT NULL, json :: STRING}),
   (:Type)-[:FITS =>]->(:Type),
   (:Tool)-[:DEPENDS_ON => {kind :: STRING NOT NULL, required :: BOOLEAN NOT NULL, reason :: STRING NOT NULL, source :: STRING,
                             votes :: INTEGER, stale :: BOOLEAN, stale_since :: STRING}]->(:Tool),
   (:Tool)-[:CALLED_AFTER => {n :: INTEGER, ok :: INTEGER}]->(:Tool),
+  (:Tool)-[:FEEDS => {from_field :: STRING NOT NULL, to_param :: STRING NOT NULL, why :: STRING NOT NULL, rank :: INTEGER,
+                      source :: STRING}]->(:Tool),  // gaps.py feeds: an argument's value comes from a field of a result
   (:Tool)-[:VERIFIED_BY => {reason :: STRING NOT NULL, source :: STRING NOT NULL}]->(:Tool),  // verify.py: confirms a state change
   (:Tool)-[:CONSUMES => {required :: BOOLEAN}]->(:Type),
   (:Tool)-[:PRODUCES => {via :: STRING}]->(:Type),
@@ -330,20 +334,42 @@ RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool, needs"
 ]
 
 
-def invariants(store):
+# FEEDS edges (gaps.py feeds; check --feeds): kept apart so the DEPENDS_ON counts check.sh pins don't move
+FEEDS_INVARIANTS = [
+    ("feeds-param", "the argument a FEEDS edge fills is an input of the tool it feeds",
+     """MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WHERE NOT coalesce(b.schema, b.parameters, '') CONTAINS '"' + f.to_param + '"'
+RETURN a.name AS tool, b.name AS feeds, f.to_param AS param ORDER BY tool, feeds"""),
+    ("feeds-field", "the field is in the source's declared result, when it declares one (t.output)",
+     """MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WITH a, b, f, last(split(replace(f.from_field, '[]', ''), '.')) AS leaf
+WHERE a.output IS NOT NULL AND leaf <> '' AND NOT a.output CONTAINS '"' + leaf + '"'
+RETURN a.name AS tool, b.name AS feeds, f.from_field AS field ORDER BY tool, feeds"""),
+    ("feeds-why", "every FEEDS edge has a reason and a source",
+     """MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WHERE coalesce(trim(f.why), '') = '' OR f.source IS NULL
+RETURN a.name AS tool, b.name AS feeds, f.to_param AS param ORDER BY tool, feeds"""),
+    ("feeds-once", "never from a tool to itself; one edge per source, tool and argument",
+     """MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WITH a, b, f.to_param AS param, count(f) AS n WHERE a = b OR n > 1
+RETURN a.name AS tool, b.name AS feeds, param ORDER BY tool, feeds"""),
+    ("feeds-direction", "a tool never feeds a tool it needs first (a required DEPENDS_ON path, fix edges aside)",
+     """MATCH (a:Tool)-[f:FEEDS]->(b:Tool)
+WHERE EXISTS { (a) (()-[r:DEPENDS_ON WHERE r.required AND r.kind <> 'fix']->())+ (b) }
+RETURN a.name AS tool, b.name AS feeds, f.to_param AS param ORDER BY tool, feeds"""),
+]
+
+
+def invariants(store, rules=INVARIANTS):
     """{invariant: violating rows} for one store."""
     db = relate.connect(str(store), read_only=True)
-    out = {name: list(db.execute(q, {"kinds": KINDS, "sources": SOURCES})) for name, _, q in INVARIANTS}
+    out = {name: list(db.execute(q, {"kinds": KINDS, "sources": SOURCES})) for name, _, q in rules}
     db.close()
     return out
 
 
-def check_invariants(stores, show=10):
+def check_invariants(stores, show=10, rules=INVARIANTS):
     bad = 0
     for store in stores:
-        got = invariants(store)
+        got = invariants(store, rules)
         print(f"{store}: invariants " + ", ".join(f"{n} {len(r)}" for n, r in got.items()))
-        for name, rule, q in INVARIANTS:
+        for name, rule, q in rules:
             print(f"  [{name}] {rule}: {len(got[name])} violations\n    " + q.replace("\n", "\n    "))
             for r in got[name][:show]:
                 print("    !", " | ".join(str(v) for v in r.values()))
@@ -471,6 +497,8 @@ if __name__ == "__main__":
         args = [store] + rest
         if "--invariants" in args:
             sys.exit(check_invariants([s for s in args if s != "--invariants"]))
+        if "--feeds" in args:
+            sys.exit(check_invariants([s for s in args if s != "--feeds"], rules=FEEDS_INVARIANTS))
         check([s for s in args if s != "--fail-stale"], "--fail-stale" in args)
     elif cmd == "next":
         print(json.dumps(query(store, NEXT, n=rest[0]), indent=1))

@@ -61,6 +61,7 @@ TRIES, TIMEOUT = 5, 180  # builds and evals wait out a slow endpoint; serve.py a
 LIVE, API_DOWN_UNTIL = False, 0.0  # live (serve.py, app.py): an unreachable endpoint is skipped for 60 s, not retried per request
 SEARCH_NOTE = None  # why the last search() used the full-text index although a key is set (None: vector search or no key)
 PICK_NOTE = None  # why the last find() took the top search hit as the main tool although a key is set (None: the LLM picked)
+FEEDS = os.environ.get("TOOLGRAPH_FEEDS", "off") == "on"  # off until measured: chains add each required argument's best FEEDS source (gaps.py feeds)
 HOST_SERVERS = None  # the servers this host runs (serve.py sets it from servers.json): search and the walk offer only their tools; None: all
 
 
@@ -1464,6 +1465,21 @@ def walk_many(db, names, closure, hops, optional=None):
     return {n: known[n] for n in names if known[n] is not None}
 
 
+FED_BY = """MATCH (a:Tool)-[f:FEEDS WHERE f.rank = 0]->(b:Tool) WHERE b.name IN $n
+RETURN b.name AS b, b.schema AS schema, f.to_param AS param, a.name AS a ORDER BY b, param"""
+
+
+def fed_by(db, names, hops=3):
+    """The best FEEDS source (gaps.py feeds) of each required argument of these tools, then of those sources, nearest
+    first: login before the app's tools, the password list before login."""
+    out, todo = [], list(names)
+    for _ in range(hops):
+        rows = [r for r in db.execute(FED_BY, {"n": todo}) if r["param"] in json.loads(r["schema"] or "{}").get("required", [])]
+        todo = [a for a in dict.fromkeys(r["a"] for r in rows) if a not in out and a not in names]
+        out += todo
+    return out
+
+
 def rank_tools(db, ranking, k=15, cfg=None, task=None):
     """The tools find() returns for a ranking of candidate main tools (best first): each one followed by its
     prerequisites until k tools, or only the first one's chain when the store says fill=false. task: the request text,
@@ -1476,7 +1492,10 @@ def rank_tools(db, ranking, k=15, cfg=None, task=None):
         if batch and hit not in pre:  # the main tool's chain first; then, in one statement, as many next hits as slots left
             # (walking the first k hits at once read chains the list never reached: reproduce.py 46 s instead of 15 s)
             pre.update(walk_many(db, hits[i:i + (1 if i == 0 else k - len(out))], cfg["closure"], cfg["hops"], cfg.get("optional")))
-        for n in [hit] + (pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20], cfg.get("optional"))):
+        chain = pre[hit] if hit in pre else prereqs(db, hit, cfg["closure"], cfg["hops"], task, ranking[:20], cfg.get("optional"))
+        if FEEDS:  # then the tools whose results the chain's required arguments come from
+            chain = chain + [x for x in fed_by(db, [hit] + chain) if x not in chain and x != hit]
+        for n in [hit] + chain:
             if n not in out:
                 out.append(n)
             if len(out) == k:

@@ -199,6 +199,11 @@ or table name the database does not have as written. No new tool. `toolgraph dat
 JSONL and text files into the same graph with no MCP server (`--store PATH`, default `~/.toolgraph/data.rl`); serve
 with `TOOLGRAPH_DATA_STORE=<path>` and find_tools' answer lists their fields ([datagraph.py](datagraph.py)).
 
+FEEDS (off by default, dev numbers only: [AppWorld notes](docs/appworld-dev-notes.md)). `gaps.py feeds` adds
+`(:Tool)-[:FEEDS {from_field, to_param}]->(:Tool)` edges from the tools' input and result schemas; with
+`TOOLGRAPH_FEEDS=on` find_tools adds each required argument's source to the chain and shows one line per argument,
+e.g. `access_token: from spotify.login -> access_token` ([how](docs/features.md#where-each-value-comes-from)).
+
 ## Where the data lives
 
 | Path | What |
