@@ -14,7 +14,9 @@ mode, the in-browser page and full setup are in [details.md](details.md).
 2. **Serve.** An MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every server.
    `find_tools(task)` runs vector (or full-text) search for the main tool, then a `DEPENDS_ON` traversal for its
    prerequisites, and returns them in steps: tools in the same step can run in parallel, the main tool runs last.
-   `plan_code` compiles the same subgraph into a Python program, `run_code` runs it against the real servers.
+   A tool can also be called by its own name (`execute_sql`), through the same path as `call_tool`. With
+   `TOOLGRAPH_CODE=on` (off by default), `plan_code` compiles the same subgraph into a Python program and `run_code` runs it
+   against the real servers.
 3. **Guard and learn.** `call_tool` warns before a call whose prerequisites haven't run, and when a call fails it
    says what the graph says should have run first. It also accepts the names and argument types models actually send (host prefixes,
    a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
@@ -33,7 +35,7 @@ tools as nodes, selection, sequencing, parallelism, and code-mode composition be
 | Selection: hybrid search for recall, dependency traversal for precision | `find_tools`: vector search for the main tool (full-text without a key; fusing the two lowered the main tool's rank on the dev split, [RESULTS](../RESULTS.md#hybrid-search-for-the-main-tool-hybrid_evalpy-no-key-dev-split-only-rejected)), then a `DEPENDS_ON` traversal |
 | Sequencing: the plan subgraph's topological order is the execution order | each returned tool has a `step`, its longest path of prerequisites inside the chain, computed by the query that returns the tools (server and WASM page alike); Python only breaks cycles, separates two tools that read the same state, places fix tools after their check and puts the main tool last |
 | Parallelism: independent branches are independent calls | tools with the same step run together (a thread pool in code mode) |
-| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers |
+| Composition for code mode: the subgraph compiles to a program | `plan_code` turns the subgraph into Python, `run_code` runs it on the real servers (`TOOLGRAPH_CODE=on`, off by default) |
 | The tool registry ships as a file beside the MCP server | each graph is one `.rl` file, opened embedded by the MCP server |
 | Typed input/output contracts, "which tools can consume what I have" | `(:Type)` with `CONSUMES` / `PRODUCES`, `contracts.py next` |
 | Call-sequence edges mined from traces; a tool-author view | `CALLED_AFTER` and recurring `(:Chain)`s from call logs (in demo.rl, from 1,056 calls of the real-server runs: `fetch` was called before `write_file` 18 times with no edge between them), `contracts.py learned`, `hot` and `author` |

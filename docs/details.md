@@ -263,7 +263,8 @@ step 2  filesystem.create_directory, filesystem.get_file_info, filesystem.read_t
 step 3  filesystem.write_file                                                              (main)
 ```
 
-**Code mode.** Agents that write code to orchestrate tools, instead of one round trip per call, can ask
+**Code mode** (`TOOLGRAPH_CODE=on`; off by default since MCPMark's own harness, where 61 of 102 Toolgraph runs wrote one
+blind script: RESULTS "MCPMark's own harness"). Agents that write code to orchestrate tools, instead of one round trip per call, can ask
 `plan_code(task)` for the same subgraph as a Python program. It is generated from the graph, no LLM involved: one
 block per step, a step's tools in a thread pool, the reason for each prerequisite as a comment, fixes as `if`
 branches after their check, results in a dict `r`. Required inputs from each tool's schema are left as `ARG("name")`
@@ -536,7 +537,7 @@ embedder, re-index first (step 5 with `catalog.demo.json`); otherwise search fal
 | File | Role |
 |---|---|
 | `toolgraph.py` | Builder (LLM to edges, refine pass, check -> fix pass), Relate load, retrieval, `index` / `find` |
-| `serve.py` | The Toolgraph MCP server: `find_tools`, `plan_code`, `run_code`, `call_tool`; logs each call to `<store>.calls.jsonl`; serves `skills/toolgraph/SKILL.md` over MCP (SEP-2640) |
+| `serve.py` | The Toolgraph MCP server: `find_tools`, `call_tool` (or any tool by its own name), `plan_code` and `run_code` with `TOOLGRAPH_CODE=on`; logs each call to `<store>.calls.jsonl`; serves `skills/toolgraph/SKILL.md` over MCP (SEP-2640) |
 | `skills.py` | Skill graphs: SkillRet / SkillsBench evaluation, `combined` (`skills/demo-skills.rl`), `mcp-import` (skills served over MCP) |
 | `tests/test_skills_mcp.py` | Skills over MCP end to end against `serve.py`: the extension, digests, `mcp-import`, skill drift and the gate (keyless, `check.sh`) |
 | `memory.py`, `eval/memory_eval.py` | Experience memory (runs and learned prerequisites in `<store>.memory.rl`) and its learning-curve evaluation on the real demo servers |

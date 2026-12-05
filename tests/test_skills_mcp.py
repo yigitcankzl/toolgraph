@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
                  "fm": json.dumps(entry["frontmatter"], sort_keys=True)}, k
     uses = list(db.execute("MATCH (:Skill)-[u:USES]->(t:Tool) RETURN t.name AS t, u.i AS i, u.reason AS why ORDER BY i"))
     db.close()
-    assert [u["t"] for u in uses] == ["toolgraph.find_tools", "toolgraph.call_tool", "toolgraph.plan_code", "toolgraph.run_code"], uses
+    assert [u["t"] for u in uses] == ["toolgraph.find_tools", "toolgraph.call_tool"], uses  # plan_code, run_code listed only with TOOLGRAPH_CODE=on
     assert all(u["why"].startswith("the skill names it: ") for u in uses) and "Call `find_tools` first" in uses[0]["why"], uses
 
     # skill drift: unchanged -> nothing; a second skill imported, then one changed and one removed upstream -> their

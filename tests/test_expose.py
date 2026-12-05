@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     p, ask, notes = session(d, True)
     caps = ask("initialize", {"protocolVersion": "2025-06-18"})[0]["result"]["capabilities"]
     assert caps["tools"] == {"listChanged": True}, caps
-    assert [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools", "plan_code", "run_code"]  # no call_tool listed
+    assert [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools"]  # no call_tool listed (plan_code, run_code: TOOLGRAPH_CODE=on)
     found = json.loads(ask("tools/call", task)[0]["result"]["content"][0]["text"])
     assert notes() == ["notifications/tools/list_changed"]
     listed = {t["name"]: t for t in ask("tools/list")[0]["result"]["tools"]}
@@ -64,15 +64,16 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     out = ask("tools/call", {"name": "call_tool", "arguments": {}})[0]  # what a host sends when the model's JSON did not parse
     assert "not valid JSON" in out["result"]["content"][0]["text"] and "call git__git_status" in out["result"]["content"][0]["text"], out
     out = ask("tools/call", {"name": "git__not_found", "arguments": {}})[0]
-    assert "error" in out, out  # only the answer's tools are listed and callable by their own name
+    assert out["result"]["isError"] and "not called" in out["result"]["content"][0]["text"], out  # any name takes the call_tool path; no such tool: not called
     p.stdin.close(), p.wait(10)
 
     p, ask, notes = session(d, False)
     caps = ask("initialize", {"protocolVersion": "2025-06-18"})[0]["result"]["capabilities"]
     assert caps["tools"] == {}, caps
     ask("tools/call", task)
-    assert notes() == [] and len(ask("tools/list")[0]["result"]["tools"]) == 4
-    assert "error" in ask("tools/call", {"name": "git__git_commit", "arguments": {}})[0]
+    assert notes() == [] and [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools", "call_tool"]
+    out = ask("tools/call", {"name": "git__git_commit", "arguments": {}})[0]  # by its own name with nothing listed: the call_tool path too
+    assert out["result"]["isError"] and "Toolgraph: git.git_commit failed." in json.dumps(out), out
     p.stdin.close(), p.wait(10)
 
     shutil.copy(ROOT / "stores/large.rl", d / "large.rl")

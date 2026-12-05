@@ -2,9 +2,11 @@
 
   find_tools(task)            -> the tools for the task, prerequisites first, with why each is needed (from Relate);
                                  tools with the same `step` don't depend on each other and can run at the same time
-  plan_code(task)             -> the same subgraph as a Python program (one block per step, parallel where possible)
-  run_code(code)              -> runs such a program; its call("server.tool", {...}) goes to the real MCP servers
-  call_tool(name, arguments)  -> runs "server.tool" on the real MCP server
+  call_tool(name, arguments)  -> runs "server.tool" on the real MCP server; a tools/call by a tool's own name
+                                 (execute_sql, filesystem.read_file, ...) takes the same path
+  plan_code(task), run_code(code)  (TOOLGRAPH_CODE=on, off by default: PREREG "MCPMark's own harness, after the fix")
+                              -> the same subgraph as a Python program, and a runner whose call("server.tool", {...})
+                                 goes to the real MCP servers
 
 Off by default until measured (PREREG "Using the found tools"): TOOLGRAPH_EXPOSE=on lists each tool find_tools returned
 as a tool of its own (server__tool, its own input schema; tools/list_changed), called through the same path as
@@ -359,6 +361,7 @@ def other_servers(db, task, main):
                              "needs_first": first, "when": OTHER_SERVER}}
 
 
+CODE = os.environ.get("TOOLGRAPH_CODE", "off") == "on"  # plan_code / run_code listed and run (in MCPMark's harness 61 of 102 runs wrote one blind script)
 VERIFY = os.environ.get("TOOLGRAPH_VERIFY", "off") == "on"  # PREREG "Verify before done": off until measured
 # the read-only tool that confirms a state-changing tool's effect (verify.py builds the edges; none in older stores)
 VERIFIED = """MATCH (m:Tool {name: $n})-[v:VERIFIED_BY]->(r:Tool) WHERE coalesce(m.mutates, true)
@@ -408,7 +411,7 @@ def listing(shown):
     """tools/list with TOOLGRAPH_EXPOSE=on: find_tools and the program tools, then every tool find_tools returned in this
     session; call_tool is left out of the list (the found tools are called by their own names; a call_tool request still
     runs, as before)."""
-    return [FIND, PLAN, RUN] + list(shown.values())
+    return [FIND] + ([PLAN, RUN] if CODE else []) + list(shown.values())
 
 
 def no_name(shown, names=None):
@@ -973,6 +976,7 @@ def main(servers_path, store):
     specs = json.load(open(servers_path))["mcpServers"]
     tg.HOST_SERVERS = sorted(specs)  # the graph may describe more servers than this host runs: offer only callable tools
     tools = catalog(db)  # call_tool resolves names and argument types against the store's tools
+    host_tools = {n: s for n, s in tools.items() if n.split(".", 1)[0] in specs}  # a bare name called directly: this host's tools
     auto = hybrid.listing(db, tg.HOST_SERVERS)  # TOOLGRAPH_MODE=auto and the tools fit: (catalog, every tool, with hints)
     sessions, locks = {}, {s: threading.Lock() for s in specs}
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
@@ -1037,7 +1041,7 @@ def main(servers_path, store):
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND, PLAN, RUN, CALL]) + grep}
+                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -1059,6 +1063,9 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
+            elif m == "tools/call" and p["name"] in ("plan_code", "run_code") and not CODE:
+                result = {**text(f"Toolgraph: not called. {p['name']} is off on this server (TOOLGRAPH_CODE=on turns it on); "
+                                 "call the tools find_tools returned, by name or with call_tool."), "isError": True}
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":
@@ -1073,10 +1080,10 @@ def main(servers_path, store):
                     result["content"].append({"type": "text", "text": note})
             elif m == "tools/call" and fsx and (p["name"] in GREP_NAMES or p["name"] == "call_tool" and a.get("name") in GREP_NAMES):
                 result = fsx.grep(a if p["name"] in GREP_NAMES else a.get("arguments"))  # the file contents index (fsindex.py)
-            elif m == "tools/call" and (p["name"] == "call_tool" or p["name"] in shown):
+            elif m == "tools/call":  # call_tool, a listed found tool, or any tool by its own name: the same path
                 name, args, result = (a.get("name"), a.get("arguments"), None) if p["name"] == "call_tool" else (p["name"], a, None)
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
-                    name, args = tolerant(tools, name, args)
+                    name, args = tolerant(tools if p["name"] == "call_tool" else host_tools or tools, name, args)
                 except ValueError as e:
                     if str(name).split(".", 1)[0] in specs and "." in str(name):  # a tool the store doesn't know (yet): as before
                         args = coerce({}, args)
