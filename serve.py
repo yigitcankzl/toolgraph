@@ -6,6 +6,11 @@
   run_code(code)              -> runs such a program; its call("server.tool", {...}) goes to the real MCP servers
   call_tool(name, arguments)  -> runs "server.tool" on the real MCP server
 
+Off by default until measured (PREREG "Using the found tools"): TOOLGRAPH_EXPOSE=on lists each tool find_tools returned
+as a tool of its own (server__tool, its own input schema; tools/list_changed), called through the same path as
+call_tool; TOOLGRAPH_STATE=on adds the live state of the answer's servers (facts.py: tables, columns, foreign keys, join
+paths; the directory tree) to find_tools' answer and "did you mean" to a call that failed on a name or path.
+
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
 The host reports the task's outcome with the JSON-RPC request toolgraph/outcome {"done": true|false}: the experience
@@ -32,6 +37,7 @@ from pathlib import Path
 import relate
 
 import contracts
+import facts
 import hybrid
 import memory
 import toolgraph as tg
@@ -335,6 +341,38 @@ def with_verify(db, name, out):
     v = verify_entry(db, name)
     return {**out, "content": out.get("content", []) + [{"type": "text", "text": (
         f"Toolgraph: to confirm this change, call {v['name']} next ({v['reason']}); report done only if it shows the change.")}]} if v else out
+
+
+EXPOSE = os.environ.get("TOOLGRAPH_EXPOSE", "off") == "on"  # PREREG "Using the found tools": off until measured
+STATE = os.environ.get("TOOLGRAPH_STATE", "off") == "on"  # the same PREREG section: live state as graph data (facts.py)
+EXPOSE_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed. "
+               "The tools it returns are added to your tools: call each one directly by its own name. "
+               "Call find_tools again for another part of the request.")
+
+
+def exposed_name(name):
+    """server.tool -> server__tool: function names can't hold dots (resolve() maps it back)."""
+    return name.replace(".", "__")
+
+
+def exposed(db, found):
+    """TOOLGRAPH_EXPOSE=on: find_tools' answer as tool definitions the host lists and the model calls directly, each with
+    its own flat input schema (no payload nested in call_tool's arguments) and its catalog description plus what the graph
+    says about it in this answer: the required steps before it, and 'only if' for a fix step. Skill and verify entries
+    are not tools. The calls still go through Toolgraph (serve.main: the call_tool path)."""
+    names = [t["name"] for t in found if t.get("kind") != "skill" and t.get("role") != "verify"]
+    rows = {r["n"]: r for r in db.execute("MATCH (t:Tool) WHERE t.name IN $n RETURN t.name AS n, t.description AS d, t.schema AS s",
+                                          {"n": names})} if names else {}
+    out = []
+    for t in found:
+        if t["name"] not in rows or t.get("kind") == "skill" or t.get("role") == "verify":
+            continue
+        first = [x for x in t.get("needs") or [] if x.get("required") and x.get("kind") != "fix"]
+        note = "".join(f"\nToolgraph: run {x['tool']} first ({' '.join(str(x.get('reason') or '').split())[:160]})." for x in first)
+        note += "".join(f"\nToolgraph: use only if {c}." for c in t.get("only_if") or [])
+        schema = json.loads(rows[t["name"]]["s"] or "{}") or {"type": "object", "properties": {}}
+        out.append({"name": exposed_name(t["name"]), "description": (rows[t["name"]]["d"] or "")[:1000] + note, "inputSchema": schema})
+    return out
 
 
 def _find_tools(db, task, main=None):
@@ -842,17 +880,23 @@ def main(servers_path, store):
     trail, task, mlock, queued = [], [""], threading.RLock(), set()  # run_code calls tools from threads; replays run on one
     pdb = memory.Owned(lambda: relate.connect(store, read_only=True))  # preflight from run_code's thread
     plan = [[]]  # the last find_tools answer: its steps that never ran are named once its main tool has run
+    shown, new = {}, {}  # TOOLGRAPH_EXPOSE=on: {server__tool: definition} of every tool find_tools returned in this session
 
-    def call(name, arguments):
+    def request(name, arguments):  # the server's own reply, nothing logged (facts.py's state reads use it directly)
         server, tool = name.split(".", 1) if "." in name else (name, "")
         if server not in specs:
             raise ValueError(f"unknown server {server}")
+        with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
+            if server not in sessions:
+                sessions[server] = Session(server, specs[server])
+            return sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+
+    def call(name, arguments):
+        if name.split(".", 1)[0] not in specs:
+            raise ValueError(f"unknown server {name.split('.', 1)[0]}")
         out = {"isError": True}
         try:
-            with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
-                if server not in sessions:
-                    sessions[server] = Session(server, specs[server])
-                out = sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+            out = request(name, arguments)
             return out
         finally:
             log.write(json.dumps({"run": run, "tool": name, "error": bool(out.get("isError"))}) + "\n")
@@ -867,6 +911,7 @@ def main(servers_path, store):
                     memory.record(mem, run, task[0], trail)
                     verify_later(mem, mlock, specs, run, trail, queued)
 
+    state = facts.Facts(request, facts.catalog(db)) if STATE else None  # TOOLGRAPH_STATE=on: live state (facts.py)
     text = lambda s: {"content": [{"type": "text", "text": s}]}
     for line in sys.stdin:
         msg = json.loads(line)
@@ -877,12 +922,13 @@ def main(servers_path, store):
             a = p.get("arguments") or {}
             if m == "initialize":
                 result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), **({} if auto else {"instructions": INSTRUCTIONS}),
-                          "capabilities": {"tools": {}, "resources": {}, "extensions": {SKILLS_EXT: {}}},
+                          "capabilities": {"tools": {"listChanged": True} if EXPOSE and not auto else {}, "resources": {},
+                                           "extensions": {SKILLS_EXT: {}}},
                           "serverInfo": {"name": "toolgraph", "version": "0.1"}}
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else [FIND, PLAN, RUN, CALL]}
+                result = {"tools": auto[1] if auto else [FIND, PLAN, RUN, CALL] + list(shown.values())}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -894,6 +940,10 @@ def main(servers_path, store):
                 with mlock:  # the memory store is shared with the replay thread
                     plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main")))
                     result = text(json.dumps(plan[0], indent=1) if plan[0] else no_match(db, a["task"]))
+                    if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
+                        result["content"].append({"type": "text", "text": note})
+                new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
+                shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
             elif m == "tools/call" and p["name"] == "plan_code":
                 result = text(plan_code(db, a["task"], a.get("main")))
             elif m == "tools/call" and p["name"] == "run_code":
@@ -902,8 +952,8 @@ def main(servers_path, store):
                 out = {**({"plan_warnings": warn} if warn else {}), **run_code(a["code"], fenced)}
                 out.update(after_run(ran, plan[0], [c["tool"] for c in out["calls"]], done))
                 result = {**text(json.dumps(out, indent=1)), "isError": "error" in out}
-            elif m == "tools/call" and p["name"] == "call_tool":
-                name, args, result = a.get("name"), a.get("arguments"), None
+            elif m == "tools/call" and (p["name"] == "call_tool" or p["name"] in shown):
+                name, args, result = (a.get("name"), a.get("arguments"), None) if p["name"] == "call_tool" else (p["name"], a, None)
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
                     name, args = tolerant(tools, name, args)
                 except ValueError as e:
@@ -917,6 +967,7 @@ def main(servers_path, store):
                     with mlock:
                         ran = preflight(db, call, name, done)
                         result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
+                        result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
             elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
                 if mem is not None:
                     with mlock:
@@ -930,6 +981,9 @@ def main(servers_path, store):
         except (Exception, SystemExit) as e:  # one bad request never stops the server
             reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": e.code if isinstance(e, InvalidParams) else -32000, "message": str(e)[:500]}}
         print(json.dumps(reply), flush=True)
+        if new:  # MCP: the host re-reads tools/list and offers the found tools as its own functions
+            print(json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}), flush=True)
+            new = {}
 
 
 if __name__ == "__main__":
