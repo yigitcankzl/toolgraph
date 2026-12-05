@@ -2649,5 +2649,11 @@ reply); qwen `employee_hierarchy_management` (one run_code script, wrong column,
 (wrong values from run_code scripts, 11 and 25 turns vs plain's 37 and 32), `baseball_player_analysis` (385 rows vs 382).
 Gained: qwen `employee_performance_analysis` (plain ended on a request body too large).
 
+**Re-run after the fix** (PREREG "MCPMark's own harness, after the fix"; snapshot `c22770d`: real names routed, run_code/plan_code
+off, flat `call_tool`; both arms again, 2026-12-05 21:31-22:58, 0 incomplete, `eval/mcpmark_official.py score2`, rows `results/mcpmark-official2.jsonl`):
+plain 28/102 (run 1: 40), Toolgraph 32/102 (gpt-oss 2/30 + 7/21, qwen 12/30 + 11/21) vs the plain mean 34: **"matches" met**.
+Bad-JSON endings 27 -> 3, run_code + plan_code calls 480 -> 0, tool errors per run 3.74 -> 0.60; plain itself moved 12 runs between
+two identical runs, so k=1 here only separates a gap of about 10 or more.
+
 `results/mcpmark-official.jsonl` (one row per run), smoke runs `results/mcpmark-official-smoke.jsonl`;
 `.venv/bin/python eval/mcpmark_official.py score` re-scores keyless. Published MCPMark numbers stay context only (PREREG).
