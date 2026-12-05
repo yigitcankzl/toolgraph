@@ -2362,3 +2362,127 @@ that current was above 90.
 `results/mcpmark-ledger-end-<model>.jsonl`, `results/mcpmark-ledger-judge.json`, dev runs
 `results/mcpmark-ledgerdev-<model>.jsonl`; `.venv/bin/python eval/mcpmark_agent.py ledger-score` (no key) and
 `ledger-check` ("mcpmark-ledger: ok", in check.sh).
+
+## Using the found tools: found tools as functions, live state as graph data (eval/mcpmark_agent.py use; PREREG "Using the found tools")
+
+Two changes in how the agent uses what find_tools returns, each behind its own flag (off by default), on MCPMark tasks
+and MCPMark's own `verify.py`. **B, `TOOLGRAPH_EXPOSE=on`**: every tool of a find_tools answer becomes a tool of its
+own (`server__tool`, its own schema, the answer's required steps in its description, `tools/list_changed`), so no
+payload travels nested inside call_tool's JSON. **C, `TOOLGRAPH_STATE=on`** (`facts.py`): the live state of the
+answer's servers as a per-session graph read through their own tools (SQL tables, columns, foreign keys, join paths
+as SHORTEST over REFERENCES; the directory tree), added to find_tools' answer, re-read after a write, plus "did you
+mean" on a missing table, column or path. A third mechanism (A) was the same as B (PREREG), so there are two. Arms:
+current Toolgraph (`toolgraph`) vs B+C (`toolgraph+expose+state`), same store, models, prompts and limits.
+**Primary: MCPMark easy, held out** (never used to build or tune; 20 tasks x 2 models x 3 repetitions per arm).
+**Secondary: MCPMark standard** (51 tasks x 2 models x 1 of the new arm against the committed run): *the same tasks
+as before; the diagnosis read their logs.*
+
+| easy (held out), verify.py passes | current Toolgraph | B+C (expose + state) |
+|---|---|---|
+| **both models, 3 repetitions** | **94/120** | **85/120** |
+| gpt-oss-120b | 44/60 | 37/60 |
+| qwen3.6-35b-a3b | 50/60 | 48/60 |
+| filesystem (10 tasks x 6) | 43/60 | 34/60 |
+| postgres (10 tasks x 6) | 51/60 | 51/60 |
+| incomplete | 0 | 0 |
+| protocol errors per run (refused before a server, or arguments not JSON) | 0.28 | 0.20 |
+| gpt-oss: calls whose arguments were not JSON | 13 | 1 |
+| tool errors per run | 0.72 | 0.40 |
+| turns per run | 11.7 | 8.5 |
+| prompt tokens per run, mean | 85,110 | 65,153 |
+| failed runs that ended within 4 turns | 4 | 12 |
+
+| standard (the diagnosis read these logs) | current (committed run) | B+C |
+|---|---|---|
+| **both models** | **36/101** (1 incomplete) | **29/100** (2 incomplete) |
+| gpt-oss-120b | 13/51 | 11/51 |
+| qwen3.6-35b-a3b | 23/50 | 18/49 |
+| filesystem / postgres | 19/59 / 17/42 | 14/58 / 15/42 |
+| protocol errors per run | 2.20 | 0.14 |
+| tool errors per run | 3.41 | 0.88 |
+| turns per run | 27.5 | 20.2 |
+| prompt tokens per run, mean | 639k | 540k |
+
+**Pre-registered claims: "B+C helps" not met; "B+C hurts on MCPMark easy" met** (85 vs 94, rule new <= current - 6;
+0 runs incomplete in either arm). Standard: not met (29 of 100, rule >= 42). Read plainly: B removes the failure it
+was built for, and the agent passes fewer tasks. With the found tools as functions, gpt-oss sent 1 call whose
+arguments were not JSON on easy (13 with call_tool) and protocol errors on standard fell from 2.2 to 0.14 a run;
+every exposed tool was called by its own name (2,712 calls, none via call_tool). But the protocol class was 8 of the
+65 failed standard runs in the diagnosis, and fixing it did not turn into passes: the loss is all on filesystem
+(postgres is 51 vs 51, the same count on each of the 10 tasks), mostly two tasks (`uppercase` 5 -> 0 of 6,
+`duplicate_name` 3 -> 1), and runs got shorter (8.5 turns vs 11.7; failed runs ending within 4 turns 4 -> 12, 10 of
+them gpt-oss). Both flags stay off by default.
+
+**Expectation (written before the runs) vs outcome:** "helps" was guessed less likely than not (about 1 in 3): not
+met, and the other way. Current 94 was above the guessed 55-90; the new arm was 9 below (guessed within 8 either way).
+Protocol errors near 0 held for gpt-oss (0.02 a run) but not for qwen (0.28 -> 0.38: Toolgraph refused names qwen
+invented, `bash` 9, `pg_execute` 6, `run` 3, the same kind as in the current arm). Prompt tokens went down 23% on easy
+and 15% on standard, not up 5-20%: the state block is small (median 989 characters a run) and the runs are shorter.
+
+**What the failed new-arm runs show (descriptive, after the fact, not a cause per component):**
+- `uppercase` (0 of 6): gpt-oss wrote 4 of the 5 files and replied that all 5 were converted (2 runs); in the other 4
+  the file kept a trailing newline the original does not have (qwen read the files with `read_multiple_files`, whose
+  output separates files with a blank line and `---`; the current arm's one qwen failure is the same).
+- `duplicate_name` (1 of 6): gpt-oss wrote with `edit_file` (on a file that did not exist) or `create_directory`
+  instead of `write_file` in two runs (one made `namesake.txt` a directory) and answered without writing in the third;
+  one qwen run also made it a directory, one stopped after find_tools. (The logs keep 200 characters of each result,
+  so which tools each answer listed cannot be re-read.)
+- Early stops (12 vs 4 failed runs within 4 turns): gpt-oss replied with the SQL to run instead of running it, or
+  said its tools could not run DDL (one such run: find_tools answered with no tool, then with sqlite's tools, on a
+  postgres task); 3 of the 12 are `fix_data_inconsistencies`, where the current arm stopped the same way 3 times.
+- "Did you mean" fired in 33 new-arm runs (81 notes), 11 of them passed. Calls by a name the agent was not given still
+  ran through the tolerant harness in both arms (current 259 on easy, new 95), as in every real-server run since v2.
+- An interim note (papers_counting, qwen answered 84 of 83 HTML files) is not the state block: both arms counted with
+  the same `search_files` call, and qwen's current arm missed it 2 of 3 times too.
+
+**Each component's effect: exploratory ablation** (no claim; same easy tasks, 3 repetitions, run after the scored
+runs; `results/mcpmark-use-ablate-<model>.jsonl`):
+
+| easy, verify.py passes | current | B only (expose) | C only (state) | B+C |
+|---|---|---|---|---|
+| **both models** | 94/120 | 88/120 | 92/120 | 85/120 |
+| gpt-oss-120b | 44/60 | 39/60 | 41/60 | 37/60 |
+| qwen3.6-35b-a3b | 50/60 | 49/60 | 51/60 | 48/60 |
+| filesystem / postgres | 43 / 51 | 36 / 52 | 41 / 51 | 34 / 51 |
+| protocol errors per run (gpt-oss) | 0.27 | 0.10 | 0.32 | 0.02 |
+| turns per run | 11.7 | 9.6 | 8.4 | 8.5 |
+| prompt tokens per run | 85,110 | 87,325 | 55,689 | 65,153 |
+| failed runs that ended within 4 turns | 4 | 4 | 9 | 12 |
+
+Read with care (one repetition set each, task-level noise of 1-2 runs in 6): **B costs more than C.** C alone is 2
+runs below current, inside the noise; B alone is 6 below, and B+C 9 below. What B does is the call protocol:
+gpt-oss's protocol errors fall only with B (0.27 -> 0.10 alone, 0.02 with C), not with C (0.32). The biggest per-task
+drops follow B: `uppercase` 5 -> 1 of 6 with B (4 with C only; with B every qwen run read the files with
+`read_multiple_files` and kept its separator, gpt-oss wrote 3-4 of the 5 files and stopped) and `recommender_name`
+4 -> 1 with B (4 with C only): with the answer's tools as real functions, the models went to the memory graph's
+`search_nodes` and web search tools the answer also listed and never wrote the file. C's cost is shorter runs: early
+stops rise with C (9 alone, 12 with B) and not with B alone (4); C also cuts prompt tokens most (56k a run vs
+85k). Postgres is unchanged by either (51-52 of 60).
+
+**Run conduct, disclosed:**
+1. Dev runs before the scored runs, unscored, standard tasks only (6, `results/mcpmark-usedev-<model>.jsonl`): the
+   owner asked to confirm the protocol-error cause by logging raw argument strings "in a short dev run on easy tasks";
+   it ran on standard tasks so easy stayed held out. It confirmed it (8 of 11 calls whose arguments were not JSON
+   were one closing brace short after a long value) and showed gpt-oss kept using call_tool while it was listed, so
+   call_tool was left out of the list when exposing (commit 7dc038b), before the PREREG and the first scored run.
+2. Scheduling and scoring code added after the scored runs started, no change to the run path, prompts, limits or
+   checks: `use-help` (helpers take a slow worker's tasks from the end; later an easy-only option and buffer 0 so
+   worker 0's easy cells finished first), a one-off script (outside the repo) that ran the two qwen `file_splitting`
+   repetition-2 easy cells in parallel, `use_rows` keeping the first row of a cell run twice, `use-check`. One cell
+   ran twice (qwen easy `file_splitting` rep 2, current arm: 100 turns and 35 turns, both failed; the first row
+   counts). The main unit was stopped once only that kind of duplicate cell was left.
+3. qwen API timeouts: 2 standard runs of the new arm incomplete after 4 tries (`file_splitting`, `gradebased_score`);
+   rule at most 5. qwen `file_splitting` runs take up to the 3,600 s limit, which is why worker 0 lagged.
+4. During the easy run the lead read partial per-task pass counts of both arms and the call logs of gpt-oss
+   `filesystem/easy/file_context/uppercase` (both arms). Nothing in the product, store, harness run path or prompts
+   changed afterwards.
+5. The machine and the endpoint were shared with another agent's MCPMark runs (its own postgres container and
+   sandboxes) during the whole run.
+6. Both arms run on the harness's call path, as the committed MCPMark run: a call by name (exposed or not) or via
+   call_tool is resolved with `serve.tolerant` and sent to the server directly, not through serve.py's `checked_call`
+   (its required-step notes) and not through a strict host. The measured path is the harness's; the stdio test
+   (`tests/test_expose.py`) checks B and C through serve.py itself.
+
+`results/mcpmark-use-<model>.jsonl` (each run's calls, raw arguments when not JSON, state reads, `verify.py` tail),
+`results/mcpmark-use-ablate-<model>.jsonl` (the exploratory ablation); `.venv/bin/python eval/mcpmark_agent.py
+use-score` (no key; check.sh `mcpmark-use: ok` pins the scored lines).
