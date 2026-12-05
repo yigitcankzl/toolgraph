@@ -3074,3 +3074,56 @@ per run.
 **Expectation, written now.** Easy postgres passed 52 of 60 in both arms of the grain entry (our harness), so there is
 little room. A few easy task names suggest updates where a 0-row line can matter. Guess: the two arms within 4 of each
 other ("helps" about 1 in 6, "hurts" about 1 in 8); "matched 0 rows" in a few runs; prompt tokens up under 2%.
+
+## AppWorld stage 2: 457 APIs, multi-app tasks, AppWorld's own evaluator (DRAFT 2026-12-06, stage 1 only; not final until the harness exists and before any test run)
+
+Question: on a large catalog whose tasks chain several apps and need values from earlier calls (every app API takes an
+`access_token` from its app's `login`, the password comes from `supervisor.show_account_passwords`, ids from search
+and list calls), does Toolgraph with FEEDS finish more tasks than the 20 nearest tools? Stage 1 (dev only,
+`docs/appworld-dev-notes.md`, `results/appworld-stage1.json`): recall@20 of the required APIs 0.399 flat vs 0.767
+toolgraph with FEEDS (0.469 without), complete@20 0 vs 16 of 57; the best FEEDS source was right in 15 of 15 hand
+checks. Without FEEDS the graph never reaches the password list (no login has a prerequisite), so the toolgraph arm
+runs **with FEEDS** (`TOOLGRAPH_FEEDS=on`).
+
+**Benchmark.** AppWorld 0.1.3.post1 (Apache-2.0, data 0.1.0, encrypted; nothing derived from it in plain text in git:
+catalog, store, logs and transcripts are git-ignored, only scores and task ids are committed). Tasks: **60 of
+test_normal (168), `random.Random(20261206).sample(sorted(ids), 60)`**, drawn when the harness is done and never
+opened (no task text, solution or evaluation read; per AppWorld's rules the test sets are used for the aggregate score
+only, no error analysis). Dev (57 tasks) for smoke runs only.
+
+**Store.** `stores/appworld.rl` as built in stage 1 (457 tools, 1,015 DEPENDS_ON, 1,926 FEEDS edges), unchanged.
+
+**Harness** (to be written: `eval/appworld_agent.py`). Per run a fresh AppWorld world for the task (its own DB state,
+no token); tool calls go to AppWorld's APIs; the run ends on `supervisor.complete_task` or after **40 model turns**
+(a turn: one model reply). A reply with no tool call gets one fixed user line ("Continue with the tools; call
+supervisor.complete_task when the task is done."), at most 3 times, then the run ends; both arms the same (the BFCL
+runs stalled on text-only turns). An empty find_tools answer reaches the model as serve.py's no-match reply with the
+nearest tools, as over MCP. Temperature 0; API timeouts: 4 tries, then the run is incomplete, not rerun; a tool result
+over 40,000 characters is cut.
+
+**Arms.** `supervisor.complete_task` is always listed.
+- `flat`: the 20 tools nearest the task instruction (embedding search on appworld.rl), as functions named `app__api`.
+- `toolgraph`: find_tools + call_tool as serve.py serves them on appworld.rl with `TOOLGRAPH_FEEDS=on` (the run order,
+  one line per argument naming its source field, the reuse note).
+No all-tools arm: 457 definitions do not fit gpt-oss-120b's context with room for a 40-turn run.
+
+**Runs.** gpt-oss-120b and qwen3.6-35b-a3b, 1 repetition: 60 x 2 x 2 = **240 runs**, 120 per arm. No change to the
+product, store, harness or prompts after the first scored run; only a crash of new code may be fixed (disclosed).
+
+**Metric: AppWorld's evaluator.** Primary **TGC** (task goal completion: all of a task's tests pass), pooled over both
+models; secondary SGC (scenario goal completion), tests passed, turns, prompt tokens, failed calls (wrong token, wrong
+id), runs that hit the 40-turn cap.
+
+**Claim rules (fixed now)**, only if at most 6 runs of an arm are incomplete:
+- "Toolgraph finishes more AppWorld tasks than the 20 nearest tools": toolgraph TGC passes >= flat + 10 (of 120) and
+  toolgraph >= flat for each model.
+- Floor: if both arms pass fewer than 6 of 120 (5%), no claim either way ("floor"); the counts are still reported.
+
+**Floor-effect risk, stated now.** AppWorld is hard: the paper's function-calling GPT-4o agent reached 32.1 TGC on
+test_normal and ReAct Llama-3-70B 20.8; tasks need about 9.5 APIs and 42 calls on average. Open models on pure tool
+calling may sit at 5-20%, where a 10-run margin is half the expected passes; the 40-turn cap is below the mean call
+count of a solution (paginated reads), so many runs may end on the cap in both arms. Guess: flat 3-12 of 120,
+toolgraph 6-20; "more tasks" about even odds; "floor" about 1 in 4.
+
+**Estimated cost.** Harness 6-10 h (world reset, the two arms, evaluator wiring, a dev smoke run per arm and model).
+Compute: 240 runs x about 30 model calls x 6-10 s on 6 workers: about 2-4 h, prompts 20-60k tokens late in a run.
