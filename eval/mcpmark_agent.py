@@ -459,19 +459,20 @@ def use_loop(worker, of, ablate=False):
               + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
 
 
-def use_help(worker, helper, buffer=2, of=6, easy_only=False):
+def use_help(worker, helper, buffer=2, of=6, easy_only=False, ablate=False):
     """Scheduling only (RESULTS): helper `helper` runs worker `worker`'s use cells task by task from the end of its list
     while the worker goes from the start; it claims a task (a file under /tmp/tg-mcpmark/claims, so helpers never share
     one), starts it only while the worker is more than `buffer` tasks before it (the task of the worker's last log line),
     and checks again before each cell. A cell run twice keeps the first row written (use_rows). easy_only: only the
-    worker's easy tasks (added mid-run so the slowest worker's easy cells finish first)."""
+    worker's easy tasks (added mid-run so the slowest worker's easy cells finish first). ablate: the same for use-ablate."""
     import re
     import relate
     db = relate.connect(str(STORE), read_only=True)
-    cells = use_cells(worker, of)
+    cells, tag = use_cells(worker, of, ablate), ("use-ablate" if ablate else "use")
     tasks = list(dict.fromkeys(c[0] for c in cells))
     allowed = set(TASKS["dev"]) if easy_only else set(tasks)
-    log, claims = Path(f"/tmp/tg-use-work/logs/use-w{worker}.log"), Path("/tmp/tg-mcpmark/claims")
+    log = Path(f"/tmp/tg-use-work/logs/{'ablate' if ablate else 'use'}-w{worker}.log")
+    claims = Path("/tmp/tg-mcpmark/claims" + ("/ablate" if ablate else ""))
     claims.mkdir(parents=True, exist_ok=True)
 
     def position():
@@ -490,7 +491,7 @@ def use_help(worker, helper, buffer=2, of=6, easy_only=False):
             if position() >= i - buffer:
                 print(f"h{helper}: worker {worker} is at task {position()}, stopping before {tid}", flush=True)
                 return
-            f = out_file(model, "use")
+            f = out_file(model, tag)
             if f.exists() and (tid, arm, rep) in {(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))}:
                 continue
             t = time.time()
@@ -953,6 +954,12 @@ PINNED_USE = [  # lines of `use-score` pinned after the use runs (RESULTS "Using
     '  qwen3.6-35b-a3b toolgraph+expose+state      18/49  (2 incomplete)  protocol errors/run  0.08  tool errors/run  1.00  turns  24.6  prompt tokens   855,306',
     '  all models toolgraph+expose+state           29/100 (2 incomplete)  protocol errors/run  0.14  tool errors/run  0.88  turns  20.2  prompt tokens   540,431',
     'claims: easy incomplete 0 / 0 (ok); helps on easy (new >= current + 6): not met (85 vs 94); hurts on easy (new <= current - 6): yes; standard (new >= 36 + 6, incomplete <= 5): not met (29 of 100 vs 36 of 101)',
+    '  gpt-oss-120b toolgraph+expose               39/60   protocol errors/run  0.10  tool errors/run  0.65  turns   8.8  prompt tokens    47,427',  # exploratory ablation
+    '  qwen3.6-35b-a3b toolgraph+expose            49/60   protocol errors/run  0.12  tool errors/run  0.53  turns  10.4  prompt tokens   127,223',  # exploratory ablation
+    '  all models toolgraph+expose                 88/120  protocol errors/run  0.11  tool errors/run  0.59  turns   9.6  prompt tokens    87,325',  # exploratory ablation
+    '  gpt-oss-120b toolgraph+state                41/60   protocol errors/run  0.32  tool errors/run  0.58  turns   7.5  prompt tokens    32,769',  # exploratory ablation
+    '  qwen3.6-35b-a3b toolgraph+state             51/60   protocol errors/run  0.10  tool errors/run  0.35  turns   9.3  prompt tokens    78,609',  # exploratory ablation
+    '  all models toolgraph+state                  92/120  protocol errors/run  0.21  tool errors/run  0.47  turns   8.4  prompt tokens    55,689',  # exploratory ablation
 ]
 
 
@@ -1074,7 +1081,7 @@ if __name__ == "__main__":
         use_loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "use-help":
         use_help(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 2,
-                 easy_only=len(sys.argv) > 5 and sys.argv[5] == "easy")
+                 easy_only="easy" in sys.argv[5:], ablate="ablate" in sys.argv[5:])
     elif cmd == "use-ablate":
         use_loop(int(sys.argv[2]), int(sys.argv[3]), ablate=True)
     elif cmd == "run":
