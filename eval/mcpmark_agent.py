@@ -459,6 +459,51 @@ def use_loop(worker, of, ablate=False):
               + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
 
 
+def use_help(worker, helper, buffer=2, of=6, easy_only=False):
+    """Scheduling only (RESULTS): helper `helper` runs worker `worker`'s use cells task by task from the end of its list
+    while the worker goes from the start; it claims a task (a file under /tmp/tg-mcpmark/claims, so helpers never share
+    one), starts it only while the worker is more than `buffer` tasks before it (the task of the worker's last log line),
+    and checks again before each cell. A cell run twice keeps the first row written (use_rows). easy_only: only the
+    worker's easy tasks (added mid-run so the slowest worker's easy cells finish first)."""
+    import re
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    cells = use_cells(worker, of)
+    tasks = list(dict.fromkeys(c[0] for c in cells))
+    allowed = set(TASKS["dev"]) if easy_only else set(tasks)
+    log, claims = Path(f"/tmp/tg-use-work/logs/use-w{worker}.log"), Path("/tmp/tg-mcpmark/claims")
+    claims.mkdir(parents=True, exist_ok=True)
+
+    def position():
+        lines = [x for x in log.read_text().splitlines() if x.startswith(f"w{worker} ")] if log.exists() else []
+        hit = [i for i, t in enumerate(tasks) if lines and re.search(re.escape(t) + r"\b", lines[-1])]
+        return hit[0] if hit else 0
+
+    for i in reversed(range(len(tasks))):
+        if tasks[i] not in allowed:
+            continue
+        try:
+            os.close(os.open(claims / tasks[i].replace("/", "__"), os.O_CREAT | os.O_EXCL))
+        except FileExistsError:
+            continue
+        for tid, rep, model, arm in [c for c in cells if c[0] == tasks[i]]:
+            if position() >= i - buffer:
+                print(f"h{helper}: worker {worker} is at task {position()}, stopping before {tid}", flush=True)
+                return
+            f = out_file(model, "use")
+            if f.exists() and (tid, arm, rep) in {(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))}:
+                continue
+            t = time.time()
+            r = run_retry(model, arm, tid, db, helper)
+            if r is None:
+                print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+                continue
+            r.update(rep=rep, helper=helper)
+            append(f, r)
+            print(f"h{helper} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+                  + (f" {r['error'].upper()}" if r["error"] else "") + f" ({time.time() - t:.0f}s)", flush=True)
+
+
 def selftest():
     """Keyless, no model: each task's verify.py on its fresh state must fail (exit != 0)."""
     bad = []
@@ -559,10 +604,14 @@ def protocol_errors(r):
 
 
 def use_rows(tag="use"):
-    out = []
+    out, seen = [], set()
     for m in MODELS:
         f = out_file(m, tag)
-        out += [dict(json.loads(line), key=f"mcpmark-{tag}/{m}/{i}") for i, line in enumerate(open(f))] if f.exists() else []
+        for i, line in enumerate(open(f) if f.exists() else []):
+            r = dict(json.loads(line), key=f"mcpmark-{tag}/{m}/{i}")
+            if (r["model"], r["scenario"], r["arm"], r["rep"]) not in seen:  # a cell a helper and its worker both ran: the first row
+                seen.add((r["model"], r["scenario"], r["arm"], r["rep"]))
+                out.append(r)
     return out
 
 
@@ -856,6 +905,29 @@ PINNED = [  # lines of `score` pinned after the scored run (RESULTS)
 ]
 
 
+PINNED_USE = [  # lines of `use-score` pinned after the use runs (RESULTS "Using the found tools")
+    '  gpt-oss-120b toolgraph                      44/60   protocol errors/run  0.27  tool errors/run  0.53  turns  10.0  prompt tokens    49,830',
+    '  qwen3.6-35b-a3b toolgraph                   50/60   protocol errors/run  0.28  tool errors/run  0.90  turns  13.5  prompt tokens   120,390',
+    '  all models toolgraph                        94/120  protocol errors/run  0.28  tool errors/run  0.72  turns  11.7  prompt tokens    85,110',
+    '  gpt-oss-120b toolgraph+expose+state         37/60   protocol errors/run  0.02  tool errors/run  0.18  turns   6.8  prompt tokens    40,203',
+    '  qwen3.6-35b-a3b toolgraph+expose+state      48/60   protocol errors/run  0.38  tool errors/run  0.62  turns  10.2  prompt tokens    90,102',
+    '  all models toolgraph+expose+state           85/120  protocol errors/run  0.20  tool errors/run  0.40  turns   8.5  prompt tokens    65,153',
+    '  all models toolgraph (committed run)        36/101 (1 incomplete)  protocol errors/run  2.20  tool errors/run  3.41  turns  27.5  prompt tokens   639,189',
+    '  gpt-oss-120b toolgraph+expose+state         11/51   protocol errors/run  0.20  tool errors/run  0.76  turns  15.9  prompt tokens   237,905',
+    '  qwen3.6-35b-a3b toolgraph+expose+state      18/49  (2 incomplete)  protocol errors/run  0.08  tool errors/run  1.00  turns  24.6  prompt tokens   855,306',
+    '  all models toolgraph+expose+state           29/100 (2 incomplete)  protocol errors/run  0.14  tool errors/run  0.88  turns  20.2  prompt tokens   540,431',
+    'claims: easy incomplete 0 / 0 (ok); helps on easy (new >= current + 6): not met (85 vs 94); hurts on easy (new <= current - 6): yes; standard (new >= 36 + 6, incomplete <= 5): not met (29 of 100 vs 36 of 101)',
+]
+
+
+def check_use():
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        use_score()
+    miss = [p for p in PINNED_USE if p not in buf.getvalue()]
+    print("mcpmark-use: ok" if PINNED_USE and not miss else f"mcpmark-use: MISMATCH {miss or 'nothing pinned'}")
+
+
 def check_committed():
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -919,8 +991,13 @@ if __name__ == "__main__":
         grain_score()
     elif cmd == "use-score":
         use_score()
+    elif cmd == "use-check":  # keyless: re-score the use runs, compare with the committed numbers
+        check_use()
     elif cmd == "use":
         use_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "use-help":
+        use_help(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 2,
+                 easy_only=len(sys.argv) > 5 and sys.argv[5] == "easy")
     elif cmd == "use-ablate":
         use_loop(int(sys.argv[2]), int(sys.argv[3]), ablate=True)
     elif cmd == "run":

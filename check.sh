@@ -40,6 +40,7 @@ $P eval/neo4j3_agent.py | grep -q "neo4j3: ok"  # Neo4j's MCP servers, fix v2: 8
 $P hybrid.py | grep -q "hybrid: ok"  # auto mode: hints from required edges, the nearest-tool redirect, the token budget
 $P eval/hybrid_agent.py | grep -q "hybrid-eval: ok"  # hybrid auto mode (all+graph vs all), re-scored from the logs and the cached judge (RESULTS)
 $P eval/mcpmark_agent.py | grep -q "mcpmark: ok"  # MCPMark (external benchmark, its verify.py checks): the 306 runs re-scored from the logs and the cached judge (RESULTS)
+$P eval/mcpmark_agent.py use-check | grep -q "mcpmark-use: ok"  # "Using the found tools": the 340 scored runs (easy both arms, standard new arm) re-scored from the logs, the claim line pinned (RESULTS)
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
 echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, skills, init, plan)"
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
