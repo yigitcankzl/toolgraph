@@ -2944,3 +2944,43 @@ state check fails extra state changes), and find_tools steps eat into the 20-ste
 passed): all 15-40% of 300, toolgraph 5-20 runs below all, flat 5-25 runs below toolgraph; "ahead of search" about even odds, "matches all"
 unlikely (about 1 in 4); toolgraph's prompt tokens per run about 1/3 to 1/2 of all's (BFCL turns are short, so the
 fixed 12-18k of definitions dominates all's prompts, but every Toolgraph step carries find_tools' long answers).
+
+## MCPMark's own harness, after the fix: real tool names work, code mode off by default (2026-12-05 21:25, written before any scored run of it)
+
+Question: the first run in MCPMark's own harness (RESULTS "MCPMark's own harness") found two product-surface failures in
+the Toolgraph arm: 61 of 102 runs used run_code to write one blind script (guessed columns, "No results" read as
+success), and 236 calls in 48 runs that used a tool's own name (`execute_sql`, `search_files`) were refused by serve.py
+("unknown method tools/call"; it routed only `call_tool` and listed names; our own harness had always run them). With
+both fixed in the product, does Toolgraph in front of the server still lose to the plain harness?
+
+**The change (product surface, not tuned on tasks; committed with this section, `serve.py`):**
+(a) `plan_code` and `run_code` are off by default: not listed, and a call gets "not called ... TOOLGRAPH_CODE=on
+turns it on" (`TOOLGRAPH_CODE=on` brings both back as before). (b) Every tools/call that is not one of Toolgraph's own
+tools takes the call_tool path: the name is resolved with `tolerant()` (exact, host prefixes, case, a bare tool name if
+one of **this host's** tools has it), then the same checked call; a name that resolves to nothing gets "not called"
+with close matches. `tests/test_direct.py` (in `check.sh`): over stdio, a tools/call named `execute_sql` reaches
+`postgres-mcp.execute_sql`. Nothing in the change names a task, a table, a folder or a benchmark. Not changed: the
+store, find_tools, call_tool's nested-arguments protocol (the 27 gpt-oss runs that ended on call_tool arguments that
+were not JSON are left as they are), serve.py's single request loop (a call over 60 s still blocks later calls).
+
+**Disclosure.** The same 51 standard tasks as the first run, **not held out**: both failures were found by reading that
+run's files. The plain arm is MCPMark's harness with no Toolgraph code; its rerun measures run-to-run noise
+(temperature 1.0, k=1).
+
+**Runs.** Exactly as the first run (PREREG "MCPMark's own harness": MCPMark at `cd45b7f`, its defaults, the same glue
+`eval/mcpmark_official.py` and `scripts/mcpmark_official.sh all official2`, two postgres containers, the same endpoint
+and models, MCPMark's resume twice, Toolgraph product defaults with every `TOOLGRAPH_*` unset), with serve.py from a
+snapshot of the commit that adds this section: **both arms again, side by side**, 51 x 2 models x k=1 each: plain run 2
+(102) and toolgraph-v2 (102). No change to glue, harness copy, store or snapshot after the first scored run.
+
+**Metric**: MCPMark's own success flag, as before. **Claim rule (fixed now)**, against the plain arm's mean over its
+two runs (run 1 committed: 40/102; run 2 here), at most 5 incomplete per arm:
+- **"Toolgraph matches the plain harness after the fix"** if toolgraph-v2 > plain mean - 5;
+- **"helps"** if toolgraph-v2 >= plain mean + 5; **"still hurts"** if toolgraph-v2 <= plain mean - 5.
+Mechanism counts (no claim): run_code/plan_code calls (expected 0), real-name calls and how many of them errored,
+runs ended on call_tool JSON, per model and service; toolgraph-v2 next to toolgraph-v1 (32/102).
+
+**Expectation, written now.** Real-name calls stop failing (they become plain server calls), and qwen loses the
+blind-script path that cost most of its postgres losses; gpt-oss's call_tool JSON failures stay. Guess: plain run 2
+35-45; toolgraph-v2 34-42, i.e. "matches" more likely than not, "helps" unlikely (about 1 in 8); gpt-oss postgres
+stays below plain.
