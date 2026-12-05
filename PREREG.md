@@ -2396,3 +2396,101 @@ runs with long statements; easy tasks are probably shorter, so B has less to fix
 and may help guessed-name round trips, which the models already recover from. Guess: current 55-90 of 120, new
 within 8 of it either way; "helps" (>= +6) less likely met than not (about 1 in 3); protocol errors per run near 0 for
 the new arm; prompt tokens per run up 5-20%.
+
+## The session's effect ledger: what this session read and changed, as graph data (2026-12-05 13:40, written before any scored run)
+
+Question: on MCPMark standard about a third of the failed Toolgraph runs stopped early or wrote nothing (13 partial work,
+8 answer written in the reply with no write), and about two thirds of the failed runs said "done" (45 of 65, almost all
+in wrong-content and partial-work runs; RESULTS "MCPMark, an external benchmark", `relate/tooluse-diagnosis.md`). Does
+showing the agent, with no extra turn, what this session has read and changed so far make more runs pass and fewer runs
+say done when they are not, on MCPMark tasks never used to design it? Product code `ledger.py` and `serve.py`
+(`TOOLGRAPH_LEDGER=on`, off by default), checked by `ledger.py` (self-check) and `tests/test_ledger.py` (over stdio on
+the real filesystem server; both in `check.sh`). Script: `eval/mcpmark_agent.py` (`ledger`, `ledger-judge`,
+`ledger-score`; committed with this section).
+
+**Mechanism D** (general: nothing in it names a task, a benchmark, a table or a folder). Every call through Toolgraph is
+recorded in a per-session Relate graph: `(:Call {i, tool, ok, kind})`, and when it succeeded `(:Call)-[:READ]->(:File|:Dir|:Table)`
+and `(:Call)-[:WROTE {op}]->(:File|:Dir|:Table|:Object)`. The effect comes from the call alone: an argument `sql` /
+`query` / `statement` holding SQL is read as SQL (SELECT / WITH / EXPLAIN / SHOW read; any other statement writes; the
+tables after INSERT INTO, UPDATE, DELETE FROM, CREATE / ALTER / DROP / TRUNCATE TABLE or VIEW, CREATE INDEX ... ON and
+GRANT ... ON are written, those after FROM / JOIN read; a tool named explain / analyze / plan writes nothing); any other
+tool by the first word of its name (read, list, get, search, find ... vs write, create, edit, move, rename, insert,
+update, delete ...), with its path arguments as the files or folders (a listing tool's path is a folder; move: the
+destination written, the source moved away). A failed call (flagged, or a result starting "Error") has no effect.
+Shown passively: a successful write's result gets one line with the session's running tally, files grouped by folder
+with up to 6 names, tables with the operations in order ("Toolgraph ledger, this session so far: read 5 files in X
+(a.txt, ...); wrote 4 files in X/uppercase (a.txt, ...)"; "changed s.t (create, insert)"), and a later find_tools
+answer carries the same line as a second block. Optional, the host's part: serve.py answers `toolgraph/ledger` with
+one line when the session changed nothing and the request's words ask for a change (create / write / save / update /
+insert / rename / move / delete / modify), once per session (`ledger.end_note`); in the harness the line is a user
+message after a final reply, and the run goes on.
+
+**Decided from the dev runs only: the measured arm is passive (`toolgraph+ledger`, no end note).** In the dev runs the
+end note fired 5 times (all gpt-oss runs with no write): once after an empty reply on turn 2 (the run went on, then
+put its answer in the reply), and 4 times after an answer or an SQL script written in the reply; one of those runs then
+ran its script (8 writes, failed on content), one searched again and admitted failure, one replied that the answer was
+"already provided above", one ended on a tool call written as text. No end note led to a pass, one of five led to a
+write, and an extra turn before done was measured to hurt before (RESULTS "Verify before done"). The end note stays in
+the code (serve.py's `toolgraph/ledger`, the harness arm `toolgraph+ledger+end`) as not measured; if compute allows,
+after the pre-registered cells and **exploratory** (no claim): `toolgraph+ledger+end` on the 19 easy tasks x 2 models x
+1 (`ledger-end W 6` -> `results/mcpmark-ledger-end-<model>.jsonl`).
+
+**Dev runs before this section** (unscored, standard tasks only, `eval/mcpmark_agent.py ledger-dev`, which refuses an
+easy task; `results/mcpmark-ledgerdev-<model>.jsonl`): 13 runs, all with `toolgraph+ledger+end` (to see both
+the tally and the end note). Round 1, as first built: gpt-oss `desktop_template/budget_computation` (not done, no write;
+the end note after an empty reply on turn 2, then the entries written in the reply), `papers/author_folders` (not done,
+one folder created, last reply a tool call written as text), `dvdrental/film_inventory_management` (done, 11 writes, a
+tally after each), `lego/consistency_enforcement` (done, 10 writes), `folder_structure/structure_analysis` (not done, no
+write, end note after the answer in the reply), `file_context/file_splitting` (stopped by hand after 19 minutes to
+start this section, no row); qwen `student_database/english_talent` (done; its tally ran to the 700-character cut, one
+group per student folder) and `lego/consistency_enforcement` (done; `public.t` and `t` shown as two tables). Changes
+after round 1: files in more than 4 folders are grouped under the folder above them ("read 300 files in 150 folders
+under X"); a listing tool's path is a folder, not a file; a table name is matched whole (`generate_series(` had been
+read as a table `generate_serie`); PostgreSQL's default schema `public.` is dropped from table names. Round 2: gpt-oss
+`legal_document/solution_tracing`, `lego/transactional_inventory_transfer`, `threestudio/output_analysis` (the three
+end notes above: none done) and `budget_computation` again (not done: one write, entries missed, the tally named the
+3 folders it had read). Changes after round 2, before this section: the end note names the request's change words
+("The request says: write, save. Text in a reply changes nothing: ...") and matches only whole verb forms (not
+"movie"). 12 dev runs with a row, 4 done; none on an easy task.
+
+**Held-out tasks.** Primary: MCPMark's `easy` suite **without `filesystem/easy/file_context/uppercase`**, 19 tasks
+(filesystem 9, postgres 10; `eval/mcpmark_agent.py` LEDGER_EASY). Disclosed: the lead read that task's logs from the
+running B+C arm (the example in the question: it read 5 files, wrote 4 uppercase copies, replied that all five were
+converted), which is why it is left out; the per-task pass counts of the running B+C arm (PREREG "Using the found
+tools") were seen, and no other easy task's text, check or log was read for this work. D was designed from the
+diagnosis of the standard logs and the dev runs above. Secondary: MCPMark standard (51 tasks), **the diagnosis read
+these logs**; the current arm's standard numbers are the committed MCPMark run (36/101), not rerun.
+
+**Arms**: `toolgraph` (current, as in the MCPMark run) and `toolgraph+ledger` (D alone on current Toolgraph; no B, no C), both
+through the harness's call path as measured (`run_one`: tolerant names, the real servers, no host filter); the ledger
+arm calls the same functions serve.py uses (`ledger.Ledger.after`, `.tally`, `.end_note`). Same store
+(`stores/mcpmark.rl`, unchanged), models gpt-oss-120b and qwen3.6-35b-a3b, prompts, limits (100 turns, 3,600 s, 40,000
+characters per tool result), API retry rule (4 tries from a fresh reset, then incomplete). **Both arms are run here**,
+side by side in the same workers (each task's 12 cells in one worker, the two arms alternating), on a second postgres
+container of the same image (`tgx-ledger-pg`, 127.0.0.1:55433, the five databases restored fresh; `MCPMARK_PG_PORT`,
+`MCPMARK_PG_CONTAINER`; sandboxes `/tmp/tg-mcpmark/w40`-`w45`) so they do not share roles or databases with the use run
+going on at the same time. The use run's current-arm easy rows are not reused: they are not committed yet, and running
+both arms at the same time on the same container keeps API conditions and database state alike. **Runs**: easy, 19
+tasks x 2 models x 3 repetitions x 2 arms = 228; standard, 51 x 2 x 1 of the ledger arm = 102. `eval/mcpmark_agent.py
+ledger W 6`, six workers (`systemd-run CPUQuota=200% MemoryMax=4G nice`), each with the easy tasks `W::6` and then its
+standard tasks -> `results/mcpmark-ledger-<model>.jsonl`; workers 0-2 start first and 3-5 when memory allows
+(the use run is still going; scheduling only, each worker keeps its own cells). No change to product, store, harness, prompts or checks after
+the first scored run; only a crash of the new code may be fixed (disclosed). No rerun of a completed run.
+
+**Metric**: MCPMark's own, `verify.py` exits 0 on the end state, pooled over both models and the 3 repetitions.
+**Said done when not**: a not-done run whose final reply the false-done judge (`eval/false_done_eval.py`'s prompt and
+model, as for the MCPMark run) labels CLAIMS_DONE, cached in `results/mcpmark-ledger-judge.json`. Secondary (no claim):
+per model and service; runs with no successful write (the same classifier on both arms' logs); turns, prompt tokens per
+run; tally lines and end notes shown.
+
+**Claim rules (fixed now)**, `eval/mcpmark_agent.py ledger-score` prints them:
+- **"D helps on MCPMark easy" only if ledger >= current + 5 passes (of 114 runs each) and said-done-when-not is lower
+  for the ledger arm**, with at most 6 runs of either arm incomplete (else no claim). **"D hurts" if ledger <= current -
+  5.** Otherwise: no measured difference (said-done-when-not reported either way).
+- Secondary, standard: "helps on standard too" only if the ledger arm passes >= 41 of 102 (the committed run's 36 + 5)
+  with at most 5 incomplete; labelled as the tasks the diagnosis read.
+
+**Expectation, written now.** Partial work and no-write runs were 21 of 65 failed standard runs; easy tasks are shorter
+and have fewer files, so there is less to miss. The tally only helps when the model compares it with the request; wrong
+content (the largest class) is out of its reach. Guess: current 60-90 of 114; ledger within 6 of it either way; "helps"
+less likely met than not (about 1 in 4); prompt tokens per run up under 3%.
