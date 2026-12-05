@@ -11,7 +11,13 @@ order, each with its reason.**
 
 ![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
-Real MCP servers, end state checked on the servers, 2 models x 3 runs per task, each rule written before its run:
+With two open models, Toolgraph's share of finished runs was 2-7x search's on our held-out, new-domain and latest
+Neo4j tasks, and as high or higher than loading every tool's, at a fifth to a sixth of the prompt tokens; on an
+outside benchmark (MCPMark) it tied with every tool and passed 7 more of 101 runs than search. It finished fewer than
+every tool on long tasks and on our first two Neo4j task sets.
+
+Real MCP servers, end state checked on the servers, 2 models x 3 runs per task (MCPMark: x 1), each rule written before
+its run:
 
 - **[Eight held-out tasks, 126 real tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):**
   10 nearest tools 19/48 done, Toolgraph **45/48**, all 126 tools in the prompt 43/48 at 87.8k tokens a run
@@ -22,6 +28,14 @@ Real MCP servers, end state checked on the servers, 2 models x 3 runs per task, 
 - **[Catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):**
   at 506 tools, all tools 41/48 at 650k tokens a run, Toolgraph 45/48 at 25.4k: about the same result at 1/26 the
   tokens (the pre-registered bar, 6 more done than all tools, was missed).
+- **[Neo4j's MCP servers, 157 tools](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2):** after a second, general fix to the
+  graph builder, on 8 new tasks: 10 nearest tools 9/48, Toolgraph **36/48** at 30.8k tokens a run, all tools 33/48 at
+  183.4k. It matches or slightly beats loading every tool at about 6x fewer tokens; the edge comes from one model
+  (gpt-oss 15 vs 12, qwen 21 vs 21). The two earlier Neo4j runs lost to all tools (10/48 and 18/48 vs 39 and 37).
+- **[MCPMark, an outside benchmark](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks):**
+  its authors' tasks and `verify.py` checks (51 filesystem and postgres tasks, 133 tools, 2 models x 1): 10 nearest
+  tools 29/101 passed, Toolgraph **36/101**, all tools 36/101. Toolgraph matches all tools and is 7 ahead of search;
+  one repetition, a small margin.
 - **[Skills the graph writes, across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer):**
   following skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both
   ways); the other direction made more failed calls at first (0.50 -> 2.29), then 0.50 -> 0.00 after a fix.
@@ -207,6 +221,8 @@ returned hold every tool the request needs: embedding search 5.0%, Toolgraph wit
 | [Long tasks, four servers](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers) | 0/10 | 3/12 at 446k | 2/12 at 122k (bar missed) |
 | [Neo4j's MCP servers on Relate, 157 tools](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate) | 9/47 | **39/48** at 185k | 10/48 at 50k (no claim met) |
 | [Neo4j's MCP servers after the fix, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix) | 9/48 | **37/48** at 190k | 18/48 at 28k (no claim met) |
+| [Neo4j's MCP servers, fix v2, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) | 9/48 | 33/48 at 183k | **36/48** at 31k |
+| [MCPMark (outside benchmark), 51 tasks, 133 tools, 2 models x 1](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks) | 29/101 | **36/101** at 815k | **36/101** at 639k |
 
 Every row, the first-run numbers, said-done-when-not, verify-before-done and what 1,003 real tools depend on:
 [docs/results-table.md](docs/results-table.md); every number with its rule: [RESULTS.md](RESULTS.md); every script:
@@ -230,14 +246,23 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
   long tasks, 2/12 vs 8, with no edge to `git_checkout` ([long tasks](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers));
   learning from those runs, 1/18 and then 5/18 vs 3/18 without, with harmful skills accepted (8, then 1) ([learning](RESULTS.md#long-tasks-learning-from-done-runs-only-evallong_learnpy-learn2-large_agentpy-long-learned2-prereg-long-tasks-learning-from-done-runs-only));
   the trap bar in new domains ([new domains](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs)).
-- **Neo4j's own MCP servers, no claim met** (both Neo4j runs served the store with `relate serve` from the Relate 1.4.0
-  CLI; the rest of the project uses 1.5.0): all tools 39/48, Toolgraph 10/48; the builder's optional edges fill every
-  write chain to the 15-tool cap ([Neo4j](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate)).
-- **Neo4j's MCP servers, after the fix** (optional edges within a server, actions searched with their request, a
-  documented fix edge to relate.get_schema; designed on the first 8 tasks), 8 new tasks, 2 models x 3, pre-registered:
-  10 nearest 9/48, Toolgraph 18/48 at 28k tokens, all 157 tools 37/48 at 190k; runs in a pre-registered trap 13 / 12 /
-  11; dev (first 8 tasks): Toolgraph 10/48 -> 22/48. Not met: ahead of the 10 nearest (+10), near all tools (-8), fewer
-  trap runs ([after the fix](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix)).
+- **Neo4j's own MCP servers (157 tools): the first two runs lost to loading every tool,** 10/48 and then 18/48
+  against 39/48 and 37/48, no claim met ([first](RESULTS.md#neo4js-mcp-servers-on-relate-evalneo4j_agentpy-prereg-neo4js-mcp-servers-on-relate),
+  [after the fix](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix)).
+  Fix v2 (general builder passes in `gaps.py`: what each server works on, a schema step for tools that take a query,
+  the same write on another server as an alternative; three store settings; no new hand edges) was measured on 8 new
+  tasks written after it: Toolgraph 36/48, all tools 33/48, 10 nearest 9/48, at 30.8k vs 183.4k prompt tokens a run
+  ([fix v2](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2)).
+  The +3 is all gpt-oss (15 vs 12; qwen 21 vs 21); the fix was designed on the earlier tasks' logs and the new tasks
+  are the same kinds on the same servers; the pick between Neo4j's memory and the database still went wrong on 5 of 6
+  first answers for one task. The Neo4j runs served the store with `relate serve` from the Relate 1.4.0 CLI; the rest
+  of the project uses 1.5.0.
+- **MCPMark: one repetition, a small margin** ([MCPMark](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks)):
+  Toolgraph ties all tools (36/101) and is 7 ahead of the 10 nearest (29/101), mostly on filesystem (19 vs 13; postgres
+  17 vs 16), and most tasks differ by one run of two. Mean prompt tokens only 22% under all tools' (639k vs 815k; long
+  runs resend their history). 3 runs incomplete (one per arm); in 66 of the 101 Toolgraph runs the model called tools
+  directly, not through `call_tool` (the tolerant harness ran them; a strict host would refuse them); 18 of the 51
+  tasks no arm passed.
 - **Neo4j's `get_neo4j_schema` (mcp-neo4j-cypher 0.6.0) needs APOC and fails on Relate** (1.4.0 CLI), and its `write_neo4j_cypher`
   refuses `CREATE CONSTRAINT` (the tool's own query-type check); Relate's own MCP `get_schema` and `write_cypher` work.
 - **The builder asks for more steps than needed:** 13 of 30 random required steps checked by hand were not needed, and
@@ -247,6 +272,10 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
 - **Off by default:** the guard's firing does not predict a failed run, and the scope fence would have refused a
   successful call in 153 of 288 done runs ([audit](RESULTS.md#the-gate-and-the-scope-on-the-recorded-real-server-runs-audit_runspy-prereg-offline-audit-of-the-recorded-real-server-runs));
   verify-before-done met its bar with the 10 nearest tools, but with Toolgraph false claims were too few to measure ([verify](RESULTS.md#verify-before-done-verified_by-edges-evalverify_agentpy-prereg-verify-before-done)).
+  Hybrid auto mode (`TOOLGRAPH_MODE=auto`: when the catalog fits, every tool is listed with its required steps in its
+  description, and a call to a tool name that doesn't exist runs the nearest real tool) missed its bar (+4) by one run:
+  all tools (re-run) 45/48 -> all tools plus the graph 48/48 on the held-out tasks, 36 vs 36 on Neo4j's; the gain
+  came from those redirects, not the hints ([hybrid](RESULTS.md#hybrid-auto-mode-all-tools-plus-the-graph-evalhybrid_agentpy-prereg-hybrid-auto-mode)).
 - **Not claimed:** the experience-memory trials ([trials](RESULTS.md#experience-memory-trials-memory_evalpy-memory_eval2py)); `feeds` is a hint, the value an agent passed
   was in the named tool's output 14 of 61 times ([data flow](RESULTS.md#data-flow-does-feeds-name-the-tool-a-value-came-from-evalfeeds_evalpy-prereg-data-flow)).
 - **Without a key, search matches words** (main tool right 25 of 40; on large.rl some tasks land on the wrong server,
