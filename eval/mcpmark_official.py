@@ -125,8 +125,12 @@ def score(path=RESULTS):
     stat("tool errors per run", lambda c: f"{sum(r['tool_errors'] for r in c) / len(c):.2f}")
     stat("runs ended on turn cap", lambda c: str(sum("max turns" in str(r["error"]).lower() for r in c)))
     stat("runs ended on timeout", lambda c: str(sum("timed out" in str(r["error"]).lower() for r in c)))
-    stat("runs ended on other error", lambda c: str(sum(bool(r["error"]) and not any(
-        w in r["error"].lower() for w in ("max turns", "timed out")) for r in c)))
+    bad_json = lambda e: any(w in str(e) for w in ("Expecting", "Invalid \\escape", "Unterminated string", "Extra data", "Invalid control"))
+    long = lambda e: any(w in str(e).lower() for w in ("too long", "context"))
+    stat("ended: bad tool-call JSON", lambda c: str(sum(bad_json(r["error"]) for r in c)))  # MCPMark's json.loads ends the run
+    stat("ended: input too long", lambda c: str(sum(long(r["error"]) for r in c)))
+    stat("runs ended on other error", lambda c: str(sum(bool(r["error"]) and not bad_json(r["error"]) and not long(r["error"])
+                                                        and not any(w in r["error"].lower() for w in ("max turns", "timed out")) for r in c)))
     p, t = (sum(r["pass"] for r in cell(a, lambda r: True)) for a in ARMS)
     ok = max(inc.values()) <= 5
     verdict = ("no claim (more than 5 incomplete in an arm)" if not ok else "helps" if t >= p + 5
