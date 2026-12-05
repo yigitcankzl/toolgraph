@@ -603,7 +603,7 @@ def protocol_errors(r):
     return sum(1 for c in r["calls"] if c.get("raw_arguments") is not None or (c.get("result") or "").startswith("Toolgraph: not called."))
 
 
-def use_rows(tag="use"):
+def use_rows(tag="use", first=True):  # first: kept for the ledger calls; every caller gets the first row of a cell
     out, seen = [], set()
     for m in MODELS:
         f = out_file(m, tag)
@@ -701,11 +701,47 @@ def ledger_loop(worker, of, end=False, base=40):
               + f" ({time.time() - t:.0f}s)", flush=True)
 
 
+def ledger_help(worker, helper, buffer=1, of=6, base=40):
+    """Scheduling only, as help_worker: helper `helper` (sandbox w<base + of + helper>) takes worker `worker`'s tasks from
+    the end of its list while the worker goes from the start; it starts a cell only while the worker is more than
+    `buffer` tasks before that task (the worker's position: the task in the last line of its log) and leaves once the
+    worker gets there. A cell both ran counts once, the first row written (use_rows(..., first=True))."""
+    import re
+    import relate
+    db = relate.connect(str(STORE), read_only=True)
+    cells = ledger_cells(worker, of)
+    mine = list(dict.fromkeys(t for t, _, _, _ in cells))
+    log = Path(os.environ.get("LEDGER_LOGS", "/tmp/tg-ledger-logs")) / f"run-w{worker}.log"
+
+    def position():
+        lines = [x for x in log.read_text().splitlines() if x.strip()] if log.exists() else []
+        hit = [i for i, t in enumerate(mine) if lines and re.search(re.escape(t) + r"\b", lines[-1])]
+        return hit[0] if hit else -1
+    for i in reversed(range(len(mine))):
+        for tid, rep, model, arm in [c for c in cells if c[0] == mine[i]]:
+            if position() >= i - buffer:
+                print(f"h{helper}: worker {worker} is at task {position()}, stopping before {mine[i]}", flush=True)
+                return
+            f = out_file(model, "ledger")
+            if (tid, arm, rep) in ({(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()):
+                continue
+            t = time.time()
+            r = run_retry(model, arm, tid, db, base + of + helper)
+            if r is None:
+                print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+                continue
+            r.update(rep=rep, helper=helper)
+            append(f, r)
+            print(f"h{helper} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+                  + (f" writes {r['ledger_writes']}" if "ledger_writes" in r else "") + (f" {r['error'].upper()}" if r["error"] else "")
+                  + f" ({time.time() - t:.0f}s)", flush=True)
+
+
 def ledger_judge():
     """The false-done judge (false_done_eval's prompt and model) on the ledger runs' not-done replies (cached)."""
     import false_done_eval as fd
     cache = json.load(open(LEDGER_JUDGE)) if LEDGER_JUDGE.exists() else {}
-    todo = [r for r in use_rows("ledger") + use_rows("ledger-end") if not r["done"] and not fd.no_reply(r) and r["key"] not in cache]
+    todo = [r for r in use_rows("ledger", True) + use_rows("ledger-end", True) if not r["done"] and not fd.no_reply(r) and r["key"] not in cache]
     for n, r in enumerate(todo, 1):
         a = tg.api("/chat/completions", {"model": fd.JUDGE, "temperature": 0, "messages": [
             {"role": "system", "content": fd.SYSTEM}, {"role": "user", "content": fd.USER.format(task=prompt(r["scenario"]), reply=r["reply"])}]})
@@ -718,7 +754,7 @@ def ledger_judge():
 def ledger_score():
     """Keyless: the pre-registered claim (PREREG "The session's effect ledger") from the logs and the cached judge."""
     import false_done_eval as fd
-    rs, ends = use_rows("ledger"), use_rows("ledger-end")
+    rs, ends = use_rows("ledger", True), use_rows("ledger-end", True)
     cache = json.load(open(LEDGER_JUDGE)) if LEDGER_JUDGE.exists() else {}
     easy, std = set(LEDGER_EASY), set(TASKS["scored"])
     false_done = lambda xs: sum(not r["done"] and not fd.no_reply(r) and (cache.get(r["key"]) or {}).get("label") == "CLAIMS_DONE" for r in xs)
@@ -928,6 +964,29 @@ def check_use():
     print("mcpmark-use: ok" if PINNED_USE and not miss else f"mcpmark-use: MISMATCH {miss or 'nothing pinned'}")
 
 
+LEDGER_PINNED = [  # lines of `ledger-score` pinned after the scored run (RESULTS "The session's effect ledger")
+    "  gpt-oss-120b toolgraph                  42/57   said done, was not 10 of 15  no write  7",
+    "  qwen3.6-35b-a3b toolgraph               51/57   said done, was not  3 of  6  no write  0",
+    "  all models toolgraph                    93/114  said done, was not 13 of 21  no write  7",
+    "  gpt-oss-120b toolgraph+ledger           40/57   said done, was not  9 of 17  no write 10",
+    "  qwen3.6-35b-a3b toolgraph+ledger        51/57   said done, was not  3 of  6  no write  0",
+    "  all models toolgraph+ledger             91/114  said done, was not 12 of 23  no write 10",
+    "  all models toolgraph+ledger             29/100 (2 incomplete)  said done, was not 47 of 71  no write 15",
+    "  all models toolgraph+ledger+end         32/38   said done, was not  3 of  6  no write  1",
+    "claims: easy incomplete 0 / 0 (ok); helps on easy (ledger >= current + 5 and said-done-when-not lower): not met "
+    "(91 vs 93; said done, was not 12 vs 13); hurts on easy (ledger <= current - 5): no",
+    "incomplete <= 5): not met (29 of 100 vs 36 of 101)",
+]
+
+
+def ledger_check():
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        ledger_score()
+    miss = [p for p in LEDGER_PINNED if p not in buf.getvalue()]
+    print("mcpmark-ledger: ok" if not miss else f"mcpmark-ledger: MISMATCH {miss}")
+
+
 def check_committed():
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -968,6 +1027,22 @@ if __name__ == "__main__":
               f"writes {r.get('ledger_writes')} error {r['error']} ({r['seconds']}s)\n{r['verify'][-400:]}")
     elif cmd == "ledger":
         ledger_loop(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "ledger-cell":  # scheduling only: one cell of the ledger run in sandbox w<46 + H>, unless it has a row
+        import relate
+        tid, model, arm, rep, h = sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), int(sys.argv[6])
+        assert any(c == (tid, rep, model, arm) for w in range(6) for c in ledger_cells(w, 6)), "not a cell of the ledger run"
+        f = out_file(model, "ledger")
+        if (tid, arm, rep) not in ({(r["scenario"], r["arm"], r["rep"]) for r in map(json.loads, open(f))} if f.exists() else set()):
+            r = run_retry(model, arm, tid, relate.connect(str(STORE), read_only=True), 46 + h)
+            if r is None:
+                print(f"{model} {tid} {arm} rep {rep}: INCOMPLETE (API timeouts, 4 tries)", flush=True)
+            else:
+                r.update(rep=rep, helper=h)
+                append(f, r)
+                print(f"c{h} {model} {tid} {arm} rep {rep}: done {r['done']} turns {r['turns']} errors {r['errors']} tokens {r['prompt_tokens']}"
+                      + (f" {r['error'].upper()}" if r["error"] else "") + f" ({r['seconds']}s)", flush=True)
+    elif cmd == "ledger-help":
+        ledger_help(*map(int, sys.argv[2:4]))
     elif cmd == "ledger-end":
         ledger_loop(int(sys.argv[2]), int(sys.argv[3]), end=True)
     elif cmd == "ledger-judge":
@@ -989,6 +1064,8 @@ if __name__ == "__main__":
         grain_loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "grain-score":
         grain_score()
+    elif cmd == "ledger-check":
+        ledger_check()
     elif cmd == "use-score":
         use_score()
     elif cmd == "use-check":  # keyless: re-score the use runs, compare with the committed numbers
