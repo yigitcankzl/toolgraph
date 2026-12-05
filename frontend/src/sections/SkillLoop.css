@@ -59,3 +59,65 @@
   .sl-md { max-height: 420px; }
 }
 .sl-right > .sl-learned { margin: 0; }
+
+/* the run on the memory graph (LoopGraph): each node and line appears with the stream line that makes it, its line drawn
+   once from the run or the skill toward what it points at; the failed call pulses red when it fails and again when the
+   AntiPattern is grounded in it; the new agent's calls run once along the skill's USES lines */
+.sl-graph svg { display: block; width: 100%; height: auto; padding: 14px 14px 4px; overflow: visible; }
+.lg-line { fill: none; stroke: var(--node); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.lg-line.draw { animation: lg-draw .4s ease-out both; }
+.lg-head { fill: none; stroke: var(--node); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; animation: lg-fade .2s ease-out .3s both; }
+.lg-mark { fill: var(--raise); stroke: var(--node); stroke-width: 1.25; animation: lg-fade .25s ease-out both; }
+.lg-mark-n { font: 600 10px var(--sans); fill: var(--text); pointer-events: none; animation: lg-fade .25s ease-out both; }
+.lg-edge.bad .lg-line, .lg-edge.bad .lg-head { stroke: var(--bad); stroke-width: 2; }
+.lg-edge.bad .lg-line { animation: lg-draw .4s ease-out both, lg-pulse .45s ease-in-out .4s 2; }
+.lg-edge.bad.grounded .lg-line { animation: lg-pulse2 .45s ease-in-out 2; }
+.lg-edge.bad .lg-mark { stroke: var(--bad); }
+.lg-edge.bad .lg-mark-n { fill: var(--bad); }
+.lg-edge.uses .lg-line, .lg-edge.uses .lg-head, .lg-edge.from .lg-line, .lg-edge.from .lg-head,
+.lg-edge.anti .lg-line, .lg-edge.anti .lg-head { stroke: var(--violet); }
+.lg-edge.uses .lg-mark { stroke: var(--violet); }
+.lg-edge.anti .gi { stroke: var(--bad); stroke-dasharray: 1; }
+.lg-edge.agent .lg-line { stroke-dasharray: 4 4; animation: lg-fade .3s ease-out both; }
+.lg-edge.uses.followed .lg-line, .lg-edge.uses.followed .lg-head { stroke-width: 2.25; }
+/* a short bright dash runs once along the USES line into the tool the new agent just called */
+.lg-flow { fill: none; stroke: var(--violet-hi); stroke-width: 3; stroke-linecap: round; stroke-dasharray: .14 2; stroke-dashoffset: -1;
+           animation: lg-flow .6s cubic-bezier(.45, 0, .55, 1) both; }
+[data-theme="light"] .lg-flow { stroke: var(--ink); stroke-width: 1.75; }
+.lg-rel { font: 10px var(--mono); fill: var(--label); paint-order: stroke; stroke: var(--raise); stroke-width: 4px; stroke-linejoin: round;
+          animation: lg-fade .3s ease-out .2s both; }
+.lg-rel.bad { fill: var(--bad); }
+
+.lg-node { animation: lg-fade .3s ease-out both; }
+.lg-node rect { fill: var(--raise); stroke: var(--node); stroke-width: 1.25; }
+.lg-name { font: 12px var(--sans); fill: var(--text); }
+.lg-sub { font: 10px var(--mono); fill: var(--label); }
+.lg-sub.ok { fill: var(--ok); }
+.lg-node.tool circle { fill: var(--sunk); stroke: var(--node); stroke-width: 1.5; }
+.lg-node.tool.followed circle { fill: var(--violet); stroke: var(--violet); transform-box: fill-box; transform-origin: center; animation: lg-pop .35s ease-out both; }
+.lg-node.tool.followed .lg-mark-n { fill: var(--ink); }
+.lg-tool { font: 12px var(--mono); fill: var(--text); paint-order: stroke; stroke: var(--raise); stroke-width: 4px; stroke-linejoin: round; }
+.lg-node.skill rect { stroke: var(--violet); fill: color-mix(in srgb, var(--violet) 14%, var(--raise)); }
+.lg-node.anti rect { stroke: var(--bad); fill: color-mix(in srgb, var(--bad) 10%, var(--raise)); }
+.lg-node.agent rect { stroke-dasharray: 4 3; }
+@keyframes lg-draw { from { stroke-dashoffset: 1; } }
+@keyframes lg-fade { from { opacity: 0; } }
+@keyframes lg-pop { from { transform: scale(.3); } }
+@keyframes lg-pulse { 50% { stroke-width: 5; } }
+@keyframes lg-pulse2 { 50% { stroke-width: 5; } }
+@keyframes lg-flow { from { stroke-dashoffset: .14; } to { stroke-dashoffset: -1; } }
+
+.sl-caption { margin: 0; padding: 10px 14px; min-height: 4.4em; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.55; color: var(--text); max-width: none; }
+.sl-caption.bad { color: var(--bad); }
+.sl-caption.ok { color: var(--ok); }
+.sl-caption code { font-size: 12.5px; color: inherit; }
+.lg-legend { margin: 0; padding: 0 14px 12px; font-size: 12.5px; color: var(--label); display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: none; }
+.lg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-legend code { font-size: 11.5px; }
+.lg-legend i { display: inline-block; flex: none; width: 18px; border-top: 2px solid var(--node); }
+.lg-legend .l-bad { border-color: var(--bad); }
+.lg-legend .l-skill { border-color: var(--violet); }
+.lg-legend .l-agent { border-top-style: dashed; }
+.sl-fold > summary { font-size: var(--small); color: var(--mute); margin-top: 24px; }
+@media (prefers-reduced-motion: reduce) { .sl-graph * { animation: none !important; transition: none !important; } }
+@media (max-width: 760px) { .sl-graph svg { padding: 10px 6px 2px; } .sl-caption { min-height: 0; } }
