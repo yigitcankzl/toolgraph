@@ -75,6 +75,10 @@ EXPS = {"run2": dict(box=da.CBOX, private=False, tasks=da.SCENARIOS_CAT, reset=l
         "run3": dict(box=da.DBOX, private=True, tasks=da.SCENARIOS_NEW, reset=da.reset_new, check=da.done_new,
                      out=ROOT / "results/codex-agent506-run3.jsonl", dev=ROOT / "results/codex-agent506-run3-dev.jsonl",
                      logs=ROOT / "results/codex-agent506-run3-logs")}
+# run 4 (PREREG "Codex client A/B, 506 tools, run 4 (post hoc)"): run 2's and run 3's tasks, 1 rep, named stubs in all
+EXPS["run4"] = dict(EXPS["run3"], out=ROOT / "results/codex-agent506-run4.jsonl", dev=ROOT / "results/codex-agent506-run4-dev.jsonl",
+                    logs=ROOT / "results/codex-agent506-run4-logs", split=True)
+SETS = {"v3": "run2", "new": "run3"}  # run 4's task sets: run 2's held-out tasks, run 3's new-domains tasks
 EXP = EXPS["run2"]
 
 
@@ -101,16 +105,18 @@ def servers(arm, tmp, lean=True):
     """{name: codex mcp_servers entry} for the arm (d.SPECS: the 8 running servers on /tmp/tg-catsize, setup_cat)."""
     _, extra = catalog()
     me = str(Path(__file__).resolve())
-    if arm == "all":
+    stubs = {}  # one stub per non-running server, under its own name
+    for s in sorted({t["server"] for t in extra}):
+        f = Path(tmp) / f"stub-{s}.json"
+        f.write_text(json.dumps([definition(t, t["name"]) for t in extra if t["server"] == s]))
+        stubs[s] = {"command": str(PY), "args": [me, "stub", str(f), s]}
+    if arm == "all" and EXP.get("split"):  # run 4: the all arm gets the same 47 named stub servers as serve.py
+        specs = {**d.SPECS, **stubs}
+    elif arm == "all":  # runs 2-3: the 440 tools under one stub server, x
         f = Path(tmp) / "stub-all.json"
         f.write_text(json.dumps([definition(t, f"{t['server']}__{t['name']}") for t in extra]))
         specs = {**d.SPECS, STUB: {"command": str(PY), "args": [me, "stub", str(f)]}}
     else:
-        stubs = {}
-        for s in sorted({t["server"] for t in extra}):
-            f = Path(tmp) / f"stub-{s}.json"
-            f.write_text(json.dumps([definition(t, t["name"]) for t in extra if t["server"] == s]))
-            stubs[s] = {"command": str(PY), "args": [me, "stub", str(f), s]}
         cfg = Path(tmp) / "servers.catsize506.json"
         cfg.write_text(json.dumps({"mcpServers": {**d.SPECS, **stubs}}, indent=1))
         specs = {"toolgraph": {"command": str(PY), "args": [str(ROOT / "serve.py"), str(cfg), str(STORE)],
@@ -221,8 +227,36 @@ def score(f, expected):
               + ("yes" if tok.get("toolgraph", 0) < tok.get("all", 0) else "no"))
 
 
+def score4():
+    """run 4: the table per task set and pooled, each with the claim rule (primary on each set and pooled)."""
+    rs = ca.rows(EXPS["run4"]["out"])
+    for k, label, exp in (("v3", "run 2's held-out tasks (v3)", 8), ("new", "run 3's new-domains tasks", 8), (None, "pooled", 16)):
+        g = [r for r in rs if k is None or r["set"] == k]
+        print(f"== {label}")
+        print(f"{'arm':10} {'done':>7}  {'in/run':>9} {'cached/run':>10} {'uncached/run':>12} {'mcp/run':>7} {'find/run':>8} "
+              f"{'0-mcp':>5} {'wall/run':>8}  dead-server calls  runs with a dead call")
+        res, tok, inc = {}, {}, {}
+        for a in ARMS:
+            h = [r for r in g if r["arm"] == a]
+            n = len(h) or 1
+            res[a], tok[a], inc[a] = sum(r["done"] for r in h), sum(r["input_tokens"] for r in h) / n, exp - len(h)
+            print(f"{a:10} {res[a]:3}/{len(h):<3} {tok[a]:9,.0f} {sum(r['cached_input_tokens'] for r in h) / n:10,.0f} "
+                  f"{sum(r['uncached_input_tokens'] for r in h) / n:12,.0f} {sum(r['mcp_calls'] for r in h) / n:7.1f} "
+                  f"{sum(r['find_tools'] for r in h) / n:8.1f} {sum(r['mcp_calls'] == 0 for r in h):5} {sum(r['wall_s'] for r in h) / n:7.0f}s  "
+                  f"{sum(map(dead, h)):3} of {sum(len(r['calls']) for r in h):<4}        {sum(dead(r) > 0 for r in h):3}"
+                  + (f"  ({inc[a]} incomplete)" if inc[a] > 0 else ""))
+        if g:
+            tasks = list(dict.fromkeys(r["scenario"] for r in g))
+            print("per task (all/toolgraph): " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in g if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in tasks))
+        lim = 1 if k else 2  # incomplete runs allowed per arm: 1 per set, 2 pooled
+        print(f"claim rule (primary: toolgraph {res['toolgraph']} >= all {res['all']} - 2 of {exp}): "
+              + ("not decided (incomplete)" if max(inc.values()) > lim else "met" if res["toolgraph"] >= res["all"] - 2 else "not met")
+              + f"; secondary (input tokens per run lower with toolgraph: {tok['toolgraph']:,.0f} vs {tok['all']:,.0f}): "
+              + ("yes" if tok["toolgraph"] < tok["all"] else "no"))
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["run3"]:
+    if sys.argv[1:2] in (["run3"], ["run4"]):
         EXP = EXPS[sys.argv.pop(1)]
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     da.sandbox(EXP["box"], fetch_private=EXP["private"])  # d.SPECS and la.BOX/REPO/DB (run 2: /tmp/tg-catsize, as setup_cat)
@@ -235,18 +269,10 @@ if __name__ == "__main__":
                 for n, s in servers(arm, tmp).items():
                     ses = Session(n, s)
                     names += [f"{n}.{t['name']}" for t in ses.tools()]
-                    kids = Path(f"/proc/{ses.p.pid}/task/{ses.p.pid}/children").read_text().split()
-                    ses.p.stdin.close()
-                    try:
-                        ses.p.wait(10)
-                    except subprocess.TimeoutExpired:
-                        ses.p.kill()
-                    for k in kids:
-                        try:
-                            os.kill(int(k), 9)
-                        except ProcessLookupError:
-                            pass
+                    ses.close()  # its whole process group (uvx and its python)
                 print(f"{arm}: {len(names)} MCP tools from {len({n.split('.')[0] for n in names})} servers")
+    elif cmd == "score" and EXP is EXPS["run4"]:
+        score4()
     elif cmd == "score":
         score(EXP["dev"] if sys.argv[2:3] == ["dev"] else EXP["out"], 0 if sys.argv[2:3] == ["dev"] else 16)
     elif cmd == "dev":
@@ -264,6 +290,25 @@ if __name__ == "__main__":
         for c in r["calls"]:
             print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:120].replace("\n", " "))
         print("reply:", r["reply"][:300])
+    elif cmd == "run" and EXP is EXPS["run4"]:  # one rep; the arm order alternates task by task over the 16
+        ca.PROMPT += HINT
+        base, cells = EXP, [(k, sc) for k, e in SETS.items() for sc in EXPS[e]["tasks"]]
+        srv = srv or da.web()
+        for i, (k, sc) in enumerate(cells):
+            sub = EXPS[SETS[k]]
+            EXP = dict(sub, out=base["out"], logs=base["logs"], split=True)
+            da.sandbox(sub["box"], fetch_private=sub["private"])
+            for arm in (ARMS if i % 2 == 0 else ARMS[::-1]):
+                if (k, sc, arm) in {(r["set"], r["scenario"], r["arm"]) for r in ca.rows(base["out"])}:
+                    continue
+                r = run_one(arm, sc, sub["tasks"][sc], 0, f"run-{k}", sub["check"], reset=sub["reset"])
+                if r is None:
+                    print(f"{k} {sc} {arm}: INCOMPLETE (API errors, {ca.TRIES} tries)", flush=True)
+                    continue
+                r["set"] = k
+                with open(base["out"], "a") as f:
+                    f.write(json.dumps(r) + "\n")
+                print(k, line(r), flush=True)
     elif cmd == "run":
         if EXP is EXPS["run3"]:  # PREREG "Codex client A/B, 506 tools, run 3": the hint in both arms' prompt
             ca.PROMPT += HINT

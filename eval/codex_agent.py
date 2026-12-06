@@ -212,17 +212,7 @@ def tools_listed():
             for n, s in servers(arm, tmp).items():
                 ses = Session(n, s)
                 names += [f"{n}.{t['name']}" for t in ses.tools()]
-                kids = Path(f"/proc/{ses.p.pid}/task/{ses.p.pid}/children").read_text().split()  # uvx's python
-                ses.p.stdin.close()
-                try:
-                    ses.p.wait(10)
-                except subprocess.TimeoutExpired:
-                    ses.p.kill()
-                for k in kids:
-                    try:
-                        os.kill(int(k), 9)
-                    except ProcessLookupError:
-                        pass
+                ses.close()  # its whole process group (uvx and its python)
             out[arm] = names
     return out
 

@@ -3383,3 +3383,44 @@ neither find_tools nor Toolgraph's instructions.
   lower with toolgraph, with cached and uncached input reported separately. Also reported per arm: runs with 0 MCP
   calls, find_tools calls per run, absent-server runs, all traps, shell commands, and refused apply_patch calls.
 - `eval/codex_agent506.py run3 score` prints the table keyless from the committed rows.
+
+## Codex client A/B, 506 tools, run 4 (post hoc): dead servers left out, named stubs in both arms (2026-12-06, written before any run-4 scored run)
+
+**Post hoc.** Both changes below were made after reading run 3's logs, and all 16 tasks have been seen in runs 2 and
+3. This run checks the fixes; it is not a fresh test.
+- **What run 3's logs showed.** Toolgraph's find_tools kept recommending tools on servers that don't run
+  (fetch-server, brave-search, tavily-mcp, js-reverse-mcp, next-devtools-mcp, ...). It never recommended the running
+  fetch.fetch. After Codex got "unknown server" from those tools, find_tools offered the same dead servers again. 44 of
+  246 toolgraph calls went to a non-running server, against 6 of 112 in the all arm. web_pricing ended with an
+  invented price in both toolgraph runs. There was also a setup asymmetry. In the all arm the 440 decoy tools sat
+  under one stub server, `x`, which is easy to tell apart. In the toolgraph arm they looked like 47 real servers.
+- **Fix 1, serve.py, on by default (a bug fix).** Within a session, a server that fails is marked down: it doesn't
+  start, it exits, or a call to it errors with "unknown server" / "server not running". From then on find_tools
+  leaves out its tools: `tg.HOST_SERVERS` drops it, so search, the LLM pick's candidates and the walk see only live
+  servers, and a main pick or step on a down server is replaced by the next-best tool on a live server. find_tools
+  says once, in one line, which servers it left out: "Toolgraph: left out the tools of servers that failed in this
+  session: ...". The test is tests/test_down.py, run by check.sh. Nothing changes until a server fails.
+  - Sample, web_pricing task, LEAN answer: the first answer listed tools of brave-search, tavily-mcp,
+    chrome-devtools, shopify-dev, fetch-server and onesub-mcp-server. After one call to each answered "unknown
+    server", the second answer left all six out, named them in the note, and listed fetch.fetch among the nearest
+    tools.
+- **Fix 2, harness fairness.** The all arm now gets the 47 non-running servers as 47 separately named stub servers,
+  with the same names, tools, definitions and error text (`unknown server <server>`) as the toolgraph arm's stubs.
+  The single `x` server is gone. Both arms offer the same 506 tools from the same 55 server names (live tools/list:
+  all 506 tools from 55 servers; toolgraph 2 tools in front of the same 55).
+- **Tasks:** run 2's 8 held-out tasks (SCENARIOS_CAT on /tmp/tg-catsize, `la.reset`, `la.done_v3`) and run 3's 8
+  new-domains tasks (SCENARIOS_NEW on /tmp/tg-domains, `reset_new`, `done_new`, pages on 127.0.0.1:8787). Each set
+  uses its own sandbox and servers, as in its own run.
+- **Runs:** 1 rep per task per arm = 32 runs, one at a time. The v3 set runs first, then the new set. The arm order
+  alternates task by task: the 1st task runs `all` first, the 2nd `toolgraph` first, and so on. Results go to
+  results/codex-agent506-run4.jsonl (field `set`: v3 / new), with logs in results/codex-agent506-run4-logs/.
+- **Client and prompt:** as run 3. Codex 0.145.0 on the ChatGPT login, gpt-5.6-sol at default effort (`low`), shell
+  off, `--sandbox read-only`, approve mode, the shared prompt hint in both arms, TOOLGRAPH_LEAN=on (with the sandbox
+  sentence) and TOOLGRAPH_MEMORY=off in the toolgraph arm, one systemd scope per run.
+- **Done:** each set's own check. The 1200 s limit and the 3-try incomplete rule are as before. The primary rule is
+  undecided if more than 1 run per arm is incomplete in a set, or more than 2 pooled.
+- **Claim rule.** Primary: toolgraph done >= all done - 2, out of 8 on each set and out of 16 pooled, each stated.
+  Secondary: mean input tokens per run are lower with toolgraph, pooled, with cached and uncached input separately.
+  Also reported per arm: calls to non-running servers, and runs with any such call, 0-MCP-call runs, find_tools calls
+  per run, traps, shell commands, and refused apply_patch calls.
+- `eval/codex_agent506.py run4 score` prints the tables keyless from the committed rows.

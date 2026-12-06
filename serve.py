@@ -48,6 +48,7 @@ import io
 import json
 import mimetypes
 import os
+import re
 import sys
 import threading
 import time
@@ -964,6 +965,10 @@ def after_run(ran, plan, called, done):
 CREATES = {"create", "add", "make", "write", "new", "init", "insert"}
 
 
+DOWN = re.compile(r"unknown server\b|server (?:is )?not running", re.I)  # a call's error saying its server isn't there
+DOWN_NOTE = "Toolgraph: left out the tools of servers that failed in this session: {}."
+
+
 def error_text(out):
     return " ".join(c.get("text", "") for c in out.get("content", []) if c.get("type") == "text")
 
@@ -1153,15 +1158,32 @@ def main(servers_path, store):
     pdb = memory.Owned(lambda: relate.connect(store, read_only=True))  # preflight from run_code's thread
     plan = [[]]  # the last find_tools answer: its steps that never ran are named once its main tool has run
     shown, new = {}, {}  # TOOLGRAPH_EXPOSE=on: {server__tool: definition} of every tool find_tools returned in this session
+    down, told = set(), set()  # servers that failed in this session (left out of find_tools from then on), and those said so
+
+    def failed(server):  # a server that didn't start, exited, or says it is unknown / not running: its tools aren't offered
+        if server in specs and server not in down:
+            down.add(server)
+            tg.HOST_SERVERS = sorted(set(specs) - down)  # search and the walk: the next-best tool on a live server instead
 
     def request(name, arguments):  # the server's own reply, nothing logged (facts.py's state reads use it directly)
         server, tool = name.split(".", 1) if "." in name else (name, "")
         if server not in specs:
             raise ValueError(f"unknown server {server}")
         with locks[server]:  # one stdio pipe per server: calls to the same server take turns, other servers run in parallel
-            if server not in sessions:
-                sessions[server] = Session(server, specs[server])
-            return sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+            try:
+                if server not in sessions:
+                    sessions[server] = Session(server, specs[server])
+                out = sessions[server].request("tools/call", {"name": tool, "arguments": arguments or {}})
+            except OSError:  # the command can't start
+                failed(server)
+                raise
+            except RuntimeError as e:
+                if "server exited" in str(e):
+                    failed(server)
+                raise
+            if out.get("isError") and DOWN.search(error_text(out)):
+                failed(server)
+            return out
 
     def call(name, arguments):
         if name.split(".", 1)[0] not in specs:
@@ -1234,6 +1256,9 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                     if dg and (note := dg.for_answer(plan[0], a["task"])):  # once: what `toolgraph data add` loaded
                         result["content"].append({"type": "text", "text": note})
+                    if down - told:  # once per server: why its tools no longer come
+                        result["content"].append({"type": "text", "text": DOWN_NOTE.format(", ".join(sorted(down - told)))})
+                        told |= down
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
             elif m == "tools/call" and p["name"] in ("plan_code", "run_code") and not CODE:
