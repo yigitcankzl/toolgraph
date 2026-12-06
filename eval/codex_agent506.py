@@ -1,0 +1,254 @@
+"""Codex client A/B, second run (PREREG "Codex client A/B, 506 tools"): the Codex CLI on the 8 held-out tasks of the
+catalog-size experiment (domains_agent.py SCENARIOS_CAT, sandbox /tmp/tg-catsize, la.reset, la.done_v3) at 506 tools.
+
+  all        Codex connected to the 8 running servers plus one stub MCP server ("x") that lists the other 440 tools of
+             the 506-tool catalog (domains_agent.catalogs()[506]) with their real definitions, as server__tool; a call
+             answers "unknown server <server>", the error the catsize harness gave a tool of a server it doesn't run
+  toolgraph  Codex connected only to serve.py on stores/large1k.rl (the catsize store) in front of the same 8 servers
+             plus one stub entry per non-running server of the catalog, so serve.py's host servers are the catalog's
+             servers, as the catsize toolgraph arm's; TOOLGRAPH_LEAN=on, TOOLGRAPH_MEMORY=off
+
+Client settings as run 1 (eval/codex_agent.py): codex exec, gpt-5.6-sol at Codex's default effort, shell off, read-only
+sandbox, MCP calls approved.
+
+  .venv/bin/python eval/codex_agent506.py tools                 # tools each arm offers (tools/list), no key
+  .venv/bin/python eval/codex_agent506.py dev SC ARM [lean|full] # one unscored run of a large_agent v1 task (not one of
+                                                                 #   the 8) -> results/codex-agent506-dev.jsonl
+  .venv/bin/python eval/codex_agent506.py run [reps]            # the scored runs -> results/codex-agent506-runs.jsonl
+  .venv/bin/python eval/codex_agent506.py score [dev]           # keyless table from the committed rows
+  .venv/bin/python eval/codex_agent506.py stub TOOLS.json [SERVER]   # the stub MCP server (stdio)
+"""
+import json
+import sys
+
+
+def stub(path, server=None):
+    """A stdio MCP server that lists the tools in path and answers every call with the catsize harness's error for a
+    tool of a server the host doesn't run."""
+    tools = json.load(open(path))
+    for line in sys.stdin:
+        msg = json.loads(line)
+        if "id" not in msg:
+            continue
+        m, p = msg.get("method"), msg.get("params") or {}
+        if m == "initialize":
+            res = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                   "serverInfo": {"name": "stub", "version": "0.1"}}
+        elif m == "tools/list":
+            res = {"tools": tools}
+        elif m == "tools/call":
+            name = str(p.get("name", ""))
+            res = {"isError": True, "content": [{"type": "text", "text": f"unknown server {server or name.split('__', 1)[0]}"}]}
+        elif m == "ping":
+            res = {}
+        else:
+            print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": f"unknown method {m}"}}), flush=True)
+            continue
+        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": res}), flush=True)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["stub"]:  # before the heavy imports: the stub starts fast
+    stub(*sys.argv[2:4])
+    sys.exit()
+
+from pathlib import Path  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import os  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+import time  # noqa: E402
+
+import codex_agent as ca  # noqa: E402
+import domains_agent as da  # noqa: E402
+import large_agent as la  # noqa: E402
+import demo_agent as d  # noqa: E402
+
+ROOT, PY, ARMS = ca.ROOT, ca.PY, ca.ARMS
+STORE = ROOT / "stores/large1k.rl"  # the catsize experiment's store
+STUB = "x"  # one letter: mcp__x__<server>__<tool> stays within 64 characters for every tool of the catalog
+OUT = ROOT / "results/codex-agent506-runs.jsonl"
+DEV = ROOT / "results/codex-agent506-dev.jsonl"
+LOGS = ROOT / "results/codex-agent506-logs"
+DEV_TASKS = {k: v.replace("/tmp/tg-large", str(da.CBOX)) for k, v in la.SCENARIOS.items()}  # large_agent v1, never in this run
+
+
+def catalog():
+    tools = da.catalogs()[506]
+    return tools, [t for t in tools if t["server"] not in da.RUNNING]
+
+
+def definition(t, name):
+    return {"name": name, "description": t.get("description") or "", "inputSchema": t.get("input_schema") or {"type": "object", "properties": {}}}
+
+
+def servers(arm, tmp, lean=True):
+    """{name: codex mcp_servers entry} for the arm (d.SPECS: the 8 running servers on /tmp/tg-catsize, setup_cat)."""
+    _, extra = catalog()
+    me = str(Path(__file__).resolve())
+    if arm == "all":
+        f = Path(tmp) / "stub-all.json"
+        f.write_text(json.dumps([definition(t, f"{t['server']}__{t['name']}") for t in extra]))
+        specs = {**d.SPECS, STUB: {"command": str(PY), "args": [me, "stub", str(f)]}}
+    else:
+        stubs = {}
+        for s in sorted({t["server"] for t in extra}):
+            f = Path(tmp) / f"stub-{s}.json"
+            f.write_text(json.dumps([definition(t, t["name"]) for t in extra if t["server"] == s]))
+            stubs[s] = {"command": str(PY), "args": [me, "stub", str(f), s]}
+        cfg = Path(tmp) / "servers.catsize506.json"
+        cfg.write_text(json.dumps({"mcpServers": {**d.SPECS, **stubs}}, indent=1))
+        specs = {"toolgraph": {"command": str(PY), "args": [str(ROOT / "serve.py"), str(cfg), str(STORE)],
+                               "env": {"TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_LEAN": "on" if lean else "off"}}}
+    return {n: {"command": s["command"], "args": s.get("args", []), **({"env": s["env"]} if s.get("env") else {}),
+                "startup_timeout_sec": 180, "tool_timeout_sec": 300, "default_tools_approval_mode": "approve"}
+            for n, s in specs.items()}
+
+
+def command(arm, prompt, tmp, cwd, lean):
+    cmd = ["codex", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
+           "-m", ca.MODEL, "--sandbox", "read-only", "-C", str(cwd), "-c", 'web_search="disabled"']
+    for f in ca.OFF:
+        cmd += ["--disable", f]
+    for n, s in servers(arm, tmp, lean).items():
+        cmd += ["-c", f"mcp_servers.{n}={ca.toml(s)}"]
+    return cmd + [prompt]
+
+
+def calls(events):
+    """run 1's call log; a stub call (server x, tool github__create_issue) is logged as the tool it names."""
+    return [dict(c, tool=c["via"].split(".", 1)[1].replace("__", ".", 1)) if c["via"].startswith(f"{STUB}.") else c
+            for c in ca.calls(events)]
+
+
+def run_one(arm, sc, task, rep, tag, check, lean=True):
+    """Fresh reset (la.reset), one codex exec, the check on the real state; None if every try ended on an API error."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    for attempt in range(ca.TRIES):
+        la.reset(sc)
+        log = LOGS / (f"{tag}-{sc}-{arm}{'' if lean or arm == 'all' else '-full'}-rep{rep}" + (f"-try{attempt}" if attempt else "")
+                      + (f"-{time.strftime('%H%M%S')}" if tag == "dev" else ""))  # dev runs repeat: keep every log
+        with tempfile.TemporaryDirectory(prefix="tg-codex-") as tmp:
+            cwd = Path(tmp) / "cwd"
+            cwd.mkdir()
+            t, status = time.time(), None
+            with open(f"{log}.jsonl", "w") as out, open(f"{log}.stderr.txt", "w") as err:
+                p = subprocess.Popen(command(arm, ca.PROMPT.format(task=task, box=da.CBOX), tmp, cwd, lean), stdin=subprocess.DEVNULL,
+                                     stdout=out, stderr=err, env=ca.codex_env(), start_new_session=True)
+                try:
+                    status = p.wait(ca.TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, 9)
+                    p.wait()
+                    status = "timeout"
+            wall = time.time() - t
+        events = [json.loads(x) for x in open(f"{log}.jsonl") if x.strip().startswith("{")]
+        s = {**ca.summary(events), **ca.refused(Path(f"{log}.stderr.txt"))}
+        answered = any(e.get("type") == "turn.completed" for e in events)
+        if not answered and status != "timeout" and attempt < ca.TRIES - 1:
+            print(f"{sc} {arm} rep{rep}: no completed turn (exit {status}: {s['api_errors']}), redoing in 120 s", flush=True)
+            time.sleep(120)
+            continue
+        if not answered and status != "timeout":
+            return None
+        r = {"scenario": sc, "arm": arm, "lean": lean if arm == "toolgraph" else None, "rep": rep, "model": ca.MODEL,
+             "done": bool(check(sc)), **s, "wall_s": round(wall, 1), "exit": status, "calls": calls(events),
+             "log": str(Path(f"{log}.jsonl").relative_to(ROOT))}
+        r["find_tools"] = sum(c["tool"] == "find_tools" for c in r["calls"])
+        if tag == "dev" and arm == "toolgraph" and lean:
+            r["lean_version"] = 3
+        r["traps"] = da.traps(r)
+        return r
+
+
+def line(r):
+    return (f"{r['scenario']} {r['arm']}{' full' if r.get('lean') is False else ''} rep{r['rep']}: done {r['done']} mcp {r['mcp_calls']} "
+            f"find_tools {r['find_tools']} resources {r['codex_resource_calls']} shell {len(r['shell'])} patch {r['patch_rejected']} "
+            f"in {r['input_tokens']:,} (cached {r['cached_input_tokens']:,}) out {r['output_tokens']:,} "
+            f"absent {r['traps']['absent_server']} exit {r['exit']} {r['wall_s']:.0f}s")
+
+
+def score(f, expected):
+    rs = ca.rows(f)
+    groups = [("all", lambda r: r["arm"] == "all"), ("toolgraph", lambda r: r["arm"] == "toolgraph" and r.get("lean") is not False),
+              ("toolgraph full", lambda r: r["arm"] == "toolgraph" and r.get("lean") is False)]
+    if f == DEV:  # the lean answer's dev iterations (PREREG): 1 whole_request=true, 2 without it, 3 with main kept (final)
+        groups[1:2] = [(f"toolgraph lean{v}", lambda r, v=v: r["arm"] == "toolgraph" and r.get("lean_version") == v) for v in (1, 2, 3)]
+    print(f"{'arm':15} {'done':>7}  {'in/run':>9} {'cached/run':>10} {'uncached/run':>12} {'out/run':>8} {'mcp/run':>7} "
+          f"{'find/run':>8} {'res/run':>7} {'shell':>5} {'patch':>5} {'wall/run':>8}  absent-server runs  any trap")
+    res, tok, inc = {}, {}, {}
+    for a, keep in groups:
+        g = [r for r in rs if keep(r)]
+        if not g:
+            continue
+        n = len(g)
+        res[a], tok[a], inc[a] = sum(r["done"] for r in g), sum(r["input_tokens"] for r in g) / n, expected - n
+        print(f"{a:15} {res[a]:3}/{n:<3} {tok[a]:9,.0f} {sum(r['cached_input_tokens'] for r in g) / n:10,.0f} "
+              f"{sum(r['uncached_input_tokens'] for r in g) / n:12,.0f} {sum(r['output_tokens'] for r in g) / n:8,.0f} "
+              f"{sum(r['mcp_calls'] for r in g) / n:7.1f} {sum(r['find_tools'] for r in g) / n:8.1f} {sum(r['codex_resource_calls'] for r in g) / n:7.1f} "
+              f"{sum(len(r['shell']) for r in g):5} {sum(r['patch_rejected'] for r in g):5} {sum(r['wall_s'] for r in g) / n:7.0f}s  "
+              f"{sum(r['traps']['absent_server'] for r in g):3}                 {sum(any(r['traps'].values()) for r in g):3}"
+              + (f"  ({inc[a]} incomplete)" if expected and inc[a] > 0 else ""))
+    if f == DEV:
+        for r in rs:
+            print("  " + line(r))
+    elif rs:
+        print("per task (all/toolgraph): " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in rs if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in da.SCENARIOS_CAT))
+        print(f"claim rule (primary: toolgraph {res.get('toolgraph', 0)} >= all {res.get('all', 0)} - 2 of 16, at most 2 incomplete per arm "
+              f"(all {inc.get('all', 16)}, toolgraph {inc.get('toolgraph', 16)})): "
+              + ("not decided (incomplete)" if max(inc.get(a, 16) for a in ARMS) > 2 else "met" if res["toolgraph"] >= res["all"] - 2 else "not met")
+              + f"; secondary (input tokens per run lower with toolgraph: {tok.get('toolgraph', 0):,.0f} vs {tok.get('all', 0):,.0f}): "
+              + ("yes" if tok.get("toolgraph", 0) < tok.get("all", 0) else "no"))
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    da.sandbox(da.CBOX)  # d.SPECS and la.BOX/REPO/DB on /tmp/tg-catsize, as the catsize harness (setup_cat)
+    if cmd == "tools":
+        with tempfile.TemporaryDirectory() as tmp:
+            from mcp_tools import Session
+            for arm in ARMS:
+                names = []
+                for n, s in servers(arm, tmp).items():
+                    ses = Session(n, s)
+                    names += [f"{n}.{t['name']}" for t in ses.tools()]
+                    kids = Path(f"/proc/{ses.p.pid}/task/{ses.p.pid}/children").read_text().split()
+                    ses.p.stdin.close()
+                    try:
+                        ses.p.wait(10)
+                    except subprocess.TimeoutExpired:
+                        ses.p.kill()
+                    for k in kids:
+                        try:
+                            os.kill(int(k), 9)
+                        except ProcessLookupError:
+                            pass
+                print(f"{arm}: {len(names)} MCP tools from {len({n.split('.')[0] for n in names})} servers")
+    elif cmd == "score":
+        score(DEV if sys.argv[2:3] == ["dev"] else OUT, 0 if sys.argv[2:3] == ["dev"] else 16)
+    elif cmd == "dev":
+        sc, arm = sys.argv[2], sys.argv[3]
+        r = run_one(arm, sc, DEV_TASKS[sc], -1, "dev", la.done, lean=sys.argv[4:5] != ["full"])
+        if r is None:
+            sys.exit("dev: incomplete (API errors)")
+        with open(DEV, "a") as f:
+            f.write(json.dumps(r) + "\n")
+        print(line(r))
+        for c in r["calls"]:
+            print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:120].replace("\n", " "))
+        print("reply:", r["reply"][:300])
+    elif cmd == "run":
+        reps = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+        for rep in range(reps):  # rep 0: all then toolgraph per task; rep 1: toolgraph then all (as run 1)
+            for sc in da.SCENARIOS_CAT:
+                for arm in (ARMS if rep % 2 == 0 else ARMS[::-1]):
+                    if (rep, sc, arm) in {(r["rep"], r["scenario"], r["arm"]) for r in ca.rows(OUT)}:
+                        continue
+                    r = run_one(arm, sc, da.SCENARIOS_CAT[sc], rep, "run", la.done_v3)
+                    if r is None:
+                        print(f"{sc} {arm} rep{rep}: INCOMPLETE (API errors, {ca.TRIES} tries)", flush=True)
+                        continue
+                    with open(OUT, "a") as f:
+                        f.write(json.dumps(r) + "\n")
+                    print(line(r), flush=True)
+    else:
+        print(__doc__)

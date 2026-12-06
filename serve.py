@@ -27,6 +27,10 @@ TOOLGRAPH_DATA=on (PREREG "The data graph", off by default; datagraph.py): call 
 `toolgraph data add` loaded); an UPDATE/DELETE gets one line with the rows it changed ("matched 0 rows" with the values
 seen), a name the catalog doesn't have as written gets "did you mean", and grain.py's fan-out note runs too. No new tool.
 
+TOOLGRAPH_LEAN=on (off by default): find_tools answers in text, one line per tool (role and step, name(arguments), the
+first sentence of its description, what it needs first), about a fifth of the JSON answer; the skill resource is not
+offered; the instructions and find_tools' description ask for one find_tools call on the whole request.
+
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
 The host reports the task's outcome with the JSON-RPC request toolgraph/outcome {"done": true|false}: the experience
@@ -126,9 +130,55 @@ def with_calls(found):
         out.append(t)
     return out
 
+
+def signature(schema, depth=0):
+    """A tool's arguments in one line: name: type, * for required; an object or an array of objects shows its fields
+    (two levels), an enum its values."""
+    props, req = (schema or {}).get("properties") or {}, set((schema or {}).get("required") or [])
+
+    def kind(v, d):
+        v = v if isinstance(v, dict) else {}
+        if v.get("enum"):
+            return "|".join(map(str, v["enum"][:6]))
+        t = v.get("type") or ("object" if v.get("properties") else "any")
+        if t == "array":
+            return f"[{kind(v.get('items'), d)}]"
+        if t == "object" and v.get("properties") and d < 2:
+            return "{" + signature(v, d + 1) + "}"
+        return t if isinstance(t, str) else "|".join(t)
+    return ", ".join(f"{k}{'*' if k in req else ''}: {kind(v, depth)}" for k, v in props.items())
+
+
+def lean(found):
+    """TOOLGRAPH_LEAN=on: find_tools' answer as text, one line per tool: role and step, name(arguments), the first
+    sentence of its description, and what it needs first; candidates on one line each, after the steps."""
+    first = lambda d: (" ".join(str(d or "").split()).split(". ")[0])[:160]
+    lines = ["Run in this order with call_tool (name = server.tool, arguments next to it); * = required:"]
+    for t in found:
+        if t.get("kind") == "skill" or "input_schema" not in t:
+            lines.append(json.dumps({k: t[k] for k in t if k in ("name", "kind", "steps", "role", "step", "reason")}))
+            continue
+        tag = f"step {t['step']} {t.get('role', '')}" if t.get("step") else t.get("role", "candidate")
+        needs = "; ".join(f"after {x['tool']}" + (f" ({first(x.get('reason'))[:80]})" if x.get("reason") else "")
+                          for x in t.get("needs") or [] if x.get("required"))
+        sig = signature(t["input_schema"])
+        lines.append(f"- {tag}: {t['name']}({sig if len(sig) <= 300 else sig[:300] + ' ...'}) - {first(t.get('description'))}"
+                     + (f". Needs: {needs}" if needs else "") + (f". Why: {first(t['reason'])[:100]}" if t.get("reason") else ""))
+    return "\n".join(lines)
+
+
 SKILLS_EXT = "io.modelcontextprotocol/skills"  # Skills over MCP (SEP-2640)
 SKILLS = Path(os.environ.get("TOOLGRAPH_SKILLS") or Path(__file__).resolve().parent / "skills")
 INSTRUCTIONS = "Read skill://toolgraph/SKILL.md first: call find_tools before any other tool, then run its steps in order."
+LEAN = os.environ.get("TOOLGRAPH_LEAN", "off") == "on"  # off by default: a compact find_tools text answer, no skill
+# resource offered, one find_tools call per request as the norm
+LEAN_INSTRUCTIONS = ("Call find_tools once, with the user's whole request as task. It returns the tools for every part of the "
+                     "request, in run order, with each tool's arguments. Then run them with call_tool; a candidate or nearest "
+                     "tool it names can be called the same way. Call find_tools again only if no tool you need is named.")
+FIND_LEAN = {"name": "find_tools", "description": (
+    "Call once per request, with the user's whole request, before call_tool: returns the tools for all its parts in run order (step 1 first), each "
+    "with its arguments (* = required) and why it is needed; candidates after them. Call again only if a needed tool is "
+    "missing."), "inputSchema": {**TASK, "properties": {**TASK["properties"], "main": FIND["inputSchema"]["properties"]["main"]}}}
 
 
 class InvalidParams(ValueError):
@@ -1144,14 +1194,19 @@ def main(servers_path, store):
             m, p = msg["method"], msg.get("params") or {}
             a = p.get("arguments") or {}
             if m == "initialize":
-                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"), **({} if auto else {"instructions": INSTRUCTIONS}),
-                          "capabilities": {"tools": {"listChanged": True} if EXPOSE and not auto else {}, "resources": {},
-                                           "extensions": {SKILLS_EXT: {}}},
+                result = {"protocolVersion": p.get("protocolVersion", "2025-06-18"),
+                          **({} if auto else {"instructions": LEAN_INSTRUCTIONS if LEAN else INSTRUCTIONS}),
+                          "capabilities": {"tools": {"listChanged": True} if EXPOSE and not auto else {},
+                                           **({} if LEAN else {"resources": {}, "extensions": {SKILLS_EXT: {}}})},
                           "serverInfo": {"name": "toolgraph", "version": "0.1"}}
+            elif m == "resources/templates/list":  # no templates (a host that asks gets an empty list, not an error)
+                result = {"resourceTemplates": []}
+            elif m == "resources/list" and LEAN:  # TOOLGRAPH_LEAN=on: the skill is not offered
+                result = {"resources": []}
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep}
+                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -1162,7 +1217,8 @@ def main(servers_path, store):
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
                     plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main"), a.get("whole_request") is True))
-                    result = text((brief(plan[0]) if EXPOSE else json.dumps(with_calls(plan[0]), indent=1)) if plan[0] else no_match(db, a["task"]))
+                    result = text((brief(plan[0]) if EXPOSE else lean(plan[0]) if LEAN else json.dumps(with_calls(plan[0]), indent=1))
+                                  if plan[0] else no_match(db, a["task"]))
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
@@ -1348,6 +1404,13 @@ if __name__ == "__main__":
         assert not any(t["role"] == "verify" for t in find_tools(ldb, task, "sqlite.write_query"))
         assert not any(t["role"] == "verify" for t in find_tools(ldb, "what time is it in Tokyo", "time.get_current_time"))
     VERIFY = saved
+    assert signature({"type": "object", "required": ["entities"], "properties": {"entities": {"type": "array", "items": {
+        "type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "tags": {"type": "array", "items": {
+            "type": "string"}}}}}, "mode": {"enum": ["a", "b"]}}}) == "entities*: [{name*: string, tags: [string]}], mode: a|b"
+    lt = lean([{"name": "s.a", "role": "prerequisite", "step": 1, "description": "Reads a. More.", "input_schema": {}, "needs": []},
+               {"name": "s.b", "role": "main", "step": 2, "description": "Writes b", "input_schema": {"properties": {"x": {"type": "string"}},
+                "required": ["x"]}, "needs": [{"tool": "s.a", "required": True, "reason": "gives x"}]}]).splitlines()
+    assert lt[1:] == ["- step 1 prerequisite: s.a() - Reads a", "- step 2 main: s.b(x*: string) - Writes b. Needs: after s.a (gives x)"], lt
     print("serve: ok", file=sys.stderr)
     if len(sys.argv) != 3:
         sys.exit(__doc__)

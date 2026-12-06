@@ -3277,3 +3277,67 @@ every server connected directly, and how many input tokens does each way cost?
   harness's judge, gpt-oss-120b, on the not-done runs' final messages, cached in results/codex-agent-judge.json). Every
   run is reported; none is dropped or rerun for its outcome.
 - `eval/codex_agent.py score` prints the table keyless from the committed rows.
+
+## Codex client A/B, 506 tools: a large catalog and a leaner Toolgraph answer (2026-12-06, written before any scored run)
+
+The second Codex run tests Toolgraph where it should help, on a large catalog. It was planned after run 1's results
+were known. Run 1 ("Codex client A/B") ended 16/16 vs 16/16, but Toolgraph used 1.85x the input tokens. Its logs show
+where they went. Codex called find_tools 2.4 times per run, each JSON answer averaged about 15k characters and stayed
+in context for the rest of the run, and Codex read the skill resource. This entry fixes the answer format, the catalog,
+the tasks, the arms and the rule before any scored run.
+
+- **Changes in serve.py since run 1, under one switch.** `TOOLGRAPH_LEAN=on`, off by default, so default behaviour
+  is unchanged:
+  - find_tools answers as text, one line per tool: role and step, `name(arguments)` with `*` for required (nested
+    objects two levels deep, capped at 300 characters), the first sentence of the description, and the required
+    tools it needs first. That is about a fifth of the JSON answer: 2-4k characters instead of about 15k.
+  - The skill resource is not offered: no resources capability or skills extension in `initialize`, and an empty
+    resources/list.
+  - The instructions and find_tools' description ask for one find_tools call on the whole request. They also say a
+    candidate or nearest tool in the answer can be called directly. The `whole_request` parameter is not offered.
+  - Always on, with no switch: `resources/templates/list` returns an empty list instead of "unknown method". In run 1
+    Codex asked for it once.
+- **Dev iterations, recorded in results/codex-agent506-dev.jsonl.** Two large_agent v1 tasks that are not among the
+  8 scored ones, `time_to_db` and `git_to_file`, on the 506-tool setup below. One run each per configuration; the
+  rows tagged `lean_version` 1-2 lost their event logs, which the next run of the same name overwrote. Means per run:
+  | configuration | done | input | find_tools | resource calls |
+  |---|---|---|---|---|
+  | full JSON answer (run 1's settings) | 1/2 | 168,520 | 2.0 | 2.5 |
+  | lean1: whole_request=true asked for | 2/2 | 134,693 | 2.0 | 1.0 |
+  | lean2: without whole_request, `main` dropped from the schema | 0/2 | 59,164 | 1.5 | 0 |
+  | lean3, final: `main` kept, candidates callable | 2/2 | 95,342 | 2.0 | 0 |
+  | all (66 + 440 stub tools) | 2/2 | 117,758 | - | 0 |
+
+  lean1's whole_request answer (k=10, no LLM pick) missed the needed server on both tasks: GitHub tools for a local
+  git task. lean2 hit find_tools' no-match check. Its answer pointed to `main=`, and lean2's schema had dropped that
+  parameter. Four runs per configuration decide nothing; they only show the answer got smaller.
+- **Catalog:** the 506-tool catalog of the catalog-size experiment, `domains_agent.catalogs()[506]`: 55 servers, the
+  126 tools plus whole servers from catalog.1k.json in a seeded order. 8 of the servers run (servers.large.json on
+  /tmp/tg-catsize, as setup_cat). The other 47 servers, 440 tools, do not run.
+- **Tasks:** the 8 held-out tasks as the catsize experiment ran them: SCENARIOS_CAT (sqlite_update, sqlite_count,
+  sqlite_stock, memory_from_db, git_edit_commit, git_changed, fs_copy_nested, time_to_file). Sandbox /tmp/tg-catsize,
+  `la.reset` before every run, checks `la.done_v3`, trap rules `domains_agent.TRAPS`; absent_server is the one that
+  matters at this size. None of the 8 has been run in Codex.
+- **Arms:**
+  - `all`: Codex connected to the 8 running servers (66 tools) plus one stub MCP server, `x`. The stub lists the 440
+    other tools with their real catalog definitions, named `server__tool`, so every Codex function name stays within
+    64 characters. Codex is offered **506 MCP tools** (live tools/list). A stub call answers `unknown server
+    <server>`, the error the catsize harness gave for a tool of a server it doesn't run.
+  - `toolgraph`: Codex connected only to `serve.py <servers.json> stores/large1k.rl`, the catsize store, with
+    TOOLGRAPH_LEAN=on and TOOLGRAPH_MEMORY=off. Codex is offered **2 tools**. The servers.json holds the 8 running
+    servers plus one stub entry per non-running server (47). That makes serve.py's host servers the catalog's 55
+    servers, as `tg.HOST_SERVERS` was in the catsize toolgraph arm, so find_tools can return tools that don't run,
+    as there. A call to one of them reaches the stub and gets the same error. find_tools' LLM pick uses the free key
+    from .env.
+- **Client, as run 1:** codex exec (0.145.0, ChatGPT login), `gpt-5.6-sol` at Codex's default effort (`low`), shell
+  off, `--sandbox read-only`, `default_tools_approval_mode="approve"`, the same disabled features, an empty cwd, and
+  the prompt `<task> Do it with your tools, don't ask questions. The sandbox directory is /tmp/tg-catsize.`
+- **Runs:** 8 tasks x 2 arms x 2 reps = 32, one at a time. Rep 0 runs `all` first on each task; rep 1 runs
+  `toolgraph` first. Results go to results/codex-agent506-runs.jsonl, with event streams in
+  results/codex-agent506-logs/.
+- **Done** = `la.done_v3`. A run that reaches the 1200 s limit is killed and checked as it stands. Incomplete as in
+  run 1: no completed turn after 3 tries, left out; more than 2 per arm leaves the primary rule undecided.
+- **Claim rule.** Primary: toolgraph done >= all done - 2, out of 16 per arm. Secondary: mean input tokens per run are
+  lower with toolgraph, with cached and uncached input reported separately. Also reported: find_tools calls per run,
+  runs that called an absent server, all traps, shell commands, and refused apply_patch calls.
+- `eval/codex_agent506.py score` prints the table keyless from the committed rows.
