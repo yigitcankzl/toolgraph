@@ -19,6 +19,7 @@ sandbox, MCP calls approved.
   .venv/bin/python eval/codex_agent506.py stub TOOLS.json [SERVER]   # the stub MCP server (stdio)
   .venv/bin/python eval/codex_agent506.py bridge URL USER:PASSWORD    # stdio -> streamable HTTP (Relate's MCP server)
   .venv/bin/python eval/codex_agent506.py run5 tools|dev SC ARM|run [reps]|score   # run 5: the 8 neo4j3 tasks (EXPS["run5"])
+  .venv/bin/python eval/codex_agent506.py long probe SC...      # dev probe: long tasks, Codex direct -> results/codex-long-probe-runs.jsonl
 """
 import json
 import sys
@@ -114,6 +115,14 @@ EXPS["run4"] = dict(EXPS["run3"], out=ROOT / "results/codex-agent506-run4.jsonl"
 EXPS["run5"] = dict(box=n3.BOX, private=False, tasks=n3.SCENARIOS, reset=n3.reset, check=na.done, split=True,
                     store=ROOT / "stores/large1k-neo4j.rl", out=ROOT / "results/codex-agent506-run5.jsonl",
                     dev=ROOT / "results/codex-agent506-run5-dev.jsonl", logs=ROOT / "results/codex-agent506-run5-logs")
+# long-task probe (dev, unscored, no PREREG): large_agent's long tasks across four servers (restock, acme; then the
+# reorder variants), Codex direct only: the 8 servers of servers.large.json, no stubs, in /tmp/tg-codex-long
+LONG = Path("/tmp/tg-codex-long")
+EXPS["long"] = dict(box=LONG, private=False, reset=la.reset_long, check=la.done_long, direct=True,
+                    tasks={k: v.replace(str(la.BOX), str(LONG)).replace(str(la.LBOX), str(LONG))
+                           for k, v in {**la.SCENARIOS_LONG, **la.SCENARIOS_LONG_NEW}.items()},
+                    out=ROOT / "results/codex-long-probe-runs.jsonl", dev=ROOT / "results/codex-long-probe-runs.jsonl",
+                    logs=ROOT / "results/codex-long-probe-logs")
 SETS = {"v3": "run2", "new": "run3"}  # run 4's task sets: run 2's held-out tasks, run 3's new-domains tasks
 EXP = EXPS["run2"]
 
@@ -147,7 +156,9 @@ def servers(arm, tmp, lean=True):
         f = Path(tmp) / f"stub-{s}.json"
         f.write_text(json.dumps([definition(t, t["name"]) for t in extra if t["server"] == s]))
         stubs[s] = {"command": str(PY), "args": [me, "stub", str(f), s]}
-    if arm == "all" and EXP.get("split"):  # run 4: the all arm gets the same 47 named stub servers as serve.py
+    if EXP.get("direct"):  # the long-task probe: the running servers only
+        specs = real
+    elif arm == "all" and EXP.get("split"):  # run 4: the all arm gets the same 47 named stub servers as serve.py
         specs = {**real, **stubs}
     elif arm == "all":  # runs 2-3: the 440 tools under one stub server, x
         f = Path(tmp) / "stub-all.json"
@@ -293,7 +304,7 @@ def score4():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["run3"], ["run4"], ["run5"]):
+    if sys.argv[1:2] in (["run3"], ["run4"], ["run5"], ["long"]):
         EXP = EXPS[sys.argv.pop(1)]
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     da.sandbox(EXP["box"], fetch_private=EXP["private"])  # d.SPECS and la.BOX/REPO/DB (run 2: /tmp/tg-catsize, as setup_cat)
@@ -319,6 +330,22 @@ if __name__ == "__main__":
         score4()
     elif cmd == "score":
         score(EXP["dev"] if sys.argv[2:3] == ["dev"] else EXP["out"], 0 if sys.argv[2:3] == ["dev"] else 16)
+    elif cmd == "probe" and EXP is EXPS["long"]:  # long probe SC...: one direct run each, with the hint
+        ca.PROMPT += HINT
+        for sc in sys.argv[2:]:
+            r = run_one("all", sc, EXP["tasks"][sc], 0, "probe", la.done_long, reset=la.reset_long)
+            if r is None:
+                print(f"{sc}: incomplete (API errors)", flush=True)
+                continue
+            branch = la.WANT[sc][0]
+            r.update(arm="direct", parts=la.parts_long(sc), main_head=la.git("log", "-1", "--format=%h %s", "main").strip(),
+                     branch_head=la.git("log", "-1", "--format=%h %s", branch).strip() if la.git("branch", "--list", branch).strip() else None,
+                     current_branch=la.git("branch", "--show-current").strip(),
+                     git_calls=[c["tool"] + " " + json.dumps(c["arguments"])[:160] for c in r["calls"] if c["tool"].startswith("git.")])
+            with open(EXP["out"], "a") as f:
+                f.write(json.dumps(r) + "\n")
+            print(line(r), "| parts", r["parts"], "| main:", r["main_head"], "| branch:", r["branch_head"], flush=True)
+            print("  reply:", r["reply"][:400].replace("\n", " "), flush=True)
     elif cmd == "dev" and EXP is EXPS["run5"]:  # a neo4j2 task (fix v2's design set, not one of the 8), with the hint
         sc, arm = sys.argv[2], sys.argv[3]
         ca.PROMPT += HINT
