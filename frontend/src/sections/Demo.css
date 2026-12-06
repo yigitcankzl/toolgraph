@@ -198,6 +198,8 @@
 .lane-name { grid-area: name; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; color: var(--text); margin-bottom: 8px; }
 .lane-out { font-size: 13px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
 .lane-out.ok { color: var(--ok); border-color: var(--ok); }
+.lane-out.bad { color: var(--bad-hi); border-color: var(--bad); }
+[data-theme="light"] .lane-out.bad { color: var(--bad); }
 .lane-out.is-wait { display: none; }
 .lane-text .lane-quiet { color: var(--label); }
 .lane-text .lane-reply { color: var(--text); padding-left: 10px; border-left: 2px solid var(--line); }
@@ -218,6 +220,8 @@
 .mg-edge.req .mg-line, .mg-edge.req .mg-head { stroke: var(--node); stroke-width: 2; }
 .mg-edge.ran.fl .mg-line, .mg-edge.ran.fl .mg-head { stroke: var(--mute); stroke-width: 2.5; }
 .mg-edge.ran.tg .mg-line, .mg-edge.ran.tg .mg-head { stroke: var(--violet); stroke-width: 3; }
+.mg-edge.ran.tg .mg-line { stroke-dasharray: none; } /* the route the run took is solid, whatever the edge's kind */
+.mg-edge.idle, .mg-node.idle { opacity: .35; transition: opacity .4s; } /* returned by find_tools, never called */
 .mg-edge.skip .mg-line, .mg-edge.skip .mg-head { stroke: var(--bad); stroke-width: 3; animation: mg-pulse 1.1s ease-in-out 3; }
 /* find_tools' walk: a dash runs back along each edge from the main tool, hop by hop, and leaves the edge violet */
 .mg-walk { fill: none; stroke: var(--violet); stroke-width: 1.75; stroke-linecap: round; opacity: .75; animation: mg-fade .4s ease-out both; }
@@ -256,7 +260,8 @@
 .mg-legend { margin: 10px 0 0; font-size: 13px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 4px 18px; max-width: none; }
 .mg-legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .mg-legend i { display: inline-block; flex: none; font-style: normal; }
-.mg-legend .l-req, .mg-legend .l-opt, .mg-legend .l-walk, .mg-legend .l-skip { width: 20px; border-top: 2px solid var(--node); }
+.mg-legend .l-req, .mg-legend .l-opt, .mg-legend .l-walk, .mg-legend .l-skip, .mg-legend .l-ran { width: 20px; border-top: 2px solid var(--node); }
+.mg-legend .l-ran { border-top-width: 3px; border-color: var(--violet); }
 .mg-legend .l-opt { border-top-style: dashed; border-color: var(--edge); }
 .mg-legend .l-walk { border-color: var(--violet); border-top-style: dashed; }
 .mg-legend .l-skip { border-top-width: 3px; border-color: var(--bad); }

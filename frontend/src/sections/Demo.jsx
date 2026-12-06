@@ -201,17 +201,19 @@ export default function Demo() {
   }, [step, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the end of the opening example: the shop's tables under the lanes (search alone's wrong table, Toolgraph's row in the
-  // shop's own) come on screen, with as much of the stage above them as fits under the nav
+  // shop's own) come on screen, with as much of the stage above them as fits under the nav: on a wide screen the whole
+  // stage, legend to Toolgraph's row, when it fits (the end frame)
   const finished = now >= end && end > 0;
   useEffect(() => {
     if (!finished || !stageRef.current) return;
     const id = setTimeout(() => {
       const st = stageRef.current, out = st?.querySelector(".lane-tg .lane-db");
       if (!out) return;
-      const top = (narrow ? st.querySelector(".stage-tabs") : st.querySelector(".lane-fl .lane-db")) || out;
+      const whole = !narrow && out.getBoundingClientRect().bottom - st.getBoundingClientRect().top <= window.innerHeight - NAV - 24;
+      const top = (narrow ? st.querySelector(".stage-tabs") : whole ? st : st.querySelector(".lane-fl .lane-db")) || out;
       // scroll at least enough to show the outcome, at most so the top stays under the nav (the outcome wins if both can't fit)
       const lo = out.getBoundingClientRect().bottom - (window.innerHeight - 12), hi = top.getBoundingClientRect().top - NAV;
-      const dy = lo > hi ? lo : Math.min(Math.max(0, lo), hi);
+      const dy = whole ? hi : lo > hi ? lo : Math.min(Math.max(0, lo), hi);
       if (Math.abs(dy) > 2) window.scrollBy({ top: dy, behavior: reducedMotion() ? "auto" : "smooth" });
     }, 350);
     return () => clearTimeout(id);
@@ -631,6 +633,7 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
   const answer = g.walk?.answer?.[0]?.pre ?? [];
   const tgCalled = s.tg.calls.slice(0, tgN).map((c) => c.tool).filter((t) => pos[t]);
   const flatCalled = s.flat.calls.slice(0, flatN).map((c) => c.tool).filter((t) => pos[t]);
+  const uncalled = answer.filter((t) => pos[t] && !s.tg.calls.some((c) => c.tool === t)); // returned by find_tools, never called
   const sr = (who, list) => `${who} on the graph of the ${g.tools.length} sqlite tools the two runs called (of the server's ${g.server_tools}) and the store's edges between them: `
     + g.edges.map((e) => `${short(e.tool)} needs ${short(e.needs)} (${e.required ? "must run first" : "optional"})`).join(", ") + ". "
     + `Its calls: ${list.map(short).join(", then ")}.`;
@@ -648,6 +651,7 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
           <span><i className="l-opt" />optional</span>
           <span><i className="d-fl">1</i>{sideA(s).toLowerCase()}’s calls</span>
           <span><i className="d-tg">2</i>Toolgraph’s calls</span>
+          <span><i className="l-ran" />Toolgraph’s route</span>
           <span><i className="l-walk" />find_tools’ walk, optional edges too</span>
           <span><i className="r-got" />returned by find_tools</span>
           <span><i className="l-skip" />must run first, skipped</span>
@@ -697,12 +701,17 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
               {g.walk && pattern(g.walk.cypher) && (
                 <p className="lane-cypher"><code>{pattern(g.walk.cypher)}</code><span>{g.walk.rows} row in {g.walk.ms} ms on Relate</span></p>
               )}
-              {tgCalled.length > 0 && <p>Then it called {numbered(tgCalled, s.tg.calls, "tg")}.</p>}
+              {tgCalled.length > 0 && (
+                <p>
+                  Then it called {numbered(tgCalled, s.tg.calls, "tg")}.
+                  {finished && uncalled.length > 0 && <> It did not call {names(uncalled)} (dimmed).</>}
+                </p>
+              )}
             </>
           )}
         </div>
         <Lane L={L} pos={pos} g={g} narrow={narrow} label={sr("Toolgraph", tgCalled)}
-              calls={s.tg.calls.slice(0, tgN)} kind="tg" walked={asked && tgFirst ? w : null} answer={answer} />
+              calls={s.tg.calls.slice(0, tgN)} kind="tg" walked={asked && tgFirst ? w : null} answer={answer} ended={finished} />
         {finished && <LaneDb s={s} sides={narrow ? [["Toolgraph", s.tg["shop.db"]], [sideA(s), s.flat["shop.db"]]] : [[null, s.tg["shop.db"]]]} />}
       </div>
 
@@ -757,12 +766,12 @@ function LaneDb({ s, sides }) {
 }
 
 const Outcome = ({ done }) => (
-  <span className={`lane-out${done == null ? " is-wait" : done ? " ok" : ""}`}>{done == null ? "" : done ? "Done" : "Not done"}</span>
+  <span className={`lane-out${done == null ? " is-wait" : done ? " ok" : " bad"}`}>{done == null ? "" : done ? "Done" : "Not done"}</span>
 );
 
 // one run's lane: the same nodes and edges, that run's calls numbered as in the log (a run's call number of a tool is
 // its first call of it), the route edges it ran along, and in Toolgraph's lane find_tools' walk before the calls
-function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null, answer = [] }) {
+function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null, answer = [], ended = false }) {
   const list = calls.map((c) => c.tool);
   const num = (t) => list.indexOf(t) + 1;
   const on = (e) => list.includes(e.tool) && list.includes(e.needs) && list.indexOf(e.needs) < list.indexOf(e.tool);
@@ -772,6 +781,7 @@ function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null,
   const anchor = (p) => (!narrow ? "middle" : p.first ? "start" : p.last ? "end" : "middle");
   const lx = (p) => (anchor(p) === "start" ? p.x - r : anchor(p) === "end" ? p.x + r : p.x);
   const callout = !narrow && skip[0];
+  const idle = (t) => ended && walked && !list.includes(t); // the run ended without calling it: dimmed
   return (
     <div className="lane-graph">
       <svg viewBox={`0 0 ${L.w} ${L.h}`} role="img" aria-label={label} className={`mg mg-${kind}${narrow ? " is-narrow" : ""}`}>
@@ -779,7 +789,7 @@ function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null,
           const l = line(pos[e.needs], pos[e.tool], r + 4);
           const ran = on(e), bad = skip.includes(e), h = walked?.hop.get(e);
           return (
-            <g key={e.tool + e.needs} className={`mg-edge${e.required ? " req" : " opt"}${ran ? ` ran ${kind}` : ""}${bad ? " skip" : ""}${h ? " walked" : ""}`}>
+            <g key={e.tool + e.needs} className={`mg-edge${e.required ? " req" : " opt"}${ran ? ` ran ${kind}` : ""}${bad ? " skip" : ""}${h ? " walked" : ""}${idle(e.tool) || idle(e.needs) ? " idle" : ""}`}>
               <title>{`${short(e.tool)} needs ${short(e.needs)}, ${e.required ? "must run first" : "optional"}: ${e.reason}`}</title>
               <path className="mg-line" d={l.d} />
               <path className="mg-head" d={l.head} />
@@ -796,7 +806,7 @@ function Lane({ L, pos, g, narrow, label, calls, kind, skip = [], walked = null,
           const start = walked && walked.main === t;
           const below = p.y + r + (narrow ? 17 : 21);
           return (
-            <g key={t} className={`mg-node${k ? ` called ${kind}` : ""}${missed ? " missed" : ""}${start ? " start" : ""}`}>
+            <g key={t} className={`mg-node${k ? ` called ${kind}` : ""}${missed ? " missed" : ""}${start ? " start" : ""}${idle(t) ? " idle" : ""}`}>
               {missed && <circle className="mg-ring" cx={p.x} cy={p.y} r={r + 5} />}
               {got && <circle className="mg-got" cx={p.x} cy={p.y} r={r + 5} style={{ animationDelay: ringDelay }} />}
               <circle className="mg-dot" cx={p.x} cy={p.y} r={r} />
