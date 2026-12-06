@@ -39,6 +39,7 @@ memory distils skills only from sessions reported done (memory.py; a session wit
   .venv/bin/python serve.py catalogs/servers.demo.json stores/demo.rl   # bare names are looked up in catalogs/ and stores/
 """
 import ast
+import atexit
 import base64
 import builtins
 import difflib
@@ -1141,6 +1142,7 @@ def main(servers_path, store):
     host_tools = {n: s for n, s in tools.items() if n.split(".", 1)[0] in specs}  # a bare name called directly: this host's tools
     auto = hybrid.listing(db, tg.HOST_SERVERS)  # TOOLGRAPH_MODE=auto and the tools fit: (catalog, every tool, with hints)
     sessions, locks = {}, {s: threading.Lock() for s in specs}
+    atexit.register(lambda: [x.close() for x in list(sessions.values())])  # stdin closed: stop the servers it started
     run, log = f"{os.getpid()}-{time.time():.0f}", open(f"{store}.calls.jsonl", "a")  # call log: contracts.py mine
     done = set()  # tools that ran without error in this session (checked_call)
     # experience memory (memory.py): this session is one run; TOOLGRAPH_MEMORY=off turns it off

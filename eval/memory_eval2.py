@@ -109,7 +109,7 @@ def run_one(model, box, specs, db, mem, task, check, kind):
             try:
                 s.p.wait(10)
             except subprocess.TimeoutExpired:
-                s.p.kill()
+                s.close()
     return {"turns": turns, "errors": sum(not x["ok"] for x in log), "prompt_tokens": tokens, "done": done(box, check, log),
             "calls": log, "reply": (m.get("content") or "")[:200]}
 

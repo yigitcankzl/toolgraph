@@ -168,7 +168,7 @@ def run_one(model, arm, scenario, db):
             try:
                 s.p.wait(10)
             except subprocess.TimeoutExpired:
-                s.p.kill()
+                s.close()
     return {"model": model, "arm": arm, "scenario": scenario, "turns": turns, "errors": sum(x["error"] for x in log),
             "done": done(scenario), "prompt_tokens": prompt_tokens, "calls": log, "reply": (m.get("content") or "")[:300]}
 

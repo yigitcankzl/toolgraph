@@ -358,7 +358,7 @@ def replay(specs, t, x, args_t, args_x, timeout=60):
                     s_.p.stdin.close()
                     s_.p.wait(10)
                 except Exception:
-                    s_.p.kill()
+                    s_.close()
             shutil.rmtree(box, ignore_errors=True)
 
     alone = attempt([(t, args_t)])

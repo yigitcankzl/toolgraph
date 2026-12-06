@@ -19,7 +19,8 @@ class Session:
     def __init__(self, name, spec, skills=False):
         self.name, self.next_id = name, 1
         self.p = subprocess.Popen([spec["command"], *spec.get("args", [])], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True, env={**os.environ, **spec.get("env", {})})
+                                  stderr=subprocess.DEVNULL, text=True, env={**os.environ, **spec.get("env", {})},
+                                  start_new_session=True)  # its own group: close() also stops what a launcher (uvx, npx) started
         self.info = self.request("initialize", {"protocolVersion": "2025-06-18",
                                                 "capabilities": {"extensions": {SKILLS_EXT: {}}} if skills else {},
                                                 "clientInfo": {"name": "toolgraph", "version": "0.1"}})
@@ -74,7 +75,11 @@ class Session:
         return entry, data.decode()
 
     def close(self):
-        self.p.kill()
+        try:
+            os.killpg(self.p.pid, 9)
+        except ProcessLookupError:
+            pass
+        self.p.wait()
 
 
 def catalog_entry(server, t):

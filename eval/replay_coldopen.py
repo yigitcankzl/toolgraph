@@ -23,7 +23,7 @@ for f in runs:
             s.request("tools/call", {"name": c["tool"].split(".", 1)[1], "arguments": c["arguments"] or {}})
     finally:
         s.p.stdin.close()
-        s.p.kill()
+        s.close()
     db = json.loads(json.dumps({t: L.query(f"SELECT * FROM {t}")
                                 for (t,) in L.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")}))
     assert db == rec["shop.db"], (f.name, db, rec["shop.db"])

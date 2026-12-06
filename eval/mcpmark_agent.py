@@ -334,7 +334,7 @@ def run_one(model, arm, tid, db, worker):
                 s.p.stdin.close()
                 s.p.wait(10)
             except Exception:
-                s.p.kill()
+                s.close()
     done, out = run.verify()
     run.cleanup()
     return {"model": model, "arm": arm, "scenario": tid, "turns": turns, "errors": sum(x["error"] for x in log), "done": done,
