@@ -389,7 +389,7 @@
     "tool": "memory.add_observations",
     "error": true,
     "answer": "Entity with name Grace not found",
-    "note": "Toolgraph: memory.add_observations failed. It needs first: memory.search_nodes (Validates that each entityName in observations exists and checks for duplicate observations before adding) [not called yet]; memory.create_entities (Creates the entities whose names are required by `memory.add_observations`) [optional] [not called yet]; memory.open_nodes (Reads existing entities to confirm they are present before adding observations) [optional] The error points to: memory.create_entities (creates entity); memory.open_nodes (returns entitynames); memory.search_nodes (returns entitynames).",
+    "note": "The error points to: memory.create_entities (creates entity); memory.open_nodes (returns entitynames); memory.search_nodes (returns entitynames). Toolgraph: memory.add_observations failed. It needs first: memory.search_nodes (Validates that each entityName in observations exists and checks for duplicate observations before adding) [not called yet]; memory.create_entities (Creates the entities whose names are required by `memory.add_observations`) [optional] [not called yet]; memory.open_nodes (Reads existing entities to confirm they are present before adding observations) [optional]",
     "hint": [
      "memory.create_entities",
      "memory.open_nodes",

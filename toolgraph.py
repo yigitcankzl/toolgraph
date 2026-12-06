@@ -1489,22 +1489,26 @@ RETURN t.name AS t, t.ran_statements AS s ORDER BY t"""
 
 
 def route(db, task, hits=()):
-    """The tools measured running the statement a request asks for: its action is the statement's kind (a write verb:
-    CREATE; a read verb: SHOW) and it names the statement's object (constraint, index), in search-hit order; else [].
-    Set after judge panel 14 ("Create an index on Person name" picked neo4j-memory.create_entities, "Show me the
-    constraints in my database" sqlite.list_tables); the read side is post hoc (PREREG's use rule named the write side:
-    one tool ran it). site/find.js: the stores it loads carry no such facts."""
+    """The tools measured running the statement a request asks for: it names the statement's object (constraint, index)
+    and has a verb of the statement's kind (a write verb: CREATE; a read verb: SHOW; "creating" counts as create), a
+    write verb first ("ensure ... by creating a uniqueness constraint, and verify it": the write); in search-hit order;
+    else []. A question is not an order. Set after judge panel 14 ("Create an index on Person name" picked
+    neo4j-memory.create_entities, "Show me the constraints in my database" sqlite.list_tables); the read side is post
+    hoc (PREREG's use rule named the write side: one tool ran it). site/find.js: the stores it loads carry no such facts."""
     import contracts
-    a = action(task)
-    if a is None:
+    if (task or "").strip().endswith("?"):
         return []
+    verbs = contracts.WRITE_VERBS | contracts.READ_VERBS
+    as_verb = lambda x: x if x in verbs else next((v for v in (x[:-3], x[:-3] + "e") if x.endswith("ing") and v in verbs), None)
+    said = {v for v in map(as_verb, contracts.words(task or "")) if v}
     stem = lambda s: {x[:-1] if x.endswith("xe") else x for x in words(s)}  # words() keeps "indexe" from "indexes"
-    w, hits, got = stem(task), list(hits), []
-    for r in db.execute(RAN, {"s": HOST_SERVERS}):
-        if {"t", "s"} <= set(r.keys()) and any((s.split()[0].lower() in contracts.WRITE_VERBS) == (a in contracts.WRITE_VERBS)
-                                               and stem(s) - stem(s.split()[0]) <= w for s in r["s"] or []):
-            got.append(r["t"])
-    return sorted(got, key=lambda t: (hits.index(t) if t in hits else len(hits), t))
+    w, hits = stem(task), list(hits)
+    rows = [r for r in db.execute(RAN, {"s": HOST_SERVERS}) if {"t", "s"} <= set(r.keys())]
+    for kind in [k for k, on in ((contracts.WRITE_VERBS, said & contracts.WRITE_VERBS), (contracts.READ_VERBS, said & contracts.READ_VERBS)) if on]:
+        got = [r["t"] for r in rows if any(s.split()[0].lower() in kind and stem(s) - stem(s.split()[0]) <= w for s in r["s"] or [])]
+        if got:
+            return sorted(got, key=lambda t: (hits.index(t) if t in hits else len(hits), t))
+    return []
 
 
 def put_instead(db, task, mains):

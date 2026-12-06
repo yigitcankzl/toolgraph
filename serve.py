@@ -160,12 +160,21 @@ def lean(found):
         if t.get("kind") == "skill" or "input_schema" not in t:
             lines.append(json.dumps({k: t[k] for k in t if k in ("name", "kind", "steps", "role", "step", "reason")}))
             continue
+        if t.get("only_if_needed"):  # not a run-order step: say why instead of listing it as a prerequisite
+            lines.append(f"- not a step: {t['name']} - {first(t.get('how'))}: {first('; '.join(t['only_if_needed']))}")
+            continue
         tag = f"step {t['step']} {t.get('role', '')}" if t.get("step") else t.get("role", "candidate")
         needs = "; ".join(f"after {x['tool']}" + (f" ({first(x.get('reason'))[:80]})" if x.get("reason") else "")
                           for x in t.get("needs") or [] if x.get("required"))
         sig = signature(t["input_schema"])
         lines.append(f"- {tag}: {t['name']}({sig if len(sig) <= 300 else sig[:300] + ' ...'}) - {first(t.get('description'))}"
                      + (f". Needs: {needs}" if needs else "") + (f". Why: {first(t['reason'])[:100]}" if t.get("reason") else ""))
+        if t.get("fails_here"):
+            lines.append(f"  FAILS HERE: {t['fails_here'][:300]}")
+        if t.get("unconfirmed"):  # a weak keyless pick: say so, with the best match of each server to choose from
+            lines.append("  UNCONFIRMED: word match only, it may not do this task. Best matches per server: "
+                         + "; ".join(f"{s}: {', '.join(ns)}" for s, ns in (t.get("by_server") or {}).items() if ns)
+                         + ". Call find_tools again with main set to the one that does the task.")
     return "\n".join(lines)
 
 
@@ -434,6 +443,9 @@ RETURN a.name AS a, d.instead_for AS w, d.instead_why AS why ORDER BY a"""
 
 def find_tools(db, task, main=None, whole=False):
     once = Once(db)
+    if main and "." not in main and not list(once.execute("MATCH (t:Tool {name: $n}) RETURN t.name", {"n": main})):
+        # a server's name where a tool's was meant (Codex: main="neo4j-cypher"): that server's best hit for the task
+        main = next((h for h in tg.search(once, task, 50) if h.split(".", 1)[0] == main), main)
     routed = tg.route(once, task, tg.search(once, task)) if main is None and not whole else []
     if routed:  # measured running the statement the request asks for: the main tool, as if the caller chose it
         main = routed[0]
@@ -457,6 +469,10 @@ def find_tools(db, task, main=None, whole=False):
     for t in found:  # a store fact or the one tool that runs the generated input replaced the pick: say which and why
         if t.get("role") == "main" and t["name"] in swaps:
             t["instead_of"] = {"tool": swaps[t["name"]][0], "why": swaps[t["name"]][1]}
+    bad = failing(once, [x["name"] for x in found if x.get("kind") != "skill"]) if found else {}
+    for x in found:  # a tool measured failing here (the caller's choice, a candidate): say so on its entry
+        if x["name"] in bad and not x.get("only_if_needed"):
+            x["fails_here"] = "; ".join(f"{why}: call {b} instead" for b, why in bad[x["name"]].items())
     if routed and main:
         main["ran_here"] = ROUTED + (f"; it also ran here: {', '.join(routed[1:])}" if routed[1:] else "")
         w = tg.words(task)
@@ -467,7 +483,8 @@ def find_tools(db, task, main=None, whole=False):
     if why:
         main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
         main.update(extra)
-        main["by_server"] = tg.by_server(tg.search(once, task), task=task)
+        bad = failing(once)  # a tool measured failing here is no pick
+        main["by_server"] = {s: [n for n in ns if n not in bad] for s, ns in tg.by_server(tg.search(once, task), task=task).items()}
     elif main and not chosen and guessed and main.get("destructive"):
         main["confirm"] = CONFIRM  # a wrong word-search pick that deletes or overwrites data costs most
     if main and guessed:  # keyless picks miss often: the next search hits (cached), for main=...
@@ -686,6 +703,8 @@ def tool_entries(db, names, mains=(), whole=False):
             needs[n] += [{**x, "tool": b, "reason": f"in place of {a}: {x['reason']}", "source": "fact"} for x in list(needs[n])
                          if x["tool"] == a and x["kind"] != "fix" for b in put if b in chain and b != n
                          and not any(y["tool"] == b for y in needs[n])]
+    for n in names:  # a failing step stays in the answer as not-a-step; no other tool lists it as a need
+        needs[n] = [x for x in needs[n] if x["tool"] not in fails or x["kind"] == "fix"]
     held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
     held.update({a: [f"instead {b}: {why}" for b, why in put.items()] for a, put in fails.items()})
     behind = behind_fix([m for m in mains if m in chain] or names[:1], chain, needs, held)
@@ -753,16 +772,16 @@ def optional_writes(mains, chain, needs, rows):
 
 
 # a store fact for any request ('*', toolgraph.INSTEAD) on a step's fix edge: the step was measured failing here
-FAILS = """MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE a.name IN $c AND '*' IN coalesce(d.instead_for, [])
+FAILS = """MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE ($c IS NULL OR a.name IN $c) AND '*' IN coalesce(d.instead_for, [])
 AND ($s IS NULL OR b.server IN $s) RETURN a.name AS a, b.name AS b, d.instead_why AS why ORDER BY a, b"""
 
 
-def failing(db, steps):
+def failing(db, steps=None):
     """{step: {tool: why}} for the steps a '*' store fact says fail on this database: not run-order steps,
     like the main tool such a fact replaces (toolgraph.instead). neo4j3.rl: "Count the nodes in my Neo4j database" had
     get_neo4j_schema (no APOC on Relate) at step 1. Set after judge panel 14, post hoc. site/find.js does the same."""
     out = {}
-    for r in db.execute(FAILS, {"c": sorted(steps), "s": tg.HOST_SERVERS}):
+    for r in db.execute(FAILS, {"c": None if steps is None else sorted(steps), "s": tg.HOST_SERVERS}):
         if {"a", "b"} <= set(r.keys()):
             out.setdefault(r["a"], {})[r["b"]] = r["why"]
     return out
@@ -931,10 +950,18 @@ GATE = os.environ.get("TOOLGRAPH_GATE", "warn")  # "block": call_tool refuses a 
 
 
 def needs_first(db, name, done):
-    """name's prerequisites from the graph (fix edges left out): [(tool, reason, required, already run)]."""
-    return [(r["p"], " ".join(str(r["why"] or "").split()), r["req"] is not False, r["p"] in done) for r in db.execute(
+    """name's prerequisites from the graph (fix edges left out): [(tool, reason, required, already run)]. A prerequisite
+    a '*' store fact says fails here (failing()) is replaced by the tool that does its operation here."""
+    rows = [(r["p"], " ".join(str(r["why"] or "").split()), r["req"] is not False) for r in db.execute(
         "MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) WHERE coalesce(d.kind, '') <> 'fix' "
         "RETURN p.name AS p, d.reason AS why, d.required AS req ORDER BY req DESC, p", {"n": name})]
+    fails = failing(db, [p for p, *_ in rows]) if rows else {}
+    out = []
+    for p, why, req in rows:
+        for q, w in ([(b, f"in place of {p}, which fails here: {why}") for b in fails[p]] if p in fails else [(p, why)]):
+            if q != name and q not in [o[0] for o in out]:
+                out.append((q, w, req, q in done))
+    return out
 
 
 def checked_call(db, call, name, arguments, done, mem=None):
@@ -946,14 +973,15 @@ def checked_call(db, call, name, arguments, done, mem=None):
     say = lambda out, note: {**out, "content": out.get("content", []) + [{"type": "text", "text": note}]}
     if missing and GATE == "block":
         return say({"isError": True}, f"Toolgraph: not called. {name} needs first: {', '.join(missing)}.")
+    last_arguments[name] = arguments
     try:
         out = call(name, arguments)
     except Exception as e:
         out = {"content": [{"type": "text", "text": str(e)[:500]}], "isError": True}
     if out.get("isError"):
-        notes = [f"Toolgraph: {name} failed. It needs first: " + "; ".join(
+        notes = failure_notes(db, mem, name, out)  # the tool that does it here first, then what it needs
+        notes += [f"Toolgraph: {name} failed. It needs first: " + "; ".join(
             f"{p} ({why})" + ("" if req else " [optional]") + ("" if ran else " [not called yet]") for p, why, req, ran in needs)] if needs else []
-        notes += failure_notes(db, mem, name, out)
         if notes:
             return say(out, " ".join(notes))
     if missing:
@@ -1078,9 +1106,18 @@ OTHER_SERVER = """MATCH (:Tool {name: $n})-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool
 RETURN b.name AS t, b.server AS s, d.reason AS why ORDER BY t"""
 
 
+# a word-scoped store fact on a tool's fix edge (constraint, index: write_neo4j_cypher -> relate.write_cypher)
+INSTEAD_FROM = """MATCH (:Tool {name: $n})-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE d.instead_for IS NOT NULL
+RETURN b.name AS b, d.instead_for AS w, d.instead_why AS why ORDER BY b"""
+last_arguments = {}  # checked_call: each tool's last arguments, so a failure note can match a fact's words to them
+
+
 def failure_notes(db, mem, name, out):
     """Extra recovery hints after a failed call: what the error points to, and alternatives the memory has seen."""
-    notes = []
+    notes = [f"Toolgraph: {why}. Call {b} instead." for b, why in failing(db, [name]).get(name, {}).items()]
+    notes += [f"Toolgraph: {r['why']}." for r in db.execute(INSTEAD_FROM, {"n": name})
+              if {"b", "why"} <= set(r.keys()) and "*" not in (r["w"] or [])
+              and tg.words(" ".join(r["w"] or [])) & tg.words(json.dumps(last_arguments.get(name, "")))]
     hits = error_producers(db, name, error_text(out))
     if hits:
         notes.append("The error points to: " + "; ".join(f"{t} ({why})" for t, why in hits) + ".")
