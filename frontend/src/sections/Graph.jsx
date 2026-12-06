@@ -11,15 +11,24 @@ import "./Graph.css";
 // lit: { steps: [{name, step, main?, opt?, num?}], edges: [{from, to, reason?, required?}], flat: [names] }
 
 const cache = new Map();
+// a store's graph, fetched once per page; prefetchGraph asks for it ahead (the hero warms the 1,003-tool catalog on idle)
+function cached(store) {
+  if (!cache.has(store)) {
+    const c = { p: getJSON(`/api/graph?store=${store}`) };
+    c.p.then((g) => { c.data = g; }, () => cache.delete(store));
+    cache.set(store, c);
+  }
+  return cache.get(store);
+}
+export const prefetchGraph = (store) => { cached(store); };
 export function useGraph(store = "large") {
   const [graph, setGraph] = useState(() => cache.get(store)?.data || null);
   const [error, setError] = useState(null);
   useEffect(() => {
     if (graph) return;
-    if (!cache.has(store)) cache.set(store, { p: getJSON(`/api/graph?store=${store}`) });
     let live = true;
-    const c = cache.get(store);
-    c.p.then((g) => { c.data = g; if (live) setGraph(g); }, (e) => { cache.delete(store); if (live) setError(e); });
+    const c = cached(store);
+    c.p.then((g) => { if (live) setGraph(g); }, (e) => { if (live) setError(e); });
     return () => { live = false; };
   }, [store, graph]);
   return error ? { error } : graph;
@@ -195,11 +204,18 @@ function fitView(L, names, bare) {
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const padX = bare ? 36 : Math.min(170, L.width * 0.3), padY = bare ? 40 : 60; // bare: no names beside the dots
-  const z = Math.max(1, Math.min(bare ? 5 : 3, (L.width - 2 * padX) / Math.max(x1 - x0, 1), (L.height - 2 * padY) / Math.max(y1 - y0, 1)));
+  // in a dense catalog (1,003 tools) a server's tools sit a few px apart: zoom past the usual cap until the closest two
+  // lit steps are ~36 px apart, so a step's marker never hides another's
+  let near = Infinity;
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) near = Math.min(near, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y));
+  const cap = Math.min(80, Math.max(bare ? 5 : 3, 36 / Math.max(near, 0.1)));
+  const z = Math.max(1, Math.min(cap, (L.width - 2 * padX) / Math.max(x1 - x0, 1), (L.height - 2 * padY) / Math.max(y1 - y0, 1)));
   const hw = L.width / 2 / z, hh = L.height / 2 / z;
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
   return { cx: clamp((x0 + x1) / 2, hw, L.width - hw), cy: clamp((y0 + y1) / 2, hh, L.height - hh), z };
 }
+// a region's radius at zoom z: its tools spread with the zoom, the 12 px margin round them stays
+const zoomR = (r, z) => (r.r - 12) * z + 12;
 const project = (L, v) => (p) => ({ x: (p.x - v.cx) * v.z + L.width / 2, y: (p.y - v.cy) * v.z + L.height / 2 });
 
 function useView(L, target) {
@@ -282,10 +298,15 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
         segments.push([x - 2, y - 2, x + 2, y + 2]);
       }
     }
-    return placeLabels(items, L.regions.map((r) => ({ ...P(r), r: r.r * target.z, server: r.server })), L.width, segments);
+    return placeLabels(items, L.regions.map((r) => ({ ...P(r), r: zoomR(r, target.z), server: r.server })), L.width, segments);
   }, [L, target, narrow, wide, shownSteps.map((s) => s.name).join(), [...flat].join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!L || !view) return <div ref={box} className={`tg ${className}`}>{graph?.error && <p className="tg-err">The tool graph needs the local server (app.py) to load.</p>}</div>;
+  if (!L || !view) return (
+    <div ref={box} className={`tg ${className}`}>
+      {graph?.error ? <p className="tg-err">The tool graph needs the local server (app.py) to load.</p>
+        : <p className="tg-wait" role="status">Loading the tool graph</p>}
+    </div>
+  );
   const P = project(L, view), at = new Map([...L.pos].map(([id, p]) => [id, P(p)]));
   const hoverNode = (id) => () => {
     const p = at.get(id);
@@ -293,12 +314,13 @@ export default function ToolGraph({ graph, lit, stage, active, onActive, label, 
   };
 
   return (
-    <div ref={box} className={`tg ${on ? "tg-on" : ""} ${narrow ? "tg-narrow" : ""} ${className}`}>
+    <div ref={box} className={`tg ${on ? "tg-on" : ""} ${narrow ? "tg-narrow" : ""} ${className}`}
+         style={{ "--gap": `${Math.min(40, 800 / Math.max(1, L.regions.length)).toFixed(1)}ms` }}>
       <svg width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`} role="img" aria-label={label}
            onMouseLeave={() => { setTip(null); onActive?.(null); }}>
         <g className="tg-regions" aria-hidden="true">
           {L.regions.map((r, i) => {
-            const c = P(r), rr = r.r * view.z, hw = (r.server.length * 6.6) / 2, ty = c.y - rr - 5;
+            const c = P(r), rr = zoomR(r, view.z), hw = (r.server.length * 6.6) / 2, ty = c.y - rr - 5;
             const named = c.x - hw > 0 && c.x + hw < L.width && ty > 12 && ty < L.height; // a name cut by the edge is left out
             return (
               <g key={r.server} style={{ "--i": i }}>

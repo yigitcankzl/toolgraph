@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
-import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
+import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
 // the shipped catalogs a reader can switch between, each with tasks checked on it without a key: a confident main tool
@@ -205,7 +205,7 @@ function Asker({ graph, find, examples, auto, idle, explorer, foot }) {
     later(() => run(ex, pending), 450 + ex.length * 22);
   }, [graph, seen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pick = (t) => { stop(); setTask(t); run(t); };
+  const pick = (t) => { stop(); played.current = true; setTask(t); run(t); }; // the reader's pick: no first example after it
   const tools = graph && !graph.error ? graph.nodes.filter((n) => !n.skill) : [];
   const servers = new Set(tools.map((n) => n.server)).size;
   const edges = graph && !graph.error ? graph.edges.length : 0;
@@ -372,6 +372,17 @@ function HeroTry() {
   const moved = useRef(false); // the reader switched: no typing animation after the first catalog
   useEffect(() => {
     getJSON("/api/stores").then((l) => setCounts(Object.fromEntries(l.map((s) => [s.id, s.tools]))), () => {});
+  }, []);
+  // once the first screen has played: fetch the 1,003-tool graph so switching to it draws at once, and (with app.py) ask
+  // that store one discarded question so its first answer is not a cold start. The reader's own query is timed afresh;
+  // a switch before this finishes shows the cold time as it is.
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1));
+    const id = setTimeout(() => idle(() => {
+      prefetchGraph("large1k");
+      if (!STATIC) getJSON(`/api/find?store=large1k&task=${encodeURIComponent(CATALOGS[2].examples[0])}`).catch(() => {});
+    }), 3500);
+    return () => clearTimeout(id);
   }, []);
   const choose = (id) => { moved.current = true; setCat(id); };
   const c = CATALOGS.find((x) => x.id === cat);
