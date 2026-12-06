@@ -347,16 +347,47 @@ Every detail: [docs/results-table.md](docs/results-table.md#limitations-in-full)
 
 ## Prior work
 
-A graph of tools is not new. Jonathan Giffard (Neo4j) presented "Smarter MCP Servers: Using a Graph to Solve the
-Context Window Problem" at NODES AI 2026 ([video](https://neo4j.com/videos/nodes-ai-2026-smarter-mcp-servers-using-a-graph-to-solve-the-context-window-problem/), Apr 23, 2026):
-a tool registry on Neo4j Aura with usage weights, co-occurrence edges and categories that ranks the most relevant tools
-first and improves with every call. Toolgraph builds Michael Hunger's [Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md)
+A graph of tools is not new. Each entry below was checked against its own page; what Toolgraph does differently is
+argument-level FEEDS edges with reasons, an answer in run order, and a store you open in Relate, measured end to end on
+real MCP servers against search and all-tools baselines.
+
+- **Tool Graph Retriever** ([arXiv 2508.05152](https://arxiv.org/abs/2508.05152), Aug 2025): trains a discriminator
+  to find dependencies between tools (dataset TDI300K), builds a tool dependency graph and folds it into the tool
+  embeddings by graph convolution for retrieval. Toolgraph keeps the edges as queryable data with a kind, a reason and
+  a source, and walks them at request time.
+- **Graph RAG-Tool Fusion** ([arXiv 2502.07223](https://arxiv.org/abs/2502.07223), Feb 2025): vector retrieval plus a
+  traversal of a predefined tool knowledge graph to add each tool's dependencies; it introduced ToolLinkOS, the
+  benchmark we use. On its metrics (all 1,569 requests) the paper's graph, built from the labels, scores recall@10
+  0.943; Toolgraph's LLM-built graph from 20 labelled tools 0.885 ([RESULTS](RESULTS.md#the-benchmark-papers-own-metrics-fair_evalpy-no-key)).
+- **Agent-as-a-Graph** ([arXiv 2511.18194](https://arxiv.org/abs/2511.18194), Nov 2025): tools and their parent agents
+  as nodes of a knowledge graph; vector search, weighted reciprocal rank fusion, then a traversal from tools to agents,
+  evaluated on LiveMCPBench. Its edges link a tool to its agent; Toolgraph's link a tool to the tools it needs first.
+- **SAP, knowledge graph for MCP tool discovery** ([CEUR Vol-4321, paper 8](https://ceur-ws.org/Vol-4321/paper_8.pdf),
+  GENAIK-NORA 2026): an RDF graph from an ontology of MCP tools, servers, capabilities and parameters (required and
+  optional inputs as relations), used to filter tools on MCP-Atlas; under tool overload it raised GPT-5's coverage from
+  0.478 to 0.542. Toolgraph adds tool-to-tool steps and the field-to-argument data flow, and returns them in run order.
+- **Anthropic's Tool Search Tool** ([docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)):
+  regex or BM25 search over tool names, descriptions and arguments, with `defer_loading` (also for MCP toolsets);
+  it returns the matching tools, 5 by default. That is the shape of our search baseline; Toolgraph adds the steps the
+  matched tool depends on.
+- **Stacklok ToolHive MCP Optimizer** ([docs](https://docs.stacklok.com/toolhive/guides-vmcp/optimizer)): the same
+  two-tool proxy shape as ours (`find_tool`, `call_tool`), with hybrid full-text (SQLite FTS5) and embedding search,
+  8 matches by default. Its documentation describes no edges between tools.
+- **skillgraph-mcp** ([pkg.go.dev](https://pkg.go.dev/github.com/jrodeiro5/skillgraph-mcp)): an MCP gateway with a
+  capability relationship graph (typed relations between servers or tools, set in `mcp.json` or inferred at startup)
+  and a `plan_workflow` tool that returns a recommended path of execution; the graph lives in files. The closest
+  open-source analogue of run-order output; Toolgraph's relations are per argument, each with its reason, in a graph
+  database, and measured on agent runs.
+
+On Neo4j itself: Jonathan Giffard presented "Smarter MCP Servers: Using a Graph to Solve the Context Window Problem" at
+NODES AI 2026 ([video](https://neo4j.com/videos/nodes-ai-2026-smarter-mcp-servers-using-a-graph-to-solve-the-context-window-problem/), Apr 23, 2026):
+a graph-backed tool registry on Neo4j Aura with usage weights, co-occurrence edges and categories that ranks the most
+relevant tools first and improves with every call. Toolgraph builds Michael Hunger's [Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md)
 idea for Relate ("with tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries";
-[how each part maps](docs/features.md#the-idea-tools-as-graphs)). It adds prerequisite edges with reasons and the order
-to run them in, measured end to end on real MCP servers against search and all-tools baselines; drift checks when a
-tool changes; and agent skills in the same graph. Another project on Relate,
-[Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph), also routes tools with `SHORTEST` over their
-inputs and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers.
+[how each part maps](docs/features.md#the-idea-tools-as-graphs)), and adds drift checks when a tool changes and agent
+skills in the same graph. Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph),
+routes tools with `SHORTEST` over their inputs and outputs; what Toolgraph adds there is the measured agent runs on real
+MCP servers.
 
 ## Built with, AI tools and third parties
 
