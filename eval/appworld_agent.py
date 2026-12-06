@@ -42,6 +42,11 @@ STORE = ROOT / "stores/appworld.rl"
 SEED, N = 20261206, 60
 MODELS, ARMS = ("gpt-oss-120b", "qwen3.6-35b-a3b"), ("predictor", "toolgraph")
 TURNS, MAX_APIS, CUT = 49, 20, 40000
+TRIAL_ARMS, TRIAL_N, TRIAL_SEED = ("predictor", "direct"), 12, 20261207  # exploratory dev trial, no claim
+TG_NOTE_DIRECT = ("\n\nIn this session the apps' functions are not all listed. Toolgraph already ran find_tools on the task: the "
+                  "tools it found are listed as functions (its answer gives the run order, step 1 first, and why each is needed); "
+                  "call them directly by their own names. Call find_tools(task) again for another part of the request; the tools "
+                  "it returns are added to your functions.")
 NUDGE = "No function calls available. Please call at least one function."  # AppWorld's agent, after a turn without a call
 TG_NOTE = ("\n\nIn this session the apps' functions are not listed. To find tools, call find_tools(task) to get the tools for "
            "a task, in run order (step 1 first) with why each is needed, then run each one with call_tool(name, arguments). "
@@ -106,7 +111,7 @@ def predicted(content, allowed):
     return [a.replace(".", "__") for a in apis]
 
 
-def toolgraph_session(url):
+def toolgraph_session(url, expose=False):
     import mcp_tools
     servers = {a: {"command": "/usr/bin/python3",
                    "args": ["-I", str(ROOT / "eval/appworld_shim.py"), a], "env": {"AW_URL": url}} for a in APPS}
@@ -114,7 +119,8 @@ def toolgraph_session(url):
     json.dump({"mcpServers": servers}, f)
     f.close()
     s = mcp_tools.Session("toolgraph", {"command": str(ROOT / ".venv/bin/python"), "args": [str(ROOT / "serve.py"), f.name, str(STORE)],
-                                        "env": {"TOOLGRAPH_FEEDS": "on", "TOOLGRAPH_MEMORY": "off"}})
+                                        "env": {"TOOLGRAPH_FEEDS": "on", "TOOLGRAPH_MEMORY": "off",
+                                                "TOOLGRAPH_EXPOSE": "on" if expose else "off"}})
     return s, f.name
 
 
@@ -146,11 +152,22 @@ def run_one(model, arm, tid, experiment):
             row["predicted"] = len(names)
             tools = [fc[n] for n in names if n in fc] + [d for d in docs if d["function"]["name"] not in names]
         else:
-            session, cfg = toolgraph_session(world.url)
-            listed = [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["inputSchema"]}}
-                      for t in session.tools()]
-            tools = listed + docs + [fc["supervisor__complete_task"]]
-            msgs[0] = {**msgs[0], "content": msgs[0]["content"] + TG_NOTE}
+            session, cfg = toolgraph_session(world.url, expose=arm != "toolgraph")
+            base = docs + [fc["supervisor__complete_task"]]
+
+            def listed():
+                tg_tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["inputSchema"]}}
+                            for t in session.tools()]
+                have = {t["function"]["name"] for t in tg_tools}  # a found tool's own entry carries the graph's notes
+                return tg_tools + [t for t in base if t["function"]["name"] not in have]
+            msgs[0] = {**msgs[0], "content": msgs[0]["content"] + (TG_NOTE if arm == "toolgraph" else TG_NOTE_DIRECT)}
+            if arm != "toolgraph":  # the host runs find_tools on the task once, as the predictor's step 1; the found tools become functions
+                res = session.request("tools/call", {"name": "find_tools", "arguments": {"task": p["instruction"], "whole_request": True}})
+                msgs += [{"role": "assistant", "content": "", "tool_calls": [{"id": "tg_first", "type": "function", "function": {
+                            "name": "find_tools", "arguments": json.dumps({"task": p["instruction"], "whole_request": True})}}]},
+                         {"role": "tool", "tool_call_id": "tg_first", "content": text_of(res)[:CUT]}]
+                row["find_tools"] += 1
+            tools = listed()
         last_called = True
         for turn in range(TURNS):
             if not last_called and turn > 0:
@@ -169,7 +186,7 @@ def run_one(model, arm, tid, experiment):
                     a = {}  # AppWorld's agent: arguments that are not JSON run as {}
                 a = a if isinstance(a, dict) else {}
                 row["calls"] += 1
-                if arm == "toolgraph":
+                if arm != "predictor":
                     try:
                         res = session.request("tools/call", {"name": n, "arguments": a})
                         out, bad = text_of(res), bool(res.get("isError"))
@@ -178,6 +195,8 @@ def run_one(model, arm, tid, experiment):
                             raise
                         out, bad = f"Error: {e}", True
                     row["find_tools"] += n == "find_tools"
+                    if n == "find_tools" and arm != "toolgraph":
+                        tools = listed()  # tools/list_changed: the new answer's tools are functions now
                     row["seq"].append(a.get("name") if n == "call_tool" else n)
                 elif n.count("__") != 1:
                     out, bad = f"Error: {n} is not a function name of the form app__api.", True
@@ -290,6 +309,28 @@ if __name__ == "__main__":
         r = run_retry(model, arm, tid, f"tg_dev_{model}_{arm}")
         append(out_file(model, "dev"), r)
         print(line(r))
+    elif cmd == "trial":  # exploratory: TRIAL_N seeded dev tasks x models x TRIAL_ARMS, worker W of N
+        w, of = int(sys.argv[2]), int(sys.argv[3])
+        tids = random.Random(TRIAL_SEED).sample(sorted(split("dev")), TRIAL_N)
+        skip = set(os.environ.get("TRIAL_SKIP", "").split(","))  # "task:model:arm" cells to leave for later (a stuck API call)
+        for tid, model, arm in [(t, m, a) for t in tids for m in MODELS for a in TRIAL_ARMS][w::of]:
+            if f"{tid}:{model}:{arm}" in skip:
+                continue
+            f = out_file(model, "trial")
+            if f.exists() and any((r["task"], r["arm"]) == (tid, arm) for r in map(json.loads, open(f))):
+                continue
+            r = run_retry(model, arm, tid, f"tg_trial_{model}_{arm}")
+            if r is None:
+                print(f"w{w} {model} {tid} {arm}: INCOMPLETE", flush=True)
+                continue
+            append(f, r)
+            print(f"w{w} " + line(r), flush=True)
+        print(f"w{w} finished", flush=True)
+    elif cmd == "trial-score":
+        for m in MODELS:
+            x = rows("trial")
+            print(m, {a: f"{sum(bool(r.get('success')) for r in x if r['model'] == m and r['arm'] == a)}/"
+                         f"{sum(r['model'] == m and r['arm'] == a for r in x)}" for a in TRIAL_ARMS})
     elif cmd == "run":
         loop(int(sys.argv[2]), int(sys.argv[3]))
     elif cmd == "score":

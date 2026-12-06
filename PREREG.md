@@ -3152,3 +3152,59 @@ flow, and the predictor lists APIs with every description in view), so Toolgraph
 carry over; its find_tools answers are long (the smoke runs: 35-590k prompt tokens a run vs 70-130k), which can hit
 the context limit. Guess: predictor 15-40 of 120, toolgraph 10-40; "more tasks" about 1 in 4, "matches" about even
 odds, "floor" about 1 in 10.
+
+## AppWorld trial: found tools as functions, picked by the graph (2026-12-06, before any trial run)
+
+**Exploratory, dev split only, no claim**: it decides whether a scored test run is worth a PREREG. Stage 2's per-task
+counts: qwen's lost runs all ended with complete_task after part of the work (find_tools about once per run), and its
+failed-call rate was twice the predictor's (0.19 vs 0.09). The predictor's setup puts its tools in front of the model
+before the first turn, as real functions with their schemas; this trial gives Toolgraph the same form, with the graph
+(not an LLM) picking the tools.
+- **New arm `direct`** (eval/appworld_agent.py `trial`; stage 2's arms and logs unchanged): before the first turn the
+  host runs find_tools on the task once (the predictor's step), and with TOOLGRAPH_EXPOSE=on the found tools become
+  functions with their own schemas and the graph's notes (required steps, FEEDS sources); a later find_tools adds its
+  tools. One extra system line (TG_NOTE_DIRECT). Prompts, demos, ApiDocs, 49 turns and AppWorld's evaluator as in stage 2.
+- **Runs:** 12 dev tasks (`random.Random(20261207)`) x 2 models x 2 arms (predictor, direct) = 48 runs;
+  results/appworld-trial-<model>.jsonl (git-ignored).
+- **Go rule:** a scored test PREREG follows only if direct >= predictor + 2 of 24 and no model is behind the predictor
+  by more than 1; otherwise the trial ends here, with one line in RESULTS.
+
+**Trial 1, stopped early (2026-12-06).** It was stopped after 15 of 48 runs, because the go rule could no longer be
+met: gpt-oss had direct 0 of 5 against predictor 3 of 4. The partial logs are kept as
+results/appworld-trial1-<model>.jsonl. The runs pointed to three problems with the first answer:
+- it was about 18k characters, half of it schemas and `needs` already carried by the listed functions;
+- state preconditions such as `signup` were numbered steps, and models called `venmo.signup` and
+  `simple_note.signup` for users who already had accounts;
+- the first call on the whole request went through find_tools' no-match check, which refused multi-app requests.
+
+**Trial 2: same tasks, arms, models and go rule.** Changes, all off unless asked for:
+- `find_tools(whole_request=true)` runs stage 1's find (k=20, graph mode, no no-match check). Precondition edges are
+  left out of its chain, so the chain follows data needs: parameter, state_read and FEEDS. Its tools and their order
+  are otherwise unchanged.
+- With TOOLGRAPH_EXPOSE=on, the answer is `serve.brief`: per tool its name, role, step, `run_first`, `feeds` and
+  `only_if`, without the schema and description the listed functions already carry.
+
+The predictor arm's code is unchanged, so its trial 1 rows are reused and only its missing cells run.
+
+**Trial 2 outcome (2026-12-06).** Direct 11 of 23 against predictor 18 of 24 (gpt-oss 4/12 vs 7/12, qwen 7/11 vs
+11/12). One cell is missing, qwen 383cbac_1 direct: the API never answered it, twice, and it was stopped after 40
+minutes. The go rule is not met. Logs are in results/appworld-trial2-<model>.jsonl.
+
+A side check measured the predictor's recall on the 57 dev tasks, with the same required sets as stage 1 and
+complete_task left out. It is results/appworld-predrecall.jsonl, exploratory.
+
+| | recall | all found | tools given |
+|---|---|---|---|
+| predictor, gpt-oss | 0.675 | 5/57 | about 7 |
+| predictor, qwen | 0.791 | 17/57 | about 7 |
+| toolgraph+feeds, @10 | 0.691 | 7 | 10 |
+| toolgraph+feeds, @20 | 0.767 | 16 | 20 |
+
+So selection is not the gap. The direct arm showed 20 tools, about 13 of them not needed, plus a 5k-character answer.
+
+**Trial 3: same tasks, arms, models and go rule.** Two changes:
+- `whole_request` returns 10 tools (`serve.WHOLE_K`).
+- With TOOLGRAPH_EXPOSE=on, the find_tools answer is one line per tool, in run order, with its step and FEEDS
+  sources, about 1.5k characters (`serve.brief`).
+
+The predictor rows are reused, unchanged.

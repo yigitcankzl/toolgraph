@@ -51,7 +51,8 @@ def prompt():
     pred += load_prompt_to_chat_messages(render_template(ptemplate, instruction=task.instruction, skip_fields=[
         "api_descriptions_string", "required_apis_string"]), skip_system_message=True, only_body=True, end_at=1)
     allowed = sorted(f"{app}.{api}".lower() for app, docs in task.api_docs.items() for api in docs)
-    return {"agent": agent, "predictor": pred, "functions": task.api_docs.function_calling(), "allowed": allowed}
+    return {"agent": agent, "predictor": pred, "functions": task.api_docs.function_calling(), "allowed": allowed,
+            "instruction": task.instruction}  # the direct arm's first find_tools (trial)
 
 
 class Handler(BaseHTTPRequestHandler):
