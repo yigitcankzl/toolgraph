@@ -44,11 +44,36 @@ demos on real MCP servers. Each line of `check.sh` greps for one number; the tab
 
 | Criterion (weight) | Where |
 |---|---|
-| Relate and connected context (30) | README [How it uses Relate](README.md#how-it-uses-relate): graph types with KEY, vector and full-text `SEARCH`, a quantified path walk, `SHORTEST`, transactions, the same store in the browser through WASM. The graph is the product: every answer is a walk over `DEPENDS_ON` edges, each with its reason and source. Six invariants are Cypher queries (`contracts.py check --invariants`). |
+| Relate and connected context (30) | [The table below](#relate-feature---where-toolgraph-uses-it) (each feature with file:line) and README [How it uses Relate](README.md#how-it-uses-relate): graph types with KEY, vector and full-text `SEARCH`, a quantified path walk, `SHORTEST`, transactions, the same store in the browser through WASM. The graph is the product: every answer is a walk over `DEPENDS_ON` edges, each with its reason and source. Six invariants are Cypher queries (`contracts.py check --invariants`). |
 | Functionality and completeness (25) | `./check.sh`; the MCP server `serve.py` (`find_tools`, `call_tool`, skills over MCP); `toolgraph init` wraps the servers you already use |
 | Usefulness (20) | README [Results](README.md#results); [RESULTS.md](RESULTS.md) for every run, failed ones included |
 | Documentation and reproducibility (15) | This file, the README, [PREREG.md](PREREG.md) (each rule written before its run), `reproduce.py` (about 20 s) |
 | Creativity (10) | The idea is in the judges' own list ("tools as graphs"); README [The graph writes its own skills](README.md#the-graph-writes-its-own-skills) and its [Prior work](README.md#prior-work) section say what is new |
+
+## Relate feature -> where Toolgraph uses it
+
+Every row is in the code at this commit (file:line, checked with `grep -n`). The criterion's weight is 30 points; the
+README's [How it uses Relate](README.md#how-it-uses-relate) says what each is for.
+
+| Relate feature | Where Toolgraph uses it (file:line) | What it does there |
+|---|---|---|
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1061` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:59` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:672` checks that a duplicate run id is refused |
+| Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:312` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1230` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
+| Full-text index and `SEARCH` | `toolgraph.py:1128`, `toolgraph.py:1236` (keyless search); `memory.py:626` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
+| Quantified path patterns | `toolgraph.py:1422` (`path_pattern`), `toolgraph.py:1440` (`walk`); `serve.py:521` (`ENTRIES`); `contracts.py:62` (`CYCLES`) | a tool's prerequisites in one walk; the run order as a query (a step is 1 + its longest prerequisite path in the answer) |
+| `CALL (x) { ... }` subqueries with `UNWIND`; `CALL () { ... UNION ALL ... }` | `toolgraph.py:1460` (`walk_many`); `memory.py:162` (`RELEARN`) | every candidate's chain in one statement; learned edges from runs and replays in one query |
+| `SHORTEST` | `contracts.py:76` (`WHY`); `site/find.js:484`; `facts.py:224` (`ANY SHORTEST` over foreign keys) | why one tool needs another; how two tables join |
+| `EXISTS { }` and `COUNT { }` subqueries | `contracts.py:315` (invariants); `memory.py:187` | graph invariants; support and contradictions of a learned edge |
+| `OPTIONAL MATCH` + `UNION ALL` | `toolgraph.py:809` (`DRIFT`) | tool definitions changed, added or removed since the build |
+| Graph invariants as Cypher queries | `contracts.py:312` (`INVARIANTS`) | six checks, one query each; `check.sh` pins their counts per store |
+| Typed edges with properties, written in batches (`UNWIND` + `CREATE`) | `gaps.py:293` (FEEDS writes); `toolgraph.py:1468` (`FED_BY` reads the best source per argument) | FEEDS: which result field fills which argument, with its reason |
+| Graph settings stored in the graph | `toolgraph.py:1247` (`MATCH (m:Meta)`); `serve.py:286` | each store's walk rule, hop limit and retrieval mode travel with the file |
+| Transactions (autocommit off, commit, rollback) | `toolgraph.py:1020`-`1033` (`reindex`); `memory.py:111` (`atomic`) | a rebuild or a recorded run lands whole or not at all |
+| Separate stores per concern | `memory.py:85` (`<store>.memory.rl`); `ledger.py:135`; `fsindex.py:88`; `grain.py:82`; `facts.py:111` | the tool graph stays read-only during use; session data goes to its own `.rl` |
+| `relate serve --mcp` (Relate's own MCP server) | `eval/relate_mcp.py:32` (`read_cypher`); `eval/neo4j_agent.py:170` | an agent asks the same graph through Relate's `read_cypher`; same chain as the embedded store |
+| `relate serve --bolt` | `eval/neo4j_agent.py:170` | Neo4j's own MCP servers talk to Relate over Bolt in the Neo4j runs |
+| Relate WebAssembly (`@relate/relate-wasm` 1.5.0) | `site/index.html:85`; `site/find.js:1` (the keyless `find_tools` statements); the static build imports both | `find_tools`, *why* and the tool panel run in the browser tab; `tests/test_site.py` (in `check.sh`) compares them with the server |
 
 ## Receipts
 
@@ -67,6 +92,10 @@ demos on real MCP servers. Each line of `check.sh` greps for one number; the tab
 | 45 -> 48, 36 -> 36 of 48 | Hybrid auto mode (`TOOLGRAPH_MODE=auto`, off by default): all tools vs all tools plus the graph, held-out tasks and Neo4j's; bar (+4) missed | `results/large-agent-hybrid-*`, `hybrid.py`, [RESULTS](RESULTS.md#hybrid-auto-mode-all-tools-plus-the-graph-evalhybrid_agentpy-prereg-hybrid-auto-mode) | `hybrid.py` (`hybrid: ok`), `hybrid_agent.py` (`hybrid-eval: ok`) |
 | 29 / 36 / 36 of 101 | MCPMark (outside benchmark, its tasks and `verify.py` checks, 51 tasks, 133 tools, 2 models x 1): 10 nearest / Toolgraph / all tools (639k vs 815k mean prompt tokens a run) | `results/mcpmark-*`, [RESULTS](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks) | `mcpmark_agent.py` (`mcpmark: ok`; the task texts and checks are not needed to re-score) |
 | 0 / 2 / 27 | Invariant violations in demo.rl / large.rl / large1k.rl | the stores | `contracts.py check --invariants` |
+| 0.40 / 0.47 / 0.77 | AppWorld, 57 dev tasks, 457 APIs: recall@20 for embedding search / Toolgraph / Toolgraph + FEEDS (all required APIs in the 20: 0 / 0 / 16); AppWorld's LLM predictor 0.675 (gpt-oss) and 0.791 (qwen) at about 7 tools; FEEDS built on these tasks | `results/appworld-stage1.json`, PREREG "AppWorld trial", [RESULTS](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) | not re-run by `check.sh`: AppWorld's data rule keeps the catalog and store out of git (`eval/appworld_eval.py` with AppWorld installed) |
+| 40, 28 / 32 of 102 | MCPMark's own harness after the fixes: plain server (two runs) / Toolgraph in front; first run 40 vs 32 | `results/mcpmark-official*.jsonl`, [RESULTS](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server) | `mcpmark_official.py score`, `score2` |
+| 136 / 66 / 183 of 300 | BFCL multi-turn base (its simulators and checker, 150 tasks, 128 tools): 10 nearest / Toolgraph / all tools; no claim met | `results/bfcl-*`, [RESULTS](RESULTS.md#bfcl-multi-turn-base-an-external-benchmark-its-simulators-its-checker-evalbfcl_agentpy-prereg-bfcl-multi-turn-base-an-external-benchmark-its-simulators-and-its-checker) | `bfcl_agent.py` (`bfcl: ok`) |
+| 70 / 57 of 120 | AppWorld end to end (60 test tasks x 2 models, AppWorld's evaluator): AppWorld's predictor setup / Toolgraph + FEEDS; claim missed | `results/appworld-stage2.json`, [RESULTS](RESULTS.md#appworld-stage-2-457-apis-multi-app-tasks-appworlds-own-agent-setup-and-evaluator-evalappworld_agentpy-prereg-appworld-stage-2) | per-task verdicts committed; the run logs are git-ignored (AppWorld's data rule) |
 
 Weak results are in the same files: the guard did not predict failure, the scope fence broke 153 of 288 done runs,
-argument repair has no measured effect, the first two Neo4j runs lost to all tools, and MCPMark's tie with all tools rests on one repetition. See README [Limitations](README.md#limitations).
+argument repair has no measured effect, the first two Neo4j runs lost to all tools, MCPMark's tie with all tools rests on one repetition, AppWorld end to end trails AppWorld's own setup (57 vs 70 of 120) and BFCL trails search (66 vs 136 of 300). See README [Limitations](README.md#limitations).
