@@ -1,8 +1,8 @@
 # Toolgraph
 
-More and more products ship an MCP server, and our agents have to use them. Each server you connect puts all of its
-tools in the prompt: connect git, GitHub, Slack, a database and a browser and the agent reads hundreds of tool
-definitions before every step. You pay for those tokens on every turn, and accuracy drops: with all 126 tools in
+More and more products ship an MCP server, and our agents have to use them. Many hosts and gateways put every tool of
+every connected server in the prompt: connect git, GitHub, Slack, a database and a browser and the agent reads
+hundreds of tool definitions before every step. You pay for those tokens on every turn, and accuracy drops: with all 126 tools in
 the prompt, qwen called `sqlite.query`, a tool that does not exist, until its turns ran out.
 Searching the tool descriptions instead saves the tokens but misses the tools a task needs first: to reply in a
 Slack thread you first need the message's `ts`; to insert a row you first need the table's real columns.
@@ -64,7 +64,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   157 after fix v2) grouped by server; click a tool for what it needs first and what needs it (kind, required, reason,
   source, stale), describe a task to light its steps, ask why one tool needs another (a shortest path), each with its
   Cypher.
-- `./check.sh` (about 2 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
+- `./check.sh` (about 2.5 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every number re-checked.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
@@ -78,7 +78,7 @@ fails or guesses. In a pick test on ToolLinkOS (573 fictional tools, nothing run
 asked which ones a request needs named the main tool and skipped its prerequisites (their picks held every needed tool
 2-5% of the time, on a 300-request sample). On real MCP servers, loading every tool finishes about as many tasks as
 Toolgraph; there the difference is cost: the 573 definitions take 60,554 tokens, the 15 tools Toolgraph returns 942 on
-average (`eval/tokens.py`), and on the real-server task sets Toolgraph's runs used about 5x to 26x fewer prompt tokens
+average (`eval/tokens.py`), and on the real-server task sets our open-model harness used about 5x to 26x fewer prompt tokens with Toolgraph
 (MCPMark's long runs: 22% fewer on average).
 
 Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
@@ -170,7 +170,7 @@ a key the main tool is right on 35 of 40 held-out requests, up from 25 (36 with 
 No server, no install for the reader: `.venv/bin/python scripts/export_static.py` (Node 18+, `npm ci` in `frontend/` once)
 builds `dist-static/`; `python3 -m http.server 8066 -d dist-static`, open http://localhost:8066. A task's steps, the
 explorer's tool panel and *why* run in the tab on Relate WebAssembly, keyless; the live demos show recorded runs,
-labelled. The hosted link will be added at submission ([publishing](docs/features.md#static-site-build-and-publish)).
+labelled. The explorer's Neo4j tab is local only (it reads `stores/neo4j3.rl` through app.py). The hosted link will be added at submission ([publishing](docs/features.md#static-site-build-and-publish)).
 
 ## Use it with your own agent
 
@@ -299,7 +299,7 @@ other direction made more failed calls at first (0.50 -> 2.29), then 0.50 -> 0.0
 ## Limitations
 
 - **Where the catalog fits in the prompt, loading every tool finishes about as many tasks** (43 and 126 tools);
-  there Toolgraph uses 3.7x to 5.3x fewer prompt tokens (4.9x on the held-out tasks; 26x at 506 tools) and finishes more than search. At 506 tools its bar was still missed
+  there, in our open-model harness, Toolgraph uses 3.7x to 5.3x fewer prompt tokens (4.9x on the held-out tasks; 26x at 506 tools) and finishes more than search. At 506 tools its bar was still missed
   ([catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool)).
 - **Other bars missed:** 1,003 tools without the running-servers filter, 38/48 vs 40 ([1,003 tools](RESULTS.md#large-real-catalog-third-run-1003-tools-the-catalog-does-not-fit-large_agentpy-1k-prereg-large-real-catalog-third-run));
   long tasks, 2/12 vs 8, with no edge to `git_checkout` ([long tasks](RESULTS.md#long-tasks-across-four-servers-large_agentpy-long-prereg-long-tasks-across-four-servers));

@@ -2784,7 +2784,8 @@ passed on 12 dev tasks x 2 models; neither trial met the go rule, so there is no
 Trial 1 was stopped at 15 runs.
 
 Selection is not the gap. On the 57 dev tasks:
-- the graph's recall@20 is 0.767, with 16 tasks complete;
+- the graph's recall@20 is 0.767, with 16 tasks complete; without FEEDS edges 0.469, and embedding search alone 0.399
+  (0 tasks complete in either; `results/appworld-stage1.json`, FEEDS built on these same tasks);
 - the predictor's recall is 0.675 with gpt-oss and 0.791 with qwen, at about 7 tools each;
 - the graph makes no LLM call to get there. The predictor uses one LLM call with AppWorld's own prompt and 3 train
   demos. (Precisely: no LLM call chooses the APIs. In the 0.767 arm one LLM call picks the main tool from the search
@@ -2811,3 +2812,23 @@ judge had nothing to judge.
 
 Rows: results/codex-agent-runs.jsonl. Event streams: results/codex-agent-logs/. Table: `.venv/bin/python
 eval/codex_agent.py score` (no key).
+
+## Probe: schema statements on Relate through each Cypher tool (eval/schema_probe.py; PREREG "Probe: schema statements on Relate")
+
+No agent, no model; one call each on a scratch Relate store, `results/schema-probe.json`:
+
+| Statement | neo4j-cypher (mcp-neo4j-cypher 0.6.0) | relate (Relate's MCP server) |
+|---|---|---|
+| CREATE CONSTRAINT | refused (measured before, RESULTS "Feedback for Neo4j's MCP servers") | ran |
+| CREATE INDEX | refused: "Only write queries are allowed for write-query" | ran |
+| SHOW CONSTRAINTS | ran | ran |
+| SHOW INDEXES | ran | ran |
+
+relate.get_schema lists labels, properties and types, not constraints. Used as the rule said: the index refusal joins
+the constraint fact on write_neo4j_cypher's fix edge, and the statements each tool ran are stored on neo4j3.rl's tools
+(`t.ran_statements`, `eval/neo4j3_agent.py facts`). `toolgraph.route` leads a request with the tool measured running
+its statement: "Create an index on Person name" -> relate.write_cypher (it was neo4j-memory.create_entities keyless);
+"Show me the constraints in my database" -> a read tool that ran SHOW CONSTRAINTS (it was sqlite.list_tables keyless,
+the data-modeling loader chain with a key). Using the read side, where both tools ran it, is post hoc. Also after
+judge panel 14: a step a store fact says fails on any request (get_neo4j_schema, no APOC on Relate) is no longer
+numbered; relate.get_schema takes its place ("Count the nodes in my Neo4j database"). No agent run was made with these.
