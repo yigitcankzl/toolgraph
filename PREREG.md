@@ -3479,3 +3479,44 @@ written for them, this probe measures which tool runs which schema statement on 
 - **Use rule:** a store fact (eval/neo4j3_agent.py FACTS, on an existing fix edge) is added only where a call failed and
   the other tool of that fix edge ran the same statement; its words are the statement's (constraint, index). Requests
   for a statement only one tool here ran lead with that tool. Nothing else changes from this probe.
+
+## Codex client A/B, run 6 (confirmatory): 8 new Neo4j tasks, Toolgraph keyless with the Neo4j facts (2026-12-07, written before any run-6 scored run)
+
+**Why a run 6.** In run 5, Toolgraph's arm made 35 failed calls against 6 (13 refused CREATE CONSTRAINT on
+write_neo4j_cypher, 3 get_neo4j_schema APOC failures) and took 77 s a run against 32 s. Two causes found after run 5:
+its store (large1k-neo4j.rl) had no edge at all for neo4j-cypher's and Relate's tools, and serve.py ran with a key,
+where find_tools makes model calls per action (about 25 s each on Codex's long queries). Run 5's numbers stand; this is
+a new confirmatory run with the causes fixed.
+- **Tasks: 8 new ones, never run** (eval/neo4j4_agent.py, a makerspace graph whose names don't match the obvious words,
+  two constraints already in place, a Neo4j memory): add_tool, who_borrowed, deposit, delete_retired (data, 4);
+  unique_ref, email_index, list_constraints (schema, 3); remember_ravi (memory, 1). Own sandbox /tmp/tg-neo4j4/run,
+  Relate on Bolt 7702 / MCP 8078; each check is false on the fresh state and was tested on hand-made states
+  (`neo4j4_agent.py selftest`).
+- **Catalog: as run 5,** 537 tools from 59 servers (12 running, 47 stub servers answering `unknown server <server>`).
+- **Toolgraph's store: stores/large1k-neo4j2.rl** = large1k-neo4j.rl plus neo4j3.rl's 31 edges touching the Neo4j and
+  Relate tools that it lacked, plus the measured facts (`eval/neo4j3_agent.py facts`: get_neo4j_schema fails for any
+  request, write_neo4j_cypher refuses constraint/index statements, the statements each tool ran in
+  results/schema-probe.json); `eval/codex_agent506.py store6` builds it (then `relate clone`, which halves the file). large1k.rl's (:Meta) settings kept.
+- **Toolgraph's code:** the commit that adds this entry, unchanged until the 32 runs are scored. Changes since run 5
+  (all from judge panel 14 and the dev runs below): toolgraph.route, serve.failing (a failing step is not numbered and
+  no tool lists it as a need; needs_first and the gate name the tool that does it here), failure notes lead with the
+  store fact and the tool on another server, LEAN text shows a held tool as "not a step" with why, a weak keyless pick as
+  UNCONFIRMED with each server's best matches, and FAILS HERE on a tool measured failing; a server's name given as main
+  means that server's best hit.
+- **Arms:** `all`: Codex connected to the 12 running servers and the 47 stubs directly. `toolgraph`: Codex connected only
+  to serve.py (TOOLGRAPH_LEAN=on, TOOLGRAPH_MEMORY=off) **with OPENAI_API_KEY empty: keyless find_tools** (full-text search
+  and the graph, no model call), in front of the same 59 servers.
+- **Client and prompt:** as runs 3-5 (Codex 0.145.0, ChatGPT login, gpt-5.6-sol at default effort, shell off, sandbox
+  read-only, MCP calls approved, the shared prompt hint in both arms, one systemd scope per run).
+- **Runs:** 1 rep per task per arm = 16, one at a time; the arm order alternates task by task (`all` first on the 1st,
+  3rd, ... task). results/codex-agent506-run6.jsonl, logs results/codex-agent506-run6-logs/. 1200 s limit and the 3-try
+  incomplete rule as before; the rules are undecided if more than 1 run per arm is incomplete.
+- **Claim rules.** Primary: toolgraph done >= all done - 1, out of 8. Secondary 1: fewer failed MCP calls per run with
+  toolgraph (every call whose result is an error, stub calls included). Secondary 2: lower mean uncached input tokens per
+  run with toolgraph. Also reported: total, cached and output tokens, wall time, find_tools calls, dead-server calls,
+  per-task done. The README states a frontier-client result only if all three are met; otherwise RESULTS only.
+- **Before this entry:** plumbing checks (tools/list: all 537 tools from 59 servers; toolgraph 2 tools) and dev runs of
+  the toolgraph arm on run 5's tasks (seen; 8 runs on unique_member, delete_shelved, add_company, model_stops and
+  team_report, each fix above made after one of them), results/codex-agent506-run6-dev.jsonl;
+  not scored.
+- `eval/codex_agent506.py run6 score` prints the table keyless from the committed rows.

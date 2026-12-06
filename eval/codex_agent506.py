@@ -22,6 +22,7 @@ sandbox, MCP calls approved.
   .venv/bin/python eval/codex_agent506.py long probe SC...      # dev probe: long tasks, Codex direct -> results/codex-long-probe-runs.jsonl
 """
 import json
+import shutil
 import sys
 
 
@@ -93,6 +94,7 @@ import large_agent as la  # noqa: E402
 import demo_agent as d  # noqa: E402
 import neo4j_agent as na  # noqa: E402
 import neo4j3_agent as n3  # noqa: E402
+import neo4j4_agent as n4  # noqa: E402
 
 ROOT, PY, ARMS = ca.ROOT, ca.PY, ca.ARMS
 STORE = ROOT / "stores/large1k.rl"  # the catsize experiment's store
@@ -115,6 +117,12 @@ EXPS["run4"] = dict(EXPS["run3"], out=ROOT / "results/codex-agent506-run4.jsonl"
 EXPS["run5"] = dict(box=n3.BOX, private=False, tasks=n3.SCENARIOS, reset=n3.reset, check=na.done, split=True,
                     store=ROOT / "stores/large1k-neo4j.rl", out=ROOT / "results/codex-agent506-run5.jsonl",
                     dev=ROOT / "results/codex-agent506-run5-dev.jsonl", logs=ROOT / "results/codex-agent506-run5-logs")
+# run 6: run 5's servers and stubs; the store gets neo4j3.rl's knowledge of the Neo4j tools (store6) and serve.py runs
+# keyless (find_tools by full-text search and the graph, no model call: with a key each find_tools took ~25 s on Codex's
+# long queries). Dev runs on run 5's tasks (seen); the scored tasks are set in PREREG first
+EXPS["run6"] = dict(EXPS["run5"], box=n4.BOX, tasks=n4.SCENARIOS, reset=n4.reset, run6=True,
+                    store=ROOT / "stores/large1k-neo4j2.rl", keyless=True, out=ROOT / "results/codex-agent506-run6.jsonl",
+                    dev=ROOT / "results/codex-agent506-run6-dev.jsonl", logs=ROOT / "results/codex-agent506-run6-logs")
 # long-task probe (dev, unscored, no PREREG): large_agent's long tasks across four servers (restock, acme; then the
 # reorder variants), Codex direct only: the 8 servers of servers.large.json, no stubs, in /tmp/tg-codex-long
 LONG = Path("/tmp/tg-codex-long")
@@ -123,6 +131,35 @@ EXPS["long"] = dict(box=LONG, private=False, reset=la.reset_long, check=la.done_
                            for k, v in {**la.SCENARIOS_LONG, **la.SCENARIOS_LONG_NEW}.items()},
                     out=ROOT / "results/codex-long-probe-runs.jsonl", dev=ROOT / "results/codex-long-probe-runs.jsonl",
                     logs=ROOT / "results/codex-long-probe-logs")
+
+
+def store6(out=ROOT / "stores/large1k-neo4j2.rl"):
+    """large1k-neo4j.rl (run 5's store) plus what neo4j3.rl knows about the 31 Neo4j and Relate tools: its DEPENDS_ON
+    edges touching them that run 5's store lacks (the builder's, and fix v2's refine, names, alternatives and fix
+    edges), then the measured facts (eval/neo4j3_agent.py facts). large1k.rl's (:Meta) settings are kept. In run 5's
+    store neo4j-cypher's and Relate's tools had no edge at all."""
+    import relate
+    shutil.copy(ROOT / "stores/large1k-neo4j.rl", out)
+    src = relate.connect(str(ROOT / "stores/neo4j3.rl"), read_only=True)
+    db = relate.connect(str(out))
+    new = [r["n"] for r in db.execute("MATCH (t:Tool) WHERE t.server IN $s RETURN t.name AS n ORDER BY n", {"s": list(na.NEO4J)})]
+    have = {(r["a"], r["b"], r["k"]) for r in db.execute(
+        "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n OR b.name IN $n RETURN a.name AS a, b.name AS b, d.kind AS k", {"n": new})}
+    add = [{"a": r["a"], "b": r["b"], "p": {k: v for k, v in r["p"].items() if not k.startswith("instead_")}} for r in src.execute(
+        "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n OR b.name IN $n RETURN a.name AS a, b.name AS b, properties(d) AS p "
+        "ORDER BY a, b", {"n": new}) if (r["a"], r["b"], r["p"]["kind"]) not in have]
+    src.close()
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[d:DEPENDS_ON]->(b) SET d = e.p", {"e": add})
+    db.close()
+    print(f"store6: {len(add)} edges from neo4j3.rl added to {out.name}")
+    n3.facts(out)
+    tmp = out.with_suffix(".tmp.rl")  # `relate clone` writes the store without its WAL: half the size
+    tmp.unlink(missing_ok=True)
+    subprocess.run(["relate", "clone", str(out), str(tmp)], check=True, capture_output=True)
+    tmp.chmod(0o664)
+    tmp.replace(out)
+
+
 SETS = {"v3": "run2", "new": "run3"}  # run 4's task sets: run 2's held-out tasks, run 3's new-domains tasks
 EXP = EXPS["run2"]
 
@@ -168,7 +205,8 @@ def servers(arm, tmp, lean=True):
         cfg = Path(tmp) / "servers.catsize506.json"
         cfg.write_text(json.dumps({"mcpServers": {**real, **stubs}}, indent=1))
         specs = {"toolgraph": {"command": str(PY), "args": [str(ROOT / "serve.py"), str(cfg), str(EXP.get("store", STORE))],
-                               "env": {"TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_LEAN": "on" if lean else "off"}}}
+                               "env": {"TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_LEAN": "on" if lean else "off",
+                                       **({"OPENAI_API_KEY": ""} if EXP.get("keyless") else {})}}}
     return {n: {"command": s["command"], "args": s.get("args", []), **({"env": s["env"]} if s.get("env") else {}),
                 "startup_timeout_sec": 180, "tool_timeout_sec": 300, "default_tools_approval_mode": "approve"}
             for n, s in specs.items()}
@@ -275,6 +313,34 @@ def score(f, expected):
               + ("yes" if tok.get("toolgraph", 0) < tok.get("all", 0) else "no"))
 
 
+def score6():
+    """run 6 (PREREG "Codex client A/B, run 6"): the table, then the primary and both secondary rules."""
+    rs = ca.rows(EXP["out"])
+    print(f"{'arm':10} {'done':>7} {'failed/run':>10} {'uncached/run':>12} {'in/run':>9} {'cached/run':>10} {'out/run':>8} "
+          f"{'mcp/run':>7} {'find/run':>8} {'wall/run':>8}  dead-server calls")
+    res, fail, unc, inc = {}, {}, {}, {}
+    for a in ARMS:
+        h = [r for r in rs if r["arm"] == a]
+        n = len(h) or 1
+        res[a], inc[a] = sum(r["done"] for r in h), 8 - len(h)
+        fail[a] = sum(sum(bool(c.get("error")) for c in r["calls"]) for r in h) / n
+        unc[a] = sum(r["uncached_input_tokens"] for r in h) / n
+        print(f"{a:10} {res[a]:3}/{len(h):<3} {fail[a]:10.2f} {unc[a]:12,.0f} {sum(r['input_tokens'] for r in h) / n:9,.0f} "
+              f"{sum(r['cached_input_tokens'] for r in h) / n:10,.0f} {sum(r['output_tokens'] for r in h) / n:8,.0f} "
+              f"{sum(r['mcp_calls'] for r in h) / n:7.1f} {sum(r['find_tools'] for r in h) / n:8.1f} {sum(r['wall_s'] for r in h) / n:7.0f}s  "
+              f"{sum(map(dead, h)):3}" + (f"  ({inc[a]} incomplete)" if inc[a] > 0 else ""))
+    if not rs:
+        return
+    print("per task (all/toolgraph): " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in rs if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in EXP["tasks"]))
+    if max(inc.values()) > 1:
+        print("claim rules: not decided (incomplete)")
+        return
+    p, s1, s2 = res["toolgraph"] >= res["all"] - 1, fail["toolgraph"] < fail["all"], unc["toolgraph"] < unc["all"]
+    print(f"primary (done {res['toolgraph']} >= {res['all']} - 1): {'met' if p else 'not met'}; "
+          f"secondary 1 (failed calls/run {fail['toolgraph']:.2f} < {fail['all']:.2f}): {'met' if s1 else 'not met'}; "
+          f"secondary 2 (uncached input/run {unc['toolgraph']:,.0f} < {unc['all']:,.0f}): {'met' if s2 else 'not met'}")
+
+
 def score4():
     """run 4: the table per task set and pooled, each with the claim rule (primary on each set and pooled)."""
     rs = ca.rows(EXPS["run4"]["out"])
@@ -304,19 +370,26 @@ def score4():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["run3"], ["run4"], ["run5"], ["long"]):
+    if sys.argv[1:2] in (["run3"], ["run4"], ["run5"], ["run6"], ["long"]):
         EXP = EXPS[sys.argv.pop(1)]
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if EXP.get("run6") and cmd == "dev":  # dev: run 5's tasks (seen) in run 5's world, with run 6's store and keyless serve.py
+        EXP = dict(EXP, box=n3.BOX, tasks=n3.SCENARIOS, reset=n3.reset)
     da.sandbox(EXP["box"], fetch_private=EXP["private"])  # d.SPECS and la.BOX/REPO/DB (run 2: /tmp/tg-catsize, as setup_cat)
     srv = da.web() if EXP["private"] and cmd in ("dev", "run") else None  # run 3: the new-domains pages
+    if EXP.get("run6"):  # the makerspace world (neo4j4_agent); dev: run 5's world and tasks
+        n3.use_new() if cmd == "dev" else n4.use_new()
+        na.setup()
+        import atexit
+        atexit.register(na.stop)
     if EXP is EXPS["run5"]:  # d.SPECS += Neo4j's 3 servers and Relate's (ports 7700/8076); dev: the neo4j2 tasks there
         n3.use_dev() if cmd == "dev" else n3.use_new()
         na.setup()
         import atexit
         atexit.register(na.stop)  # the `relate serve` the last reset started
     if cmd == "tools":
-        if EXP is EXPS["run5"]:
-            na.reset("reprice")  # a fresh sandbox and Relate on 7700/8076, for the bridge to reach
+        if EXP in (EXPS["run5"], EXPS["run6"]):
+            na.reset("deposit" if EXP.get("run6") else "reprice")  # a fresh sandbox and Relate on 7700/8076, for the bridge to reach
         with tempfile.TemporaryDirectory() as tmp:
             from mcp_tools import Session
             for arm in ARMS:
@@ -326,6 +399,10 @@ if __name__ == "__main__":
                     names += [f"{n}.{t['name']}" for t in ses.tools()]
                     ses.close()  # its whole process group (uvx and its python)
                 print(f"{arm}: {len(names)} MCP tools from {len({n.split('.')[0] for n in names})} servers")
+    elif cmd == "store6":
+        store6()
+    elif cmd == "score" and EXP.get("run6") and sys.argv[2:3] != ["dev"]:
+        score6()
     elif cmd == "score" and EXP is EXPS["run4"]:
         score4()
     elif cmd == "score":
@@ -346,6 +423,21 @@ if __name__ == "__main__":
                 f.write(json.dumps(r) + "\n")
             print(line(r), "| parts", r["parts"], "| main:", r["main_head"], "| branch:", r["branch_head"], flush=True)
             print("  reply:", r["reply"][:400].replace("\n", " "), flush=True)
+    elif cmd == "dev" and EXP.get("run6"):  # dev: one of run 5's tasks (seen), with the hint
+        sc, arm = sys.argv[2], sys.argv[3]
+        ca.PROMPT += HINT
+        try:
+            r = run_one(arm, sc, EXP["tasks"][sc], -1, "dev", EXP["check"], reset=EXP["reset"])
+        finally:
+            na.stop()
+        if r is None:
+            sys.exit("dev: incomplete (API errors)")
+        with open(EXP["dev"], "a") as f:
+            f.write(json.dumps(r) + "\n")
+        print(line(r))
+        for c in r["calls"]:
+            print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:160].replace("\n", " "))
+        print("reply:", r["reply"][:300])
     elif cmd == "dev" and EXP is EXPS["run5"]:  # a neo4j2 task (fix v2's design set, not one of the 8), with the hint
         sc, arm = sys.argv[2], sys.argv[3]
         ca.PROMPT += HINT
@@ -396,12 +488,12 @@ if __name__ == "__main__":
                     f.write(json.dumps(r) + "\n")
                 print(k, line(r), flush=True)
     elif cmd == "run":
-        if EXP in (EXPS["run3"], EXPS["run5"]):  # PREREG "Codex client A/B, 506 tools, run 3" (and run 5): the hint in both arms' prompt
+        if EXP in (EXPS["run3"], EXPS["run5"], EXPS["run6"]):  # PREREG "Codex client A/B, 506 tools, run 3" (and run 5): the hint in both arms' prompt
             ca.PROMPT += HINT
-        reps = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+        reps = 1 if EXP.get("run6") else int(sys.argv[2]) if len(sys.argv) > 2 else 2
         for rep in range(reps):  # rep 0: all then toolgraph per task; rep 1: toolgraph then all (as run 1)
-            for sc in EXP["tasks"]:
-                for arm in (ARMS if rep % 2 == 0 else ARMS[::-1]):
+            for i, sc in enumerate(EXP["tasks"]):  # run 6 (1 rep): the order alternates task by task
+                for arm in (ARMS if (i if EXP.get("run6") else rep) % 2 == 0 else ARMS[::-1]):
                     if (rep, sc, arm) in {(r["rep"], r["scenario"], r["arm"]) for r in ca.rows(EXP["out"])}:
                         continue
                     r = run_one(arm, sc, EXP["tasks"][sc], rep, "run", EXP["check"], reset=EXP["reset"])
