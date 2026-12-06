@@ -2,8 +2,12 @@
 without a key, on the demo tasks below. Needs Node 18+.
 
 The static site (scripts/export_static.py): on each store it exports, site/find.js's apiFind / apiWhy / apiTool on Relate WASM give
-the same answer as app.py's /api/find (find_tools' entries without input_schema and feeds, plain search's 10, the 5 nearest),
+the same answer as app.py's /api/find (find_tools' entries without input_schema, feeds included; plain search's 10, the 5 nearest),
 /api/why and /api/tool, keyless, for the tasks in STATIC (the hero's examples, typed tasks, no-match tasks, a chosen main).
+
+The hero's "Your tools" (site/build.js): a pasted MCP tools/list built into a keyless graph on Relate WASM, then
+find_tools on it; the steps and feeds of three lists are pinned, and the answer is the same as serve.find_tools with
+TOOLGRAPH_FEEDS=on on the same graph as a native store.
 
   .venv/bin/python tests/test_site.py
 """
@@ -96,7 +100,7 @@ console.log(JSON.stringify({out, verbs: [[...READ_VERBS].sort(), [...WRITE_VERBS
 def app_find(db, task, main):
     """app.py /api/find without its cypher list; find_tools' entries without what the browser leaves out."""
     tools = serve.find_tools(db, task, main) if task.strip() else []
-    return {"tools": [{k: v for k, v in t.items() if k not in ("input_schema", "feeds")} for t in tools],
+    return {"tools": [{k: v for k, v in t.items() if k != "input_schema"} for t in tools],
             "near": list(tg.search(db, task))[:5] if task.strip() and not tools else [], "flat": list(tg.search(db, task, 10)) if tools else []}
 
 
@@ -136,6 +140,85 @@ def static_parity():
     assert not bad
 
 
+# the hero's "Your tools": a pasted tools/list built keyless in the tab (site/build.js), then find_tools on it (site/find.js
+# with the store's FEEDS edges: serve.py's TOOLGRAPH_FEEDS=on answer). The two real lists the page offers, and a list that
+# declares results (MCP outputSchema; the shape of README's `access_token: from spotify.login -> access_token`)
+DECLARED = {"tools": [
+    {"name": "login", "description": "Sign in with a username and password", "inputSchema": {"type": "object", "properties": {
+        "username": {"type": "string"}, "password": {"type": "string"}}, "required": ["username", "password"]},
+     "outputSchema": {"type": "object", "properties": {"access_token": {"type": "string"}}}},
+    {"name": "search_songs", "description": "Search the song library by words", "inputSchema": {"type": "object", "properties": {
+        "query": {"type": "string"}}, "required": ["query"]},
+     "outputSchema": {"type": "object", "properties": {"songs": {"type": "array", "items": {"type": "object", "properties": {
+         "song_id": {"type": "integer"}, "title": {"type": "string"}}}}}}},
+    {"name": "play_song", "description": "Play a song on the user's device", "inputSchema": {"type": "object", "properties": {
+        "access_token": {"type": "string"}, "song_id": {"type": "integer"}}, "required": ["access_token", "song_id"]}}]}
+PASTED = [  # [tools/list, server, task, the steps in run order, feeds of the main tool, FEEDS edges built]
+    [json.loads((_root / "data/tools-list.slack.json").read_text()), "slack", "Reply to the latest message in a Slack thread",
+     [["slack.slack_list_channels", 1], ["slack.slack_reply_to_thread", 2]], ["channel_id: from slack.slack_list_channels -> id"], 6],
+    [json.loads((_root / "data/tools-list.github.json").read_text()), "github", "Show the files changed in a pull request",
+     [["github.list_pull_requests", 1], ["github.get_pull_request_files", 2]], ["pull_number: from github.list_pull_requests -> number"], 14],
+    [DECLARED, "music", "play a song", [["music.login", 1], ["music.search_songs", 1], ["music.play_song", 2]],
+     ["access_token: from music.login -> access_token", "song_id: from music.search_songs -> songs[].song_id"], 2],
+]
+PASTE_JS = """
+import fs from "node:fs";
+import init, { RelateDb } from "%s/vendor/relate-wasm/relate.js";
+import { loadStore, apiFind } from "%s/find.js";
+import { STOP, buildStore, loadBuilt, parseTools } from "%s/build.js";
+await init({module_or_path: fs.readFileSync("%s/vendor/relate-wasm/relate_bg.wasm")});
+const out = [];
+for (const [list, server, task] of JSON.parse(fs.readFileSync(0))) {
+  const db = new RelateDb();
+  const ex = (c, p) => { const r = JSON.parse(db.execute(c, p ? JSON.stringify(p) : null)); if (r.error) throw new Error(JSON.stringify(r.error)); return r.rows; };
+  const built = buildStore(parseTools(JSON.stringify(list)), server), graph = loadBuilt(ex, built, loadStore);
+  out.push({data: built.data, feeds: built.feeds, graph, answer: apiFind(ex, task, null, new Set(STOP)).tools});
+}
+const bad = [];
+for (const t of ["{", "[]", JSON.stringify({tools: Array.from({length: 401}, (_, i) => ({name: "t" + i}))})])
+  try { parseTools(t); bad.push(null); } catch (e) { bad.push(e.message); }
+console.log(JSON.stringify({out, bad, stop: STOP}));
+"""
+
+
+def python_store(built, tmp):
+    """The tab's build as a native Relate store, for serve.find_tools with TOOLGRAPH_FEEDS=on."""
+    req = {t["name"]: t.get("required", []) for t in built["data"]["tools"]}
+    db = relate.connect(str(tmp))
+    db.execute("UNWIND $t AS t CREATE (:Tool {name: t.name, server: t.server, description: t.description, words: t.words, schema: t.schema})",
+               {"t": [{**t, "schema": json.dumps({"required": req[t["name"]]} if req[t["name"]] else {})} for t in built["data"]["tools"]]})
+    db.execute("UNWIND $d AS d MATCH (a:Tool {name: d.a}), (b:Tool {name: d.b}) CREATE (a)-[:DEPENDS_ON {kind: d.p.kind, required: d.p.required, "
+               "reason: d.p.reason, source: d.p.source}]->(b)", {"d": built["data"]["deps"]})
+    db.execute("UNWIND $e AS e MATCH (a:Tool {name: e.a}), (b:Tool {name: e.b}) CREATE (a)-[:FEEDS {from_field: e.f, to_param: e.p, why: e.w, "
+               "rank: e.i, source: 'name'}]->(b)", {"e": built["feeds"]})
+    db.execute(tg.TEXT_INDEX)
+    return db
+
+
+def paste_build():
+    with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False) as f:
+        f.write(PASTE_JS % ((SITE,) * 4))
+    got = json.loads(subprocess.run(["node", f.name], input=json.dumps([p[:3] for p in PASTED]), capture_output=True, text=True, check=True).stdout)
+    os.unlink(f.name)
+    assert got["stop"] == sorted(tg.STOP), "site/build.js's STOP differs from toolgraph.py"
+    assert got["bad"][0].startswith("Not JSON") and got["bad"][1] == "No tool with a name in it." and "up to 400" in got["bad"][2], got["bad"]
+    feeds_on, tg.FEEDS = tg.FEEDS, True  # serve.py with TOOLGRAPH_FEEDS=on, as site/find.js answers on a store with FEEDS edges
+    try:
+        for (lst, server, task, steps, fed, n), g in zip(PASTED, got["out"]):
+            chain = sorted(([t["name"], t["step"]] for t in g["answer"] if t["step"] is not None), key=lambda x: (x[1], x[0]))
+            main = next(t for t in g["answer"] if t["role"] == "main")
+            assert chain == steps and main["feeds"] == fed and len(g["feeds"]) == n, (task, chain, main.get("feeds"), len(g["feeds"]))
+            assert len(g["graph"]["nodes"]) == len(lst["tools"]) and len(g["graph"]["edges"]) == len(g["data"]["deps"]), task
+            with tempfile.TemporaryDirectory() as tmp:
+                db = python_store(g, Path(tmp) / "pasted.rl")
+                want = [{k: v for k, v in t.items() if k != "input_schema"} for t in serve.find_tools(db, task)]
+                db.close()
+            assert json.loads(json.dumps(want)) == g["answer"], f"{task}\n  python {json.dumps(want)[:600]}\n  wasm   {json.dumps(g['answer'])[:600]}"
+    finally:
+        tg.FEEDS = feeds_on
+    print(f"paste: {len(PASTED)} pasted tools/list builds, steps and feeds as expected, find_tools as serve.py with TOOLGRAPH_FEEDS=on")
+
+
 CHOSEN = [["undo the staging of my files", "git.git_reset"], ["forget everything about Bob", "memory.delete_entities"]]
 
 
@@ -153,6 +236,7 @@ def main():
     print(f"site: {len(tasks) - len(bad)} of {len(tasks)} tasks match ({len(CHOSEN)} with a main tool chosen from other_matches)")
     assert not bad
     static_parity()
+    paste_build()
 
 
 if __name__ == "__main__":

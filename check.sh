@@ -68,7 +68,7 @@ $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
 echo "check: 4/6 the page in the browser on Relate WASM and the static build"
-$P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, and the static site's find, why and tool on 4 stores
+$P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, the static site's find (feeds included), why and tool on 4 stores, and the hero's pasted tools/list built keyless in the tab (site/build.js)
 $P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
 echo "check: 5/6 the stores: contracts, invariants, edges as committed, VERIFIED_BY"
 $P contracts.py check stores/demo.rl > /dev/null; $P contracts.py check stores/large.rl > /dev/null

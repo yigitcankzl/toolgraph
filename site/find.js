@@ -155,8 +155,10 @@ export function find(ex, task, stop = new Set(), chosen = null) {
 // ---- serve.find_tools, keyless, for any store: the static site (scripts/export_static.py) -----------------------
 // The same statements as toolgraph.py / serve.py / skills.py / app.py, run by Relate WASM on a store's export
 // (stores/<id>.json: Tool, Skill and Meta nodes, DEPENDS_ON / USES / REQUIRES / GUIDED_BY edges, the full-text
-// indexes). tests/test_site.py checks the answers against serve.find_tools on each exported store. Left out: input_schema and
-// feeds (the pages don't show them), the API-key paths (vectors, the LLM's main pick) and TOOLGRAPH_VERIFY (off).
+// indexes, the (:Type) nodes contracts.FEEDS reads). tests/test_site.py checks the answers against serve.find_tools on each
+// exported store, feeds included. Left out: input_schema (the pages don't show it), the API-key paths (vectors, the LLM's
+// main pick) and TOOLGRAPH_VERIFY (off). A store with FEEDS edges (a graph built on this page from a pasted tools/list,
+// site/build.js) gets serve.py's TOOLGRAPH_FEEDS=on answer: each argument's best FEEDS source, as a line.
 
 // loadStore(ex, data): builds the store in an empty RelateDb, in the native store's node order (full-text ties)
 export function loadStore(ex, d) {
@@ -170,14 +172,21 @@ export function loadStore(ex, d) {
     if (l.length) ex(`UNWIND $l AS e MATCH (a {name: e.a}), (b {name: e.b}) CREATE (a)-[r:${t}]->(b) SET r = e.p`, {l});
   }
   if (d.flagged?.length) ex("UNWIND $f AS f CREATE (:Flagged {tool: f[0], needs: f[1]})", {f: d.flagged});
+  if (d.types?.length) {  // contracts.py enrich: each tool's inputs and the output types an LLM named, for contracts.FEEDS
+    ex("UNWIND $v AS v CREATE (:Type {name: v})", {v: d.types});
+    ex("UNWIND $c AS c MATCH (t:Tool {name: c[0]}), (v:Type {name: c[1]}) CREATE (t)-[:CONSUMES {required: c[2]}]->(v)", {c: d.consumes});
+    ex("UNWIND $p AS p MATCH (t:Tool {name: p[0]}), (v:Type {name: p[1]}) CREATE (t)-[:PRODUCES]->(v)", {p: d.produces});
+    ex("UNWIND $f AS f MATCH (a:Type {name: f[0]}), (b:Type {name: f[1]}) CREATE (a)-[:FITS]->(b)", {f: d.fits});
+  }
   for (const f of d.fulltext) ex(`CREATE FULLTEXT INDEX ${f.name} IF NOT EXISTS FOR (t:${f.label}) ON EACH [${f.props.map((p) => "t." + p).join(", ")}]`);
 }
 
 const cut = (s, n) => Array.from(s || "").slice(0, n).join("");  // Python's s[:n]
 // serve.FLAGGED, precomputed by scripts/export_static.py (the invariants read types this export leaves out)
 const FLAGGED = "MATCH (f:Flagged) RETURN f.tool AS tool, f.needs AS needs";
+const HAS_FEEDS = "MATCH ()-[f:FEEDS]->() RETURN 1 AS x LIMIT 1";  // serve.py's TOOLGRAPH_FEEDS, here: the store has FEEDS edges
 const SETTINGS = ["MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
-                  "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED];
+                  "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED, HAS_FEEDS];
 export const WEAK = "few of the request's words match this tool (no API key: word match only); it may not be able to do this task. " +
   "If one of other_matches fits better, call find_tools again with main set to it";
 export const CONTESTED = "under half of the request's words match this tool, and tools of other servers match about as well (no API key: " +
@@ -194,6 +203,7 @@ export const OFF_OBJECT = (o) => `this tool matches the request's verb but none 
 export const UNCONFIRMED = "no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that " +
   "does the task to get its steps in run order";
 export const ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds";
+export const FEEDS_NOTE = "where each argument's value comes from; reuse a value you already have (a token, an id) instead of calling its source again";
 const SKILL_HOW = "a skill, not a tool: don't call its name; call each of its steps with call_tool, in order";
 
 // serve.Once: one find_tools call runs a statement with the same parameters once; a store's settings once per page
@@ -314,8 +324,52 @@ OPTIONAL MATCH p = (t)(()-[r:DEPENDS_ON WHERE coalesce(r.kind, '') <> 'fix']->(m
 WITH t, CASE WHEN t.name IN $c THEN coalesce(max(length(p)), 0) + 1 END AS level,
      EXISTS { (t)(()-[e:DEPENDS_ON WHERE coalesce(e.kind, '') <> 'fix']->(x:Tool WHERE x.name IN $c)){1,9}(t) } AS cycle
 OPTIONAL MATCH (t)-[d:DEPENDS_ON]->(p:Tool) WHERE p.name IN $n
-RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutates AS mutates, t.destructive AS destructive, level, cycle,
+RETURN t.name AS name, t.description AS description, t.required AS required, t.mutates AS mutates, t.destructive AS destructive, level, cycle,
        collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs`;
+// (serve.ENTRIES returns t.schema; the export keeps only its required list, all that contracts.feeds reads)
+
+// contracts.FEEDS / contracts.feeds without a key: per chain tool, which earlier step's output supplies each required
+// argument: a PRODUCES edge for it or a FITS neighbour (how "type"), else the argument's words hold the earlier tool's
+// noun (channel_id <- list_channels, how "name"). from_field: the argument's words left after the noun, else the argument
+export const FEEDS = `MATCH (a:Tool)-[c:CONSUMES]->(v:Type) WHERE a.name IN $c AND c.required
+MATCH (b:Tool)-[:PRODUCES]->(:Type)-[:FITS]-{0,1}(v) WHERE b.name IN $c AND b <> a
+RETURN a.name AS a, v.name AS arg, collect(DISTINCT b.name) AS src`;
+export const GENERIC = new Set(["name", "id", "value", "type", "key", "text", "data", "query", "target"]);
+// contracts.noun: the words of a tool's name that name its objects: slack.slack_list_channels -> {channel}
+export function noun(tool) {
+  const i = tool.lastIndexOf("."), server = new Set(nameWords(i < 0 ? "" : tool.slice(0, i)));
+  return new Set(nameWords(tool.slice(i + 1)).filter((w) => !READ_VERBS.has(w) && !WRITE_VERBS.has(w) && !server.has(w) && !GENERIC.has(w)));
+}
+function feeds(ex, required, step, needs) {
+  const typed = new Map();
+  try {
+    for (const r of ex(FEEDS, {c: Object.keys(step).sort()})) typed.set(`${r.a}\u0000${r.arg}`, r.src);
+  } catch { typed.clear(); }  // a store without (:Type) nodes: names only
+  const out = {};
+  for (const [a, args] of Object.entries(required))
+    for (const arg of args) {
+      const key = (b) => [needs[a].has(b) ? 0 : 1, -step[b]];
+      const earlier = Object.keys(step).filter((b) => step[b] < step[a])
+        .sort((x, y) => { const p = key(x), q = key(y); return p[0] - q[0] || p[1] - q[1] || (x < y ? -1 : x > y ? 1 : 0); });
+      const t = typed.get(`${a}\u0000${arg.toLowerCase()}`) || [];
+      let src = earlier.filter((b) => t.includes(b));
+      const how = src.length ? "type" : "name", w = nameWords(arg);
+      if (!src.length) src = earlier.filter((b) => w.some((x) => noun(b).has(x)));
+      if (src.length) {
+        const nn = noun(src[0]), rest = w.filter((x) => !nn.has(x));
+        (out[a] ||= []).push({arg, from_tool: src[0], from_field: rest.length && rest.length < w.length ? rest.join("_") : arg, how});
+      }
+    }
+  return out;
+}
+// serve.FED / serve.fed_args: {tool: {argument: [[source tool, field, rank]]}} from the FEEDS edges into these tools
+const FED = `MATCH (a:Tool)-[f:FEEDS]->(b:Tool) WHERE b.name IN $n
+RETURN b.name AS b, f.to_param AS param, a.name AS a, f.from_field AS field, f.rank AS rank ORDER BY b, param, rank`;
+function fedArgs(ex, names) {
+  const out = {};
+  for (const r of ex(FED, {n: names})) ((out[r.b] ||= {})[r.param] ||= []).push([r.a, r.field, r.rank]);
+  return out;
+}
 
 // serve.optional_writes: chain tools no main tool requires that change state, and the tools reached only through
 // them: {tool: ["before <tool>: <reason>"]}
@@ -354,6 +408,17 @@ function toolEntries(ex, names) {
     if (!y.stale) delete y.stale;  // stale: toolgraph.py drift
     return y;
   })]));
+  const feedsOn = ex(HAS_FEEDS).length > 0;
+  const fed = feedsOn ? fedArgs(ex, names) : {};
+  for (const [n, args] of Object.entries(fed)) {  // a required argument's best source orders the chain like a parameter edge
+    const req = rows[n].required || [];
+    for (const [p, srcs] of Object.entries(args)) {
+      const [a, field, rank] = srcs[0], have = needs[n].find((x) => x.tool === a);
+      if (!req.includes(p) || !names.includes(a) || rank !== 0 || (have && have.kind === "fix")) continue;
+      if (have) have.required = true;
+      else needs[n].push({tool: a, kind: "parameter", reason: `its result's ${field} is the ${p}`, source: "feeds", required: true});
+    }
+  }
   if (dropped) {  // the chain without the flagged edges: what the main tool still reaches
     const reach = new Set(), todo = mains.filter((m) => chain.has(m));
     if (!todo.length) todo.push(names[0]);
@@ -367,15 +432,20 @@ function toolEntries(ex, names) {
   const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
   const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
-    dropped || Object.keys(held).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
+    dropped || Object.keys(held).length || Object.keys(fed).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
   for (const n of numbered)  // an optional edge that closed a cycle points against the run order: left out
     needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !numbered.has(x.tool) || step[x.tool] < step[n]);
   const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
   const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]; });
   const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");
+  const lines = feedsOn  // TOOLGRAPH_FEEDS=on: the best source of each argument, as a line; else contracts.feeds
+    ? Object.fromEntries(Object.entries(fed).map(([n, args]) => [n, Object.entries(args).filter(([, s]) => s[0][2] === 0).map(([p, s]) => `${p}: from ${s[0][0]} -> ${s[0][1]}`)]))
+    : feeds(ex, Object.fromEntries([...numbered].map((n) => [n, rows[n].required || []])), Object.fromEntries([...numbered].filter((n) => n in step).map((n) => [n, step[n]])),
+            Object.fromEntries([...numbered].map((n) => [n, new Set(needs[n].map((x) => x.tool))])));
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
     ...(n in checks ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
     ...(n in held ? {only_if_needed: held[n], how: ONLY_IF_NEEDED} : {}),
+    ...(n in lines ? {feeds: lines[n]} : {}), ...(feedsOn && role(n) === "main" ? {feeds_note: FEEDS_NOTE} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
     description: cut(rows[n].description, 300), needs: needs[n]}));
 }

@@ -352,6 +352,9 @@ def main(store, port=8000):
             if url.path.startswith(("/assets/", "/fonts/")) and ".." not in url.path and f.is_file():  # the built site's files
                 kinds = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"}
                 return self.send(f.read_bytes(), kinds.get(f.suffix, "application/octet-stream"))
+            v = ROOT / "site" / url.path.lstrip("/")
+            if url.path.startswith("/vendor/relate-wasm/") and ".." not in url.path and v.is_file():  # Relate WebAssembly: the hero builds a pasted tools/list in the tab
+                return self.send(v.read_bytes(), {".js": "text/javascript", ".wasm": "application/wasm"}.get(v.suffix, "application/octet-stream"))
             if url.path == "/scoreboard.json" and (ROOT / "site/scoreboard.json").exists():
                 return self.send((ROOT / "site/scoreboard.json").read_bytes())
             if url.path == "/api/stores":

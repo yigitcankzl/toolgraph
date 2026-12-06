@@ -10,6 +10,12 @@ const BASE = import.meta.env.BASE_URL;
 const fetchJSON = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); });
 
 let wasm = null;
+// an empty RelateDb in this tab (src/paste.js builds a pasted tools/list into one)
+export async function newDb() {
+  wasm = wasm || init();
+  await wasm;
+  return new RelateDb();
+}
 const stores = new Map(); // store id -> Promise<{ raw, stop, settings }>
 
 function open(store) {

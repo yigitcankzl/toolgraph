@@ -8,7 +8,8 @@
 
 What runs where:
   live in the browser: /api/find, /api/why, /api/tool (frontend/src/static.js runs site/find.js, the keyless find_tools
-    statements, on Relate WebAssembly over stores/<id>.json; tests/test_site.py checks the answers against serve.find_tools)
+    statements, on Relate WebAssembly over stores/<id>.json; tests/test_site.py checks the answers against serve.find_tools),
+    and the hero's "Your tools": a pasted tools/list built into a graph in the tab (frontend/src/paste.js, site/build.js)
   saved from app.py when the site is built: every URL in RECORDED, fetched from app.py started keyless in this process
     (drift into a temp dir), written to api/<name>.<param>-<value>.json (frontend/src/api.js recordedFile)
   recorded once: the skill loop's stream (/api/skillloop), results/skill-loop-run.txt; the page labels it a recorded run
@@ -66,7 +67,13 @@ def store_export(path):
         q = lambda c: list(db.execute(c, {}))
         fields = lambda var, keys: ", ".join(f"{var}.{k} AS {k}" for k in keys)
         clean = lambda rows: [{k: v for k, v in r.items() if v is not None} for r in rows]
-        return {"tools": clean(q(f"MATCH (t:Tool) RETURN {fields('t', TOOL)} ORDER BY id(t)")),  # the store's order: full-text ties
+        tools = clean(q(f"MATCH (t:Tool) RETURN {fields('t', TOOL)}, t.schema AS schema ORDER BY id(t)"))  # the store's order: full-text ties
+        for t in tools:  # contracts.feeds reads only each tool's required arguments
+            req = json.loads(t.pop("schema", None) or "{}").get("required") or []
+            if req:
+                t["required"] = req
+        has = lambda label: label in {r["label"] for r in q("CALL db.labels() YIELD label RETURN label")}
+        return {"tools": tools,
                 "skills": clean(q(f"MATCH (s:Skill) RETURN {fields('s', SKILL)} ORDER BY id(s)")),
                 "meta": [r["p"] for r in q("MATCH (m:Meta) RETURN properties(m) AS p")],
                 "deps": q("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) RETURN a.name AS a, b.name AS b, properties(d) AS p ORDER BY id(d)"),
@@ -74,7 +81,13 @@ def store_export(path):
                 "fulltext": [{"name": r["name"], "label": r["labelsOrTypes"][0], "props": r["properties"]}
                              for r in q("SHOW INDEXES") if r["type"] == "FULLTEXT"],
                 "flagged": [[r["tool"], r["needs"]] for r in q(serve.FLAGGED)],  # serve.FLAGGED: the invariants read types left out here
-                "stop": sorted(tg.STOP)}  # toolgraph.words, for the keyless weak-match flag
+                "stop": sorted(tg.STOP),  # toolgraph.words, for the keyless weak-match flag
+                # contracts.FEEDS: which tool's output type fills which input (contracts.py enrich), for find_tools' feeds
+                **({"types": [r["n"] for r in q("MATCH (v:Type) RETURN v.name AS n ORDER BY id(v)")],
+                    "consumes": [[r["t"], r["v"], r["r"]] for r in q("MATCH (t:Tool)-[c:CONSUMES]->(v:Type) RETURN t.name AS t, v.name AS v, c.required AS r ORDER BY id(c)")],
+                    "produces": [[r["t"], r["v"]] for r in q("MATCH (t:Tool)-[:PRODUCES]->(v:Type) RETURN DISTINCT t.name AS t, v.name AS v ORDER BY t, v")],
+                    "fits": [[r["a"], r["b"]] for r in q("MATCH (a:Type)-[:FITS]->(b:Type) RETURN a.name AS a, b.name AS b ORDER BY a, b")]}
+                   if has("Type") else {})}
     finally:
         db.close()
 

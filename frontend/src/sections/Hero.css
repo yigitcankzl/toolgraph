@@ -75,6 +75,43 @@
 .tgh-cypher pre { margin: 10px 0 0; max-height: 320px; border: 1px solid var(--line); border-radius: 3px; white-space: pre-wrap; word-break: break-word; }
 .tgh-foot > a { white-space: nowrap; }
 
+/* the catalog switch: the shipped stores and the reader's own tools/list */
+.tgh-cats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 14px 0; }
+.tgh-cats-label { margin-right: 4px; color: var(--mute); font-size: var(--small); }
+.tgh-cats button { background: none; color: var(--mute); border: 1px solid var(--line); border-radius: 3px; padding: 5px 11px;
+                   font: 400 14px var(--sans); cursor: pointer; }
+.tgh-cats button:hover { color: var(--text); border-color: var(--mute); }
+.tgh-cats button[aria-pressed="true"] { color: var(--text); border-color: var(--violet); background: color-mix(in srgb, var(--violet) 10%, transparent); }
+
+/* where each argument's value comes from (FEEDS) */
+.tgh-feeds { list-style: none; margin: 4px 0 0; padding: 0; color: var(--mute); font-size: 13px; line-height: 1.45; }
+.tgh-feeds li { padding: 2px 0 2px 10px; border-left: 1px dashed var(--line); overflow-wrap: anywhere; }
+.tgh-feeds code { color: var(--text); font-size: 12px; }
+
+/* your tools/list */
+.tgh-paste { padding: 12px 14px 14px; }
+.tgh-paste-label { display: block; margin-bottom: 6px; color: var(--text); font-size: 15px; }
+.tgh-list { display: block; width: 100%; box-sizing: border-box; min-height: 150px; padding: 10px 12px; resize: vertical; background: var(--ink); color: var(--text);
+            border: 1px solid var(--line); border-radius: 3px; font: 12.5px/1.5 var(--mono); }
+.tgh-list:focus-visible, .tgh-server input:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; border-color: transparent; }
+.tgh-paste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.tgh-paste-ex { gap: 8px; color: var(--mute); font-size: var(--small); }
+.tgh-server { display: inline-flex; align-items: center; gap: 8px; color: var(--mute); font-size: var(--small); }
+.tgh-server input { width: 9em; padding: 7px 10px; background: var(--ink); color: var(--text); border: 1px solid var(--line); border-radius: 3px; font: 13px var(--mono); }
+.tgh-chip:disabled, .tgh-paste .btn:disabled { opacity: .5; cursor: default; }
+.tgh-paste > .tgh-note { margin: 10px 0 0; }
+.tgh-err { margin: 10px 0 0; color: var(--bad-hi); font-size: var(--small); }
+.tgh-keyless { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tgh-keyless .tgh-note { max-width: 78ch; }
+.tgh-cmd { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tgh-stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px 0; }
+.tgh-stats p { margin: 0; font-size: var(--small); color: var(--mute); }
+.tgh-stats code { color: var(--text); }
+.tgh-edit { padding: 5px 11px; font-size: 13px; }
+.tgh-to { white-space: nowrap; }
+.tgh-built { padding: 0 16px 14px; font-size: var(--small); color: var(--mute); }
+.tgh-built .tgh-cypher { margin-bottom: 4px; }
+
 @keyframes tgh-in { from { opacity: 0; transform: translateY(4px); } }
 
 @media (max-width: 900px) {
@@ -87,7 +124,11 @@
   .hero h1 { font-size: 32px; }
   .tgh { margin-top: 20px; margin-inline: -12px; }
   .tgh-form { flex-direction: column; padding: 12px 12px 0; }
-  .tgh-chips { padding: 10px 12px 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tgh-chips, .tgh-cats { padding: 10px 12px 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tgh-cats button, .tgh-cats-label { flex: none; }
+  .tgh-paste { padding: 12px; }
+  .tgh-stats { padding: 10px 12px 0; }
+  .tgh-built { padding: 0 12px 12px; }
   .tgh-chip { flex: none; }
   .tgh-form .btn { padding: 9px 14px; justify-content: center; }
   .tgh-body { padding: 12px 12px 6px; }

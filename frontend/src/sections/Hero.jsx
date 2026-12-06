@@ -3,24 +3,49 @@ import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, useGraph } from "./Graph.jsx";
 import "./Hero.css";
 
-const STORE = "large";
-// each one checked on the 126-tool store without a key: a confident main tool, and search alone misses a required
-// step whose reason holds (a channel id, a pull request number, a clean working tree, a page loaded in the browser)
-const EXAMPLES = [
-  "Reply to the latest message in a Slack thread",
-  "Show the files changed in a pull request",
-  "Merge my branch into main",
-  "Fill in a form on a website",
+// the shipped catalogs a reader can switch between, each with tasks checked on it without a key: a confident main tool
+// and a required step whose reason holds (on large: search alone misses it: a channel id, a pull request number, a
+// clean working tree, a page loaded in the browser)
+const CATALOGS = [
+  { id: "large", label: (n) => `${n || 126} real tools`, examples: [
+    "Reply to the latest message in a Slack thread",
+    "Show the files changed in a pull request",
+    "Merge my branch into main",
+    "Fill in a form on a website",
+  ] },
+  { id: "main", label: (n) => `${n || 43} demo tools`, examples: [
+    "commit my changes to git",
+    "rename notes.txt to old-notes.txt",
+    "add an observation about Alice to the knowledge graph",
+  ] },
+  { id: "large1k", label: (n) => `${(n || 1003).toLocaleString("en-US")} real tools`, examples: [
+    "Open a pull request on GitHub",
+    "Reply to the latest message in a Slack thread",
+  ] },
 ];
-const find = (t, main) => getJSON(`/api/find?store=${STORE}&task=${encodeURIComponent(t)}${main ? `&main=${encodeURIComponent(main)}` : ""}`);
+const MINE = "mine";
+// tasks for the two real tools/list examples (src/paste.js EXAMPLES), checked on the keyless build
+const MINE_EXAMPLES = {
+  slack: ["Reply to the latest message in a Slack thread", "Get the profile of a user"],
+  github: ["Show the files changed in a pull request", "Comment on an issue"],
+};
+
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // reasons written by the graph builder quote argument names in backticks
 const Text = ({ s }) => String(s || "").split("`").map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p));
 
+// a step's feeds: contracts.feeds objects (the shipped stores) or TOOLGRAPH_FEEDS lines "arg: from tool -> field" (a pasted list)
+const feedsOf = (t) => (t?.feeds || []).map((f) => {
+  if (typeof f !== "string") return { arg: f.arg, tool: f.from_tool, field: f.from_field };
+  const m = f.match(/^(.*?): from (\S+) -> (.*)$/);
+  return m ? { arg: m[1], tool: m[2], field: m[3] } : null;
+}).filter(Boolean);
+
 function Steps({ res, stage, active, setActive }) {
-  const { lit } = res;
+  const { lit, data } = res;
   const flat = new Set(lit.flat);
+  const entry = new Map(data.tools.map((t) => [t.name, t]));
   const shown = lit.steps.filter((s) => s.step <= stage).sort((a, b) => a.opt - b.opt || a.step - b.step);
   const needed = lit.steps.filter((s) => !s.opt);
   const missed = needed.filter((s) => !flat.has(s.name));
@@ -31,6 +56,7 @@ function Steps({ res, stage, active, setActive }) {
       <ol className="tgh-steps">
         {shown.map((s) => {
           const why = lit.edges.filter((e) => e.to === s.name && !s.opt && e.required);
+          const fed = feedsOf(entry.get(s.name));
           return (
             <li key={s.name} className={(s.main ? "main" : "") + (s.opt ? " opt" : "")}>
               {s.opt ? <span className="tgh-num opt" aria-hidden="true" /> : <span className="tgh-num" aria-hidden="true">{s.num}</span>}
@@ -40,12 +66,19 @@ function Steps({ res, stage, active, setActive }) {
                 {s.opt ? <span className="tgh-srv">optional</span> : <span className="tgh-srv">{s.name.split(".")[0]}</span>}
                 {!s.opt && !flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
                 {why.length > 0 && (
-                  <ul className="tgh-why">
+                  <ul className="tgh-why" aria-label="Runs after">
                     {why.map((e) => (
                       <li key={edgeKey(e)} className={active === edgeKey(e) ? "active" : ""} title={e.reason}
                           onMouseEnter={() => setActive(edgeKey(e))} onMouseLeave={() => setActive(null)}>
                         after <code>{short(e.from)}</code>{e.reason && <>: <Text s={e.reason} /></>}
                       </li>
+                    ))}
+                  </ul>
+                )}
+                {fed.length > 0 && (
+                  <ul className="tgh-feeds" aria-label="Where its arguments come from">
+                    {fed.map((f) => (
+                      <li key={f.arg}><code>{f.arg}</code>: from <code>{short(f.tool)}</code> <span className="tgh-to"><span aria-hidden="true">-&gt; </span><span className="sr-only">, field </span><code>{f.field}</code></span></li>
                     ))}
                   </ul>
                 )}
@@ -89,19 +122,20 @@ function Pick({ data, onPick }) {
   );
 }
 
-function Cypher({ qs }) {
+function Cypher({ qs, title = "The Cypher that found it" }) {
   if (!qs?.length) return null;
   const ms = qs.reduce((s, q) => s + q.ms, 0);
   return (
     <details className="tgh-cypher">
-      <summary>The Cypher that found it <span>{qs.length} statements, {ms.toFixed(1)} ms Relate query time</span></summary>
+      <summary>{title} <span>{qs.length} statements, {ms.toFixed(1)} ms Relate query time</span></summary>
       <pre className="log">{qs.map((q, i) => `// ${i + 1}: ${q.rows} ${q.rows === 1 ? "row" : "rows"}, ${q.ms} ms\n${q.cypher.trim()}`).join("\n\n")}</pre>
     </details>
   );
 }
 
-function HeroGraph() {
-  const graph = useGraph(STORE);
+// The task box, the graph and the answer for one catalog. find(task, main) -> Promise of an /api/find answer.
+// auto: type the first example and light its route once the graph is on screen (the page's first moment)
+function Asker({ graph, find, examples, auto, idle, explorer, foot }) {
   const [task, setTask] = useState("");
   const [res, setRes] = useState(null);       // { task, data, lit }
   const [stage, setStage] = useState(Infinity);
@@ -110,9 +144,10 @@ function HeroGraph() {
   const timers = useRef([]), runId = useRef(0), played = useRef(false), fig = useRef(null), first = useRef(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {  // the first example's answer is asked at once, while the graph loads
-    first.current = find(EXAMPLES[0]);
+    if (!examples.length) return;
+    first.current = find(examples[0]);
     first.current.catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const top = fig.current.getBoundingClientRect().top;  // on screen at load (the usual case): no wait for the observer
     if (top >= 0 && top < window.innerHeight * 0.75) { setSeen(true); return; }
@@ -152,14 +187,14 @@ function HeroGraph() {
     for (let k = 1; k <= last; k++) later(() => setStage(k), 500 + k * 550);
   }
 
-  // the first screen moves once: type the first example, then light its route
+  // the first example: typed on the first screen once (auto), else answered at once
   useEffect(() => {
-    if (!graph || graph.error || !seen || played.current) return;
+    if (!graph || graph.error || !seen || played.current || !examples.length) return;
     played.current = true;
-    const ex = EXAMPLES[0];
+    const ex = examples[0];
     const pending = first.current || find(ex); // asked at mount; the words appear meanwhile
     pending.catch(() => {});
-    if (reduced()) { setTask(ex); run(ex, pending); return; }
+    if (!auto || reduced()) { setTask(ex); run(ex, pending); return; }
     for (let i = 1; i <= ex.length; i++) later(() => setTask(ex.slice(0, i)), 300 + i * 22);
     later(() => run(ex, pending), 450 + ex.length * 22);
   }, [graph, seen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -169,22 +204,24 @@ function HeroGraph() {
   const servers = new Set(tools.map((n) => n.server)).size;
   const edges = graph && !graph.error ? graph.edges.length : 0;
   const lit = status === "ok" ? res.lit : null;
-  const summary = `The tool graph: ${tools.length} tools from ${servers} MCP servers, grouped by server, with ${edges} lines from a tool to one that runs after it.` +
+  const summary = `The tool graph: ${tools.length} tools from ${servers} MCP ${servers === 1 ? "server" : "servers"}, grouped by server, with ${edges} lines from a tool to one that runs after it.` +
     (lit ? ` Lit for "${res.task}": ${lit.steps.map((s) => (s.opt ? `optional, ${short(s.name)}` : `step ${s.num}, ${short(s.name)}`)).join("; ")}.` : "");
 
   return (
-    <figure className="tgh panel" ref={fig}>
+    <div className="tgh-asker" ref={fig}>
       <form className="tgh-form" role="search" onSubmit={(e) => { e.preventDefault(); pick(task); }}>
         <label className="sr-only" htmlFor="tgh-task">Describe a task</label>
         <input id="tgh-task" className="tgh-input" value={task} placeholder="Describe a task" autoComplete="off" maxLength={300}
                onChange={(e) => { stop(); setTask(e.target.value); }} />
         <button className="btn btn-primary" type="submit" disabled={status === "loading" || !task.trim()}>Find the steps</button>
       </form>
-      <div className="tgh-chips" aria-label="Example tasks">
-        {EXAMPLES.map((t) => (
-          <button key={t} type="button" className={"tgh-chip" + (res?.task === t ? " on" : "")} onClick={() => pick(t)}>{t}</button>
-        ))}
-      </div>
+      {examples.length > 0 && (
+        <div className="tgh-chips" role="group" aria-label="Example tasks">
+          {examples.map((t) => (
+            <button key={t} type="button" className={"tgh-chip" + (res?.task === t ? " on" : "")} onClick={() => pick(t)}>{t}</button>
+          ))}
+        </div>
+      )}
       <div className="tgh-body">
         <div className="tgh-graph">
           <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} className="tg-intro" />
@@ -197,24 +234,152 @@ function HeroGraph() {
         </div>
         {status === "ok" && <Steps res={res} stage={stage} active={active} setActive={setActive} />}
         {(status === "weak" || status === "none") && <Pick data={res.data} onPick={(n) => { stop(); run(res.task, null, n); }} />}
-        {status === "error" && <div className="tgh-side"><p className="tgh-note">{STATIC ? "Relate WebAssembly could not load in this browser." : "The search needs the local server (app.py)."}</p></div>}
-        {status === "loading" && <div className="tgh-side" aria-live="polite"><p className="tgh-note">Finding the steps in the graph</p></div>}
-        {status === "idle" && (
-          <div className="tgh-side">
-            <p className="tgh-note">
-              {tools.length || 126} real tools from {servers || 15} official MCP servers, kept as a graph in Neo4j Relate. A line joins a tool
-              to one that runs after it.
-            </p>
-            {STATIC && <p className="tgh-note">Answered in this tab by Relate WebAssembly on the same graph, with word search as without an API key.</p>}
-          </div>
+        {status === "error" && <div className="tgh-side"><p className="tgh-note">{STATIC || !explorer ? "Relate WebAssembly could not load in this browser." : "The search needs the local server (app.py)."}</p></div>}
+        {status === "loading" && <div className="tgh-side" aria-live="polite"><p className="tgh-note">Asking the graph for the steps</p></div>}
+        {status === "idle" && <div className="tgh-side" aria-live="polite">{idle(tools.length, servers)}</div>}
+      </div>
+      <div className="tgh-foot">
+        {status === "ok" ? <Cypher qs={res.data.cypher} /> : <span />}
+        {explorer && (
+          <a href={page(status === "ok" ? `/explorer?scene=find&store=${explorer}&task=${encodeURIComponent(res.task)}` : "/explorer")}>
+            {status === "ok" ? "Open in explorer" : "Open the explorer"}
+          </a>
         )}
       </div>
-      <figcaption className="tgh-foot">
-        {status === "ok" ? <Cypher qs={res.data.cypher} /> : <span />}
-        <a href={page(status === "ok" ? `/explorer?scene=find&store=${STORE}&task=${encodeURIComponent(res.task)}` : "/explorer")}>
-          {status === "ok" ? "Open in explorer" : "Open the explorer"}
-        </a>
-      </figcaption>
+      {foot}
+    </div>
+  );
+}
+
+// a shipped catalog: its graph and find_tools from app.py, or in the static build from Relate WebAssembly in this tab
+function Shipped({ id, examples, auto }) {
+  const graph = useGraph(id);
+  const find = (t, main) => getJSON(`/api/find?store=${id}&task=${encodeURIComponent(t)}${main ? `&main=${encodeURIComponent(main)}` : ""}`);
+  const idle = (n, servers) => (
+    <>
+      <p className="tgh-note">{n ? `${n.toLocaleString("en-US")} tools from ${servers} MCP servers` : "The tools"}, kept as a graph in Neo4j Relate. A line joins a tool to one that runs after it.</p>
+      {STATIC && <p className="tgh-note">Answered in this tab by Relate WebAssembly on the same graph, with word search as without an API key.</p>}
+    </>
+  );
+  return <Asker graph={graph} find={find} examples={examples} auto={auto} idle={idle} explorer={id} />;
+}
+
+const INDEX = `.venv/bin/python mcp_tools.py servers.json > my-catalog.json
+.venv/bin/python toolgraph.py index my-catalog.json my.rl      # needs OPENAI_API_KEY
+.venv/bin/python gaps.py feeds my.rl my-catalog.json           # FEEDS chosen by a model`;
+
+// "Your tools": a pasted tools/list, built into a graph in this tab without a key (src/paste.js, site/build.js)
+function Mine() {
+  const [text, setText] = useState("");
+  const [server, setServer] = useState("mine");
+  const [built, setBuilt] = useState(null);   // { graph, stats, find, cypher, server, example, id }
+  const [editing, setEditing] = useState(true);
+  const [state, setState] = useState(null);   // null | "building" | error text
+  const area = useRef(null);
+
+  async function make(t = text, name = server, example = null) {
+    setState("building");
+    try {
+      const { build } = await import("../paste.js");
+      const b = await build(t, name);
+      setBuilt({ ...b, example, id: Date.now() });
+      setEditing(false);
+      setState(null);
+    } catch (e) {
+      setState(String(e.message || e));
+    }
+  }
+  async function example(k) {
+    setState("building");
+    try {
+      const { EXAMPLES } = await import("../paste.js");
+      const t = JSON.stringify(await EXAMPLES[k](), null, 1);
+      setText(t); setServer(k);
+      await make(t, k, k);
+    } catch (e) {
+      setState(String(e.message || e));
+    }
+  }
+
+  const s = built?.stats;
+  const keyless = (
+    <div className="tgh-keyless">
+      <p className="tgh-note">
+        Built here without a key, from names only: an argument named like a field of another tool's declared result
+        (MCP <code>outputSchema</code>), or an id-like argument such as <code>channel_id</code> from the tool that lists
+        channels. The first match is kept, so an edge can be wrong. The reasoned edges an LLM writes, such as a check that
+        must run before a commit, need the command line with a key:
+      </p>
+      <pre className="log tgh-cmd">{INDEX}</pre>
+    </div>
+  );
+
+  if (editing || !built) {
+    return (
+      <div className="tgh-paste">
+        <label className="tgh-paste-label" htmlFor="tgh-list">Paste your MCP server's <code>tools/list</code> reply</label>
+        <textarea id="tgh-list" ref={area} className="tgh-list" rows={7} spellCheck={false} value={text}
+                  placeholder={'{"tools": [{"name": "list_channels", "description": "...", "inputSchema": {...}, "outputSchema": {...}}]}'}
+                  onChange={(e) => setText(e.target.value)} />
+        <div className="tgh-paste-row">
+          <label className="tgh-server">Server name
+            <input value={server} maxLength={40} onChange={(e) => setServer(e.target.value)} autoComplete="off" />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={!text.trim() || state === "building"} onClick={() => make()}>Build the graph</button>
+          {built && <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Back to the graph</button>}
+        </div>
+        <div className="tgh-paste-row tgh-paste-ex" role="group" aria-label="Real tools/list replies">
+          <span>Or build a real one:</span>
+          <button type="button" className="tgh-chip" onClick={() => example("slack")} disabled={state === "building"}>Slack server, 8 tools</button>
+          <button type="button" className="tgh-chip" onClick={() => example("github")} disabled={state === "building"}>GitHub server, 26 tools</button>
+        </div>
+        {state === "building" && <p className="tgh-note" aria-live="polite">Building the graph in this tab</p>}
+        {state && state !== "building" && <p className="tgh-err" role="alert">{state}</p>}
+        <p className="tgh-note">Nothing leaves this tab: Relate WebAssembly builds and searches the graph here.</p>
+        {keyless}
+      </div>
+    );
+  }
+  const idle = (n) => <p className="tgh-note">{n} tools from your list, built into a graph in this tab. Describe a task.</p>;
+  const foot = (
+    <div className="tgh-built">
+      <Cypher qs={built.cypher} title="The Cypher that built it" />
+      {keyless}
+    </div>
+  );
+  return (
+    <>
+      <div className="tgh-stats" aria-live="polite">
+        <p><code>{built.server}</code>: {s.tools} tools, {s.declared} with a declared result; {s.best} arguments traced to the
+          tool whose result fills them (FEEDS), {s.deps} run-order {s.deps === 1 ? "line" : "lines"}.</p>
+        <button type="button" className="btn btn-ghost tgh-edit" onClick={() => { setEditing(true); setTimeout(() => area.current?.focus(), 0); }}>Edit the list</button>
+      </div>
+      <Asker key={built.id} graph={built.graph} find={(t, m) => Promise.resolve().then(() => built.find(t, m))}
+             examples={MINE_EXAMPLES[built.example] || []} auto={false} idle={idle} explorer={null} foot={foot} />
+    </>
+  );
+}
+
+function HeroTry() {
+  const [cat, setCat] = useState(CATALOGS[0].id);
+  const [counts, setCounts] = useState({});
+  const moved = useRef(false); // the reader switched: no typing animation after the first catalog
+  useEffect(() => {
+    getJSON("/api/stores").then((l) => setCounts(Object.fromEntries(l.map((s) => [s.id, s.tools]))), () => {});
+  }, []);
+  const choose = (id) => { moved.current = true; setCat(id); };
+  const c = CATALOGS.find((x) => x.id === cat);
+  const known = Object.keys(counts).length > 0;
+  return (
+    <figure className="tgh panel">
+      <div className="tgh-cats" role="group" aria-label="Catalog">
+        <span className="tgh-cats-label" aria-hidden="true">Catalog</span>
+        {CATALOGS.filter((x) => !known || counts[x.id]).map((x) => (
+          <button key={x.id} type="button" aria-pressed={cat === x.id} onClick={() => choose(x.id)}>{x.label(counts[x.id])}</button>
+        ))}
+        <button type="button" aria-pressed={cat === MINE} onClick={() => choose(MINE)}>Your tools/list</button>
+      </div>
+      {cat === MINE ? <Mine /> : <Shipped key={cat} id={cat} examples={c.examples} auto={!moved.current} />}
     </figure>
   );
 }
@@ -229,7 +394,7 @@ export default function Hero() {
           Toolgraph returns the steps a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
           Your agent connects to one MCP server.
         </p>
-        <HeroGraph />
+        <HeroTry />
       </div>
     </section>
   );
