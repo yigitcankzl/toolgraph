@@ -63,7 +63,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 | Full-text index and `SEARCH` | `toolgraph.py:1128`, `toolgraph.py:1236` (keyless search); `memory.py:626` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
 | Quantified path patterns | `toolgraph.py:1422` (`path_pattern`), `toolgraph.py:1440` (`walk`); `serve.py:521` (`ENTRIES`); `contracts.py:62` (`CYCLES`) | a tool's prerequisites in one walk; the run order as a query (a step is 1 + its longest prerequisite path in the answer) |
 | `CALL (x) { ... }` subqueries with `UNWIND`; `CALL () { ... UNION ALL ... }` | `toolgraph.py:1460` (`walk_many`); `memory.py:162` (`RELEARN`) | every candidate's chain in one statement; learned edges from runs and replays in one query |
-| `SHORTEST` | `contracts.py:76` (`WHY`); `site/find.js:484`; `facts.py:224` (`ANY SHORTEST` over foreign keys) | why one tool needs another; how two tables join |
+| `SHORTEST` | `contracts.py:76` (`WHY`); `site/find.js:554`; `facts.py:224` (`ANY SHORTEST` over foreign keys) | why one tool needs another; how two tables join |
 | `EXISTS { }` and `COUNT { }` subqueries | `contracts.py:315` (invariants); `memory.py:187` | graph invariants; support and contradictions of a learned edge |
 | `OPTIONAL MATCH` + `UNION ALL` | `toolgraph.py:809` (`DRIFT`) | tool definitions changed, added or removed since the build |
 | Graph invariants as Cypher queries | `contracts.py:312` (`INVARIANTS`) | six checks, one query each; `check.sh` pins their counts per store |
