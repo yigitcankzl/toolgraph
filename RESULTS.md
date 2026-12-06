@@ -2747,7 +2747,9 @@ Selection is not the gap. On the 57 dev tasks:
 - the graph's recall@20 is 0.767, with 16 tasks complete;
 - the predictor's recall is 0.675 with gpt-oss and 0.791 with qwen, at about 7 tools each;
 - the graph makes no LLM call to get there. The predictor uses one LLM call with AppWorld's own prompt and 3 train
-  demos.
+  demos. (Precisely: no LLM call chooses the APIs. In the 0.767 arm one LLM call picks the main tool from the search
+  hits, as find_tools does with a key, and the rest comes from search and graph walks; the keyless arm, full-text
+  search and no LLM call, has recall@20 0.815 with 10 tasks complete, `results/appworld-stage1.json`.)
 
 The remaining gap is in how the run goes. gpt-oss sometimes ended a run at turn 1 after the host's find_tools turn,
 and two tasks were lost by both models in every trial. The changes stay in serve.py, off unless asked for:
