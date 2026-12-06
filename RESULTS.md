@@ -2717,3 +2717,15 @@ the bar was 1/3). Calibration on dev (qwen3.6-35b-a3b, only the involved service
   timeouts before the crash and ran again on the relaunch (not passed).
   `eval/bfcl_agent.py rescore` (BFCL's checker on every logged run, needs the clone): 958 runs, 0 differ;
   `eval/bfcl_agent.py` keyless -> `bfcl: ok`.
+
+## AppWorld stage 2: 457 APIs, multi-app tasks, AppWorld's own agent setup and evaluator (eval/appworld_agent.py; PREREG "AppWorld stage 2")
+
+AppWorld 0.1.3.post1, 60 seeded `test_normal` tasks, 2 models, AppWorld's unmodified evaluator, 0 of 240 runs
+incomplete. Tasks passed (TGC, both models): **AppWorld's API-predictor setup 70/120, Toolgraph + FEEDS 57/120**
+(gpt-oss 24 / 21, qwen 46 / 36); scenarios passed 44/82 vs 33/82. **The "more tasks" claim is missed and "matches"
+does not hold** (13 behind; the bar for "matches" was 5). Toolgraph used 1.9x the prompt tokens (490k vs 260k a run)
+and hit the 49-turn cap more often (19 vs 14); no run hit the context limit.
+- **Run conduct, disclosed:** 6 workers started; with the machine's browser and other sessions running, free memory
+  fell below 3 GB, so workers 3-5 were stopped by PID and their slices run later (3 at a time), and the last slice was
+  split in two disjoint halves (`run 4 12`, `run 10 12`). A stopped worker's cell in progress had no row and ran again
+  from the start; no logged run was changed or rerun. `results/appworld-stage2.json` has the per-task verdicts.

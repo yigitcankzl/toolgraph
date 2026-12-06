@@ -1,0 +1,413 @@
+{
+ "tasks": 60,
+ "seed": 20261206,
+ "runs": 240,
+ "per_arm": {
+  "predictor": {
+   "runs": 120,
+   "tgc": 70,
+   "completed": 106,
+   "context": 0,
+   "turn_cap": 14,
+   "mean_prompt_tokens": 260472,
+   "mean_turns": 20.9,
+   "failed_calls": 615,
+   "tests_passed": 624,
+   "tests": 778,
+   "sgc_scenarios": "44/82"
+  },
+  "toolgraph": {
+   "runs": 120,
+   "tgc": 57,
+   "completed": 101,
+   "context": 0,
+   "turn_cap": 19,
+   "mean_prompt_tokens": 490540,
+   "mean_turns": 22.4,
+   "failed_calls": 659,
+   "tests_passed": 578,
+   "tests": 778,
+   "sgc_scenarios": "33/82"
+  }
+ },
+ "per_model": {
+  "predictor gpt-oss-120b": {
+   "runs": 60,
+   "tgc": 24
+  },
+  "predictor qwen3.6-35b-a3b": {
+   "runs": 60,
+   "tgc": 46
+  },
+  "toolgraph gpt-oss-120b": {
+   "runs": 60,
+   "tgc": 21
+  },
+  "toolgraph qwen3.6-35b-a3b": {
+   "runs": 60,
+   "tgc": 36
+  }
+ },
+ "per_task": {
+  "7847649_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "0de03ea_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "59fae45_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "0de03ea_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "f323bae_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "6b6ca61_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "425a494_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "042a9fc_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "9016950_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "afc4005_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "6b6ca61_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "bde252e_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "3aa1a22_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "652485c_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "552869a_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "9016950_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "fd1f8fa_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "b9c5c9a_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "29a7b7e_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "3d9a636_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "ccf4b82_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "09b0ee6_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "634f342_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "fd1f8fa_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "986aa4e_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "8749218_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "32616b5_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "b6d1104_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "ffe6d5e_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "3aa1a22_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "59fae45_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "7847649_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "425a494_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "d18139b_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "a30375d_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "c77c005_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "2c544f9_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "dac78d9_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "1150ed6_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "024c982_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "83a7951_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "c77c005_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "652485c_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "425a494_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "325d6ec_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "1150ed6_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "d194965_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "a30375d_2": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "90adc3f_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "0d01c76_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "31dc501_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "ccf4b82_3": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "f861c32_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "8749218_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "3b8fb7a_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "d194965_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "0a9d82a_3": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "c77c005_2": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": true,
+   "toolgraph qwen3.6-35b-a3b": false
+  },
+  "3b8fb7a_1": {
+   "predictor gpt-oss-120b": true,
+   "toolgraph gpt-oss-120b": true,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": true
+  },
+  "32616b5_1": {
+   "predictor gpt-oss-120b": false,
+   "toolgraph gpt-oss-120b": false,
+   "predictor qwen3.6-35b-a3b": false,
+   "toolgraph qwen3.6-35b-a3b": false
+  }
+ }
+}
