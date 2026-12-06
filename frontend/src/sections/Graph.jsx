@@ -53,8 +53,16 @@ export function litFromFind(data) {
   const edges = [];
   for (const t of chain)
     for (const x of t.needs || [])
-      if (byName.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: req.has(t.name) && req.has(x.tool) });
-  const steps = chain.map((t) => ({ name: t.name, step: t.step, main: t.role === "main", opt: !req.has(t.name), num: req.has(t.name) ? levels.indexOf(t.step) + 1 : null }));
+      if (byName.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: !!x.required && req.has(t.name) && req.has(x.tool) });
+  // must: reached from the main tool over required edges only; a numbered step reached over an optional edge
+  // ("may use", as find_tools' text says) is not counted as required
+  const must = new Set(chain.filter((t) => t.role === "main").map((t) => t.name));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const t of chain) if (must.has(t.name))
+      for (const x of t.needs || []) if (x.required && byName.has(x.tool) && req.has(x.tool) && !must.has(x.tool)) { must.add(x.tool); grew = true; }
+  }
+  const steps = chain.map((t) => ({ name: t.name, step: t.step, main: t.role === "main", opt: !req.has(t.name), may: req.has(t.name) && !must.has(t.name), num: req.has(t.name) ? levels.indexOf(t.step) + 1 : null }));
   return { steps, edges, flat: data?.flat || [] };
 }
 

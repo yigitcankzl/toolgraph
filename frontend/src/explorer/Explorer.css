@@ -131,6 +131,8 @@
 .ex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ex-chip { background: var(--sunk); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 5px 10px; cursor: pointer; font: inherit; }
 .ex-chip:hover { border-color: var(--mute); }
+.ex-examples { flex-basis: 100%; margin-top: 0; font-size: 13px; }
+.ex-chip[aria-pressed="true"] { border-color: var(--accent, var(--mute)); }
 .ex-inline { background: none; border: 0; padding: 0; color: var(--violet); font: inherit; cursor: pointer; }
 .ex-inline:hover { text-decoration: underline; }
 

@@ -179,7 +179,8 @@ export default function Demo() {
     log.scrollTop = !at ? 0 : mark === 1 ? at.offsetTop + at.offsetHeight - log.clientHeight + 14 : at.offsetTop + 1;
   }, [now, playing, mark]);
 
-  const play = () => { if (now >= end) setT(0); setPlaying(!playing || now >= end); };
+  // from a held step (a step button), Play moves on at once: the reader has already read it
+  const play = () => { if (now >= end) setT(0); else if (!playing && mark != null) setT(now + 1); setPlaying(!playing || now >= end); };
   const restart = () => { setT(0); setPlaying(true); setMark(null); setPane("log"); };
   const choose = (k) => { setKey(k); restart(); };
     const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
@@ -190,8 +191,8 @@ export default function Demo() {
     if (!stageRef.current || step === 0) return;
     const id = setTimeout(() => { // once the step's lines are laid out
       const st = stageRef.current, behavior = reducedMotion() ? "auto" : "smooth";
-      // a phone: the lane switch, then the shown lane's name, reason and graph; a wide screen: the whole strip
-      const el = narrow ? st?.querySelector(".stage-tabs") || st : st, r = el?.getBoundingClientRect();
+      // a phone: the legend and the lane switch, then the shown lane's name, reason and graph; a wide screen: the whole strip
+      const el = narrow ? (st?.querySelector(".mg-legend") || st?.querySelector(".stage-tabs")) || st : st, r = el?.getBoundingClientRect();
       const lane = narrow ? st?.querySelector(".lane:not([hidden])")?.getBoundingClientRect() : r;
       if (!r || (r.top >= NAV && (lane || r).bottom <= window.innerHeight)) return;
       if (narrow) window.scrollTo({ top: window.scrollY + r.top - NAV, behavior }); // the switch clears the sticky nav
@@ -210,7 +211,7 @@ export default function Demo() {
       const st = stageRef.current, out = st?.querySelector(".lane-tg .lane-db");
       if (!out) return;
       const whole = !narrow && out.getBoundingClientRect().bottom - st.getBoundingClientRect().top <= window.innerHeight - NAV - 24;
-      const top = (narrow ? st.querySelector(".stage-tabs") : whole ? st : st.querySelector(".lane-fl .lane-db")) || out;
+      const top = (narrow ? (st.querySelector(".mg-legend") || st.querySelector(".stage-tabs")) : whole ? st : st.querySelector(".lane-fl .lane-db")) || out;
       // scroll at least enough to show the outcome, at most so the top stays under the nav (the outcome wins if both can't fit)
       const lo = out.getBoundingClientRect().bottom - (window.innerHeight - 12), hi = top.getBoundingClientRect().top - NAV;
       const dy = whole ? hi : lo > hi ? lo : Math.min(Math.max(0, lo), hi);

@@ -53,7 +53,7 @@ function Steps({ res, stage, active, setActive }) {
   const flat = new Set(lit.flat);
   const entry = new Map(data.tools.map((t) => [t.name, t]));
   const shown = lit.steps.filter((s) => s.step <= stage).sort((a, b) => a.opt - b.opt || a.step - b.step);
-  const needed = lit.steps.filter((s) => !s.opt);
+  const needed = lit.steps.filter((s) => !s.opt && !s.may);
   const missed = needed.filter((s) => !flat.has(s.name));
   const done = stage >= Math.max(...lit.steps.map((s) => s.step));
   return (
@@ -70,7 +70,8 @@ function Steps({ res, stage, active, setActive }) {
                 <span className="sr-only">{s.opt ? "Optional: " : `Step ${s.num}: `}</span>
                 <code className="tgh-tool">{short(s.name)}</code>
                 {s.opt ? <span className="tgh-srv">optional</span> : <span className="tgh-srv">{s.name.split(".")[0]}</span>}
-                {!s.opt && !flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
+                {s.may && <span className="tgh-srv">may use</span>}
+                {!s.opt && !s.may && !flat.has(s.name) && <span className="tgh-miss">search alone misses it</span>}
                 {why.length > 0 && (
                   <ul className="tgh-why" aria-label="Runs after">
                     {why.map((e) => (
@@ -232,7 +233,7 @@ function Asker({ graph, find, examples, auto, idle, explorer, foot }) {
         <div className="tgh-graph">
           <ToolGraph graph={graph} lit={lit} stage={stage} active={active} onActive={setActive} label={summary} className="tg-intro" />
           <ul className="tgh-legend" aria-hidden="true">
-            <li><span className="k-step">1</span>required steps, in run order</li>
+            <li><span className="k-step">1</span>steps, in run order</li>
             <li><span className="k-opt" />optional</li>
             <li><span className="k-ring" />what search alone returns</li>
             <li><span className="k-line" />runs before the tool it points to</li>
@@ -356,7 +357,7 @@ function Mine() {
   return (
     <>
       <div className="tgh-stats" aria-live="polite">
-        <p><code>{built.server}</code>: {s.tools} tools, {s.declared} with a declared result; {s.best} arguments traced to the
+        <p><code>{built.server}</code>: {s.tools} tools{s.declared ? `, ${s.declared} with a declared result` : ""}; {s.best} arguments traced to the
           tool whose result fills them (FEEDS), {s.deps} run-order {s.deps === 1 ? "line" : "lines"}.</p>
         <button type="button" className="btn btn-ghost tgh-edit" onClick={() => { setEditing(true); setTimeout(() => area.current?.focus(), 0); }}>Edit the list</button>
       </div>

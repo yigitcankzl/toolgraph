@@ -10,6 +10,9 @@ const REPO = "https://github.com/yigitcankzl/toolgraph";
 const LINKS = [["Overview", page("/")], ["Real runs", page("/#demo")], ["How it works", page("/#how-it-works")], ["Relate", page("/#relate")], ["GitHub", REPO]];
 const ORDER = ["large", "main", "skills", "large1k", "neo4j"];
 const ALIAS = { demo: "main", "1k": "large1k" };
+// requests a Neo4j user types first, each checked on neo4j3.rl keyless and with a key
+const EXAMPLES = { neo4j: ["Create a uniqueness constraint on Person name", "Show me the constraints in my database",
+  "Count the Person nodes in the Neo4j database", "Show me the schema of my Neo4j database"] };
 const KIND = { parameter: "gives it a value", precondition: "must hold first", state_read: "reads the state it changes", fix: "runs when a check fails" };
 const api = (path, store, args) => getJSON(`/api/${path}?store=${store}&` + new URLSearchParams(args).toString());
 const NO_WASM = "Relate WebAssembly could not answer in this browser.";
@@ -387,6 +390,12 @@ export default function Explorer({ params }) {
                   <input id="ex-taskin" value={task} placeholder="Describe a task" autoComplete="off" maxLength={300} onChange={(e) => setTask(e.target.value)} />
                   <button className="btn btn-primary" type="submit" disabled={!task.trim()}>Find the steps</button>
                 </form>
+                {EXAMPLES[store] && (
+                  <div className="ex-chips ex-examples" role="group" aria-label="Example tasks">
+                    {EXAMPLES[store].map((x) => <button key={x} type="button" className="ex-chip" aria-pressed={sel?.task === x}
+                      onClick={() => { setTask(x); setSel({ type: "task", task: x }); }}>{x}</button>)}
+                  </div>
+                )}
                 <datalist id="ex-tools">{[...names].map((n) => <option key={n} value={n} />)}</datalist>
               </div>
               <Canvas graph={graph} lit={lit} active={active} onActive={setActive} onPick={pickTool} label={label} fitKey={`${store}|${fitKey}`} />
