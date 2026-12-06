@@ -992,12 +992,21 @@ def error_producers(db, name, text):
     return out
 
 
+OTHER_SERVER = """MATCH (:Tool {name: $n})-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE d.source = 'alternatives'
+RETURN b.name AS t, b.server AS s, d.reason AS why ORDER BY t"""
+
+
 def failure_notes(db, mem, name, out):
     """Extra recovery hints after a failed call: what the error points to, and alternatives the memory has seen."""
     notes = []
     hits = error_producers(db, name, error_text(out))
     if hits:
         notes.append("The error points to: " + "; ".join(f"{t} ({why})" for t, why in hits) + ".")
+    other = [r for r in db.execute(OTHER_SERVER, {"n": name})
+             if {"t", "s"} <= set(r.keys()) and (tg.HOST_SERVERS is None or r["s"] in tg.HOST_SERVERS)]
+    if other:  # the store's fix edges (gaps.py alternatives): the same operation on another server
+        notes.append(f"{name} may refuse this input; the same operation on another server: "
+                     + ", ".join(r["t"] for r in other) + ". Call it with the same arguments.")
     alts = memory.alternatives_of(mem, name)
     if alts:
         notes.append("In earlier runs, when this failed, the task was done with: " + ", ".join(

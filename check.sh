@@ -59,6 +59,7 @@ $P tests/test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-server rival flag, a write request's per-server choices, a weak answer unnumbered, optional state changes only_if_needed; the main pick by request words, "one of" across servers, run_by, no tool fits, "after creation" edges out of the steps
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")
 $P tests/test_down.py | grep -q "down: ok"  # a server that failed in the session (unknown server, exited, never started) is left out of find_tools, said once
+$P tests/test_refuse.py | grep -q "refuse: ok"  # a refused call names the same operation on another server (alternatives fix edges)
 $P tests/test_direct.py | grep -q "direct: ok"  # a tools/call by a tool's own name ("execute_sql") reaches postgres-mcp.execute_sql over stdio; plan_code/run_code only with TOOLGRAPH_CODE=on
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
 $P grain.py | grep -q "grain: ok"; $P tests/test_grain.py 2>/dev/null | grep -q "grain-mcp: ok"  # TOOLGRAPH_GRAIN: data profile + grain notes, in process and over stdio (off by default; PREREG "Grain guard")
