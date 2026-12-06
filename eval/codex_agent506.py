@@ -160,7 +160,7 @@ def run_one(arm, sc, task, rep, tag, check, lean=True, reset=la.reset):
             continue
         if not answered and status != "timeout":
             return None
-        r = {"scenario": sc, "arm": arm, "lean": lean if arm == "toolgraph" else None, "rep": rep, "model": ca.MODEL,
+        r = {"scenario": sc, "arm": arm, "lean": lean if arm == "toolgraph" else None, "rep": rep, "model": ca.MODEL, "prompt": ca.PROMPT,
              "done": bool(check(sc)), **s, "wall_s": round(wall, 1), "exit": status, "calls": calls(events),
              "log": str(Path(f"{log}.jsonl").relative_to(ROOT))}
         r["find_tools"] = sum(c["tool"] == "find_tools" for c in r["calls"])
@@ -259,6 +259,8 @@ if __name__ == "__main__":
             print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:120].replace("\n", " "))
         print("reply:", r["reply"][:300])
     elif cmd == "run":
+        if EXP is EXPS["run3"]:  # PREREG "Codex client A/B, 506 tools, run 3": the hint in both arms' prompt
+            ca.PROMPT += HINT
         reps = int(sys.argv[2]) if len(sys.argv) > 2 else 2
         for rep in range(reps):  # rep 0: all then toolgraph per task; rep 1: toolgraph then all (as run 1)
             for sc in EXP["tasks"]:

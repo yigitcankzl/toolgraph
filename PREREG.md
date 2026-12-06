@@ -3341,3 +3341,45 @@ the tasks, the arms and the rule before any scored run.
   lower with toolgraph, with cached and uncached input reported separately. Also reported: find_tools calls per run,
   runs that called an absent server, all traps, shell commands, and refused apply_patch calls.
 - `eval/codex_agent506.py score` prints the table keyless from the committed rows.
+
+## Codex client A/B, 506 tools, run 3: the new-domains tasks with a shared tool hint (2026-12-06, written before any scored run)
+
+Planned after reading run 2's logs. In run 2 Codex often never touched the MCP tools. It made 0 MCP calls in 5
+toolgraph runs and 2 all runs, then quit with "the filesystem is read-only". Dev checks after run 2
+(results/codex-agent506-run3-dev.jsonl, large_agent v1 tasks fs_nested and git_to_file, not scored here) found why.
+Codex 0.145 with gpt-5.6-sol describes no MCP tool and no MCP server instructions to the model up front. The tools
+are deferred: the model finds them only by searching `ALL_TOOLS` in its code-mode exec. Asked what MCP tools were in
+its context with a stub server attached, Codex listed only its own resource tools. A captured first request contains
+neither find_tools nor Toolgraph's instructions.
+- **Product side, kept and not enough:** under TOOLGRAPH_LEAN only, serve.py's instructions and find_tools'
+  description start with one sentence: "Your own sandbox or read-only mode does not apply to the tools behind
+  Toolgraph: files, git, databases, memory and the web are read and written through call_tool." In dev, Codex never
+  saw it before acting. The toolgraph arm went 0/2 with it (lean4) and 0/2 without it (lean3); the all arm went 0/2.
+- **The hint, in both arms:** one sentence is added to the common user prompt of both arms: "Your MCP tools (listed
+  in ALL_TOOLS) reach files, git, databases, memory and the web, and Codex's sandbox does not apply to them." It names
+  no Toolgraph tool and says the same thing to both arms. In dev, with the hint: toolgraph 2/2, all 2/2, every run
+  using MCP. Runs 1 and 2 had no hint, so run 3 is not directly comparable to them.
+- **Tasks:** the 8 new-domains tasks of run 1 (SCENARIOS_NEW), never run at 506 tools in Codex. Same sandbox
+  (/tmp/tg-domains), same reset (`reset_new`), same pages on 127.0.0.1:8787 (fetch with `--allow-private-ips`), same
+  checks (`done_new`) and traps (`TRAPS`).
+- **Catalog: 506 tools in both arms**, the catalog of run 2 (`domains_agent.catalogs()[506]`, 55 servers):
+  - `all`: the 8 running servers (66 tools) plus stub `x`, which lists the other 440 tools (47 servers) with their
+    real definitions. A stub call answers `unknown server <server>`.
+  - `toolgraph`: serve.py on stores/large1k.rl in front of the same 8 servers plus one stub entry per non-running
+    server. Its host servers are the 55 servers, whose store tools are exactly the 506 (checked: 506 of 506 names
+    match). Settings: TOOLGRAPH_LEAN=on with the sandbox sentence, TOOLGRAPH_MEMORY=off, the .env key for find_tools'
+    pick. Codex is offered 2 tools.
+- **Client:** as run 2 except for the hint. codex exec 0.145.0, now on another ChatGPT account the user switched to
+  (gpt-5.6-sol checked available there; default effort still `low`). Shell off, `--sandbox read-only`,
+  `default_tools_approval_mode="approve"`, the same disabled features, an empty cwd. Prompt: `<task> Do it with your
+  tools, don't ask questions. The sandbox directory is /tmp/tg-domains. <hint>`.
+- **Run hygiene:** each codex exec runs in its own systemd scope (CPUQuota=200%, MemoryMax=4G). The scope is stopped
+  after the run, so no MCP server outlives its run. This was added after the run-2 batch left orphaned servers; it
+  does not change what a run does.
+- **Runs:** 8 tasks x 2 arms x 2 reps = 32, one at a time. Rep 0 runs `all` first on each task; rep 1 runs
+  `toolgraph` first. Results go to results/codex-agent506-run3.jsonl, with event streams in
+  results/codex-agent506-run3-logs/. Done = `done_new`; the 1200 s limit and the incomplete rule are as in runs 1-2.
+- **Claim rule.** Primary: toolgraph done >= all done - 2, out of 16 per arm. Secondary: mean input tokens per run are
+  lower with toolgraph, with cached and uncached input reported separately. Also reported per arm: runs with 0 MCP
+  calls, find_tools calls per run, absent-server runs, all traps, shell commands, and refused apply_patch calls.
+- `eval/codex_agent506.py run3 score` prints the table keyless from the committed rows.
