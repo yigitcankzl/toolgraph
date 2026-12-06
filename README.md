@@ -11,6 +11,12 @@ order, each with its reason.**
 
 ![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
+**As accurate as putting every tool in the prompt, at 5x to 26x fewer tokens.** On the 8 held-out tasks with real
+MCP servers (2 models x 3 runs), Toolgraph finished 45/48 at 17.9k prompt tokens a run against 43/48 at 87.8k for all
+126 tools ([held-out tasks](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks); the all-tools arm was added after the other two). With the catalog grown to 506 tools it finished 45/48 at 25.4k against 41/48 at 650k (the pre-registered
+bar, +6 at 506, was missed by 2;
+[catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool)).
+
 **On AppWorld's 57 dev tasks (457 APIs), FEEDS edges take the graph's recall@20 from 0.47 to 0.77, about what
 AppWorld's own LLM API predictor reaches, without an LLM choosing the APIs.**
 
