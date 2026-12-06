@@ -1,0 +1,50 @@
+[
+ {
+  "tool": "relate.write_cypher",
+  "statement": "CREATE CONSTRAINT person_name IF NOT EXISTS FOR (p:Person) REQUIRE p.name IS UNIQUE",
+  "error": false,
+  "reply": "{\"columns\":[],\"columnTypes\":[],\"rows\":[],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":1,\"constraints_removed\":0},\"notifications\":[],\"el"
+ },
+ {
+  "tool": "neo4j-cypher.write_neo4j_cypher",
+  "statement": "CREATE INDEX person_age IF NOT EXISTS FOR (p:Person) ON (p.age)",
+  "error": true,
+  "reply": "Error calling tool 'write_neo4j_cypher': Only write queries are allowed for write-query"
+ },
+ {
+  "tool": "relate.write_cypher",
+  "statement": "CREATE INDEX person_age IF NOT EXISTS FOR (p:Person) ON (p.age)",
+  "error": false,
+  "reply": "{\"columns\":[],\"columnTypes\":[],\"rows\":[],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":1,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[],\"el"
+ },
+ {
+  "tool": "neo4j-cypher.read_neo4j_cypher",
+  "statement": "SHOW CONSTRAINTS",
+  "error": false,
+  "reply": "[{\"id\": 0, \"name\": \"person_name\", \"type\": \"NODE_PROPERTY_UNIQUENESS\", \"entityType\": \"NODE\", \"labelsOrTypes\": [\"Person\"], \"properties\": [\"name\"], \"ownedIndex\": \"person_name\", \"propertyType\": null, \"enforcedLabel\": null}]"
+ },
+ {
+  "tool": "neo4j-cypher.read_neo4j_cypher",
+  "statement": "SHOW INDEXES",
+  "error": false,
+  "reply": "[{\"id\": 0, \"name\": \"index_1b9dcc97\", \"state\": \"ONLINE\", \"populationPercent\": 100.0, \"type\": \"LOOKUP\", \"entityType\": \"RELATIONSHIP\", \"labelsOrTypes\": null, \"properties\": null, \"indexProvider\": \"token-lookup-1.0\", \"owningConstraint\": null, \"lastRead\": null, \"readCount\": 0}, {\"id\": 0, \"name\": \"index_46"
+ },
+ {
+  "tool": "relate.read_cypher",
+  "statement": "SHOW CONSTRAINTS",
+  "error": false,
+  "reply": "{\"columns\":[\"id\",\"name\",\"type\",\"entityType\",\"labelsOrTypes\",\"properties\",\"ownedIndex\",\"propertyType\",\"enforcedLabel\"],\"columnTypes\":[\"INTEGER\",\"STRING\",\"STRING\",\"STRING\",\"LIST\",\"LIST\",\"STRING\",\"ANY\",\"ANY\"],\"rows\":[{\"id\":0,\"name\":\"person_name\",\"type\":\"NODE_PROPERTY_UNIQUENESS\",\"entityType\":\"NODE\",\"la"
+ },
+ {
+  "tool": "relate.read_cypher",
+  "statement": "SHOW INDEXES",
+  "error": false,
+  "reply": "{\"columns\":[\"id\",\"name\",\"state\",\"populationPercent\",\"type\",\"entityType\",\"labelsOrTypes\",\"properties\",\"indexProvider\",\"owningConstraint\",\"lastRead\",\"readCount\"],\"columnTypes\":[\"INTEGER\",\"STRING\",\"STRING\",\"FLOAT\",\"STRING\",\"STRING\",\"ANY\",\"ANY\",\"STRING\",\"ANY\",\"ANY\",\"INTEGER\"],\"rows\":[{\"id\":0,\"name\":\"ind"
+ },
+ {
+  "tool": "relate.get_schema",
+  "statement": null,
+  "error": false,
+  "reply": "{\"Person\":{\"type\":\"node\",\"count\":1,\"properties\":{\"age\":{\"type\":\"Integer\"},\"name\":{\"type\":\"String\"}}}}"
+ }
+]

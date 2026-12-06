@@ -3463,3 +3463,19 @@ current main as in run 4, unchanged from here until the 32 runs are scored.
   same 59) and one dev run per arm on the neo4j2 task `rename` (fix v2's design set, not among the 8; both done, through
   the bridge) in results/codex-agent506-run5-dev.jsonl; they are not scored.
 - `eval/codex_agent506.py run5 score` prints the table keyless from the committed rows.
+
+## Probe: schema statements on Relate through each Cypher tool (2026-12-07, written before the probe)
+
+**Exploratory, no agent, no model.** Judge panel 14 typed neighbouring Neo4j wordings ("Show me the constraints in my
+database", "Create an index on Person name") and find_tools led with tools that do not do them. Before any store fact is
+written for them, this probe measures which tool runs which schema statement on Relate.
+- **Setup:** `eval/schema_probe.py`: `relate serve` (Relate 1.4.0) on a scratch store with one `:Person {name}` node, as
+  eval/neo4j_agent.py starts it (Bolt for Neo4j's mcp-neo4j-cypher 0.6.0, MCP over HTTP for Relate's own server).
+- **Calls, once each, in this order:** relate.write_cypher `CREATE CONSTRAINT ... REQUIRE p.name IS UNIQUE`;
+  neo4j-cypher.write_neo4j_cypher `CREATE INDEX ... ON (p.age)`; relate.write_cypher the same index;
+  neo4j-cypher.read_neo4j_cypher `SHOW CONSTRAINTS` and `SHOW INDEXES`; relate.read_cypher the same two;
+  relate.get_schema (does its text name the constraint?).
+- **Recorded:** per call, error or not and the first 300 characters of the reply, to results/schema-probe.json.
+- **Use rule:** a store fact (eval/neo4j3_agent.py FACTS, on an existing fix edge) is added only where a call failed and
+  the other tool of that fix edge ran the same statement; its words are the statement's (constraint, index). Requests
+  for a statement only one tool here ran lead with that tool. Nothing else changes from this probe.
