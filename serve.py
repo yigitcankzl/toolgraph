@@ -81,7 +81,9 @@ FIND = {"name": "find_tools", "description": (
     "depend on each other and can be called at the same time. Call this before call_tool. If the main tool is the "
     "wrong one, call it again with main set to the right tool (a candidate or one of other_matches) to get its chain."),
         "inputSchema": {**TASK, "properties": {**TASK["properties"], "main": {
-            "type": "string", "description": "Optional: the main tool (server.tool) to use instead of the search's pick"}}}}
+            "type": "string", "description": "Optional: the main tool (server.tool) to use instead of the search's pick"},
+        "whole_request": {"type": "boolean", "description": "Optional: true when task is the user's whole request (several "
+                          "parts): the 20 tools for all its parts, without the no-match check"}}}}
 PLAN = {"name": "plan_code", "description": (
     "Like find_tools, but returns a Python program that calls the tools in dependency order, running independent "
     "tools of a step in parallel. Fill in its ARG(...) placeholders, then run it with run_code."), "inputSchema": FIND["inputSchema"]}
@@ -339,9 +341,9 @@ def settle(found):
     return found
 
 
-def find_tools(db, task, main=None):
+def find_tools(db, task, main=None, whole=False):
     once = Once(db)
-    found = _find_tools(once, task, main)
+    found = _find_tools(once, task, main, whole)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
     why, close = weak_why(once, task, main) if main and not chosen and guessed else (None, [])
@@ -445,6 +447,25 @@ def listing(shown):
     return [FIND] + ([PLAN, RUN] if CODE else []) + list(shown.values())
 
 
+WHOLE_K = 10  # find_tools(whole_request=true): tools for the whole request (AppWorld dev recall@10 0.691, @20 0.767)
+
+
+def brief(found):
+    """TOOLGRAPH_EXPOSE=on: the answer without what the listed tools already carry (schema, description): one line per
+    tool, in run order, with its step and where its arguments come from (FEEDS)."""
+    lines = ["Toolgraph found these tools; each is now one of your functions. In run order (step 1 first), with where "
+             "each argument's value comes from:"]
+    for t in found:
+        if t.get("kind") == "skill":
+            lines.append(json.dumps(t))
+            continue
+        tag = f"step {t['step']}" if t.get("step") else t.get("role", "")
+        feeds = [f if isinstance(f, str) else f"{f['arg']}: from {f['from_tool']} -> {f['from_field']}" for f in t.get("feeds") or []]
+        extra = "; ".join(feeds + [f"only if {c}" for c in t.get("only_if") or []])
+        lines.append(f"- {exposed_name(t['name'])} ({tag})" + (f": {extra}" if extra else ""))
+    return "\n".join(lines)
+
+
 def no_name(shown, names=None):
     """call_tool without a name while tools are listed: why that happens and what to call instead (else None)."""
     names = names or [d["name"] for d in shown.values()]
@@ -476,9 +497,11 @@ def exposed(db, found):
     return out
 
 
-def _find_tools(db, task, main=None):
+def _find_tools(db, task, main=None, whole=False):
     mains = []  # per-action mode: the main tool of the request and of each action
-    if main:  # the caller chose the main tool (a candidate of an earlier answer): its chain, then the other search hits
+    if whole and not main:  # a host's first call on the whole request: 20 tools, no no-match check (AppWorld stage 1's find)
+        names = tg.find(db, task, k=WHOLE_K, mode="graph")
+    elif main:  # the caller chose the main tool (a candidate of an earlier answer): its chain, then the other search hits
         if not list(db.execute("MATCH (t:Tool {name: $n}) RETURN t.name", {"n": main})):
             raise ValueError(f"no tool named {main} in this catalog")
         names = tg.rank_tools(db, [main] + [h for h in tg.search(db, task) if h != main], 15, None, task)
@@ -489,8 +512,8 @@ def _find_tools(db, task, main=None):
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
         # plus accepted skills distilled from runs (memory.py accept-skill) whose chain has this task's main tool
         found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
-        return skill_entries(db, found, names) + tool_entries(db, names, mains)
-    return tool_entries(db, names, mains)
+        return skill_entries(db, found, names) + tool_entries(db, names, mains, whole)
+    return tool_entries(db, names, mains, whole)
 
 
 # the tools' details, their edges among the returned tools, and each chain tool's level: 1 + its longest path of
@@ -504,7 +527,7 @@ RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutat
        collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs"""
 
 
-def tool_entries(db, names, mains=()):
+def tool_entries(db, names, mains=(), whole=False):
     # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
     # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
     mains = [m for m in mains if m in names] or names[:1]
@@ -518,6 +541,9 @@ def tool_entries(db, names, mains=()):
     keep = lambda n, x: x["kind"] == "fix" or (n, x["tool"]) not in flag
     dropped = any(not keep(n, x) for n in chain for x in rows[n]["needs"] if x and x["tool"] in chain)
     needs = {n: [{k: v for k, v in x.items() if k != "stale" or v} for x in rows[n]["needs"] if x and keep(n, x)] for n in names}  # stale: toolgraph.py drift
+    if whole:  # the whole request: a state precondition may already hold (an account exists): the chain follows data needs
+        needs = {n: [x for x in needs[n] if x["kind"] != "precondition"] for n in names}
+        dropped = True  # the chain: what the main tools reach without them (below)
     fed = fed_args(db, names) if tg.FEEDS else {}
     for n, args in fed.items():  # TOOLGRAPH_FEEDS: a required argument's best source orders the chain like a parameter edge
         req = json.loads(rows[n]["schema"] or "{}").get("required", [])
@@ -1112,8 +1138,8 @@ def main(servers_path, store):
             elif m == "tools/call" and p["name"] == "find_tools":
                 task[0] = task[0] or a["task"]
                 with mlock:  # the memory store is shared with the replay thread
-                    plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main")))
-                    result = text(json.dumps(plan[0] if EXPOSE else with_calls(plan[0]), indent=1) if plan[0] else no_match(db, a["task"]))
+                    plan[0] = with_learned(db, mem, find_tools(db, a["task"], a.get("main"), a.get("whole_request") is True))
+                    result = text((brief(plan[0]) if EXPOSE else json.dumps(with_calls(plan[0]), indent=1)) if plan[0] else no_match(db, a["task"]))
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far

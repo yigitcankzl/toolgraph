@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     caps = ask("initialize", {"protocolVersion": "2025-06-18"})[0]["result"]["capabilities"]
     assert caps["tools"] == {"listChanged": True}, caps
     assert [t["name"] for t in ask("tools/list")[0]["result"]["tools"]] == ["find_tools"]  # no call_tool listed (plan_code, run_code: TOOLGRAPH_CODE=on)
-    found = json.loads(ask("tools/call", task)[0]["result"]["content"][0]["text"])
+    answer = ask("tools/call", task)[0]["result"]["content"][0]["text"]  # serve.brief: one line per tool, in run order
+    found = [{"name": x[2:].split(" (")[0].replace("__", ".", 1)} for x in answer.splitlines() if x.startswith("- ")]
     assert notes() == ["notifications/tools/list_changed"]
     listed = {t["name"]: t for t in ask("tools/list")[0]["result"]["tools"]}
     names = [t["name"].replace(".", "__") for t in found]
