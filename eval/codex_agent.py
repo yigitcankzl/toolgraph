@@ -144,6 +144,26 @@ def codex_env():
     return {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "OPENAI_API_BASE", "OPENAI_BASE_URL")}
 
 
+def launch(cmd, out, err):
+    """codex exec in its own systemd scope (its own cgroup, the same limits as the harness); the scope is stopped after
+    the run, which kills every process left in it: the MCP servers Codex started and their children (uvx's python,
+    serve.py's servers), even when they were re-parented. Returns the exit status, or "timeout"."""
+    unit = f"tg-codex-{os.getpid()}-{time.time_ns()}"
+    p = subprocess.Popen(["systemd-run", "--user", "--scope", "-q", "--collect", f"--unit={unit}", "-p", "CPUQuota=200%",
+                          "-p", "MemoryMax=4G", "nice", *cmd], stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                         env=codex_env(), start_new_session=True)
+    try:
+        status = p.wait(TIMEOUT)
+    except subprocess.TimeoutExpired:
+        status = "timeout"
+    subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], capture_output=True)
+    p.wait()
+    left = subprocess.run(["systemctl", "--user", "is-active", f"{unit}.scope"], capture_output=True, text=True).stdout.strip()
+    if left == "active":
+        raise RuntimeError(f"{unit}.scope still has processes after stop")
+    return status
+
+
 def run_one(arm, sc, task, rep, tag):
     """Fresh reset, one codex exec, the check on the real state; None if every try ended on an API error."""
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -155,14 +175,7 @@ def run_one(arm, sc, task, rep, tag):
             cwd.mkdir()
             t, status = time.time(), None
             with open(f"{log}.jsonl", "w") as out, open(f"{log}.stderr.txt", "w") as err:
-                p = subprocess.Popen(command(arm, PROMPT.format(task=task, box=da.DBOX), tmp, cwd), stdin=subprocess.DEVNULL,
-                                     stdout=out, stderr=err, env=codex_env(), start_new_session=True)
-                try:
-                    status = p.wait(TIMEOUT)
-                except subprocess.TimeoutExpired:
-                    os.killpg(p.pid, 9)
-                    p.wait()
-                    status = "timeout"
+                status = launch(command(arm, PROMPT.format(task=task, box=da.DBOX), tmp, cwd), out, err)
             wall = time.time() - t
         events = [json.loads(x) for x in open(f"{log}.jsonl") if x.strip().startswith("{")]
         s = {**summary(events), **refused(Path(f"{log}.stderr.txt"))}
