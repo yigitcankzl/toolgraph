@@ -37,6 +37,7 @@ $P eval/domains_agent.py score catsize | grep -E "^ *(126  all models all +42/48
 $P eval/neo4j_agent.py | grep -q "neo4j: ok"  # Neo4j's MCP servers on Relate, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j2_agent.py | grep -q "neo4j2: ok"  # Neo4j's MCP servers after the fix: 8 new tasks and the dev rerun, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j3_agent.py | grep -q "neo4j3: ok"  # Neo4j's MCP servers, fix v2: 8 new tasks, re-scored from the logs and the cached judge (RESULTS)
+$P eval/codex_agent506.py run6 score | grep -q "primary (done 8 >= 8 - 1): met; secondary 1 (failed calls/run 0.62 < 1.00): met; secondary 2 (uncached input/run 10,773 < 15,880): met"  # Codex run 6, re-scored from the committed rows (RESULTS)
 $P hybrid.py | grep -q "hybrid: ok"  # auto mode: hints from required edges, the nearest-tool redirect, the token budget
 $P eval/hybrid_agent.py | grep -q "hybrid-eval: ok"  # hybrid auto mode (all+graph vs all), re-scored from the logs and the cached judge (RESULTS)
 $P eval/mcpmark_agent.py | grep -q "mcpmark: ok"  # MCPMark (external benchmark, its verify.py checks): the 306 runs re-scored from the logs and the cached judge (RESULTS)

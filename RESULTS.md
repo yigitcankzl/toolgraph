@@ -2832,3 +2832,30 @@ its statement: "Create an index on Person name" -> relate.write_cypher (it was n
 the data-modeling loader chain with a key). Using the read side, where both tools ran it, is post hoc. Also after
 judge panel 14: a step a store fact says fails on any request (get_neo4j_schema, no APOC on Relate) is no longer
 numbered; relate.get_schema takes its place ("Count the nodes in my Neo4j database"). No agent run was made with these.
+
+## Codex client A/B, run 6: a frontier client on 8 new Neo4j tasks (eval/codex_agent506.py run6; PREREG "Codex client A/B, run 6")
+
+The Codex CLI 0.145.0, unmodified (gpt-5.6-sol at its default effort, shell off, sandbox read-only), on 8 Neo4j tasks
+never run before (eval/neo4j4_agent.py), 537 tools from 59 servers in both arms, 1 rep, 16 runs, 0 incomplete.
+Toolgraph ran keyless (no model call) on stores/large1k-neo4j2.rl. **All three rules met:**
+
+| Arm | Done | Failed calls / run | Uncached input / run | Input / run | Output / run | Wall / run |
+|---|---|---|---|---|---|---|
+| every server in Codex | 8/8 | 1.00 | 15,880 | 145,832 | 794 | 36 s |
+| Toolgraph in front | **8/8** | **0.62** | **10,773** | **104,341** | 1,016 | 35 s |
+
+- Primary, done >= all - 1: met (8 vs 8). Secondary 1, fewer failed calls: met (5 vs 8). Secondary 2, fewer uncached
+  input tokens: met (32% fewer; 28% fewer input tokens in all).
+- Codex alone called the two tools the graph records as failing on Relate 6 times (get_neo4j_schema: no APOC, 3;
+  write_neo4j_cypher refusing CREATE CONSTRAINT / CREATE INDEX, 3). With Toolgraph: 0. Its 5 failed calls were a
+  missing argument, an EXPLAIN Relate does not parse, a constraint that already held, a missing reports folder, and a
+  short tool name call_tool refused.
+- Output tokens were 28% higher with Toolgraph (find_tools' answers are read and acted on).
+- `.venv/bin/python eval/codex_agent506.py run6 score` prints the table keyless from results/codex-agent506-run6.jsonl.
+
+**The runs before it (PREREG, same client):** run 1 (126 tools): 16/16 vs 16/16, Toolgraph 1.85x the input tokens
+(above). Run 2 (506 tools, held-out tasks): 10/16 vs 13/16. Run 3 (new domains): 13/16 vs 16/16. Run 4 (post hoc):
+16/16 vs 16/16, 28% fewer input tokens. Run 5 (the neo4j3 tasks): 15/16 vs 16/16, 2.19 failed calls a run vs 0.38,
+77 s vs 32 s. Two causes were found after run 5 and fixed before run 6: run 5's store had no edge for neo4j-cypher's and
+Relate's tools, and serve.py ran with a key, where find_tools made model calls per action (about 25 s each on Codex's
+long queries). Rows and logs: results/codex-agent*.jsonl and the matching -logs folders.
