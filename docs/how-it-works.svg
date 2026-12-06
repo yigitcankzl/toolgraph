@@ -73,7 +73,7 @@
     <text x="880" y="338">2. read the items table</text>
     <text x="880" y="364">3. write the row <tspan fill="#7ee787">✓ right table</tspan></text>
   </g>
-  <text x="880" y="402" fill="#8b949e" font-size="13.5">Without it: a new table, "done!" ✗</text>
+  <text x="880" y="402" fill="#8b949e" font-size="13.5">Search alone: a new table, "done!" ✗</text>
   <text x="860" y="460" fill="#8b949e" font-size="15">One call: the tools it needs, in order, with why.</text>
 
   <!-- loops -->

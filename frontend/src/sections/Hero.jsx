@@ -97,7 +97,7 @@ function Steps({ res, stage, active, setActive }) {
         <p className="tgh-verdict">
           {missed.length
             ? <>Search alone returns the 10 ringed tools and misses {needed.length === 1 ? "the one required step" : `${missed.length} of the ${needed.length} required steps`}.</>
-            : <>Search alone returns {needed.length === 1 ? "the one required step" : `all ${needed.length} required steps`} among its 10 ringed tools, but not the order or the reasons.</>}
+            : <>Search alone returns {needed.length === 1 ? "the one required step" : `all ${needed.length} steps`} among its 10 ringed tools, but not the order or the reasons.</>}
         </p>
       )}
     </div>

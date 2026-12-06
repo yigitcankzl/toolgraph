@@ -29,7 +29,7 @@ server), `toolgraph init` reads the MCP config you already have, and its search 
 - **[506 tools](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):** 45/48 at 25.4k tokens against 41/48 at 650k (26x fewer; the pre-registered +6 bar was
   missed by 2).
 - **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) (457 APIs):** FEEDS edges take recall@20 from 0.47 to 0.77, about
-  what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool. [Details](#outside-benchmarks-in-detail).
+  what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool (on the dev tasks FEEDS was built on). [Details](#outside-benchmarks-in-detail).
 - **[MCPMark's own harness](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server):** 32/102 with Toolgraph against a mean of 34 for the plain server, the
   pre-registered "matches"; its first run found three product bugs, fixed ([below](#outside-benchmarks-in-detail)).
 
@@ -39,7 +39,7 @@ every tool won the first two runs (39 vs 10, 37 vs 18) before fix v2 (36 vs 33).
 big or too costly to load; with one server whose tools fit, or a session that starts signed in, loading the tools
 does as well.
 
-All agent runs use two open models (gpt-oss-120b, qwen3.6-35b-a3b); each scored run's rule was written before it
+The agent runs above use two open models (gpt-oss-120b, qwen3.6-35b-a3b); each scored run's rule was written before it
 ([PREREG.md](PREREG.md)). More results (held-out tasks, catalog size, Neo4j's MCP servers, 1,003 tools) are under
 [Results](#results). `./check.sh` re-checks the agent-run numbers keyless from the committed logs and stores; AppWorld's
 are committed as counts only, because its data rule keeps the catalog and store out of git.
@@ -215,6 +215,7 @@ e.g. `access_token: from spotify.login -> access_token` ([how](docs/features.md#
 | `stores/large1k.rl` | The 1,003-tool graph (single file, 46 MB): 1,003 tools, 2,547 nodes, 6,611 relationships (157 of them `VERIFIED_BY`) |
 | `stores/large1k-checked.rl`, `stores/neo4j.rl` | The 1,003-tool map after the refine-checks pass; `large.rl` plus Neo4j's MCP servers (157 tools; the store of the first two Neo4j runs) |
 | `stores/neo4j3.rl` | `neo4j.rl` after Neo4j fix v2 (the `gaps.py` passes and three `(:Meta)` settings): the store behind 36/48, and the explorer's Neo4j tab |
+| `stores/bfcl.rl` | BFCL multi-turn's tools as a graph (the BFCL runs) |
 | `stores/mcpmark.rl` | `large.rl` plus MCPMark's servers, reindexed, no hand edges (133 tools; the MCPMark runs) |
 | `stores/demo.edges.txt`, `stores/large.edges.txt` | Every `DEPENDS_ON` edge of the two stores as one line (`contracts.py edges`): the diff a reviewer reads; `check.sh` checks they match (`stores/*.verified.txt`: the same for `VERIFIED_BY`) |
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
@@ -411,7 +412,7 @@ benchmarks; 18 Apache-2.0 skills from [anthropics/skills](https://github.com/ant
 MCP reference servers, Neo4j's MCP servers, and the third-party servers of the 1,003-tool catalog (sources and
 licenses in `data/catalog-1k-sources.md`). Page: React and Vite (`frontend/`), cytoscape.js (the older `site/` page).
 LLMs: gpt-oss-120b, qwen3.6-35b-a3b and qwen3-embedding-8b through an OpenAI-compatible API, Claude Opus 5.5 through
-the Claude Code CLI (a graph builder). The code was written with Claude Code, under my direction and review, during
+the Claude Code CLI (a graph builder); the Codex CLI as an MCP test client. The code was written with Claude Code, under my direction and review, during
 the contest period (Nov 11 to Dec 11, 2026); no earlier code was reused.
 
 ## License
