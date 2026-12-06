@@ -1,8 +1,16 @@
 # Toolgraph
 
-**Agents pick the right tool, then skip the steps it needs first. Toolgraph keeps those steps as a graph in Neo4j
-Relate: ask for a task and get the tool for it plus every lookup, check and login that has to run before it, in run
-order, each with its reason.**
+More and more products ship an MCP server, and our agents have to use them. Each server you connect puts all of its
+tools in the prompt: connect git, GitHub, Slack, a database and a browser and the agent reads hundreds of tool
+definitions before every step. You pay for those tokens on every turn, and accuracy drops: with all 126 tools in
+the prompt, qwen called `sqlite.query`, a tool that does not exist, until its turns ran out.
+Searching the tool descriptions instead saves the tokens but misses the tools a task needs first: to reply in a
+Slack thread you first need the message's `ts`; to insert a row you first need the table's real columns.
+
+**Toolgraph sits between your agent and your MCP servers and keeps their tools as a graph in Neo4j Relate: each tool
+knows what has to run before it and which tool's result fills its arguments. The agent asks for a task and gets the
+few tools it needs, in run order, each with its reason.** It runs on your machine: Relate is embedded (no database
+server), `toolgraph init` reads the MCP config you already have, and its search works without an API key.
 
 <!-- HOSTED PAGE: at submission, replace "[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)" below with "[Live page](<GitHub Pages URL>)". -->
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
@@ -11,15 +19,17 @@ order, each with its reason.**
 
 ![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
-**On held-out tasks with real MCP servers (126 to 506 tools): as accurate as putting every tool in the prompt, with
-5x fewer prompt tokens at 126 tools and 26x fewer at 506.** Toolgraph finished 45/48 at 17.9k tokens a run against
-43/48 at 87.8k for all 126 tools ([held-out tasks](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks); the all-tools arm was added after the other two), and 45/48 at
-25.4k against 41/48 at 650k for 506 tools (the pre-registered +6 bar was missed by 2; [catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool)).
+**Measured on real MCP servers:**
 
-- **[New domains, 126 real tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph 47/48 done (95% interval 89.1-99.6%[^wilson]), all tools in the
-  prompt 36/48 (61.2-85.1%), the 10 nearest tools 6/44 (6.4-26.7%).
+- **[New domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
+  every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
+  prompt tokens than every tool. The gap is one model: gpt-oss finished 23/24 either way.
+- **[Held-out tasks, 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):** 45/48 at 17.9k prompt tokens a run, against 43/48 at 87.8k for every
+  tool (4.9x fewer; the all-tools arm was added after the other two).
+- **[506 tools](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):** 45/48 at 25.4k tokens against 41/48 at 650k (26x fewer; the pre-registered +6 bar was
+  missed by 2).
 - **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) (457 APIs):** FEEDS edges take recall@20 from 0.47 to 0.77, about
-  what AppWorld's own LLM API predictor reaches (0.675-0.791), with no LLM choosing the APIs. [Details](#outside-benchmarks-in-detail).
+  what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool. [Details](#outside-benchmarks-in-detail).
 - **[MCPMark's own harness](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server):** 32/102 with Toolgraph against a mean of 34 for the plain server, the
   pre-registered "matches"; its first run found three product bugs, fixed ([below](#outside-benchmarks-in-detail)).
 
