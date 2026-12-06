@@ -33,6 +33,7 @@ const MINE_EXAMPLES = {
 // the token result, worded and numbered as README.md's first claim and RESULTS.md (caveats included)
 const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
 const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks`;
+const NEW_DOMAINS = `${RESULTS}#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs`;
 const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -394,19 +395,20 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">Agents pick the right tool, then skip the steps it needs first.</h1>
+        <h1 id="hero-title">Every MCP server you add fills your agent's prompt.</h1>
         <p className="hero-sub">
-          Toolgraph returns the steps a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
-          Your agent connects to one MCP server.
+          Toolgraph keeps your servers' tools as a graph in Neo4j Relate and hands your agent only the few a task needs,
+          in run order, each with its reason. It runs on your machine, behind one MCP server.
         </p>
         <div className="hero-claim">
           <p className="hero-claim-line">
-            On held-out tasks with real MCP servers (126 to 506 tools): as accurate as putting every tool in the prompt,
-            with 5x fewer prompt tokens at 126 tools and 26x fewer at 506.
+            With 126 real tools: 47 of 48 tasks done, against 36 with every tool in the prompt and 6 of 44 with search,
+            at 5x fewer prompt tokens.
           </p>
           <p className="hero-claim-proof">
-            Runs done, Toolgraph vs every tool: 45/48 vs 43/48 at 126 tools (<a href={HELD_OUT}>held-out tasks</a>),
-            45/48 vs 41/48 at 506 (<a href={CATSIZE}>catalog size</a>).
+            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>). At 506 tools, 45/48
+            vs 41/48 at 26x fewer tokens (<a href={CATSIZE}>catalog size</a>); <a href={HELD_OUT}>held-out tasks</a>,
+            45/48 vs 43/48.
           </p>
         </div>
         <HeroTry />
