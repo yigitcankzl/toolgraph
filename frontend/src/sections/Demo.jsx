@@ -8,6 +8,7 @@ import "./Demo.css";
 // Nothing here is invented; every line, block and table comes from /api/coldopen or /api/runs.
 
 const STEPS = ["Search alone", "What went wrong", "With Toolgraph"];
+const NAV = 72; // the sticky nav's height (60 px) and a gap: a scroll that brings something on screen stops below it
 // the first side's name: search alone, or (a run opened from the scoreboard) every tool in the prompt
 const sideA = (s) => (s.flat.arm === "all" ? "All tools" : "Search alone");
 
@@ -189,14 +190,32 @@ export default function Demo() {
     if (!stageRef.current || step === 0) return;
     const id = setTimeout(() => { // once the step's lines are laid out
       const st = stageRef.current, behavior = reducedMotion() ? "auto" : "smooth";
-      // a phone: the shown lane's name, reason and graph; a wide screen: the whole strip
-      const el = narrow ? st?.querySelector(".lane:not([hidden])") || st : st, r = el?.getBoundingClientRect();
-      if (!r || (r.top >= 64 && r.bottom <= window.innerHeight)) return;
-      if (narrow) window.scrollTo({ top: window.scrollY + r.top - 68, behavior });
-      else el.scrollIntoView({ block: r.height > window.innerHeight - 64 ? "start" : "nearest", behavior });
+      // a phone: the lane switch, then the shown lane's name, reason and graph; a wide screen: the whole strip
+      const el = narrow ? st?.querySelector(".stage-tabs") || st : st, r = el?.getBoundingClientRect();
+      const lane = narrow ? st?.querySelector(".lane:not([hidden])")?.getBoundingClientRect() : r;
+      if (!r || (r.top >= NAV && (lane || r).bottom <= window.innerHeight)) return;
+      if (narrow) window.scrollTo({ top: window.scrollY + r.top - NAV, behavior }); // the switch clears the sticky nav
+      else el.scrollIntoView({ block: r.height > window.innerHeight - NAV ? "start" : "nearest", behavior });
     }, 250);
     return () => clearTimeout(id);
   }, [step, key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the end of the opening example: the shop's tables under the lanes (search alone's wrong table, Toolgraph's row in the
+  // shop's own) come on screen, with as much of the stage above them as fits under the nav
+  const finished = now >= end && end > 0;
+  useEffect(() => {
+    if (!finished || !stageRef.current) return;
+    const id = setTimeout(() => {
+      const st = stageRef.current, out = st?.querySelector(".lane-tg .lane-db");
+      if (!out) return;
+      const top = (narrow ? st.querySelector(".stage-tabs") : st.querySelector(".lane-fl .lane-db")) || out;
+      // scroll at least enough to show the outcome, at most so the top stays under the nav (the outcome wins if both can't fit)
+      const lo = out.getBoundingClientRect().bottom - (window.innerHeight - 12), hi = top.getBoundingClientRect().top - NAV;
+      const dy = lo > hi ? lo : Math.min(Math.max(0, lo), hi);
+      if (Math.abs(dy) > 2) window.scrollBy({ top: dy, behavior: reducedMotion() ? "auto" : "smooth" });
+    }, 350);
+    return () => clearTimeout(id);
+  }, [finished, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scoreboard.jsx and Domains.jsx (detail.source names it): a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
   // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
@@ -327,10 +346,12 @@ const cut = (s, n) => (s.length > n ? s.slice(0, s.lastIndexOf(" ", n)).replace(
 function SaidDone() {
   const [d, setD] = useState(null);
   const [v, setV] = useState(null); // /api/domains "verify": results/verify.json (eval/verify_agent.py), the opt-in verify step
-  useEffect(() => { getJSON("/api/falsedone").then(setD).catch(() => {}); }, []);
-  useEffect(() => { getJSON("/api/domains").then((x) => setV(x.verify)).catch(() => {}); }, []);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { getJSON("/api/falsedone").then(setD).catch(() => setFailed(true)); }, []);
+  useEffect(() => { getJSON("/api/domains").then((x) => setV(x.verify)).catch(() => setV({ failed: true })); }, []);
   const arm = (a) => d?.pooled.find((p) => p.arm === a);
   const flat = arm("flat"), tg = arm("toolgraph"), all = arm("all");
+  if (failed) return <div className="sd"><p className="sd-sub sd-fail" role="status">The counts of runs that said done but were not could not be loaded.</p></div>;
   if (!flat || !tg || !all) return null;
   const examples = d.examples.filter((e) => !e.key.startsWith("coldopen")).slice(0, 2);
   return (
@@ -343,7 +364,8 @@ function SaidDone() {
         {flat.no_reply} of the {flat.not_done} ended with no reply. Runs the servers show not done: 10 nearest tools {flat.not_done} of {flat.runs}, Toolgraph {tg.not_done} of {tg.runs}, all tools in the prompt {all.not_done} of {all.runs}.{" "}
         <a href={SAID_DONE}>How the replies were judged</a>
       </p>
-      {v && (
+      {v?.failed && <p className="sd-sub sd-verify">The verify-step counts could not be loaded.</p>}
+      {v && !v.failed && (
         <p className="sd-sub sd-verify">
           With the opt-in verify step (a <code>VERIFIED_BY</code> edge names the read that shows each change), agents
           with the 10 nearest tools said done when it was not in {v.flat.verify.claims_done} runs instead
@@ -658,6 +680,7 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
         </div>
         <Lane L={L} pos={pos} g={g} narrow={narrow} label={sr(sideA(s), flatCalled)}
               calls={s.flat.calls.slice(0, flatN)} kind="fl" skip={skip} />
+        {review && <LaneDb s={s} sides={[[null, s.flat["shop.db"]]]} />}
       </div>
 
       <div className={`lane lane-tg${asked ? " is-on" : ""}`} hidden={narrow && lane !== "tg"}>
@@ -680,6 +703,7 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
         </div>
         <Lane L={L} pos={pos} g={g} narrow={narrow} label={sr("Toolgraph", tgCalled)}
               calls={s.tg.calls.slice(0, tgN)} kind="tg" walked={asked && tgFirst ? w : null} answer={answer} />
+        {finished && <LaneDb s={s} sides={narrow ? [["Toolgraph", s.tg["shop.db"]], [sideA(s), s.flat["shop.db"]]] : [[null, s.tg["shop.db"]]]} />}
       </div>
 
       {asked && g.walk && (
@@ -693,6 +717,41 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
           </p>
         </details>
       )}
+    </div>
+  );
+}
+
+// Under a lane, once its run has ended: the shop's tables cut to what answers "was it added?", the row that holds the
+// Graph Mug (red in a table the shop never had, green in the shop's own) and the shop's table when the mug is not in it.
+// A phone shows one lane at a time, so Toolgraph's lane also carries search alone's result.
+function LaneDb({ s, sides }) {
+  const fresh = newTables(s);
+  const isMug = (r) => r.includes("Graph Mug");
+  const real = Object.entries(s.tg["shop.db"]).find(([, rows]) => rows.some(isMug))?.[0];
+  return (
+    <div className="lane-db">
+      <p className="lane-db-head">The shop database afterwards</p>
+      {sides.map(([who, db]) => {
+        const mug = Object.entries(db).filter(([t, rows]) => !t.startsWith("sqlite_") && rows.some(isMug));
+        return (
+          <div key={who || "run"} className="lane-db-side">
+            {who && <span className="lane-db-who">{who}</span>}
+            {mug.map(([t, rows]) => {
+              const bad = fresh.includes(t);
+              return (
+                <table key={t} className={`lane-db-t${bad ? " bad" : ""}`}>
+                  <caption><span className="mono">{t}</span>{bad ? ", a new table" : t === real ? ", the shop’s table" : ""}</caption>
+                  <tbody><tr>{rows.find(isMug).map((v, j) => <td key={j}>{String(v)}</td>)}</tr></tbody>
+                </table>
+              );
+            })}
+            {real && !mug.some(([t]) => t === real) && (
+              <p className="lane-db-note"><span className="mono">{real}</span>, the shop’s table:{" "}
+                {JSON.stringify(db[real]) === JSON.stringify(s.tg["shop.db"][real].filter((r) => !isMug(r))) ? "unchanged, no Graph Mug" : "no Graph Mug"}</p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
