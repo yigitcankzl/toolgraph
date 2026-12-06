@@ -30,6 +30,11 @@ const MINE_EXAMPLES = {
   github: ["Show the files changed in a pull request", "Comment on an issue"],
 };
 
+// the token result, worded and numbered as README.md's first claim and RESULTS.md (caveats included)
+const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
+const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks`;
+const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
+
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // reasons written by the graph builder quote argument names in backticks
@@ -394,6 +399,15 @@ export default function Hero() {
           Toolgraph returns the steps a task needs, in run order, each with its reason, from a graph in Neo4j Relate.
           Your agent connects to one MCP server.
         </p>
+        <div className="hero-claim">
+          <p className="hero-claim-line">As accurate as putting every tool in the prompt, at 5x to 26x fewer tokens.</p>
+          <p className="hero-claim-proof">
+            On 8 held-out tasks with real MCP servers, 2 models x 3 runs: 45/48 done at 17.9k prompt tokens a run, against
+            43/48 at 87.8k with all 126 tools in the prompt (<a href={HELD_OUT}>held-out tasks</a>; the all-tools arm was
+            added after the other two). With 506 tools: 45/48 at 25.4k against 41/48 at 650k; the pre-registered bar, +6
+            at 506, was missed by 2 (<a href={CATSIZE}>catalog size</a>).
+          </p>
+        </div>
         <HeroTry />
       </div>
     </section>

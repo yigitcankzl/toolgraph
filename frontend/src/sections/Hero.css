@@ -3,6 +3,11 @@
 .hero h1 { max-width: 17em; margin: 0 auto; font-size: clamp(34px, 4.4vw, 54px); text-wrap: balance; }
 .hero-sub { margin: 14px auto 0; max-width: 46em; font-size: 18px; line-height: 1.5; text-wrap: balance; }
 
+/* the token result under the copy: one plain line, its numbers and caveats in small type */
+.hero-claim { margin: 18px auto 0; max-width: 54em; }
+.hero-claim-line { margin: 0 auto; max-width: none; color: var(--text); font-size: 19px; line-height: 1.4; text-wrap: balance; }
+.hero-claim-proof { margin: 6px auto 0; max-width: 50em; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
+
 /* backdrop: one soft violet glow and a faint grid floor, both fading into the page */
 .hero-bg { position: absolute; inset: 0; pointer-events: none;
            background: radial-gradient(60% 55% at 50% 0%, var(--glow), transparent 70%); }
@@ -121,6 +126,9 @@
 @media (max-width: 720px) {
   .hero { padding: 28px 0 40px; }
   .hero-sub { font-size: 16px; }
+  .hero-claim { margin-top: 14px; }
+  .hero-claim-line { font-size: 17px; }
+  .hero-claim-proof { font-size: 13px; text-align: left; }
   .hero h1 { font-size: 32px; }
   .tgh { margin-top: 20px; margin-inline: -12px; }
   .tgh-form { flex-direction: column; padding: 12px 12px 0; }
