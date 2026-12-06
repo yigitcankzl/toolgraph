@@ -262,6 +262,15 @@
 .mg-legend .l-skip { border-top-width: 3px; border-color: var(--bad); }
 .mg-legend .d-fl, .mg-legend .d-tg { width: 17px; height: 17px; border-radius: 50%; background: var(--mute); color: var(--ink); font: 600 10.5px/17px var(--sans); text-align: center; }
 .mg-legend .d-tg { background: var(--violet); }
+.mg-legend .r-got { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--violet); box-sizing: border-box; }
+/* the call numbers in a lane's text, as drawn on its nodes */
+.lane-num { display: inline-block; width: 18px; height: 18px; margin: 0 5px 0 1px; border-radius: 50%; background: var(--mute); color: var(--ink);
+            font: 600 11px/18px var(--sans); font-style: normal; text-align: center; vertical-align: 1px; }
+.lane-num.is-tg { background: var(--violet); }
+.stage-sub-short { display: none; }
+.lane-why-top { grid-area: why; margin: 0 0 4px; font-size: 14px; line-height: 1.45; max-width: none; animation: mg-fade .4s ease-out both; }
+.lane-why-top b { display: block; font-weight: 500; color: var(--bad-hi); }
+[data-theme="light"] .lane-why-top b { color: var(--bad); }
 .mg-fold { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 .mg-fold > summary { font-size: 14px; color: var(--text); cursor: pointer; }
 .mg-fold > summary code { font-size: 12.5px; }
@@ -272,7 +281,11 @@
 @media (max-width: 760px) {
   .stage { margin: 14px 12px 0; }
   .stage-head { grid-template-columns: 1fr; padding: 12px; }
-  .lane { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "name" "graph" "text"; row-gap: 4px; padding: 12px; }
+  .lane { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "name" "why" "graph" "text"; row-gap: 4px; padding: 12px; }
+  .stage-sub-long { display: none; }
+  .stage-sub-short { display: inline; }
+  .stage-title { display: block; margin-bottom: 2px; }
+  .stage-head .mg-legend { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 5px 16px; }
   .lane-graph { margin-bottom: 8px; }
   .lane.is-past { opacity: 1; }
   .mg-legend { gap: 4px 14px; font-size: 12.5px; }

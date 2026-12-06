@@ -188,8 +188,12 @@ export default function Demo() {
   useEffect(() => {
     if (!stageRef.current || step === 0) return;
     const id = setTimeout(() => { // once the step's lines are laid out
-      const el = stageRef.current, r = el?.getBoundingClientRect();
-      if (r && (r.top < 64 || r.bottom > window.innerHeight)) el.scrollIntoView({ block: r.height > window.innerHeight - 64 ? "start" : "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      const st = stageRef.current, behavior = reducedMotion() ? "auto" : "smooth";
+      // a phone: the shown lane's name, reason and graph; a wide screen: the whole strip
+      const el = narrow ? st?.querySelector(".lane:not([hidden])") || st : st, r = el?.getBoundingClientRect();
+      if (!r || (r.top >= 64 && r.bottom <= window.innerHeight)) return;
+      if (narrow) window.scrollTo({ top: window.scrollY + r.top - 68, behavior });
+      else el.scrollIntoView({ block: r.height > window.innerHeight - 64 ? "start" : "nearest", behavior });
     }, 250);
     return () => clearTimeout(id);
   }, [step, key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -579,7 +583,12 @@ function walk(g) {
 // the statement's path pattern, quoted as it is (the whole statement folds below the stage)
 const pattern = (cypher) => cypher?.match(/OPTIONAL MATCH p = \S+/)?.[0];
 const names = (list) => list.map((t, i) => <span key={t + i}>{i ? (i === list.length - 1 ? " and " : ", ") : ""}<code>{short(t)}</code></span>);
-const thenNames = (list) => list.map((t, i) => <span key={t + i}>{i ? ", then " : ""}<code>{short(t)}</code></span>);
+// a run's calls with the numbers its lane draws on the nodes (the call's place in the log: find_tools is Toolgraph's 1)
+const Num = ({ n, kind }) => <i className={`lane-num is-${kind}`} aria-hidden="true">{n}</i>;
+const numbered = (list, calls, kind) => list.map((t, i) => {
+  const n = calls.findIndex((c) => c.tool === t) + 1;
+  return <span key={t + i}>{i ? ", then " : ""}<Num n={n} kind={kind} /><code>{short(t)}</code></span>;
+});
 
 // The opening example's graph as the demo's stage, between the caption and the panels: one lane per run on the same
 // graph, so the two runs' call numbers never share a node. Search alone's calls are grey and numbered; the step that must
@@ -609,8 +618,8 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
       <div className="stage-head">
         <h3 className="stage-title">The two runs on the graph</h3>
         <p className="stage-sub">
-          The {g.tools.length} sqlite tools the runs called (the server has {g.server_tools}) and the store’s edges between
-          them; arrows point from the step that runs first.
+          <span className="stage-sub-long">The {g.tools.length} sqlite tools the runs called (the server has {g.server_tools}) and the store’s edges between
+          them; arrows</span><span className="stage-sub-short">Arrows</span> point from the step that runs first.
         </p>
         <p className="mg-legend">
           <span><i className="l-req" />must run first</span>
@@ -618,6 +627,7 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
           <span><i className="d-fl">1</i>{sideA(s).toLowerCase()}’s calls</span>
           <span><i className="d-tg">2</i>Toolgraph’s calls</span>
           <span><i className="l-walk" />find_tools’ walk, optional edges too</span>
+          <span><i className="r-got" />returned by find_tools</span>
           <span><i className="l-skip" />must run first, skipped</span>
         </p>
       </div>
@@ -631,13 +641,17 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
 
       <div className={`lane lane-fl${step === 2 && !finished ? " is-past" : ""}`} hidden={narrow && lane !== "flat"}>
         <div className="lane-name">{sideA(s)}<Outcome done={review ? s.flat.done : null} /></div>
+        {narrow && skip.map((e) => (
+          <p key={e.tool + e.needs} className="lane-why lane-why-top">
+            <b>Skipped, must run first.</b> The store says <code>{short(e.needs)}</code> runs before <code>{short(e.tool)}</code>: “{e.reason}”
+          </p>
+        ))}
         <div className="lane-text">
           {flatN === 0 ? <p className="lane-quiet">Press play to replay the run.</p>
-            : <p>Called {thenNames(flatCalled)}.</p>}
+            : <p>Called {numbered(flatCalled, s.flat.calls, "fl")}.</p>}
           {review && reply && <p className="lane-reply"><span>It replied</span>“{cut(reply, 96)}”</p>}
           {skip.map((e) => (
             <p key={e.tool + e.needs} className="lane-src">
-              {narrow && <span className="lane-why">The store says <code>{short(e.needs)}</code> must run before <code>{short(e.tool)}</code>: “{e.reason}”. </span>}
               Edge source {e.source}{BEFORE.has(`${e.tool}>${e.needs}`) ? ", in stores/large.rl before this run was recorded" : ""}.
             </p>
           ))}
@@ -653,14 +667,14 @@ function Stage({ s, now, nf, end, step, narrow, stageRef }) {
             <>
               {tgFirst && w.main && (
                 <p>
-                  Call 1, <code>find_tools</code>, walks the edges back from <code>{short(w.main)}</code>, optional ones
-                  too, and gets {names(answer)} to run first.
+                  <Num n={1} kind="tg" />Call 1, <code>find_tools</code>, walks the edges back from <code>{short(w.main)}</code>,
+                  optional ones too, and gets {names(answer)} (ringed) to run first.
                 </p>
               )}
               {g.walk && pattern(g.walk.cypher) && (
                 <p className="lane-cypher"><code>{pattern(g.walk.cypher)}</code><span>{g.walk.rows} row in {g.walk.ms} ms on Relate</span></p>
               )}
-              {tgCalled.length > 0 && <p>Then it called {thenNames(tgCalled)}.</p>}
+              {tgCalled.length > 0 && <p>Then it called {numbered(tgCalled, s.tg.calls, "tg")}.</p>}
             </>
           )}
         </div>
