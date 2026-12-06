@@ -11,40 +11,56 @@ order, each with its reason.**
 
 ![The page without a key: "Reply to the latest message in a Slack thread" lights three Slack tools in run order on the 126-tool graph, each with its reason, and says search alone misses one; then the recorded Graph Mug runs: with the 10 nearest tools the agent makes a new table and says it added the mug, with Toolgraph it lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
-With two open models, Toolgraph's share of finished runs was 2-7x search's on our held-out, new-domain and latest
-Neo4j tasks, and matched loading every tool's at a fifth to a sixth of the prompt tokens (margins of 2-3 runs of 48
-are within run-to-run noise: re-run in the hybrid eval, all tools finished 45/48 held-out tasks, as many as
-Toolgraph); on an outside benchmark (MCPMark) it tied with every tool and passed 7 more of 101 runs than search. It
-finished fewer than every tool on long tasks and on our first two Neo4j task sets.
+**On AppWorld's 57 dev tasks (457 APIs), FEEDS edges take the graph's recall@20 from 0.47 to 0.77, about what
+AppWorld's own LLM API predictor reaches, without an LLM choosing the APIs.**
 
-Real MCP servers, end state checked on the servers, 2 models x 3 runs per task (MCPMark: x 1), each rule written before
-its run:
+- **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial).**
+  A FEEDS edge says which field of which tool's result fills an argument (`access_token: from spotify.login ->
+  access_token`; off by default, `TOOLGRAPH_FEEDS=on`). Share of each task's required APIs among the 20 tools returned (recall@20): embedding search 0.40,
+  Toolgraph 0.47, Toolgraph with FEEDS **0.77**; tasks with every required API in the 20: 0, 0, **16 of 57**.
+  AppWorld's API predictor (one LLM call with AppWorld's prompt and 3 demos, about 7 tools) reaches 0.675 with
+  gpt-oss and 0.791 with qwen; Toolgraph at 10 tools, 0.69. Toolgraph's one LLM call only picks the main tool; the
+  rest comes from search and graph walks. With no LLM call at all (full-text search, no key): 0.815, 10 of 57 complete.
+  FEEDS was built on these dev tasks ([notes](docs/appworld-dev-notes.md), `results/appworld-stage1.json`, PREREG
+  "AppWorld trial").
+- **[New domains, 126 real tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs)**
+  (web research, reports from a database, importing web data; 8 tasks written before the runs, real MCP servers, end
+  state checked, 2 models x 3 runs): Toolgraph **47/48** done (95% interval 89.1-99.6%[^wilson]), all 126 tools in the
+  prompt 36/48 (61.2-85.1%) at 5.1x Toolgraph's prompt tokens, the 10 nearest tools 6/44 (6.4-26.7%; 4 runs
+  incomplete). 11 of the 12 all-tools misses are one model calling a tool the server doesn't have.
+- **[MCPMark's own harness](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server)**
+  (its pipeline, prompts, defaults and `verify.py` checks, 51 tasks x 2 models; only the MCP server command changed):
+  with Toolgraph in front of the task's server, 32/102 passed against a mean of 34 for the plain server (two runs, 40
+  and 28), the pre-registered "matches". The first run lost, 32 to 40; its logs found the bugs below.
 
-- **[Eight held-out tasks, 126 real tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):**
-  10 nearest tools 19/48 done, Toolgraph **45/48**, all 126 tools in the prompt 43/48 at 87.8k tokens a run
-  (Toolgraph: 17.9k).
-- **[New domains](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs)**
-  (web research, reports from a database, importing web data): 10 nearest tools 6/44, Toolgraph **47/48**, all tools
-  36/48 (most of that gap is one model calling a tool the server doesn't have).
-- **[Catalog size](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):**
-  at 506 tools, all tools 41/48 at 650k tokens a run, Toolgraph 45/48 at 25.4k: about the same result at 1/26 the
-  tokens (the pre-registered bar, 6 more done than all tools, was missed).
-- **[Neo4j's MCP servers, 157 tools](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2):** after a second, general fix to the
-  graph builder, on 8 new tasks: 10 nearest tools 9/48, Toolgraph **36/48** at 30.8k tokens a run, all tools 33/48 at
-  183.4k. It matches loading every tool at about 6x fewer tokens: the +3 is one model (gpt-oss 15 vs 12, qwen 21 vs
-  21), the size of all tools' own run-to-run change (re-run in the hybrid eval: 43 -> 45 of 48 held-out, 37 -> 36 on
-  the earlier Neo4j tasks). Fix v2's server pick is an LLM call, so this result needs a key; without one the store
-  gives the earlier answers. The two earlier Neo4j runs lost to all tools (10/48 and 18/48 vs 39 and 37).
-- **[MCPMark, an outside benchmark](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks):**
-  its authors' tasks and `verify.py` checks (51 filesystem and postgres tasks, 133 tools, 2 models x 1): 10 nearest
-  tools 29/101 passed, Toolgraph **36/101**, all tools 36/101. Toolgraph matches all tools and is 7 ahead of search;
-  one repetition, a small margin.
-- **[Skills the graph writes, across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer):**
-  following skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both
-  ways); the other direction made more failed calls at first (0.50 -> 2.29), then 0.50 -> 0.00 after a fix.
+**Product bugs the official harness found, fixed before the re-run:**
 
-Fine print: `./check.sh` re-checks every number above, keyless, from the committed logs and stores. The weak and
-missed results are in [RESULTS.md](RESULTS.md), summed up under [Limitations](#limitations).
+- A host that called a tool by its own name (`execute_sql`) was refused: 236 calls in 48 runs. Those calls now route
+  like `call_tool` ([7d0a498](https://github.com/yigitcankzl/toolgraph/commit/7d0a498)).
+- Code mode was on by default: 61 of 102 runs wrote one unchecked `run_code` script with guessed column names. It is
+  now opt-in, `TOOLGRAPH_CODE=on` ([7d0a498](https://github.com/yigitcankzl/toolgraph/commit/7d0a498)).
+- `call_tool` took its arguments as a nested object, and gpt-oss runs ended on tool-call JSON MCPMark could not parse.
+  The arguments now sit next to the tool name ([ecbc3eb](https://github.com/yigitcankzl/toolgraph/commit/ecbc3eb)).
+- With these fixes: runs ending on unparsable JSON 27 -> 3, `run_code`/`plan_code` calls 480 -> 0, tool errors per
+  run 3.74 -> 0.60.
+
+**Where it falls short** (details in [RESULTS.md](RESULTS.md) and under [Limitations](#limitations)):
+
+- [AppWorld end to end](RESULTS.md#appworld-stage-2-457-apis-multi-app-tasks-appworlds-own-agent-setup-and-evaluator-evalappworld_agentpy-prereg-appworld-stage-2)
+  (60 test tasks x 2 models, AppWorld's evaluator): AppWorld's predictor setup 70/120, Toolgraph + FEEDS 57/120.
+- [AppWorld dev trials](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial)
+  with the graph's tools as functions: 11/24 against the predictor's 18/24; the go rule was not met, so no test run.
+- [BFCL multi-turn](RESULTS.md#bfcl-multi-turn-base-an-external-benchmark-its-simulators-its-checker-evalbfcl_agentpy-prereg-bfcl-multi-turn-base-an-external-benchmark-its-simulators-and-its-checker):
+  Toolgraph 66/300, the 10 nearest tools 136, all tools 183.
+
+All agent runs use two open models (gpt-oss-120b, qwen3.6-35b-a3b); each scored run's rule was written before it
+([PREREG.md](PREREG.md)). More results (held-out tasks, catalog size, Neo4j's MCP servers, 1,003 tools) are under
+[Results](#results). `./check.sh` re-checks the agent-run numbers keyless from the committed logs and stores; AppWorld's
+are committed as counts only, because its data rule keeps the catalog and store out of git.
+
+[^wilson]: Wilson score interval, z = 1.96: center (k + z²/2) / (n + z²), half-width z / (n + z²) ·
+    sqrt(k(n - k)/n + z²/4). `python3 -c "from math import sqrt; z=1.96; f=lambda k,n: ((k+z*z/2-z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z), (k+z*z/2+z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z)); print([f(*x) for x in ((47,48),(36,48),(6,44))])"`.
+    It treats each run as independent; runs of the same task are correlated, so a task-level interval would be wider.
 
 ## Try it in 60 seconds, no key
 
@@ -120,6 +136,7 @@ down.
 ```
 (:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
 (:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)   (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)   typed I/O; mined from call logs
+(:Tool)-[:FEEDS {from_field, to_param, why, rank}]->(:Tool)   which result field fills which argument (gaps.py feeds)
 (:Run)-[:STEP {i, ok, error}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)   experience memory (own store)
 ```
 
@@ -243,6 +260,11 @@ returned hold every tool the request needs: embedding search 5.0%, Toolgraph wit
 | [Neo4j's MCP servers after the fix, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-after-the-fix-evalneo4j2_agentpy-prereg-neo4js-mcp-servers-on-relate-after-the-fix) | 9/48 | **37/48** at 190k | 18/48 at 28k (no claim met) |
 | [Neo4j's MCP servers, fix v2, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) | 9/48 | 33/48 at 183k | **36/48** at 31k |
 | [MCPMark (outside benchmark), 51 tasks, 133 tools, 2 models x 1](RESULTS.md#mcpmark-an-external-benchmark-its-tasks-its-checks-evalmcpmark_agentpy-prereg-mcpmark-an-external-benchmark-its-tasks-and-its-checks) | 29/101 | **36/101** at 815k | **36/101** at 639k |
+| [BFCL multi-turn base (outside benchmark), 150 tasks, 128 tools, 2 models x 1](RESULTS.md#bfcl-multi-turn-base-an-external-benchmark-its-simulators-its-checker-evalbfcl_agentpy-prereg-bfcl-multi-turn-base-an-external-benchmark-its-simulators-and-its-checker) | 136/300 at 19.8k | **183/300** at 168.9k | 66/300 at 79.8k (no claim met) |
+
+Against a benchmark's own agent setup: in MCPMark's own harness, plain server 40 and 28 of 102 (two runs), Toolgraph in
+front 32 after the fixes (first run 32 vs 40); on AppWorld (60 test tasks x 2 models), AppWorld's predictor setup 70/120,
+Toolgraph + FEEDS 57/120.
 
 Every row, the first-run numbers, said-done-when-not, verify-before-done and what 1,003 real tools depend on:
 [docs/results-table.md](docs/results-table.md); every number with its rule: [RESULTS.md](RESULTS.md); every script:
@@ -256,6 +278,9 @@ and graph): `git_checkout` fails before `git_create_branch`; the memory writes `
 `DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
 and served over Skills over MCP, it leads the next agent to 0 failed calls
 ([step by step](docs/features.md#the-graph-writes-its-own-skills), with the SKILL.md and the Cypher that traces it).
+[Across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer), following
+skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both ways); the
+other direction made more failed calls at first (0.50 -> 2.29), then 0.50 -> 0.00 after a fix.
 
 ## Limitations
 
@@ -283,6 +308,18 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
   runs resend their history). 3 runs incomplete (one per arm); in 66 of the 101 Toolgraph runs the model called tools
   directly, not through `call_tool` (the tolerant harness ran them; a strict host would refuse them); 18 of the 51
   tasks no arm passed.
+- **AppWorld end to end: 57/120 against AppWorld's predictor setup's 70/120** (60 `test_normal` tasks x 2 models,
+  AppWorld's evaluator; the pre-registered "more tasks" and "matches" both missed, at 1.9x the prompt tokens)
+  ([stage 2](RESULTS.md#appworld-stage-2-457-apis-multi-app-tasks-appworlds-own-agent-setup-and-evaluator-evalappworld_agentpy-prereg-appworld-stage-2)).
+  Two dev trials that gave the graph's tools to the model as functions reached 11/24 against 18/24 and did not meet
+  their go rule ([trials](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial)).
+  The retrieval result above is on the dev tasks FEEDS was built on.
+- **BFCL multi-turn base: 66/300 against 136 for the 10 nearest tools and 183 for all tools**, all three claims missed:
+  93 runs left a turn without a call, and the builder's required login steps add logins to sessions BFCL starts signed
+  in, which its state check counts as mismatches ([BFCL](RESULTS.md#bfcl-multi-turn-base-an-external-benchmark-its-simulators-its-checker-evalbfcl_agentpy-prereg-bfcl-multi-turn-base-an-external-benchmark-its-simulators-and-its-checker)).
+- **MCPMark's own harness: the first run lost, 32/102 against 40** ("hurts" met); after the three fixes Toolgraph
+  matched (32 against a plain mean of 34), and the plain server itself moved 12 runs between two identical runs, so k=1
+  separates only gaps of about 10 or more ([official harness](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server)).
 - **Neo4j's `get_neo4j_schema` (mcp-neo4j-cypher 0.6.0) needs APOC and fails on Relate** (1.4.0 CLI), and its `write_neo4j_cypher`
   refuses `CREATE CONSTRAINT` (the tool's own query-type check); Relate's own MCP `get_schema` and `write_cypher` work.
 - **The builder asks for more steps than needed:** 13 of 30 random required steps checked by hand were not needed, and
