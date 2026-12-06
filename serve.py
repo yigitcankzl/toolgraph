@@ -250,16 +250,17 @@ def levels(ordered, needs, after, required=None):
     return step
 
 
-def steps(main, needs, level=None, required=None):
+def steps(main, needs, level=None, required=None, mains=()):
     """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
     level: {tool: level} from Relate (tool_entries' query, None on a cycle), used as the levels unless two state
     readers share a level; otherwise graphlib (the same levels on an acyclic chain: tests/test_steps.py compares them).
     required: the (tool, prerequisite) pairs of required edges, the order when optional edges close a cycle.
+    mains: the other main tools (per-action picks): a main tool is never a fix-only step.
 
     Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
     check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
     fix_only = {p for ds in needs.values() for p, k in ds if k == "fix"} - \
-               {p for ds in needs.values() for p, k in ds if k != "fix"} - {main}
+               {p for ds in needs.values() for p, k in ds if k != "fix"} - {main} - set(mains)
     ordered = [n for n in needs if n not in fix_only]
     # Two tools that read the same state before changing it (state_read edges to one tool, e.g. set_wifi_status and
     # set_airplane_mode_status) must not share a step: the later name waits for the earlier. No such pair: unchanged.
@@ -339,6 +340,10 @@ UNCONFIRMED = ("no steps: the main tool is unconfirmed (weak_match). Call find_t
 ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds"
 ONLY_FOR_FIX = ("not a run-order step: it only serves a step that runs if a check reports a problem (only_if names the "
                 "check). Call it only if that step runs")
+ROUTED = ("measured running this kind of statement on this database (results/schema-probe.json): the main tool for "
+          "the request")
+FAILS_HERE = ("not a run-order step: a measurement on this database says it fails for any request; only_if_needed names "
+              "the tool that does its operation here")
 ONLY_FOR_WRITE = ("not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call "
                   "it only if that step runs")
 GENERATOR = ("this tool changes nothing: it produces an input for tools that do, and the request asks for a change ({}) (no "
@@ -422,8 +427,16 @@ def settle(found):
     return found
 
 
+# a fix edge's store fact into the tool a request was routed to (tg.route): the tool measured refusing that statement
+INTO = """MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix'}]->(:Tool {name: $m}) WHERE d.instead_for IS NOT NULL
+RETURN a.name AS a, d.instead_for AS w, d.instead_why AS why ORDER BY a"""
+
+
 def find_tools(db, task, main=None, whole=False):
     once = Once(db)
+    routed = tg.route(once, task, tg.search(once, task)) if main is None and not whole else []
+    if routed:  # measured running the statement the request asks for: the main tool, as if the caller chose it
+        main = routed[0]
     found = _find_tools(once, task, main, whole)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
@@ -444,6 +457,13 @@ def find_tools(db, task, main=None, whole=False):
     for t in found:  # a store fact or the one tool that runs the generated input replaced the pick: say which and why
         if t.get("role") == "main" and t["name"] in swaps:
             t["instead_of"] = {"tool": swaps[t["name"]][0], "why": swaps[t["name"]][1]}
+    if routed and main:
+        main["ran_here"] = ROUTED + (f"; it also ran here: {', '.join(routed[1:])}" if routed[1:] else "")
+        w = tg.words(task)
+        into = [r for r in once.execute(INTO, {"m": main["name"]}) if {"a", "w"} <= set(r.keys())
+                and ("*" in (r["w"] or []) or w & tg.words(" ".join(r["w"] or [])))]
+        if into:
+            main["instead_of"] = {"tool": into[0]["a"], "why": into[0]["why"]}
     if why:
         main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
         main.update(extra)
@@ -660,17 +680,24 @@ def tool_entries(db, names, mains=(), whole=False):
                 reach.add(n)
                 todo += [x["tool"] for x in needs[n] if x["tool"] in chain]
         chain = reach
+    fails = failing(db, chain - set(mains) - {names[0]})
+    for a, put in fails.items():  # the tool that does a failing step's operation here takes its place in the run order
+        for n in chain:
+            needs[n] += [{**x, "tool": b, "reason": f"in place of {a}: {x['reason']}", "source": "fact"} for x in list(needs[n])
+                         if x["tool"] == a and x["kind"] != "fix" for b in put if b in chain and b != n
+                         and not any(y["tool"] == b for y in needs[n])]
     held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
+    held.update({a: [f"instead {b}: {why}" for b, why in put.items()] for a, put in fails.items()})
     behind = behind_fix([m for m in mains if m in chain] or names[:1], chain, needs, held)
     held.update(behind)
     writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
                          None if dropped or held or fed or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
-                         {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")})
+                         {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")}, mains)
     for n in numbered:  # an optional edge that closed a cycle points against the run order the required ones set: left out
         needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in numbered or step[x["tool"]] < step[n]]
-    order = sorted(names, key=lambda n: (n not in chain, n in held, n == names[0], step.get(n, 0), n in checks))  # stable: nearest first
+    order = sorted(names, key=lambda n: (n not in chain, n in held, n == names[0], step.get(n, 0), bool(checks.get(n))))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     if tg.FEEDS:  # one line per argument: where its value comes from, the best FEEDS source only (on AppWorld dev the
         # 2nd and 3rd sources were mostly wrong: another app's login, another user's profile)
@@ -679,8 +706,8 @@ def tool_entries(db, names, mains=(), whole=False):
         fed = contracts.feeds(db, {n: json.loads(rows[n]["schema"] or "{}") for n in numbered}, {n: step[n] for n in numbered if n in step},
                               {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
-             **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
-             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
+             **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if checks.get(n) else {}),
+             **({"only_if_needed": held[n], "how": FAILS_HERE if n in fails else ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
@@ -723,6 +750,22 @@ def optional_writes(mains, chain, needs, rows):
     held = chain - reach if held else set()
     return {n: [f"{'if ' + u + ' reports a problem' if x['kind'] == 'fix' else 'before ' + u}: {x['reason']}"
                 for u in sorted(chain) for x in need(u) if x["tool"] == n] for n in sorted(held)}
+
+
+# a store fact for any request ('*', toolgraph.INSTEAD) on a step's fix edge: the step was measured failing here
+FAILS = """MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE a.name IN $c AND '*' IN coalesce(d.instead_for, [])
+AND ($s IS NULL OR b.server IN $s) RETURN a.name AS a, b.name AS b, d.instead_why AS why ORDER BY a, b"""
+
+
+def failing(db, steps):
+    """{step: {tool: why}} for the steps a '*' store fact says fail on this database: not run-order steps,
+    like the main tool such a fact replaces (toolgraph.instead). neo4j3.rl: "Count the nodes in my Neo4j database" had
+    get_neo4j_schema (no APOC on Relate) at step 1. Set after judge panel 14, post hoc. site/find.js does the same."""
+    out = {}
+    for r in db.execute(FAILS, {"c": sorted(steps), "s": tg.HOST_SERVERS}):
+        if {"a", "b"} <= set(r.keys()):
+            out.setdefault(r["a"], {})[r["b"]] = r["why"]
+    return out
 
 
 def behind_fix(mains, chain, needs, held):

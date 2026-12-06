@@ -393,11 +393,12 @@ function levels(ordered, needs, after, required = null) {
   return step;
 }
 
-function steps(main, needs, level, required = null) {
+function steps(main, needs, level, required = null, mains = []) {  // serve.steps
   const all = Object.values(needs).flat();
   const fixOnly = new Set(all.filter(([, k]) => k === "fix").map(([p]) => p));
   for (const [p, k] of all) if (k !== "fix") fixOnly.delete(p);
   fixOnly.delete(main);
+  for (const m of mains) fixOnly.delete(m);
   const ordered = Object.keys(needs).filter((n) => !fixOnly.has(n));
   const state = Object.fromEntries(ordered.map((n) => [n, new Set(needs[n].filter(([, k]) => k === "state_read").map(([p]) => p))]));
   const after = {}, acyclic = level && ordered.every((n) => level[n]);
@@ -549,10 +550,10 @@ function toolEntries(ex, names) {
   const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
   const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
-    dropped || Object.keys(held).length || Object.keys(fed).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required);
+    dropped || Object.keys(held).length || Object.keys(fed).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required, mains);
   for (const n of numbered)  // an optional edge that closed a cycle points against the run order: left out
     needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !numbered.has(x.tool) || step[x.tool] < step[n]);
-  const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === names[0] ? 1 : 0, step[n] || 0, n in checks ? 1 : 0];
+  const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === names[0] ? 1 : 0, step[n] || 0, checks[n]?.length ? 1 : 0];
   const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]; });
   const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");
   const lines = feedsOn  // TOOLGRAPH_FEEDS=on: the best source of each argument, as a line; else contracts.feeds
@@ -560,7 +561,7 @@ function toolEntries(ex, names) {
     : feeds(ex, Object.fromEntries([...numbered].map((n) => [n, rows[n].required || []])), Object.fromEntries([...numbered].filter((n) => n in step).map((n) => [n, step[n]])),
             Object.fromEntries([...numbered].map((n) => [n, new Set(needs[n].map((x) => x.tool))])));
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
-    ...(n in checks ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
+    ...(checks[n]?.length ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
     ...(n in held ? {only_if_needed: held[n], how: (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
     ...(n in lines ? {feeds: lines[n]} : {}), ...(feedsOn && role(n) === "main" ? {feeds_note: FEEDS_NOTE} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),

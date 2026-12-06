@@ -218,8 +218,8 @@ APOC = ("measured on Relate: get_neo4j_schema runs apoc.meta.schema and Relate h
         "not have the APOC plugin installed\"); relate.get_schema reads the schema there (RESULTS \"Feedback for Neo4j's MCP "
         "servers\", results/large-agent-neo4j2-<model>.jsonl)")
 DDL = ("measured on Relate: write_neo4j_cypher refuses CREATE CONSTRAINT (\"Only write queries are allowed\": it runs "
-       "EXPLAIN and accepts only query types with 'w', a schema statement is 's', so CREATE INDEX too); relate.write_cypher "
-       "runs it (RESULTS \"Feedback for Neo4j's MCP servers\", results/large-agent-neo4j2-<model>.jsonl)")
+       "EXPLAIN and accepts only query types with 'w', a schema statement is 's'; CREATE INDEX too, results/schema-probe.json); "
+       "relate.write_cypher runs both (RESULTS \"Feedback for Neo4j's MCP servers\", results/large-agent-neo4j2-<model>.jsonl)")
 FACTS = [("neo4j-cypher.get_neo4j_schema", "relate.get_schema", ["*"], APOC),
          ("neo4j-cypher.write_neo4j_cypher", "relate.write_cypher", ["constraint", "constraints", "index", "indexes"], DDL)]
 # gaps.py alternatives' reason for the two write tools said they "accept the same kinds of write statements"
@@ -239,7 +239,13 @@ def facts(store=STORE):
         assert n[0]["n"] == 1, (a, b, n)
     fixed = list(db.execute("MATCH ()-[d:DEPENDS_ON {source: 'alternatives'}]->() WHERE d.reason CONTAINS $old "
                             "SET d.reason = replace(d.reason, $old, $new) RETURN count(d) AS n", {"old": SAME_KINDS, "new": REFUSES}))
-    print(f"facts: {len(FACTS)} fix edges, {fixed[0]['n']} alternatives reasons corrected")
+    ran = {}  # results/schema-probe.json: the schema statements each tool ran (toolgraph.route reads them)
+    for c in json.loads((ROOT / "results/schema-probe.json").read_text()):
+        if c["statement"] and not c["error"]:
+            ran.setdefault(c["tool"], []).append(" ".join(c["statement"].split()[:2]).upper())
+    db.execute("MATCH (t:Tool) WHERE t.ran_statements IS NOT NULL REMOVE t.ran_statements")
+    db.execute("UNWIND $r AS r MATCH (t:Tool {name: r.t}) SET t.ran_statements = r.s", {"r": [{"t": k, "s": v} for k, v in sorted(ran.items())]})
+    print(f"facts: {len(FACTS)} fix edges, {fixed[0]['n']} alternatives reasons corrected, statements on {len(ran)} tools")
     db.close()
 
 

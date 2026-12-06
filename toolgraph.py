@@ -1482,6 +1482,31 @@ def instead(db, task, main):
     return None
 
 
+# Store facts (eval/neo4j3_agent.py facts, from results/schema-probe.json, PREREG "Probe: schema statements on Relate"):
+# the schema statements each tool ran on this database ("CREATE INDEX", "SHOW CONSTRAINTS"). Unset on every other store.
+RAN = """MATCH (t:Tool) WHERE t.ran_statements IS NOT NULL AND ($s IS NULL OR t.server IN $s)
+RETURN t.name AS t, t.ran_statements AS s ORDER BY t"""
+
+
+def route(db, task, hits=()):
+    """The tools measured running the statement a request asks for: its action is the statement's kind (a write verb:
+    CREATE; a read verb: SHOW) and it names the statement's object (constraint, index), in search-hit order; else [].
+    Set after judge panel 14 ("Create an index on Person name" picked neo4j-memory.create_entities, "Show me the
+    constraints in my database" sqlite.list_tables); the read side is post hoc (PREREG's use rule named the write side:
+    one tool ran it). site/find.js: the stores it loads carry no such facts."""
+    import contracts
+    a = action(task)
+    if a is None:
+        return []
+    stem = lambda s: {x[:-1] if x.endswith("xe") else x for x in words(s)}  # words() keeps "indexe" from "indexes"
+    w, hits, got = stem(task), list(hits), []
+    for r in db.execute(RAN, {"s": HOST_SERVERS}):
+        if {"t", "s"} <= set(r.keys()) and any((s.split()[0].lower() in contracts.WRITE_VERBS) == (a in contracts.WRITE_VERBS)
+                                               and stem(s) - stem(s.split()[0]) <= w for s in r["s"] or []):
+            got.append(r["t"])
+    return sorted(got, key=lambda t: (hits.index(t) if t in hits else len(hits), t))
+
+
 def put_instead(db, task, mains):
     """The picked main tools with each one a store fact replaces swapped (instead()), in order, without repeats; the swaps
     go to INSTEAD_OF."""

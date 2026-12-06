@@ -164,12 +164,32 @@ def test_generator():
     for t in (task, "Create a uniqueness constraint on Person.name"):
         found = serve.find_tools(neo4j, t)
         m, by = main_of(found), {x["name"]: x for x in found}
-        assert m["name"] == "relate.write_cypher" and m["instead_of"]["tool"] == gen and "weak_match" not in m, m
+        # routed by the measured statements (tg.route, panel 14): the fact names the tool that refused it
+        assert m["name"] == "relate.write_cypher" and m["instead_of"]["tool"] == "neo4j-cypher.write_neo4j_cypher" and m["ran_here"], m
+        assert "weak_match" not in m, m
         assert by["relate.get_schema"]["step"] == 1 and m["step"] > 1, by
         assert by["neo4j-cypher.write_neo4j_cypher"]["step"] is None  # the other server's write: only if relate.write_cypher refuses
-        assert by["neo4j-cypher.get_neo4j_schema"]["step"] is None and by["neo4j-cypher.get_neo4j_schema"]["how"] == serve.ONLY_FOR_FIX
+        assert by["neo4j-cypher.get_neo4j_schema"]["step"] is None and by["neo4j-cypher.get_neo4j_schema"]["how"] == serve.FAILS_HERE
         assert not any(x["name"].startswith("neo4j-data-modeling.") and x["step"] for x in found)  # the 5 loaders: no steps
     assert tg.generator(large, "last 5 commits", "git.git_log", []) == []  # not an order: "commits" is a noun here
+
+
+def test_route():
+    """8. Neighbouring Neo4j wordings (judge panel 14): a schema statement leads with the tool measured running it
+    (results/schema-probe.json), and a step a '*' fact says fails here (get_neo4j_schema) is not numbered: the tool that
+    does it here takes its place."""
+    for t, want in [("Create an index on Person name", "relate.write_cypher"),
+                    ("Show me the constraints in my database", "neo4j-cypher.read_neo4j_cypher"),
+                    ("Show me the indexes", "neo4j-cypher.read_neo4j_cypher")]:
+        found = serve.find_tools(neo4j, t)
+        m, by = main_of(found), {x["name"]: x for x in found}
+        assert m["name"] == want and m["ran_here"] and "weak_match" not in m, (t, m)
+        assert not any(x["name"].startswith("neo4j-data-modeling.") and x["step"] for x in found), t
+    assert tg.route(neo4j, "Count the Person nodes") == [] and tg.route(neo4j, "what are the constraints?") == []
+    found = serve.find_tools(neo4j, "Count the nodes in my Neo4j database")
+    by = {x["name"]: x for x in found}
+    assert by["neo4j-cypher.get_neo4j_schema"]["step"] is None and by["neo4j-cypher.get_neo4j_schema"]["how"] == serve.FAILS_HERE
+    assert by["relate.get_schema"]["step"] == 1 and main_of(found)["step"] == 2, by
 
 
 def test_instead():
@@ -214,6 +234,6 @@ def test_reads_after():
 
 if __name__ == "__main__":
     for f in (test_action, test_rival, test_by_server, test_weak_steps, test_optional_writes, test_hero_and_counts, test_keyless_main,
-              test_same_operation, test_generator, test_no_fit, test_reads_after, test_instead):
+              test_same_operation, test_generator, test_route, test_no_fit, test_reads_after, test_instead):
         f()
     print("weak: ok")
