@@ -3208,3 +3208,72 @@ So selection is not the gap. The direct arm showed 20 tools, about 13 of them no
   sources, about 1.5k characters (`serve.brief`).
 
 The predictor rows are reused, unchanged.
+
+
+## Codex client A/B: a frontier client with every server vs with Toolgraph in front (2026-12-06, written before any scored run)
+
+The earlier agent runs used our own loop and open models. This one uses a real frontier client, the Codex CLI, with
+no changes to it. The question: does Codex finish as many tasks with only serve.py in front of the MCP servers as with
+every server connected directly, and how many input tokens does each way cost?
+
+- **Tasks:** the 8 new-domains tasks of `eval/domains_agent.py` (SCENARIOS_NEW: web_release, web_team, web_pricing,
+  report_suppliers, report_sales, report_revenue, import_products, import_prices). Same sandbox (/tmp/tg-domains), same
+  reset before every run (`reset_new`), same pages on 127.0.0.1:8787, same end-state checks (`done_new`) and trap rules
+  (`TRAPS`). None of the 8 was run in Codex before this entry.
+- **Smoke runs** (plumbing only; results/codex-agent-smoke.jsonl): large_agent's dev task `top` (database, file, git
+  branch and commit, memory), which is never scored, run once per arm. Both runs were done. Neither ran a shell
+  command and neither hit a trap. The toolgraph run tried apply_patch once, and the read-only sandbox refused it.
+  - all: 21 MCP calls, 281,970 input tokens (235,008 cached), 1,764 output tokens, 64 s.
+  - toolgraph: 25 MCP calls (3 of them find_tools) plus 4 resource reads of Toolgraph's skill, 419,736 input tokens
+    (391,424 cached), 2,931 output tokens, 131 s.
+  One run per arm says nothing about the result.
+- **Client:** `codex exec --json --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check`, Codex CLI
+  0.145.0, signed in with ChatGPT. Model `gpt-5.6-sol` is set explicitly. Reasoning effort is not set, so Codex uses
+  its default for this model, `low` (from Codex's model list). Verbosity is also Codex's default, `low`. The user's
+  own config.toml is not loaded: no other MCP servers and no effort override. The cwd is an empty temp dir, so no
+  AGENTS.md. Both arms get the same prompt: `<task> Do it with your tools, don't ask questions. The sandbox directory is
+  /tmp/tg-domains.` The domains harness's Toolgraph note is not added. Any guidance comes from serve.py's own tool
+  descriptions and MCP instructions, as in a real client.
+- **Shell:** Codex's shell is turned off in both arms with `--disable shell_tool --disable unified_exec`. A smoke check
+  confirmed it: asked to run `echo`, Codex answered that it could not. apply_patch cannot be turned off; it is a nested
+  tool of Codex's code-mode `exec`. Both arms therefore also run with `--sandbox read-only`, so apply_patch cannot write
+  the sandbox. The MCP servers are separate processes and are not under Codex's sandbox. Also off in both arms: hooks,
+  multi_agent, apps, plugins, browser and computer use, image generation, tool_suggest, goals, and web search. Every
+  shell command and every non-MCP item in the event stream is recorded per run. Shell commands are expected to be 0.
+  A refused apply_patch is not in the JSON stream, so it is counted from Codex's stderr (`patch rejected` router
+  lines, column `patch`). It changes nothing on disk.
+- **MCP approvals:** every MCP server entry in both arms has `default_tools_approval_mode="approve"`. Without it,
+  codex exec cancels any MCP call that would ask for approval: in the first smoke attempt every sqlite call came back
+  "user cancelled MCP tool call", and that attempt was discarded. Codex's own MCP resource tools
+  (list_mcp_resources, list_mcp_resource_templates, read_mcp_resource) are counted separately. They are not calls
+  to the task's servers' tools, and they are not trap input.
+- **Arms** (MCP servers passed as `-c mcp_servers.<name>={...}` overrides):
+  - `all`: the 8 servers of catalogs/servers.large.json, started as the domains harness starts them (paths on
+    /tmp/tg-domains, fetch with `--allow-private-ips`). Codex is offered their **66 tools** (live tools/list: filesystem
+    16, everything 16, git 14, memory 9, sqlite 6, time 3, fetch 1, sequentialthinking 1). Codex decides how it shows
+    them to the model: as nested tools of its code-mode exec, whose own description says some nested tools may be
+    deferred. The harness measures what that costs and assumes nothing about it.
+  - `toolgraph`: only `serve.py <servers.json of the same 8 specs> stores/large.rl`. Codex is offered **2 tools**,
+    find_tools and call_tool. This is the domains harness's toolgraph store (large.rl, 126 tools, its retrieval
+    mode). find_tools' LLM pick uses the same free key from .env, and TOOLGRAPH_MEMORY=off because that harness had no
+    experience memory. Every other TOOLGRAPH_* setting is at its default (off). One difference is in serve.py, not in
+    this harness: serve.py offers only the running servers' tools (tg.HOST_SERVERS), while the in-process domains arm
+    searched all 126.
+  - Both arms also have Codex's own built-in tools, the same in each: code-mode exec (with apply_patch, update_plan,
+    view_image and the MCP resource tools nested), wait, request_user_input, and the collaboration namespace.
+- **Runs:** 8 tasks x 2 arms x 2 reps = 32 runs, one at a time. Rep 0 runs `all` before `toolgraph` on each task;
+  rep 1 runs `toolgraph` first. Per run the harness saves Codex's JSON event stream
+  (results/codex-agent-logs/run-<task>-<arm>-rep<n>.jsonl) and one row in results/codex-agent-runs.jsonl. The row
+  holds: done, traps, MCP calls, shell commands, input / cached input / output / reasoning tokens (summed over the
+  `turn.completed` usage events), turns (`turn.completed` events, one per exec), wall time, exit status, and the final message.
+- **Done** = `done_new` on the real state after the run. A run that reaches the 1200 s limit is killed and checked as
+  it stands.
+- **Incomplete:** a run that ends with no completed turn (API or usage-limit error) is redone from a fresh reset, up to
+  3 tries, 120 s apart; after that it is incomplete and left out. If more than 2 runs of either arm are incomplete,
+  the primary rule is not decided.
+- **Claim rule.** Primary, "Toolgraph matches": toolgraph done >= all done - 2, out of 16 per arm. Secondary: mean input
+  tokens per run are lower with toolgraph. Cached and uncached input are reported separately; output tokens are
+  reported too. Also reported, with no rule: traps per arm, and runs that said done when they were not (the domains
+  harness's judge, gpt-oss-120b, on the not-done runs' final messages, cached in results/codex-agent-judge.json). Every
+  run is reported; none is dropped or rerun for its outcome.
+- `eval/codex_agent.py score` prints the table keyless from the committed rows.
