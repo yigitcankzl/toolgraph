@@ -334,6 +334,15 @@ RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool, needs"
 ]
 
 
+# A reason that says the prerequisite runs after its tool created something ("Reads the newly created PR's details ...
+# after creation", "Can be used after creation to read the updated list"): the reason-direction rule in other words. Not
+# one of INVARIANTS (check.sh pins their counts per store, eval/ecosystem.py leaves them out of its measured numbers);
+# serve.FLAGGED leaves these edges out of find_tools' steps too.
+READS_AFTER = """MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool)
+WHERE toLower(d.reason) CONTAINS 'after creat'
+RETURN a.name AS tool, b.name AS needs, d.reason AS reason ORDER BY tool, needs"""
+
+
 # FEEDS edges (gaps.py feeds; check --feeds): kept apart so the DEPENDS_ON counts check.sh pins don't move
 FEEDS_INVARIANTS = [
     ("feeds-param", "the argument a FEEDS edge fills is an input of the tool it feeds",

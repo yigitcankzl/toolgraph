@@ -63,10 +63,13 @@ STATIC = {
                                   # judge panel 10's requests: a same-server rival, a write request's per-server choices, a weak answer
                                   "Commit my staged changes", "Commit my staged changes with the message fix typo",
                                   "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", "Add the Graph Mug to the shop",
-                                  "Save the rows of the orders table to a CSV file"]]
+                                  "Save the rows of the orders table to a CSV file",
+                                  # judge panel 12's: the same operation on three servers ("one of"), no tool fits
+                                  "Create a new branch called feature-x", "Book a flight to Berlin"]]
              + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"],
                 ["Save the rows of the orders table to a CSV file", "sqlite.describe_table"]],  # optional state changes: only_if_needed
-    "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob"]] + [list(c) for c in [
+    "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob",
+                                              "git commit"]] + [list(c) for c in [  # git commit: keyless_main over the top hit
         ["undo the staging of my files", "git.git_reset"]]],
     "skills": [[t, None] for t in ["write a docx report of the git history", "commit my changes", "make a pptx presentation of the notes",
                                   "build an MCP server", "read a file", "draw generative art", "send an email to my boss"]],

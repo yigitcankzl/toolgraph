@@ -69,10 +69,16 @@ RUN_TIMEOUT = 60  # seconds for run_code
 NO_MATCH = "No tool in this catalog can do this task."
 
 
+NO_FIT = ("No tool in this catalog holds any of the request's words ({}) (no API key: word match only, so a tool that "
+          "does it under other words is missed).")
+
+
 def no_match(db, task):
-    """NO_MATCH plus the nearest search hits: the LLM's no-match check can be wrong, and main=... gets a hit's chain."""
+    """NO_MATCH plus the nearest search hits: the LLM's no-match check can be wrong, and main=... gets a hit's chain.
+    Keyless (tg.no_fit): what word match found, said as such."""
     near = list(tg.search(db, task))[:5]
-    return NO_MATCH + (f" Nearest tools, if one fits: {', '.join(near)} (call find_tools again with main set to it)." if near else "")
+    words = not os.environ.get("OPENAI_API_KEY") and tg.no_fit(db, task)
+    return (NO_FIT.format(", ".join(words)) if words else NO_MATCH) + (f" Nearest tools, if one fits: {', '.join(near)} (call find_tools again with main set to it)." if near else "")
 
 TASK = {"type": "object", "properties": {"task": {"type": "string", "description": "What you want to do"}}, "required": ["task"]}
 FIND = {"name": "find_tools", "description": (
@@ -276,15 +282,26 @@ OFF_OBJECT = ("this tool matches the request's verb but none of the words for wh
 UNCONFIRMED = ("no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that "
                "does the task to get its steps in run order")
 ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds"
+ONLY_FOR_WRITE = ("not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call "
+                  "it only if that step runs")
+GENERATOR = ("this tool changes nothing: it produces an input for tools that do, and the request asks for a change ({}) (no "
+             "API key: word match only). run_by lists the tools that take its result and make the change: call find_tools "
+             "again with main set to the one that does the task")
+SAME_OP = ("tools of other servers do the same operation ({}) and the request names none of their servers (no API key: word "
+           "match only); it may be the wrong server. one_of lists them: ask the user which one, or call find_tools again "
+           "with main set to it")
 
 
 # Edges the store's own invariants flag (contracts.py check --invariants: a required cycle, an edge to another server's
 # tool with no data flow, a reason that says the step runs after its tool): find_tools leaves them out of its steps
 # and needs (fix edges aside: they only add a step that runs if a check fails). One statement, read once per store.
+# Also left out: an edge whose reason says the prerequisite runs after its tool created something ("Reads the newly created
+# PR's details ... after creation"): contracts.READS_AFTER, kept out of the invariants so check.sh's pinned counts stay.
 FLAGGED = "\nUNION\n".join(q.split("RETURN")[0] + "RETURN a.name AS tool, b.name AS needs" for n, _, q in contracts.INVARIANTS
-                           if n in ("required-acyclic", "cross-server-dataflow", "reason-direction"))
+                           if n in ("required-acyclic", "cross-server-dataflow", "reason-direction")) + \
+          "\nUNION\n" + contracts.READS_AFTER.split("RETURN")[0] + "RETURN a.name AS tool, b.name AS needs"
 SETTINGS = ("MATCH (m:Meta)", "MATCH (t:Tool) WHERE t.emb IS NOT NULL", "MATCH (s:Skill) RETURN s.name LIMIT 1",
-            "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED)  # a store's settings: walk rule, vectors, skills, flagged edges
+            "MATCH ()-[r:DEPENDS_ON]->() WHERE r.votes IS NOT NULL", FLAGGED, tg.TEXTS)  # a store's settings: walk rule, vectors, skills, flagged edges, tool words
 SERVED = {}  # read-only stores being served (serve.main, app.main) -> their settings, read on the first call only
 
 
@@ -313,19 +330,24 @@ class Once:
 
 def weak_why(db, task, main):
     """Why a main tool word search picked (no key, or the LLM's pick failed) may be wrong, and the close matches of its
-    own server (tg.rivals), or (None, [])."""
+    own server (tg.rivals: {"close_matches": [...]}), the same operation on other servers (tg.same_operation, the main
+    tool first: {"one_of": [...]}) or the tools that run what it produces (tg.generator: {"run_by": [...]}), or (None, {})."""
     text = f"{main['name']} {main.get('description', '')}"
     if tg.weak_match(task, text):
-        return WEAK, []
+        return WEAK, {}
     if not os.environ.get("OPENAI_API_KEY") or tg.SEARCH_NOTE:  # full-text scores only (cached: the same statement as the search)
         scores = tg.search(db, task, scores=True)
+        if same := tg.same_operation(task, main["name"], scores):
+            return SAME_OP.format(", ".join(same)), {"one_of": same}
         if tg.contested(task, text, main["name"], scores):
-            return CONTESTED, []
+            return CONTESTED, {}
         if close := tg.rivals(task, main["name"], scores):
-            return RIVAL.format(tg.action(task)), close
+            return RIVAL.format(tg.action(task)), {"close_matches": close}
         if obj := tg.off_object(task, text, main["name"], scores):
-            return OFF_OBJECT.format(", ".join(sorted(obj))), []
-    return None, []
+            return OFF_OBJECT.format(", ".join(sorted(obj))), {}
+        if run := tg.generator(db, task, main["name"], scores):
+            return GENERATOR.format(tg.action(task)), {"run_by": run}
+    return None, {}
 
 
 def settle(found):
@@ -346,11 +368,10 @@ def find_tools(db, task, main=None, whole=False):
     found = _find_tools(once, task, main, whole)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
-    why, close = weak_why(once, task, main) if main and not chosen and guessed else (None, [])
+    why, extra = weak_why(once, task, main) if main and not chosen and guessed else (None, {})
     if why:
         main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
-        if close:
-            main["close_matches"] = close
+        main.update(extra)
         main["by_server"] = tg.by_server(tg.search(once, task), task=task)
     elif main and not chosen and guessed and main.get("destructive"):
         main["confirm"] = CONFIRM  # a wrong word-search pick that deletes or overwrites data costs most
@@ -565,6 +586,7 @@ def tool_entries(db, names, mains=(), whole=False):
                 todo += [x["tool"] for x in needs[n] if x["tool"] in chain]
         chain = reach
     held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
+    writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
                          None if dropped or held or fed or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
@@ -581,7 +603,7 @@ def tool_entries(db, names, mains=(), whole=False):
                               {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
-             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED} if n in held else {}),
+             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED if writes(n) else ONLY_FOR_WRITE} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
@@ -634,7 +656,7 @@ def plan_code(db, task, main=None):
     task = " ".join(task.split())
     weak = next((t for t in found if t.get("role") == "main" and t.get("unconfirmed")), None)
     if weak:  # a weak main pick: no program until the main tool is confirmed
-        picks = weak.get("close_matches") or [n for ns in weak.get("by_server", {}).values() for n in ns] or weak.get("other_matches", [])
+        picks = weak.get("close_matches") or weak.get("one_of") or weak.get("run_by") or [n for ns in weak.get("by_server", {}).values() for n in ns] or weak.get("other_matches", [])
         return (f"# No plan yet: the search's pick {weak['name']} is unconfirmed. {weak['weak_match']}.\n"
                 f"# Call plan_code again with main set to the tool that does the task, one of: {', '.join(picks)}\n# Task: {task}\n")
     if not tools:
@@ -673,7 +695,8 @@ def plan_code(db, task, main=None):
                         "if " + " or ".join(f'problem(r["{c}"])' for c in cs) + ":",
                         f'    r["{t["name"]}"] = call("{t["name"]}", {args(t)})']
     held = [t for t in found if t.get("only_if_needed")]
-    out += [f"# only if needed (not run here, it changes state): {short(t['name'])}: {'; '.join(t['only_if_needed'])}" for t in held]
+    out += [f"# only if needed (not run here, {'it changes state' if t.get('how') == ONLY_IF_NEEDED else 'only for a step that changes state'}): "
+            f"{short(t['name'])}: {'; '.join(t['only_if_needed'])}" for t in held]
     return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
 
 

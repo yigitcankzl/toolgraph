@@ -9,7 +9,7 @@ echo "check: 1/6 the Results table (reproduce.py) and keyless search"
 $P reproduce.py > /tmp/tg-reproduce.txt
 for n in "4.6%     5.0%" "46.3%    59.2%" "61.8%    70.5%" "63.0%    80.0%" "66.4%    80.0%" "76.2%    98.1%"; do grep -q "$n" /tmp/tg-reproduce.txt; done
 $P eval/keyless_eval.py test | grep -q "D both           25/40"
-$P eval/keyless_eval.py shown | grep -q "test (40): find_tools main tool 25, main tool or other_matches 34"
+$P eval/keyless_eval.py shown | grep -q "test (40): find_tools main tool 27, main tool or other_matches 34"  # 25 as measured (RESULTS), 27 since keyless_main (panel 12)
 echo "check: 2/6 the recorded agent runs, re-scored from their logs, and the quick tests"
 $P eval/large_agent.py score v2 | grep -E "^all models +(flat +25/48|toolgraph +48/48|all +48/48)" | wc -l | grep -qx 3
 $P eval/large_agent.py score 1k | grep -qE "^all models +toolgraph +38/48"
@@ -56,7 +56,7 @@ $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ec
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P tests/test_skills_mcp.py | grep -q "skills-mcp: ok"
-$P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-server rival flag, a write request's per-server choices, a weak answer unnumbered, optional state changes only_if_needed
+$P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-server rival flag, a write request's per-server choices, a weak answer unnumbered, optional state changes only_if_needed; the main pick by request words, "one of" across servers, run_by, no tool fits, "after creation" edges out of the steps
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")
 $P tests/test_direct.py | grep -q "direct: ok"  # a tools/call by a tool's own name ("execute_sql") reaches postgres-mcp.execute_sql over stdio; plan_code/run_code only with TOOLGRAPH_CODE=on
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
@@ -66,7 +66,7 @@ $P datagraph.py check | grep -q "datagraph: ok"; $P tests/test_datagraph.py 2>/d
 $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, VS Code): dry run, --write, --undo
 $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
-$P toolgraph.py plan "send an email to my boss" | grep -q "^# No plan"
+$P toolgraph.py plan "send an email to my boss" | grep -q "^# No tool in this catalog holds any of the request's words (boss, email, send)"  # was a weak "# No plan" (panel 12: no tool fits)
 echo "check: 4/6 the page in the browser on Relate WASM and the static build"
 $P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, the static site's find (feeds included), why and tool on 4 stores, and the hero's pasted tools/list built keyless in the tab (site/build.js)
 $P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished

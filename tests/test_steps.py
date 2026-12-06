@@ -86,7 +86,7 @@ except ValueError as e:
     assert "no.such_tool" in str(e)
 # keyless, the main tool lists the next search hits to choose from (demo.rl's store returns the chain only)
 undo = next(t for t in serve.find_tools(db, "undo the staging of my files") if t["role"] == "main")
-assert "git.git_reset" in undo["other_matches"], undo
+assert "git.git_reset" in [undo["name"]] + undo["other_matches"], undo  # the main tool since keyless_main (panel 12)
 big.close()
 # contracts.py enrich writes as one transaction (memory.atomic): a failure on its last statement (PRODUCES) leaves the old ones
 import shutil, tempfile, contracts

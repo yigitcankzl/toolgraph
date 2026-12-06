@@ -1,6 +1,8 @@
-"""Keyless answer quality (judge panel 10): the weak flag on a tool of the same server, the per-server choices of a write
-request, a weak answer without numbered steps, and optional state changes outside the run order. No key, large.rl and
-demo.rl as committed.
+"""Keyless answer quality (judge panels 10 and 12): the weak flag on a tool of the same server, the per-server choices of
+a write request, a weak answer without numbered steps, optional state changes outside the run order; the main pick by
+the request's words a hit holds, the same operation on several servers ("one of"), a main tool that only produces the
+change's input (run_by), no tool fits when no tool holds a request word, and an "after creation" edge out of the steps.
+No key; demo.rl, large.rl, large1k.rl and neo4j3.rl as committed.
 
   .venv/bin/python tests/test_weak.py      # -> weak: ok
 """
@@ -19,7 +21,10 @@ import toolgraph as tg
 os.environ["OPENAI_API_KEY"] = ""  # after the import (toolgraph reads .env): full-text search, as on the page
 large = serve.served(relate.connect(str(_root / "stores/large.rl"), read_only=True))
 demo = serve.served(relate.connect(str(_root / "stores/demo.rl"), read_only=True))
+neo4j = serve.served(relate.connect(str(_root / "stores/neo4j3.rl"), read_only=True))
+large1k = serve.served(relate.connect(str(_root / "stores/large1k.rl"), read_only=True))
 main_of = lambda found: next(t for t in found if t.get("role") == "main")
+NO_FIT = {"name": None, "weak_match": "no tool fits"}  # an empty answer (tg.no_fit) counts as flagged
 HERO = ["Reply to the latest message in a Slack thread", "Show the files changed in a pull request", "Merge my branch into main",
         "Fill in a form on a website"]  # frontend/src/sections/Hero.jsx EXAMPLES
 
@@ -77,9 +82,11 @@ def test_optional_writes():
     by = {t["name"]: t for t in found}
     assert by["git.git_reset"]["step"] is None and by["git.git_reset"]["only_if_needed"][0].startswith("before git.git_merge: ")
     assert by["git.git_diff_staged"]["step"] is None  # reached only through git_reset
+    assert by["git.git_reset"]["how"] == serve.ONLY_IF_NEEDED and by["git.git_diff_staged"]["how"] == serve.ONLY_FOR_WRITE  # a read: not "it changes state"
     assert by["git.git_merge"]["step"] == 1 + max(t["step"] for t in found if t["role"] == "prerequisite" and t["step"])
     code = serve.plan_code(large, "Merge my branch into main")
     assert 'call("git.git_reset"' not in code and "# only if needed (not run here, it changes state): git_reset: " in code
+    assert "# only if needed (not run here, only for a step that changes state): git_diff_staged: " in code
     assert "git.git_reset" not in serve.steps_not_run(found, "git.git_merge", {"git.git_merge"})
     found = serve.find_tools(large, "Save the rows of the orders table to a CSV file", "sqlite.describe_table")
     by = {t["name"]: t for t in found}
@@ -98,14 +105,80 @@ def test_hero_and_counts():
         found = serve.find_tools(large, task)
         assert "weak_match" not in main_of(found) and main_of(found)["step"] >= 2, task
     k = json.load(open(_root / "data/keyless-requests.demo.json"))
-    got = [(q, main_of(serve.find_tools(demo, q["request"]))) for q in k]
+    got = [(q, next((t for t in serve.find_tools(demo, q["request"]) if t.get("role") == "main"), NO_FIT)) for q in k]
     right = [bool(m.get("weak_match")) for q, m in got if m["name"] in q["main"]]
     wrong = [bool(m.get("weak_match")) for q, m in got if m["name"] not in q["main"]]
-    near = [bool(main_of(serve.find_tools(demo, q["request"])).get("weak_match")) for q in json.load(open(_root / "data/near-off-requests.demo.json"))]
-    assert (sum(right), len(right), sum(wrong), len(wrong), sum(near), len(near)) == (14, 52, 21, 28, 27, 30), (sum(right), sum(wrong), sum(near))
+    near = [bool(next((t for t in serve.find_tools(demo, q["request"]) if t.get("role") == "main"), NO_FIT).get("weak_match"))
+            for q in json.load(open(_root / "data/near-off-requests.demo.json"))]
+    # panel 12 (keyless_main, no_fit): right picks 52 -> 54 (flagged 14), wrong 28 -> 26 (flagged 21 -> 20, the 2
+    # requests no tool's words fit among them), near-catalog flagged 27 -> 28 of 30 (one no-fit)
+    assert (sum(right), len(right), sum(wrong), len(wrong), sum(near), len(near)) == (14, 54, 20, 26, 28, 30), (sum(right), sum(wrong), sum(near))
+
+
+def test_keyless_main():
+    """5. The main tool is the hit that holds every request word the top hit holds and more (the rarest such words first);
+    full-text scores alone favour a tool that repeats two of the words. Neo4j's tab, judge panel 12."""
+    found = serve.find_tools(neo4j, "Show me the schema of my Neo4j database")
+    m, by = main_of(found), {t["name"]: t for t in found}
+    assert m["name"] == "neo4j-cypher.get_neo4j_schema" and "weak_match" not in m, m  # was export_to_neo4j_graphrag_pkg_schema
+    assert by["relate.get_schema"]["only_if"] == ["neo4j-cypher.get_neo4j_schema reports a problem"]  # the fix edge: APOC missing
+    assert "neo4j-data-modeling.export_to_neo4j_graphrag_pkg_schema" == next(iter(tg.search(neo4j, "Show me the schema of my Neo4j database")))
+    assert main_of(serve.find_tools(neo4j, "Run a Cypher query to count the nodes"))["name"] == "relate.read_cypher"  # was get_node_cypher_ingest_query
+    assert main_of(serve.find_tools(large, "Merge my branch into main"))["name"] == "git.git_merge"  # names the action: kept
+    assert tg.keyless_main(large, "anything", {}) is None
+
+
+def test_same_operation():
+    """6. The same operation on several servers, no server named: "one of" them, flagged weak, no steps."""
+    hits = ["gitlab.create_branch", "github.create_branch", "git.git_create_branch", "github.create_pull_request"]
+    assert tg.same_operation("Create a new branch called feature-x", hits[0], hits) == hits[:3]
+    assert tg.same_operation("Create a branch on GitHub", hits[0], hits) == []  # a server named
+    assert tg.same_operation("Create a pull request", hits[3], hits) == []
+    m = main_of(serve.find_tools(large, "Create a new branch called feature-x"))
+    assert m["weak_match"].startswith("tools of other servers do the same operation (") and m["step"] is None, m
+    assert set(m["one_of"]) == {"gitlab.create_branch", "github.create_branch", "git.git_create_branch"} and m["one_of"][0] == m["name"], m
+    code = serve.plan_code(large, "Create a new branch called feature-x")
+    assert code.startswith("# No plan yet") and "git.git_create_branch" in code, code
+    m = main_of(serve.find_tools(large, "Create a branch on GitHub"))
+    assert m["name"] == "github.create_branch" and "weak_match" not in m, m
+
+
+def test_generator():
+    """7. A write order whose main tool only produces the change's input (a generator another tool runs): flagged, with
+    the tools that make the change; the chosen one gets its steps (Neo4j constraint request, judge panel 12)."""
+    task = "Create a uniqueness constraint on Customer email in the Neo4j database"
+    found = serve.find_tools(neo4j, task)
+    m = main_of(found)
+    assert m["name"] == "neo4j-data-modeling.get_constraints_cypher_queries" and m["weak_match"].startswith("this tool changes nothing"), m
+    assert m["run_by"] == ["neo4j-cypher.write_neo4j_cypher", "relate.write_cypher"], m["run_by"]
+    assert all(t["step"] is None for t in found if t.get("role") in ("main", "prerequisite"))  # the 5 loaders: no steps
+    by = {t["name"]: t for t in serve.find_tools(neo4j, task, "relate.write_cypher")}
+    assert by["relate.get_schema"]["step"] == 1 and by["relate.write_cypher"]["step"] > 1, by
+    assert by["neo4j-cypher.write_neo4j_cypher"]["step"] is None  # the other server's write: only if relate.write_cypher refuses
+    assert tg.generator(large, "last 5 commits", "git.git_log", []) == []  # not an order: "commits" is a noun here
+
+
+def test_no_fit():
+    """8. No tool's words hold any of the request's words (names left out): keyless find_tools answers nothing (no tool
+    fits) and says it matched words only; one shared word keeps the weak answer."""
+    assert tg.no_fit(large, "Book a flight to Berlin") == ["book", "flight"] and tg.no_fit(large, "Commit my changes") == []
+    assert serve.find_tools(large, "Book a flight to Berlin") == []
+    assert serve.no_match(large, "Book a flight to Berlin").startswith("No tool in this catalog holds any of the request's words (book, flight)")
+    assert main_of(serve.find_tools(large, "Book a flight to Berlin for next Monday")).get("weak_match")  # "next" is a tool word
+    assert main_of(serve.find_tools(large, "Book a flight to Berlin", "time.get_current_time"))["name"] == "time.get_current_time"
+
+
+def test_reads_after():
+    """9. An edge whose reason says the prerequisite runs after its tool created something is left out of the steps
+    (large1k "Open a pull request": get_pull_request "after creation" was step 2)."""
+    assert ("github.create_pull_request", "github.get_pull_request") in {(r["tool"], r["needs"]) for r in large1k.execute(serve.FLAGGED)}
+    by = {t["name"]: t for t in serve.find_tools(large1k, "Open a pull request on GitHub")}
+    assert by["github.get_pull_request"]["role"] == "candidate" and by["github.get_pull_request"]["step"] is None, by["github.get_pull_request"]
+    assert by["github.create_pull_request"]["step"] == 2 and all(x["tool"] != "github.get_pull_request" for x in by["github.create_pull_request"]["needs"])
 
 
 if __name__ == "__main__":
-    for f in (test_action, test_rival, test_by_server, test_weak_steps, test_optional_writes, test_hero_and_counts):
+    for f in (test_action, test_rival, test_by_server, test_weak_steps, test_optional_writes, test_hero_and_counts, test_keyless_main,
+              test_same_operation, test_generator, test_no_fit, test_reads_after):
         f()
     print("weak: ok")
