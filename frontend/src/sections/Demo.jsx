@@ -219,6 +219,20 @@ export default function Demo() {
     return () => clearTimeout(id);
   }, [finished, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Hero.jsx's "Watch an agent say it added a product" button: the opening example from the start (once the runs load)
+  const wantPlay = useRef(false);
+  useEffect(() => {
+    const go = () => { wantPlay.current = true; setList((l) => l && [...l]); };
+    window.addEventListener("toolgraph:play-cold", go);
+    return () => window.removeEventListener("toolgraph:play-cold", go);
+  }, []);
+  useEffect(() => {
+    if (!wantPlay.current || !list) return;
+    wantPlay.current = false;
+    if (list.some((x) => x.key === "cold")) setKey("cold");
+    restart();
+  }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Scoreboard.jsx and Domains.jsx (detail.source names it): a cell's run, played next to its pair (Toolgraph's run of the same model and repeat, or for a
   // Toolgraph run, search alone's); a Toolgraph run starts where its own side begins.
   const selectRef = useRef(null);

@@ -8,6 +8,13 @@
 .hero-claim-line { margin: 0 auto; max-width: none; color: var(--text); font-size: 19px; line-height: 1.4; text-wrap: balance; }
 .hero-claim-proof { margin: 6px auto 0; max-width: none; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
 
+/* the recorded Graph Mug runs, one click from the first screen (Demo.jsx plays them) */
+.hero-mug { display: inline-flex; align-items: center; gap: 10px; margin: 16px auto 0; padding: 9px 16px; background: var(--raise);
+            color: var(--text); border: 1px solid var(--violet); border-radius: 3px; font: 400 15px/1.35 var(--sans); cursor: pointer; text-align: left; }
+.hero-mug svg { flex: none; color: var(--violet); }
+.hero-mug:hover { background: var(--sunk); }
+.hero-mug:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+
 /* backdrop: one soft violet glow and a faint grid floor, both fading into the page */
 .hero-bg { position: absolute; inset: 0; pointer-events: none;
            background: radial-gradient(60% 55% at 50% 0%, var(--glow), transparent 70%); }

@@ -390,6 +390,15 @@ function HeroTry() {
   );
 }
 
+// the recorded Graph Mug runs (Demo.jsx): scroll to the replay and play it from the start
+const NAV = 72;
+function watchMug() {
+  const el = document.querySelector("#demo .demo-frame") || document.getElementById("demo");
+  if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - NAV, behavior: reduced() ? "auto" : "smooth" });
+  window.dispatchEvent(new CustomEvent("toolgraph:play-cold"));
+}
+const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>;
+
 export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
@@ -406,11 +415,15 @@ export default function Hero() {
             at 5x fewer prompt tokens.
           </p>
           <p className="hero-claim-proof">
-            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>). At 506 tools, 45/48
+            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>; search 6 of 44, 4 runs
+            incomplete). At 506 tools, 45/48
             vs 41/48 at 26x fewer tokens (<a href={CATSIZE}>catalog size</a>); <a href={HELD_OUT}>held-out tasks</a>,
             45/48 vs 43/48.
           </p>
         </div>
+        <button type="button" className="hero-mug" onClick={watchMug}>
+          <PlayIcon />Watch an agent say it added a product — and not do it
+        </button>
         <HeroTry />
       </div>
     </section>
