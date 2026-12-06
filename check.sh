@@ -60,6 +60,7 @@ $P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")
 $P tests/test_down.py | grep -q "down: ok"  # a server that failed in the session (unknown server, exited, never started) is left out of find_tools, said once
 $P tests/test_refuse.py | grep -q "refuse: ok"  # a refused call names the same operation on another server (alternatives fix edges)
+$P scripts/judges_refs.py | grep -q "judges-refs: ok"  # JUDGES.md's Relate table: every file:line is the line its anchor names
 $P tests/test_direct.py | grep -q "direct: ok"  # a tools/call by a tool's own name ("execute_sql") reaches postgres-mcp.execute_sql over stdio; plan_code/run_code only with TOOLGRAPH_CODE=on
 $P ledger.py | grep -q "ledger: ok"; $P tests/test_ledger.py 2>/dev/null | grep -q "ledger-mcp: ok"  # TOOLGRAPH_LEDGER: effects as graph data, the tally over stdio on the filesystem server (off by default; PREREG "The session's effect ledger")
 $P grain.py | grep -q "grain: ok"; $P tests/test_grain.py 2>/dev/null | grep -q "grain-mcp: ok"  # TOOLGRAPH_GRAIN: data profile + grain notes, in process and over stdio (off by default; PREREG "Grain guard")
@@ -69,7 +70,7 @@ $P init.py check | grep -q "init: ok"  # init on temp configs (Claude Desktop, V
 $P toolgraph.py plan "commit my changes to git" stores/demo.rl --mcpfs | grep -o "/tools/[a-z_]*" | tr '\n' ' ' | grep -qx "/tools/git_status /tools/git_add /tools/git_diff_staged /tools/git_commit "
 $P toolgraph.py plan "commit my changes to git" | grep -q "^.venv/bin/python mcp_tools.py call catalogs/servers.demo.json git.git_commit "
 $P toolgraph.py plan "send an email to my boss" | grep -q "^# No tool in this catalog holds any of the request's words (boss, email, send)"  # was a weak "# No plan" (panel 12: no tool fits)
-echo "check: 4/6 the page in the browser on Relate WASM and the static build"
+echo "check: 4/6 the page in the browser on Relate WASM; the static build covers every /api path"
 $P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, the static site's find (feeds included), why and tool on 4 stores, and the hero's pasted tools/list built keyless in the tab (site/build.js)
 $P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
 echo "check: 5/6 the stores: contracts, invariants, edges as committed, VERIFIED_BY"
