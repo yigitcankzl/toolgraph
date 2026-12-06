@@ -2729,3 +2729,26 @@ and hit the 49-turn cap more often (19 vs 14); no run hit the context limit.
   fell below 3 GB, so workers 3-5 were stopped by PID and their slices run later (3 at a time), and the last slice was
   split in two disjoint halves (`run 4 12`, `run 10 12`). A stopped worker's cell in progress had no row and ran again
   from the start; no logged run was changed or rerun. `results/appworld-stage2.json` has the per-task verdicts.
+
+## AppWorld trials: the graph's tools as functions (dev split, exploratory; PREREG "AppWorld trial")
+
+In these trials the graph picks the tools for the whole request before the first turn, and they are shown as real
+functions, in the form AppWorld's predictor uses (`find_tools(whole_request=true)` with TOOLGRAPH_EXPOSE=on). Tasks
+passed on 12 dev tasks x 2 models; neither trial met the go rule, so there is no scored test run:
+
+| Trial | Change | Predictor | Direct |
+|---|---|---|---|
+| 2 | 20 tools; chain follows data needs only | 18/24 | 11/23 |
+| 3 | 10 tools; one-line answer | 18/24 | 11/24, with 0.7x trial 2's tokens |
+
+Trial 1 was stopped at 15 runs.
+
+Selection is not the gap. On the 57 dev tasks:
+- the graph's recall@20 is 0.767, with 16 tasks complete;
+- the predictor's recall is 0.675 with gpt-oss and 0.791 with qwen, at about 7 tools each;
+- the graph makes no LLM call to get there. The predictor uses one LLM call with AppWorld's own prompt and 3 train
+  demos.
+
+The remaining gap is in how the run goes. gpt-oss sometimes ended a run at turn 1 after the host's find_tools turn,
+and two tasks were lost by both models in every trial. The changes stay in serve.py, off unless asked for:
+`whole_request`, and `serve.brief` under TOOLGRAPH_EXPOSE.
