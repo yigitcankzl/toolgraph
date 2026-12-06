@@ -1050,6 +1050,37 @@ in `serve.find_tools` and `site/find.js` alike (tests/test_weak.py, tests/test_s
   cold open with `main=sqlite.write_query` gives list_tables and read_query (1), write_query (2), and `create_table` only
   if needed (the recorded run's answer numbered it 2).
 
+**Keyless answer quality after judge panel 12** (2026-12-06; rules written after the panel's requests were seen, so post
+hoc; the tables above stay as measured). In `toolgraph.py`, `serve.find_tools` and `site/find.js` alike
+(tests/test_weak.py, tests/test_site.py):
+- **The main pick by the request's words a tool holds** (`toolgraph.keyless_main`): full-text scores add up term
+  frequency, so on neo4j3.rl "Show me the schema of my Neo4j database" went to `export_to_neo4j_graphrag_pkg_schema`
+  (it says neo4j and schema five times) and "Run a Cypher query to count the nodes" to `get_node_cypher_ingest_query`.
+  Now a top-10 hit that holds every request word the top hit holds and more (name words, description, doc2query
+  requests) becomes the main tool, the rarest words first; it must also name the request's order verb if the top hit
+  does ("Merge my branch into main" stays `git_merge`). Schema -> `get_neo4j_schema` (with `relate.get_schema` only if
+  it reports a problem), count -> `relate.read_cypher` (flagged contested). On `data/keyless-requests.demo.json`:
+  find_tools' main tool dev 27 -> 27 (fixed "git commit", lost "make a logs folder and write today.txt inside it" to
+  `append_file`), test 25 -> 27; main or `other_matches` 35 and 34 unchanged.
+- **No tool fits** (`toolgraph.no_fit`): when no tool's words hold any of the request's words (names in capitals or
+  quotes left out), keyless find_tools answers nothing, and the MCP text says it matched words only. "Book a flight to
+  Berlin" on large.rl (book, flight); "send an email to my boss" on demo.rl. On the demo.rl sets it empties 2 of 80
+  labelled requests (both wrong picks before) and 1 of 30 near-catalog ones; a request with one tool word ("... for next
+  Monday") keeps the weak answer.
+- **The same operation on several servers** (`toolgraph.same_operation`): "Create a new branch called feature-x" (gitlab,
+  github and git all have create_branch, no server named) is flagged weak with `one_of`; "Create a branch on GitHub" is not.
+- **A main tool that only produces the change's input** (`toolgraph.generator`): a write order whose main tool changes
+  nothing by its name while state-changing tools take its result (parameter edges) is flagged with `run_by`. The Neo4j
+  constraint request: `get_constraints_cypher_queries`, `run_by: [write_neo4j_cypher, relate.write_cypher]`, and its
+  five data-model loaders are no longer numbered steps; with `main=relate.write_cypher`, `relate.get_schema` is step 1.
+- **An "after creation" edge is not a step** (`contracts.READS_AFTER`, left out with the invariants' flagged edges, not
+  counted among them): large1k "Open a pull request on GitHub" no longer numbers `get_pull_request` ("Reads the newly
+  created PR's details ... after creation") before `create_pull_request`.
+- **`only_if_needed` wording:** a read reached only through an optional state change says so instead of "it changes state".
+
+Weak-flag counts on the demo.rl sets after these: right picks flagged 14 of 54, wrong picks 20 of 26 (the 2 empty
+answers counted as flagged), near-catalog 28 of 30.
+
 ## Data flow: does `feeds` name the tool a value came from? (eval/feeds_eval.py; PREREG "Data flow")
 
 Keyless, on the recorded 126-tool runs (v1, v2, v3 x both models), Toolgraph arm, done runs: 138 runs, 61 pairs (a
