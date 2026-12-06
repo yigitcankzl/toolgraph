@@ -1398,6 +1398,9 @@ def keyless_main(db, task, scores):
     that repeats two of the request's words beats one that has all of them ("Show me the schema of my Neo4j database":
     export_to_neo4j_graphrag_pkg_schema says neo4j and schema 5 times each, get_neo4j_schema also says database). Set
     after judge panel 12, post hoc; on data/keyless-requests.demo.json top-1 dev 27 -> 27, test 25 -> 27.
+    A read order (its verb in contracts.READ_VERBS) never moves to a hit whose name says it changes state when the top
+    hit's doesn't (contracts.mutates_by_name): "Show me the schema of my database" on large.rl stays on describe_table,
+    not create_table, whose description says schema and database (judge panel 13, post hoc).
     site/find.js does the same."""
     import contracts
     names = list(scores)
@@ -1407,8 +1410,9 @@ def keyless_main(db, task, scores):
     w, n, a = words(task), len(texts), order(task)
     have = lambda h: w & texts.get(h, set())
     says = lambda h: a in contracts.words(h.split(".", 1)[-1])
+    reads = a in contracts.READ_VERBS and not contracts.mutates_by_name(names[0])
     top = have(names[0])
-    more = [h for h in names[:10] if have(h) > top and (not says(names[0]) or says(h))]
+    more = [h for h in names[:10] if have(h) > top and (not says(names[0]) or says(h)) and not (reads and contracts.mutates_by_name(h))]
     if not more:
         return names[0]
     rare = lambda h: round(sum(math.log((n + 1) / (df.get(x, 0) + 1)) for x in sorted(have(h))), 9)
@@ -1453,7 +1457,44 @@ def generator(db, task, main, hits):
         return []
     hits = list(hits)
     got = [r["t"] for r in db.execute(TAKES, {"m": main, "s": HOST_SERVERS}) if contracts.mutates_by_name(r["t"])]
+    got = [t for t in got if not instead(db, task, t)]  # a store fact says it fails on this request (panel 13, post hoc)
     return sorted(got, key=lambda t: (hits.index(t) if t in hits else len(hits), t))
+
+
+# A store fact on a fix edge (eval/neo4j3_agent.py facts): the edge's target does the source's operation where the source
+# was measured to fail, for requests holding one of instead_for's words ('*': any request), with instead_why citing the
+# measurement. neo4j3.rl: get_neo4j_schema -> relate.get_schema ('*': no APOC on Relate), write_neo4j_cypher ->
+# relate.write_cypher (constraint, index: it refuses schema statements). Unset on every other store.
+INSTEAD = """MATCH (:Tool {name: $m})-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE d.instead_for IS NOT NULL
+AND ($s IS NULL OR b.server IN $s) RETURN b.name AS b, d.instead_for AS w, d.instead_why AS why ORDER BY b"""
+INSTEAD_OF = {}  # the last find()'s swaps: {tool put in: (the picked tool, why)}
+
+
+def instead(db, task, main):
+    """(tool, why): the tool a store fact puts in place of the picked main tool for this request (INSTEAD), else None.
+    Set after judge panel 13, post hoc: keyless and with a key, "Show me the schema of my Neo4j database" picked
+    get_neo4j_schema and "Create a uniqueness constraint ..." write_neo4j_cypher, the two tools the Neo4j runs measured
+    failing on Relate. site/find.js does the same."""
+    w = words(task)
+    for r in db.execute(INSTEAD, {"m": main, "s": HOST_SERVERS}):
+        if "*" in (r["w"] or []) or w & words(" ".join(r["w"] or [])):
+            return r["b"], r["why"]
+    return None
+
+
+def put_instead(db, task, mains):
+    """The picked main tools with each one a store fact replaces swapped (instead()), in order, without repeats; the swaps
+    go to INSTEAD_OF."""
+    INSTEAD_OF.clear()
+    out = []
+    for m in mains:
+        got = instead(db, task, m)
+        if got:
+            INSTEAD_OF[got[0]] = (m, got[1])
+        n = got[0] if got else m
+        if n not in out:
+            out.append(n)
+    return out
 
 
 def by_server(hits, per=3, servers=5, task=None):
@@ -1608,6 +1649,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
     any of the request's words (no_fit)."""
     global PICK_NOTE
     PICK_NOTE = None
+    INSTEAD_OF.clear()
     mode = mode or store_mode(db)
     if mode != "graph":
         hits = None
@@ -1638,6 +1680,7 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
             PICK_NOTE = f"the main-tool pick failed ({str(e)[:80]}): the top search hit is the main tool"
         if main is None:
             return []
+    main = put_instead(db, task, [main])[0]
     return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg, task)
 
 

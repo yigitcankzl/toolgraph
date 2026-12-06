@@ -42,22 +42,18 @@ export function lightRoute(names) {
 }
 
 // A /api/find answer as a lit route: the chain in run order, the needs-first edges inside it, and plain search's picks.
-// Steps the main tool reaches over required edges are numbered 1..n; steps reached only over optional edges are
-// kept, unnumbered (opt), so the reader sees what the task cannot do without.
+// The steps are numbered as find_tools numbers them, so the page shows the run order an agent gets over MCP; a step
+// that runs only if a check reports a problem (only_if) is kept, unnumbered (opt).
 export function litFromFind(data) {
   const tools = data?.tools || [];
   const chain = tools.filter((t) => t.step != null && t.kind !== "skill");
   const byName = new Map(chain.map((t) => [t.name, t]));
-  // every main tool (with a key, one per action of the request) and what it needs over required edges
-  const req = new Set(chain.filter((t) => t.role === "main").map((t) => t.name)), queue = [...req];
-  while (queue.length)
-    for (const x of byName.get(queue.shift()).needs || [])
-      if (x.required !== false && x.kind !== "fix" && byName.has(x.tool) && !req.has(x.tool)) { req.add(x.tool); queue.push(x.tool); }
+  const req = new Set(chain.filter((t) => !t.only_if).map((t) => t.name));
   const levels = [...new Set(chain.filter((t) => req.has(t.name)).map((t) => t.step))].sort((a, b) => a - b);
   const edges = [];
   for (const t of chain)
     for (const x of t.needs || [])
-      if (byName.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: x.required !== false && req.has(t.name) });
+      if (byName.has(x.tool) && x.kind !== "fix") edges.push({ from: x.tool, to: t.name, reason: x.reason, kind: x.kind, required: req.has(t.name) && req.has(x.tool) });
   const steps = chain.map((t) => ({ name: t.name, step: t.step, main: t.role === "main", opt: !req.has(t.name), num: req.has(t.name) ? levels.indexOf(t.step) + 1 : null }));
   return { steps, edges, flat: data?.flat || [] };
 }

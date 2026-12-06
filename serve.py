@@ -337,11 +337,15 @@ OFF_OBJECT = ("this tool matches the request's verb but none of the words for wh
 UNCONFIRMED = ("no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that "
                "does the task to get its steps in run order")
 ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds"
+ONLY_FOR_FIX = ("not a run-order step: it only serves a step that runs if a check reports a problem (only_if names the "
+                "check). Call it only if that step runs")
 ONLY_FOR_WRITE = ("not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call "
                   "it only if that step runs")
 GENERATOR = ("this tool changes nothing: it produces an input for tools that do, and the request asks for a change ({}) (no "
              "API key: word match only). run_by lists the tools that take its result and make the change: call find_tools "
              "again with main set to the one that does the task")
+RUN_BY_ONE = ("the request asks for a change; {} (the first pick) only produces its input, and this is the one tool here "
+              "that takes that input and makes the change")
 SAME_OP = ("tools of other servers do the same operation ({}) and the request names none of their servers (no API key: word "
            "match only); it may be the wrong server. one_of lists them: ask the user which one, or call find_tools again "
            "with main set to it")
@@ -423,7 +427,23 @@ def find_tools(db, task, main=None, whole=False):
     found = _find_tools(once, task, main, whole)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
     guessed = not os.environ.get("OPENAI_API_KEY") or (tg.PICK_NOTE and not chosen)  # the top search hit, not the LLM's pick
-    why, extra = weak_why(once, task, main) if main and not chosen and guessed else (None, {})
+    swaps = dict(tg.INSTEAD_OF) if not chosen else {}
+    picked = main  # a pick a store fact replaced (tg.instead): word match is judged on the tool the words picked
+    if main and main["name"] in swaps:
+        picked = {"name": swaps[main["name"]][0], "description": next(iter(once.execute(
+            "MATCH (t:Tool {name: $n}) RETURN t.description AS d", {"n": swaps[main["name"]][0]})))["d"] or ""}
+    why, extra = weak_why(once, task, picked) if main and not chosen and guessed else (None, {})
+    # the pick only produces the change's input and one tool here runs it (tg.generator; keyless, the reason it is weak):
+    # that tool is the main one, also with a key ("Create a uniqueness constraint on Person.name": the LLM picked
+    # get_constraints_cypher_queries). Set after judge panel 13, post hoc
+    one = tg.generator(once, task, main["name"], tg.search(once, task)) if main and not chosen and not whole and (not why or "run_by" in extra) else []
+    if len(one) == 1:
+        swaps = {one[0]: (main["name"], RUN_BY_ONE.format(main["name"]))}
+        found = _find_tools(once, task, one[0], whole)
+        main, why, extra = next((t for t in found if t.get("role") == "main"), None), None, {}
+    for t in found:  # a store fact or the one tool that runs the generated input replaced the pick: say which and why
+        if t.get("role") == "main" and t["name"] in swaps:
+            t["instead_of"] = {"tool": swaps[t["name"]][0], "why": swaps[t["name"]][1]}
     if why:
         main["weak_match"] = why + ("; it changes state: ask the user before calling it" if main.get("changes_state") else "")
         main.update(extra)
@@ -641,6 +661,8 @@ def tool_entries(db, names, mains=(), whole=False):
                 todo += [x["tool"] for x in needs[n] if x["tool"] in chain]
         chain = reach
     held = optional_writes([m for m in mains if m in chain] or names[:1], chain, needs, rows)
+    behind = behind_fix([m for m in mains if m in chain] or names[:1], chain, needs, held)
+    held.update(behind)
     writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
@@ -658,7 +680,7 @@ def tool_entries(db, names, mains=(), whole=False):
                               {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if n in checks else {}),
-             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED if writes(n) else ONLY_FOR_WRITE} if n in held else {}),
+             **({"only_if_needed": held[n], "how": ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
@@ -701,6 +723,23 @@ def optional_writes(mains, chain, needs, rows):
     held = chain - reach if held else set()
     return {n: [f"{'if ' + u + ' reports a problem' if x['kind'] == 'fix' else 'before ' + u}: {x['reason']}"
                 for u in sorted(chain) for x in need(u) if x["tool"] == n] for n in sorted(held)}
+
+
+def behind_fix(mains, chain, needs, held):
+    """The chain tools reached only through a step that runs if a check reports a problem (a fix edge's target), past the
+    held ones: {tool: ["before <tool>: <reason>"]}. They belong to that branch, not to the run order (neo4j3.rl, main
+    relate.write_cypher: get_neo4j_schema, needed only by the fallback read_neo4j_cypher, was step 1). Set after judge
+    panel 13, post hoc. site/find.js does the same."""
+    need = lambda n: [x for x in needs[n] if x["tool"] in chain and x["tool"] not in held]
+    reach, todo = set(), list(mains)
+    while todo:
+        n = todo.pop()
+        if n not in reach:
+            reach.add(n)
+            todo += [x["tool"] for x in need(n) if x["kind"] != "fix"]
+    branch = {x["tool"] for n in reach for x in need(n) if x["kind"] == "fix"} - reach
+    return {n: [f"before {u}: {x['reason']}" for u in sorted(chain) for x in need(u) if x["tool"] == n]
+            for n in sorted(chain - reach - branch - set(held))}
 
 
 def plan_code(db, task, main=None):
@@ -750,7 +789,7 @@ def plan_code(db, task, main=None):
                         "if " + " or ".join(f'problem(r["{c}"])' for c in cs) + ":",
                         f'    r["{t["name"]}"] = call("{t["name"]}", {args(t)})']
     held = [t for t in found if t.get("only_if_needed")]
-    out += [f"# only if needed (not run here, {'it changes state' if t.get('how') == ONLY_IF_NEEDED else 'only for a step that changes state'}): "
+    out += [f"# only if needed (not run here, {'it changes state' if t.get('how') == ONLY_IF_NEEDED else 'only for a fix step' if t.get('how') == ONLY_FOR_FIX else 'only for a step that changes state'}): "
             f"{short(t['name'])}: {'; '.join(t['only_if_needed'])}" for t in held]
     return "\n".join(out + ["", f'print(r["{tools[-1]["name"]}"])', ""])
 

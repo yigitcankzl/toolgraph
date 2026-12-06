@@ -141,6 +141,7 @@ def find(db, task, k=15, mode="graph+actions", mains=None, hits=None):
         print(f"per-action pick failed ({str(e)[:120]}); using the top search hit", file=sys.stderr)
         tg.PICK_NOTE = f"the main-tool pick failed ({str(e)[:80]}): the top search hit is the main tool"
         found = [next(iter(hits))]
+    found = tg.put_instead(db, task, found)  # a store fact replaces a pick measured to fail on this request (toolgraph.instead)
     if mains is not None:
         mains.extend(found)
     if mode == "actions":

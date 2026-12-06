@@ -7,6 +7,7 @@ and ports (Bolt 7700, MCP 8076). The store is stores/neo4j3.rl: neo4j.rl (the fi
 and two (:Meta) settings; `fix-store` below).
 
   .venv/bin/python eval/neo4j3_agent.py fix-store [store.rl]   # neo4j.rl -> neo4j3.rl: gaps.py servers, names, alternatives; (:Meta) settings
+  .venv/bin/python eval/neo4j3_agent.py facts [store.rl]       # the two tools measured failing on Relate, as facts on their fix edges (post hoc)
   .venv/bin/python eval/neo4j3_agent.py selftest               # each check false on the fresh state, true/false on hand-made states
   .venv/bin/python eval/neo4j3_agent.py dev SC ARM MODEL       # one unscored run on a neo4j2 task (dev) -> results/large-agent-dev-neo4j3-<model>.jsonl
   .venv/bin/python eval/neo4j3_agent.py run [reps]             # the new tasks, 3 arms -> results/large-agent-neo4j3-<model>.jsonl
@@ -209,6 +210,39 @@ def fix_store(store=STORE):
     db.close()
 
 
+# ---------------------------------------------------------------- measured facts on the fix edges (post hoc)
+# Both measured on Relate 1.4.0 in the Neo4j runs (RESULTS "Feedback for Neo4j's MCP servers"; the full text of every call
+# in results/large-agent-neo4j2-<model>.jsonl). Added after judge panel 13, when find_tools still led with these tools;
+# toolgraph.instead reads them. No run was made with them.
+APOC = ("measured on Relate: get_neo4j_schema runs apoc.meta.schema and Relate has no APOC (\"This instance of Neo4j does "
+        "not have the APOC plugin installed\"); relate.get_schema reads the schema there (RESULTS \"Feedback for Neo4j's MCP "
+        "servers\", results/large-agent-neo4j2-<model>.jsonl)")
+DDL = ("measured on Relate: write_neo4j_cypher refuses CREATE CONSTRAINT (\"Only write queries are allowed\": it runs "
+       "EXPLAIN and accepts only query types with 'w', a schema statement is 's', so CREATE INDEX too); relate.write_cypher "
+       "runs it (RESULTS \"Feedback for Neo4j's MCP servers\", results/large-agent-neo4j2-<model>.jsonl)")
+FACTS = [("neo4j-cypher.get_neo4j_schema", "relate.get_schema", ["*"], APOC),
+         ("neo4j-cypher.write_neo4j_cypher", "relate.write_cypher", ["constraint", "constraints", "index", "indexes"], DDL)]
+# gaps.py alternatives' reason for the two write tools said they "accept the same kinds of write statements"
+SAME_KINDS = " and they accept the same kinds of write statements."
+REFUSES = ("; but write_neo4j_cypher refuses schema statements (CREATE CONSTRAINT, measured on Relate: RESULTS \"Feedback "
+           "for Neo4j's MCP servers\").")
+
+
+def facts(store=STORE):
+    """FACTS as properties of the existing fix edges (instead_for: the request words, '*' any; instead_why: the
+    measurement), and the alternatives reason corrected (SAME_KINDS -> REFUSES). Idempotent; no edge added or removed."""
+    import relate
+    db = relate.connect(str(store))
+    for a, b, w, why in FACTS:
+        n = list(db.execute("MATCH (:Tool {name: $a})-[d:DEPENDS_ON {kind: 'fix'}]->(:Tool {name: $b}) "
+                            "SET d.instead_for = $w, d.instead_why = $why RETURN count(d) AS n", {"a": a, "b": b, "w": w, "why": why}))
+        assert n[0]["n"] == 1, (a, b, n)
+    fixed = list(db.execute("MATCH ()-[d:DEPENDS_ON {source: 'alternatives'}]->() WHERE d.reason CONTAINS $old "
+                            "SET d.reason = replace(d.reason, $old, $new) RETURN count(d) AS n", {"old": SAME_KINDS, "new": REFUSES}))
+    print(f"facts: {len(FACTS)} fix edges, {fixed[0]['n']} alternatives reasons corrected")
+    db.close()
+
+
 # ---------------------------------------------------------------- selftest: hand-made states
 def selftest():
     use_new()
@@ -358,6 +392,8 @@ if __name__ == "__main__":
         selftest()
     elif cmd == "fix-store":
         fix_store(*(Path(x) for x in sys.argv[2:3]))
+    elif cmd == "facts":
+        facts(*(Path(x) for x in sys.argv[2:3]))
     elif cmd == "score":
         score()
     elif cmd == "judge":

@@ -1081,6 +1081,15 @@ hoc; the tables above stay as measured). In `toolgraph.py`, `serve.find_tools` a
 Weak-flag counts on the demo.rl sets after these: right picks flagged 14 of 54, wrong picks 20 of 26 (the 2 empty
 answers counted as flagged), near-catalog 28 of 30.
 
+**Answer quality after judge panel 13** (2026-12-07; post hoc, no run made with it; tables above as measured). A read
+order no longer moves to a hit whose name changes state (large.rl "Show me the schema of my database": list_tables ->
+describe_table, was list_tables -> create_table). neo4j3.rl's fix edges carry the two failures measured on Relate as
+facts (`eval/neo4j3_agent.py facts`; RESULTS "Feedback for Neo4j's MCP servers"), which put relate.get_schema in place of
+get_neo4j_schema and relate.write_cypher in place of write_neo4j_cypher for constraint/index requests, keyless and with
+a key; a pick that only generates the change's input and has one tool to run it hands over to that tool. The
+alternatives reason that both write tools "accept the same kinds of write statements" now cites the refusal. The page
+numbers steps as find_tools does (Slack post: 3 steps on both). demo.rl keyless counts unchanged (tests/test_weak.py).
+
 ## Data flow: does `feeds` name the tool a value came from? (eval/feeds_eval.py; PREREG "Data flow")
 
 Keyless, on the recorded 126-tool runs (v1, v2, v3 x both models), Toolgraph arm, done runs: 138 runs, 61 pairs (a

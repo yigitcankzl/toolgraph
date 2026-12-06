@@ -129,7 +129,8 @@ function toolWords(ex, stop) {
   return got;
 }
 // toolgraph.keyless_main: the top hit, unless a top-10 hit holds every request word it holds and more (and names the
-// request's order verb if the top hit's name does): then the one whose request words are rarest in the catalog, then score.
+// request's order verb if the top hit's name does; a read order never moves to a hit whose name says it changes state when the
+// top hit's doesn't): then the one whose request words are rarest in the catalog, then score.
 // scores: [[name, score]], best first
 export function keylessMain(ex, task, scores, stop) {
   if (!scores.length) return null;
@@ -137,7 +138,8 @@ export function keylessMain(ex, task, scores, stop) {
   const have = (h) => new Set([...w].filter((x) => texts.get(h)?.has(x)));
   const says = (h) => nameWords(shortName(h)).includes(a);
   const top = have(first), sup = (x) => x.size > top.size && [...top].every((v) => x.has(v));
-  const more = scores.slice(0, 10).map(([h]) => h).filter((h) => sup(have(h)) && (!says(first) || says(h)));
+  const reads = READ_VERBS.has(a) && !mutatesByName(first);
+  const more = scores.slice(0, 10).map(([h]) => h).filter((h) => sup(have(h)) && (!says(first) || says(h)) && !(reads && mutatesByName(h)));
   if (!more.length) return first;
   const rare = (h) => Math.round([...have(h)].sort().reduce((t, x) => t + Math.log((n + 1) / ((df.get(x) || 0) + 1)), 0) * 1e9) / 1e9;
   const score = Object.fromEntries(scores), at = (h) => scores.findIndex(([x]) => x === h);
@@ -163,13 +165,30 @@ export function sameOperation(task, main, hits) {
 // result (parameter edges): those tools, search hits first, then by name; else []
 const TAKES = "MATCH (t:Tool)-[:DEPENDS_ON {kind: 'parameter'}]->(:Tool {name: $m}) WHERE $s IS NULL OR t.server IN $s " +
   "RETURN DISTINCT t.name AS t ORDER BY t";
-export function generator(ex, task, main, hits) {
+export function generator(ex, task, main, hits, stop = new Set()) {
   if (!WRITE_VERBS.has(order(task)) || mutatesByName(main)) return [];
   const at = (t) => (hits.includes(t) ? hits.indexOf(t) : hits.length);
-  return ex(TAKES, {m: main, s: null}).map((r) => r.t).filter(mutatesByName).sort((x, y) => at(x) - at(y) || (x < y ? -1 : x > y ? 1 : 0));
+  return ex(TAKES, {m: main, s: null}).map((r) => r.t).filter(mutatesByName).filter((t) => !instead(ex, task, t, stop))  // a store fact says it fails here
+    .sort((x, y) => at(x) - at(y) || (x < y ? -1 : x > y ? 1 : 0));
 }
 
-export function find(ex, task, stop = new Set(), chosen = null) {
+// toolgraph.instead: [tool, why] a store fact on a fix edge (instead_for: request words, "*" any; instead_why) puts in place of
+// the picked main tool for this request, else null (eval/neo4j3_agent.py facts; unset on the stores this page loads)
+const INSTEAD = "MATCH (:Tool {name: $m})-[d:DEPENDS_ON {kind: 'fix'}]->(b:Tool) WHERE d.instead_for IS NOT NULL\n" +
+  "AND ($s IS NULL OR b.server IN $s) RETURN b.name AS b, d.instead_for AS w, d.instead_why AS why ORDER BY b";
+export function instead(ex, task, main, stop) {
+  const w = wordset(task, stop);
+  for (const r of ex(INSTEAD, {m: main, s: null})) {
+    const f = r.w || [];
+    if (f.includes("*") || [...wordset(f.join(" "), stop)].some((x) => w.has(x))) return [r.b, r.why];
+  }
+  return null;
+}
+// serve.RUN_BY_ONE: the pick only produces the change's input and one tool here runs it
+export const RUN_BY_ONE = (m) => `the request asks for a change; ${m} (the first pick) only produces its input, and this is the one tool here ` +
+  "that takes that input and makes the change";
+
+export function find(ex, task, stop = new Set(), chosen = null, swap = null) {  // swap: [the pick it replaced, why] (serve.find_tools)
   const ran = [];
   const run = (name, params) => {
     const t = performance.now(), rows = ex(QUERIES[name], params);
@@ -179,11 +198,15 @@ export function find(ex, task, stop = new Set(), chosen = null) {
   const words = (task.toLowerCase().match(/[\p{L}\p{N}]+/gu) || ["tool"]).join(" ");  // AND/OR/NOT are not operators; _ splits words
   const hits = run("search", {q: words});
   if (!hits.length || (!chosen && noFit(ex, task, stop).length)) return {tools: [], ran};
-  const main = chosen || keylessMain(ex, task, hits.map((h) => [h.tool, h.score]), stop);
+  let main = chosen || keylessMain(ex, task, hits.map((h) => [h.tool, h.score]), stop);
+  const put = chosen ? null : instead(ex, task, main, stop);  // toolgraph.instead: a store fact replaces the pick
+  if (put) { swap = [main, put[1]]; main = put[0]; }
+  const picked = chosen && !swap;  // the caller chose the main tool (a swap keeps the keyless flags and other matches)
   const all = [main, ...run("prerequisites", {main}).map(r => r.tool)];
   const rows = Object.fromEntries(run("steps", {chain: all}).map(r => [r.tool, {...r, needs: r.needs.filter(Boolean)}]));
   // serve.optional_writes: optional steps that change state (by name: graph.json has no mutates) are not numbered
   const held = optionalWrites([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), rows, mutatesByName);
+  Object.assign(held, behindFix([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve.behind_fix
   const chain = all.filter(n => !(n in held));
   if (chain.length < all.length) for (const r of run("steps", {chain})) rows[r.tool].step = r.step;  // the run order without them
 
@@ -198,18 +221,23 @@ export function find(ex, task, stop = new Set(), chosen = null) {
     checks[f] = edges.filter(e => e.to === f && e.kind === "fix" && !fixOnly.has(e.from)).map(e => e.from);
     step[f] = Math.max(1, ...checks[f].map(c => step[c] || 1));
   }
-  const text = `${main} ${rows[main].description || ""}`, scores = hits.map(h => [h.tool, h.score]);
-  const close = rivals(task, main, scores), same = sameOperation(task, main, hits.map((h) => h.tool));
-  const runBy = chosen ? [] : generator(ex, task, main, hits.map((h) => h.tool));
-  const weak = !chosen && (weakMatch(task, text, stop) || same.length > 0 || contested(task, text, main, scores, stop) || close.length > 0 ||
-                           offObject(task, text, main, scores, stop).length > 0 || runBy.length > 0);
+  const scores = hits.map(h => [h.tool, h.score]), judged = put ? swap[0] : main;  // word match is judged on the tool the words picked
+  const text = `${judged} ${(put ? ex("MATCH (t:Tool {name: $n}) RETURN t.description AS d", {n: judged})[0]?.d : rows[main].description) || ""}`;
+  const close = chosen ? [] : rivals(task, judged, scores), same = chosen ? [] : sameOperation(task, judged, hits.map((h) => h.tool));
+  const other = !chosen && (weakMatch(task, text, stop) || same.length > 0 || contested(task, text, judged, scores, stop) || close.length > 0 ||
+                            offObject(task, text, judged, scores, stop).length > 0);
+  const runBy = chosen || other ? [] : generator(ex, task, judged, hits.map((h) => h.tool), stop);
+  const one = chosen || other ? [] : generator(ex, task, main, hits.map((h) => h.tool), stop);
+  if (one.length === 1) return find(ex, task, stop, one[0], [main, RUN_BY_ONE(main)]);  // serve.find_tools: the one tool that runs its input
+  const weak = other || runBy.length > 0;
   const key = n => [n in held ? 1 : 0, n === main ? 1 : 0, step[n] || 0, fixOnly.has(n) ? 1 : 0];
   const order = [...all].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
   return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak || n in held ? null : step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
     ...(n in held ? {only_if_needed: held[n]} : {}),
     ...(n === main && weak ? {weak_match: true, ...(same.length ? {one_of: same} : close.length ? {close_matches: close} : {})} : {}),
-    ...(n === main && !chosen && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
+    ...(n === main && swap ? {instead_of: {tool: swap[0], why: swap[1]}} : {}),
+    ...(n === main && !picked && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
     ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !all.includes(h)).slice(0, 4)} : {}),
     description: rows[n].description, needs: rows[n].needs}))};
 }
@@ -265,6 +293,8 @@ export const OFF_OBJECT = (o) => `this tool matches the request's verb but none 
 export const UNCONFIRMED = "no steps: the main tool is unconfirmed (weak_match). Call find_tools again with main set to the tool that " +
   "does the task to get its steps in run order";
 export const ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds";
+export const ONLY_FOR_FIX = "not a run-order step: it only serves a step that runs if a check reports a problem (only_if names the " +
+  "check). Call it only if that step runs";
 export const ONLY_FOR_WRITE = "not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call " +
   "it only if that step runs";
 export const GENERATOR = (a) => `this tool changes nothing: it produces an input for tools that do, and the request asks for a change (${a}) (no ` +
@@ -461,6 +491,21 @@ function optionalWrites(mains, chain, needs, rows, mutates = (n) => rows[n].muta
     .map((x) => `${x.kind === "fix" ? "if " + u + " reports a problem" : "before " + u}: ${x.reason}`))]));
 }
 
+// serve.behind_fix: chain tools reached only through a step that runs if a check reports a problem (a fix edge's target), past the
+// held ones: {tool: ["before <tool>: <reason>"]}
+function behindFix(mains, chain, needs, held) {
+  const need = (n) => needs[n].filter((x) => chain.has(x.tool) && !(x.tool in held));
+  const reach = new Set(), stack = [...mains];
+  while (stack.length) {
+    const n = stack.pop();
+    if (!reach.has(n)) { reach.add(n); for (const x of need(n)) if (x.kind !== "fix") stack.push(x.tool); }
+  }
+  const branch = new Set([...reach].flatMap((n) => need(n).filter((x) => x.kind === "fix").map((x) => x.tool)));
+  const sorted = [...chain].sort();
+  return Object.fromEntries(sorted.filter((n) => !reach.has(n) && !branch.has(n) && !(n in held))
+    .map((n) => [n, sorted.flatMap((u) => need(u).filter((x) => x.tool === n).map((x) => `before ${u}: ${x.reason}`))]));
+}
+
 // serve.tool_entries: the main tool's chain with steps, then the other hits as candidates
 function toolEntries(ex, names) {
   const mains = names.slice(0, 1), cfg = {...config(ex), fill: false};
@@ -498,7 +543,9 @@ function toolEntries(ex, names) {
     }
     for (const n of [...chain]) if (!reach.has(n)) chain.delete(n);
   }
-  const held = optionalWrites(mains.filter((m) => chain.has(m)).length ? mains.filter((m) => chain.has(m)) : names.slice(0, 1), chain, needs, rows);
+  const inChain = mains.filter((m) => chain.has(m)).length ? mains.filter((m) => chain.has(m)) : names.slice(0, 1);
+  const held = optionalWrites(inChain, chain, needs, rows), behind = behindFix(inChain, chain, needs, held);
+  Object.assign(held, behind);
   const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
   const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
@@ -514,7 +561,7 @@ function toolEntries(ex, names) {
             Object.fromEntries([...numbered].map((n) => [n, new Set(needs[n].map((x) => x.tool))])));
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
     ...(n in checks ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
-    ...(n in held ? {only_if_needed: held[n], how: (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : ONLY_FOR_WRITE} : {}),
+    ...(n in held ? {only_if_needed: held[n], how: (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
     ...(n in lines ? {feeds: lines[n]} : {}), ...(feedsOn && role(n) === "main" ? {feeds_note: FEEDS_NOTE} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
     description: cut(rows[n].description, 300), needs: needs[n]}));
@@ -559,7 +606,7 @@ function skillEntries(ex, skills, found) {
   });
 }
 
-function findTools0(ex, task, main, stop) {
+function findTools0(ex, task, main, stop, swaps = {}) {
   let names;
   if (main) {
     if (!ex("MATCH (t:Tool {name: $n}) RETURN t.name", {n: main}).length) throw new Error(`no tool named ${main} in this catalog`);
@@ -567,7 +614,9 @@ function findTools0(ex, task, main, stop) {
   } else {
     ex("MATCH (m:Meta) RETURN m.mode AS m LIMIT 1");  // toolgraph.store_mode: "graph" without a key
     const hits = search(ex, task);  // keyless: no tool holds a request word -> no fit; else toolgraph.keyless_main
-    const top = hits.length && !noFit(ex, task, stop).length ? keylessMain(ex, task, search(ex, task, 20, true), stop) : null;
+    let top = hits.length && !noFit(ex, task, stop).length ? keylessMain(ex, task, search(ex, task, 20, true), stop) : null;
+    const put = top && instead(ex, task, top, stop);  // toolgraph.put_instead: a store fact replaces the pick
+    if (put) { swaps[put[0]] = [top, put[1]]; top = put[0]; }
     names = top ? rankTools(ex, [top, ...hits.filter((h) => h !== top)], 15, null) : [];
   }
   if (ex("MATCH (s:Skill) RETURN s.name LIMIT 1").length) {
@@ -580,9 +629,18 @@ function findTools0(ex, task, main, stop) {
 
 // serve.find_tools without a key. settings: a Map kept per store (serve.SERVED)
 export function findTools(ex, task, main = null, stop = new Set(), settings = new Map()) {
-  const run = once(ex, settings), found = findTools0(run, task, main, stop);
-  const m = found.find((t) => t.role === "main");
-  const [why, extra] = m && !main ? weakWhy(run, task, m, stop) : [null, {}];
+  const run = once(ex, settings);
+  let swaps = {}, found = findTools0(run, task, main, stop, swaps), m = found.find((t) => t.role === "main");
+  const picked = m && m.name in swaps ? {name: swaps[m.name][0], description: run("MATCH (t:Tool {name: $n}) RETURN t.description AS d", {n: swaps[m.name][0]})[0].d || ""} : m;
+  let [why, extra] = m && !main ? weakWhy(run, task, picked, stop) : [null, {}];
+  const one = m && !main && (!why || "run_by" in extra) ? generator(run, task, m.name, search(run, task), stop) : [];
+  if (one.length === 1) {  // serve.find_tools: the pick only produces the change's input, and one tool here runs it
+    swaps = {[one[0]]: [m.name, RUN_BY_ONE(m.name)]};
+    found = findTools0(run, task, one[0], stop);
+    m = found.find((t) => t.role === "main");
+    [why, extra] = [null, {}];
+  }
+  for (const t of found) if (t.role === "main" && t.name in swaps) t.instead_of = {tool: swaps[t.name][0], why: swaps[t.name][1]};
   if (why) {
     m.weak_match = why + (m.changes_state ? "; it changes state: ask the user before calling it" : "");
     Object.assign(m, extra);
@@ -603,7 +661,7 @@ function weakWhy(run, task, m, stop) {
   if (close.length) return [RIVAL(action(task)), {close_matches: close}];
   const obj = offObject(task, text, m.name, scores, stop);
   if (obj.length) return [OFF_OBJECT(obj.join(", ")), {}];
-  const runBy = generator(run, task, m.name, scores.map(([n]) => n));
+  const runBy = generator(run, task, m.name, scores.map(([n]) => n), stop);
   return runBy.length ? [GENERATOR(action(task)), {run_by: runBy}] : [null, {}];
 }
 

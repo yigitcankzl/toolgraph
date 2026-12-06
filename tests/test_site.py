@@ -9,6 +9,8 @@ The hero's "Your tools" (site/build.js): a pasted MCP tools/list built into a ke
 find_tools on it; the steps and feeds of three lists are pinned, and the answer is the same as serve.find_tools with
 TOOLGRAPH_FEEDS=on on the same graph as a native store.
 
+The store's measured facts (toolgraph.instead) and the generator they narrow, on neo4j3.rl's export (not on the static site).
+
   .venv/bin/python tests/test_site.py
 """
 import sys
@@ -65,7 +67,9 @@ STATIC = {
                                   "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", "Add the Graph Mug to the shop",
                                   "Save the rows of the orders table to a CSV file",
                                   # judge panel 12's: the same operation on three servers ("one of"), no tool fits
-                                  "Create a new branch called feature-x", "Book a flight to Berlin"]]
+                                  "Create a new branch called feature-x", "Book a flight to Berlin",
+                                  # judge panel 13's: a read order kept off a write tool; the page's Slack post
+                                  "Show me the schema of my database", "Post a message to the #general Slack channel"]]
              + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"],
                 ["Save the rows of the orders table to a CSV file", "sqlite.describe_table"]],  # optional state changes: only_if_needed
     "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob",
@@ -225,6 +229,43 @@ def paste_build():
 CHOSEN = [["undo the staging of my files", "git.git_reset"], ["forget everything about Bob", "memory.delete_entities"]]
 
 
+# the store's measured facts (toolgraph.instead, eval/neo4j3_agent.py facts) and the generator they narrow, on neo4j3.rl's export:
+# the only store with them is not on the static site (export_static.NOT_STATIC), so the two functions are compared alone
+FACTS_JS = """
+import fs from "node:fs";
+import init, { RelateDb } from "%s/vendor/relate-wasm/relate.js";
+import { loadStore, instead, generator } from "%s/find.js";
+await init({module_or_path: fs.readFileSync("%s/vendor/relate-wasm/relate_bg.wasm")});
+const job = JSON.parse(fs.readFileSync(0)), db = new RelateDb();
+const ex = (c, p) => { const r = JSON.parse(db.execute(c, p ? JSON.stringify(p) : null)); if (r.error) throw new Error(JSON.stringify(r.error)); return r.rows; };
+const data = JSON.parse(fs.readFileSync(job.file)), stop = new Set(data.stop);
+loadStore(ex, data);
+console.log(JSON.stringify({instead: job.instead.map(([t, m]) => instead(ex, t, m, stop)), generator: job.generator.map(([t, m, h]) => generator(ex, t, m, h, stop))}));
+"""
+FACTS = [["Create an index on Person.name", "neo4j-cypher.write_neo4j_cypher"], ["Drop the old constraints", "neo4j-cypher.write_neo4j_cypher"],
+         ["Set the price of every album to 10", "neo4j-cypher.write_neo4j_cypher"], ["anything", "neo4j-cypher.get_neo4j_schema"],
+         ["Create a uniqueness constraint on Person.name", "relate.write_cypher"]]
+GENERATED = ["Create a uniqueness constraint on Person.name", "Create a uniqueness constraint on Customer email in the Neo4j database"]
+
+
+def facts_parity():
+    db = relate.connect(str(_root / "stores/neo4j3.rl"), read_only=True)
+    gen = [[t, "neo4j-data-modeling.get_constraints_cypher_queries", list(tg.search(db, t))] for t in GENERATED]
+    want = {"instead": [list(x) if x else None for x in (tg.instead(db, t, m) for t, m in FACTS)],
+            "generator": [tg.generator(db, t, m, h) for t, m, h in gen]}
+    db.close()
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "neo4j.json"
+        f.write_text(json.dumps(export_static.store_export(_root / "stores/neo4j3.rl")))
+        js = Path(tmp) / "facts.mjs"
+        js.write_text(FACTS_JS % ((SITE,) * 3))
+        got = json.loads(subprocess.run(["node", str(js)], input=json.dumps({"file": str(f), "instead": FACTS, "generator": gen}),
+                                        capture_output=True, text=True, check=True).stdout)
+    assert got == want, (got, want)
+    assert [x and x[0] for x in want["instead"]] == ["relate.write_cypher", "relate.write_cypher", None, "relate.get_schema", None], want
+    print(f"facts: {len(FACTS)} store facts and {len(gen)} generator answers on neo4j3.rl match serve.py")
+
+
 def main():
     db = relate.connect(str(_root / "stores/demo.rl"), read_only=True)
     tasks = [[t, None] for t in TASKS] + CHOSEN
@@ -239,6 +280,7 @@ def main():
     print(f"site: {len(tasks) - len(bad)} of {len(tasks)} tasks match ({len(CHOSEN)} with a main tool chosen from other_matches)")
     assert not bad
     static_parity()
+    facts_parity()
     paste_build()
 
 

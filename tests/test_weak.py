@@ -1,8 +1,9 @@
 """Keyless answer quality (judge panels 10 and 12): the weak flag on a tool of the same server, the per-server choices of
 a write request, a weak answer without numbered steps, optional state changes outside the run order; the main pick by
 the request's words a hit holds, the same operation on several servers ("one of"), a main tool that only produces the
-change's input (run_by), no tool fits when no tool holds a request word, and an "after creation" edge out of the steps.
-No key; demo.rl, large.rl, large1k.rl and neo4j3.rl as committed.
+change's input (run_by), no tool fits when no tool holds a request word, and an "after creation" edge out of the steps;
+(panel 13) a read order kept off a tool that changes state, the one tool that runs a generated input as the main tool, and
+the store's measured facts (toolgraph.instead) in place of a pick. No key; demo.rl, large.rl, large1k.rl and neo4j3.rl as committed.
 
   .venv/bin/python tests/test_weak.py      # -> weak: ok
 """
@@ -119,13 +120,21 @@ def test_keyless_main():
     """5. The main tool is the hit that holds every request word the top hit holds and more (the rarest such words first);
     full-text scores alone favour a tool that repeats two of the words. Neo4j's tab, judge panel 12."""
     found = serve.find_tools(neo4j, "Show me the schema of my Neo4j database")
-    m, by = main_of(found), {t["name"]: t for t in found}
-    assert m["name"] == "neo4j-cypher.get_neo4j_schema" and "weak_match" not in m, m  # was export_to_neo4j_graphrag_pkg_schema
-    assert by["relate.get_schema"]["only_if"] == ["neo4j-cypher.get_neo4j_schema reports a problem"]  # the fix edge: APOC missing
+    m = main_of(found)
+    # word match picks get_neo4j_schema (was export_to_neo4j_graphrag_pkg_schema before panel 12); the store's fact on its fix
+    # edge (no APOC on Relate, measured) puts relate.get_schema in its place (panel 13)
+    assert m["name"] == "relate.get_schema" and m["step"] == 1 and "weak_match" not in m, m
+    assert m["instead_of"]["tool"] == "neo4j-cypher.get_neo4j_schema" and "APOC" in m["instead_of"]["why"], m
     assert "neo4j-data-modeling.export_to_neo4j_graphrag_pkg_schema" == next(iter(tg.search(neo4j, "Show me the schema of my Neo4j database")))
     assert main_of(serve.find_tools(neo4j, "Run a Cypher query to count the nodes"))["name"] == "relate.read_cypher"  # was get_node_cypher_ingest_query
     assert main_of(serve.find_tools(large, "Merge my branch into main"))["name"] == "git.git_merge"  # names the action: kept
     assert tg.keyless_main(large, "anything", {}) is None
+    # a read order stays on a hit that changes nothing (panel 13): create_table holds schema and database, describe_table schema
+    found = serve.find_tools(large, "Show me the schema of my database")
+    m, by = main_of(found), {t["name"]: t for t in found}
+    assert m["name"] == "sqlite.describe_table" and m["step"] == 2 and "weak_match" not in m, m  # was create_table, step 2
+    assert by["sqlite.list_tables"]["step"] == 1 and by["sqlite.create_table"]["step"] is None, by["sqlite.create_table"]
+    assert main_of(serve.find_tools(large, "Create a table for the orders"))["name"] == "sqlite.create_table"  # a write order: as before
 
 
 def test_same_operation():
@@ -147,15 +156,41 @@ def test_generator():
     """7. A write order whose main tool only produces the change's input (a generator another tool runs): flagged, with
     the tools that make the change; the chosen one gets its steps (Neo4j constraint request, judge panel 12)."""
     task = "Create a uniqueness constraint on Customer email in the Neo4j database"
-    found = serve.find_tools(neo4j, task)
-    m = main_of(found)
-    assert m["name"] == "neo4j-data-modeling.get_constraints_cypher_queries" and m["weak_match"].startswith("this tool changes nothing"), m
-    assert m["run_by"] == ["neo4j-cypher.write_neo4j_cypher", "relate.write_cypher"], m["run_by"]
-    assert all(t["step"] is None for t in found if t.get("role") in ("main", "prerequisite"))  # the 5 loaders: no steps
-    by = {t["name"]: t for t in serve.find_tools(neo4j, task, "relate.write_cypher")}
-    assert by["relate.get_schema"]["step"] == 1 and by["relate.write_cypher"]["step"] > 1, by
-    assert by["neo4j-cypher.write_neo4j_cypher"]["step"] is None  # the other server's write: only if relate.write_cypher refuses
+    gen, hits = "neo4j-data-modeling.get_constraints_cypher_queries", list(tg.search(neo4j, task))
+    assert tg.keyless_main(neo4j, task, tg.search(neo4j, task, scores=True)) == gen
+    # write_neo4j_cypher and relate.write_cypher take its result; the store's fact (it refuses schema statements, measured)
+    # leaves one (panel 13; panel 12 flagged both as run_by), and that one is the main tool
+    assert tg.generator(neo4j, task, gen, hits) == ["relate.write_cypher"]
+    for t in (task, "Create a uniqueness constraint on Person.name"):
+        found = serve.find_tools(neo4j, t)
+        m, by = main_of(found), {x["name"]: x for x in found}
+        assert m["name"] == "relate.write_cypher" and m["instead_of"]["tool"] == gen and "weak_match" not in m, m
+        assert by["relate.get_schema"]["step"] == 1 and m["step"] > 1, by
+        assert by["neo4j-cypher.write_neo4j_cypher"]["step"] is None  # the other server's write: only if relate.write_cypher refuses
+        assert by["neo4j-cypher.get_neo4j_schema"]["step"] is None and by["neo4j-cypher.get_neo4j_schema"]["how"] == serve.ONLY_FOR_FIX
+        assert not any(x["name"].startswith("neo4j-data-modeling.") and x["step"] for x in found)  # the 5 loaders: no steps
     assert tg.generator(large, "last 5 commits", "git.git_log", []) == []  # not an order: "commits" is a noun here
+
+
+def test_instead():
+    """10. A store fact on a fix edge (eval/neo4j3_agent.py facts: measured on Relate) puts its target in place of a picked main
+    tool for the requests it names (judge panel 13); none where the target's server isn't run, or the words don't match."""
+    w = "neo4j-cypher.write_neo4j_cypher"
+    assert tg.instead(neo4j, "Create an index on Person.name", w)[0] == "relate.write_cypher"
+    assert tg.instead(neo4j, "Drop the old constraints", w)[0] == "relate.write_cypher"
+    assert tg.instead(neo4j, "Set the price of every album to 10", w) is None  # a data write: write_neo4j_cypher runs it
+    assert tg.instead(neo4j, "anything", "neo4j-cypher.get_neo4j_schema")[0] == "relate.get_schema"  # '*': no APOC on Relate
+    assert tg.instead(large, "Create an index", "sqlite.write_query") is None  # no fact on the other stores
+    tg.HOST_SERVERS = ["neo4j-cypher"]  # relate not run by this host: no swap
+    try:
+        assert tg.instead(neo4j, "Create an index on Person.name", w) is None
+    finally:
+        tg.HOST_SERVERS = None
+    reasons = [r["r"] for r in neo4j.execute("MATCH ()-[d:DEPENDS_ON {source: 'alternatives'}]->(b:Tool) WHERE b.name IN "
+                                               "['relate.write_cypher', 'neo4j-cypher.write_neo4j_cypher'] RETURN d.reason AS r")]
+    assert len(reasons) == 2 and all("refuses schema statements" in r and "same kinds" not in r for r in reasons), reasons
+    # with the caller's choice, no swap: the refusal is then answered after the call (tests/test_refuse.py)
+    assert main_of(serve.find_tools(neo4j, "Create an index on Person.name", w))["name"] == w
 
 
 def test_no_fit():
@@ -179,6 +214,6 @@ def test_reads_after():
 
 if __name__ == "__main__":
     for f in (test_action, test_rival, test_by_server, test_weak_steps, test_optional_writes, test_hero_and_counts, test_keyless_main,
-              test_same_operation, test_generator, test_no_fit, test_reads_after):
+              test_same_operation, test_generator, test_no_fit, test_reads_after, test_instead):
         f()
     print("weak: ok")
