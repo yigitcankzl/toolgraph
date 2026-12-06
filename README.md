@@ -352,7 +352,7 @@ other direction made more failed calls at first (0.50 -> 2.29), then 0.50 -> 0.0
   so the 126-tool results need a key; when few words match, another server's tool scores close, a tool of the same
   server names the request's verb, or only the verb matches, the answer says so, numbers no steps and lists each
   server's top three search hits, write tools first for a write request; these flags were set after the fact and miss
-  7 of the 28 wrong picks on demo.rl's requests ([keyless quality](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording))); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+  6 of the 26 wrong picks on demo.rl's requests (7 of 28 before the post-hoc fixes of Dec 6) ([keyless quality](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording))); with a key the no-match answer wrongly fired twice on the held-out tasks ([keyless](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
 - **ToolLinkOS favours graphs** (prerequisites far from the request, fictional tools); on five other benchmarks the
   gain is smaller, a hand-made graph still scores higher (98.1% vs 80.0%), and its test split was looked at 14 times.
 
