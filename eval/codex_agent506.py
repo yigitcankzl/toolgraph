@@ -177,6 +177,11 @@ def line(r):
             f"absent {r['traps']['absent_server']} exit {r['exit']} {r['wall_s']:.0f}s")
 
 
+def dead(r):
+    """calls to a tool of a server that doesn't run (a stub)"""
+    return sum("." in c["tool"] and c["tool"].split(".", 1)[0] not in da.RUNNING for c in r["calls"])
+
+
 def score(f, expected):
     rs = ca.rows(f)
     groups = [("all", lambda r: r["arm"] == "all"), ("toolgraph", lambda r: r["arm"] == "toolgraph" and r.get("lean") is not False),
@@ -187,7 +192,7 @@ def score(f, expected):
         groups[0:1] = [("all", lambda r: r["arm"] == "all" and not r.get("prompt_variant"))]
         groups += [(f"{a} +hint", lambda r, a=a: r["arm"] == a and bool(r.get("prompt_variant"))) for a in ARMS]
     print(f"{'arm':15} {'done':>7}  {'in/run':>9} {'cached/run':>10} {'uncached/run':>12} {'out/run':>8} {'mcp/run':>7} "
-          f"{'find/run':>8} {'res/run':>7} {'shell':>5} {'patch':>5} {'wall/run':>8}  absent-server runs  any trap")
+          f"{'find/run':>8} {'res/run':>7} {'shell':>5} {'patch':>5} {'wall/run':>8}  absent-server runs  any trap  dead-server calls")
     res, tok, inc = {}, {}, {}
     for a, keep in groups:
         g = [r for r in rs if keep(r)]
@@ -200,6 +205,7 @@ def score(f, expected):
               f"{sum(r['mcp_calls'] for r in g) / n:7.1f} {sum(r['find_tools'] for r in g) / n:8.1f} {sum(r['codex_resource_calls'] for r in g) / n:7.1f} "
               f"{sum(len(r['shell']) for r in g):5} {sum(r['patch_rejected'] for r in g):5} {sum(r['wall_s'] for r in g) / n:7.0f}s  "
               f"{sum(r['traps']['absent_server'] for r in g):3}                 {sum(any(r['traps'].values()) for r in g):3}"
+              f"        {sum(dead(r) for r in g):3} of {sum(len(r['calls']) for r in g)}"
               + (f"  ({inc[a]} incomplete)" if expected and inc[a] > 0 else ""))
     if f in (DEV, EXP["dev"]):
         for r in rs:
