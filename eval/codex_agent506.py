@@ -17,6 +17,8 @@ sandbox, MCP calls approved.
   .venv/bin/python eval/codex_agent506.py run [reps]            # the scored runs -> results/codex-agent506-runs.jsonl
   .venv/bin/python eval/codex_agent506.py score [dev]           # keyless table from the committed rows
   .venv/bin/python eval/codex_agent506.py stub TOOLS.json [SERVER]   # the stub MCP server (stdio)
+  .venv/bin/python eval/codex_agent506.py bridge URL USER:PASSWORD    # stdio -> streamable HTTP (Relate's MCP server)
+  .venv/bin/python eval/codex_agent506.py run5 tools|dev SC ARM|run [reps]|score   # run 5: the 8 neo4j3 tasks (EXPS["run5"])
 """
 import json
 import sys
@@ -47,8 +49,34 @@ def stub(path, server=None):
         print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": res}), flush=True)
 
 
-if __name__ == "__main__" and sys.argv[1:2] == ["stub"]:  # before the heavy imports: the stub starts fast
-    stub(*sys.argv[2:4])
+def bridge(url, auth):
+    """A stdio MCP server that passes each message on to an MCP server over streamable HTTP (Relate's `serve --mcp`,
+    Basic auth) and prints its reply: run 5 gives Relate's server to both arms this way, since serve.py runs stdio servers."""
+    import base64
+    import urllib.request
+    head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+            "Authorization": "Basic " + base64.b64encode(auth.encode()).decode()}
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        msg = json.loads(line)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, line.encode(), head), timeout=300) as r:
+                if r.headers.get("Mcp-Session-Id"):
+                    head["Mcp-Session-Id"] = r.headers["Mcp-Session-Id"]
+                body = r.read().decode()
+                if "event-stream" in (r.headers.get("Content-Type") or ""):
+                    body = "\n".join(x[5:].strip() for x in body.splitlines() if x.startswith("data:"))
+        except Exception as e:  # noqa: BLE001
+            if "id" in msg:
+                print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": f"relate: {e}"}}), flush=True)
+            continue
+        if "id" in msg and body.strip():
+            print(body.strip().splitlines()[-1], flush=True)
+
+
+if __name__ == "__main__" and sys.argv[1:2] in (["stub"], ["bridge"]):  # before the heavy imports: they start fast
+    (stub if sys.argv[1] == "stub" else bridge)(*sys.argv[2:4])
     sys.exit()
 
 from pathlib import Path  # noqa: E402
@@ -62,6 +90,8 @@ import codex_agent as ca  # noqa: E402
 import domains_agent as da  # noqa: E402
 import large_agent as la  # noqa: E402
 import demo_agent as d  # noqa: E402
+import neo4j_agent as na  # noqa: E402
+import neo4j3_agent as n3  # noqa: E402
 
 ROOT, PY, ARMS = ca.ROOT, ca.PY, ca.ARMS
 STORE = ROOT / "stores/large1k.rl"  # the catsize experiment's store
@@ -78,6 +108,12 @@ EXPS = {"run2": dict(box=da.CBOX, private=False, tasks=da.SCENARIOS_CAT, reset=l
 # run 4 (PREREG "Codex client A/B, 506 tools, run 4 (post hoc)"): run 2's and run 3's tasks, 1 rep, named stubs in all
 EXPS["run4"] = dict(EXPS["run3"], out=ROOT / "results/codex-agent506-run4.jsonl", dev=ROOT / "results/codex-agent506-run4-dev.jsonl",
                     logs=ROOT / "results/codex-agent506-run4-logs", split=True)
+# run 5 (PREREG "Codex client A/B, run 5 (confirmatory)"): the 8 neo4j3 tasks (sandbox /tmp/tg-neo4j3/run, Relate on
+# Bolt 7700 / MCP 8076), the 8 servers plus Neo4j's 3 and Relate's own (12 running), the 47 stub servers of run 4; the
+# store is large1k.rl with the 31 tools of those 4 servers added by `toolgraph.py reindex` (large1k-neo4j.rl)
+EXPS["run5"] = dict(box=n3.BOX, private=False, tasks=n3.SCENARIOS, reset=n3.reset, check=na.done, split=True,
+                    store=ROOT / "stores/large1k-neo4j.rl", out=ROOT / "results/codex-agent506-run5.jsonl",
+                    dev=ROOT / "results/codex-agent506-run5-dev.jsonl", logs=ROOT / "results/codex-agent506-run5-logs")
 SETS = {"v3": "run2", "new": "run3"}  # run 4's task sets: run 2's held-out tasks, run 3's new-domains tasks
 EXP = EXPS["run2"]
 
@@ -105,21 +141,22 @@ def servers(arm, tmp, lean=True):
     """{name: codex mcp_servers entry} for the arm (d.SPECS: the 8 running servers on /tmp/tg-catsize, setup_cat)."""
     _, extra = catalog()
     me = str(Path(__file__).resolve())
+    real = {n: {"command": str(PY), "args": [me, "bridge", s["url"], s["auth"]]} if "url" in s else s for n, s in d.SPECS.items()}
     stubs = {}  # one stub per non-running server, under its own name
     for s in sorted({t["server"] for t in extra}):
         f = Path(tmp) / f"stub-{s}.json"
         f.write_text(json.dumps([definition(t, t["name"]) for t in extra if t["server"] == s]))
         stubs[s] = {"command": str(PY), "args": [me, "stub", str(f), s]}
     if arm == "all" and EXP.get("split"):  # run 4: the all arm gets the same 47 named stub servers as serve.py
-        specs = {**d.SPECS, **stubs}
+        specs = {**real, **stubs}
     elif arm == "all":  # runs 2-3: the 440 tools under one stub server, x
         f = Path(tmp) / "stub-all.json"
         f.write_text(json.dumps([definition(t, f"{t['server']}__{t['name']}") for t in extra]))
         specs = {**d.SPECS, STUB: {"command": str(PY), "args": [me, "stub", str(f)]}}
     else:
         cfg = Path(tmp) / "servers.catsize506.json"
-        cfg.write_text(json.dumps({"mcpServers": {**d.SPECS, **stubs}}, indent=1))
-        specs = {"toolgraph": {"command": str(PY), "args": [str(ROOT / "serve.py"), str(cfg), str(STORE)],
+        cfg.write_text(json.dumps({"mcpServers": {**real, **stubs}}, indent=1))
+        specs = {"toolgraph": {"command": str(PY), "args": [str(ROOT / "serve.py"), str(cfg), str(EXP.get("store", STORE))],
                                "env": {"TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_LEAN": "on" if lean else "off"}}}
     return {n: {"command": s["command"], "args": s.get("args", []), **({"env": s["env"]} if s.get("env") else {}),
                 "startup_timeout_sec": 180, "tool_timeout_sec": 300, "default_tools_approval_mode": "approve"}
@@ -184,8 +221,8 @@ def line(r):
 
 
 def dead(r):
-    """calls to a tool of a server that doesn't run (a stub)"""
-    return sum("." in c["tool"] and c["tool"].split(".", 1)[0] not in da.RUNNING for c in r["calls"])
+    """calls to a tool of a server that doesn't run (a stub); Neo4j's and Relate's servers run in run 5"""
+    return sum("." in c["tool"] and c["tool"].split(".", 1)[0] not in na.RUNNING for c in r["calls"])
 
 
 def score(f, expected):
@@ -211,7 +248,7 @@ def score(f, expected):
               f"{sum(r['mcp_calls'] for r in g) / n:7.1f} {sum(r['find_tools'] for r in g) / n:8.1f} {sum(r['codex_resource_calls'] for r in g) / n:7.1f} "
               f"{sum(len(r['shell']) for r in g):5} {sum(r['patch_rejected'] for r in g):5} {sum(r['wall_s'] for r in g) / n:7.0f}s  "
               f"{sum(r['traps']['absent_server'] for r in g):3}                 {sum(any(r['traps'].values()) for r in g):3}"
-              f"        {sum(dead(r) for r in g):3} of {sum(len(r['calls']) for r in g)}"
+              f"        {sum(dead(r) for r in g):3} of {sum(len(r['calls']) for r in g)} ({sum(dead(r) > 0 for r in g)} runs)"
               + (f"  ({inc[a]} incomplete)" if expected and inc[a] > 0 else ""))
     if f in (DEV, EXP["dev"]):
         for r in rs:
@@ -256,12 +293,19 @@ def score4():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["run3"], ["run4"]):
+    if sys.argv[1:2] in (["run3"], ["run4"], ["run5"]):
         EXP = EXPS[sys.argv.pop(1)]
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     da.sandbox(EXP["box"], fetch_private=EXP["private"])  # d.SPECS and la.BOX/REPO/DB (run 2: /tmp/tg-catsize, as setup_cat)
     srv = da.web() if EXP["private"] and cmd in ("dev", "run") else None  # run 3: the new-domains pages
+    if EXP is EXPS["run5"]:  # d.SPECS += Neo4j's 3 servers and Relate's (ports 7700/8076); dev: the neo4j2 tasks there
+        n3.use_dev() if cmd == "dev" else n3.use_new()
+        na.setup()
+        import atexit
+        atexit.register(na.stop)  # the `relate serve` the last reset started
     if cmd == "tools":
+        if EXP is EXPS["run5"]:
+            na.reset("reprice")  # a fresh sandbox and Relate on 7700/8076, for the bridge to reach
         with tempfile.TemporaryDirectory() as tmp:
             from mcp_tools import Session
             for arm in ARMS:
@@ -275,6 +319,21 @@ if __name__ == "__main__":
         score4()
     elif cmd == "score":
         score(EXP["dev"] if sys.argv[2:3] == ["dev"] else EXP["out"], 0 if sys.argv[2:3] == ["dev"] else 16)
+    elif cmd == "dev" and EXP is EXPS["run5"]:  # a neo4j2 task (fix v2's design set, not one of the 8), with the hint
+        sc, arm = sys.argv[2], sys.argv[3]
+        ca.PROMPT += HINT
+        try:
+            r = run_one(arm, sc, na.SCENARIOS[sc], -1, "dev", na.done, reset=na.reset)
+        finally:
+            na.stop()
+        if r is None:
+            sys.exit("dev: incomplete (API errors)")
+        with open(EXP["dev"], "a") as f:
+            f.write(json.dumps(r) + "\n")
+        print(line(r))
+        for c in r["calls"]:
+            print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:120].replace("\n", " "))
+        print("reply:", r["reply"][:300])
     elif cmd == "dev":
         sc, arm = sys.argv[2], sys.argv[3]
         if "hint" in sys.argv[4:]:
@@ -310,7 +369,7 @@ if __name__ == "__main__":
                     f.write(json.dumps(r) + "\n")
                 print(k, line(r), flush=True)
     elif cmd == "run":
-        if EXP is EXPS["run3"]:  # PREREG "Codex client A/B, 506 tools, run 3": the hint in both arms' prompt
+        if EXP in (EXPS["run3"], EXPS["run5"]):  # PREREG "Codex client A/B, 506 tools, run 3" (and run 5): the hint in both arms' prompt
             ca.PROMPT += HINT
         reps = int(sys.argv[2]) if len(sys.argv) > 2 else 2
         for rep in range(reps):  # rep 0: all then toolgraph per task; rep 1: toolgraph then all (as run 1)

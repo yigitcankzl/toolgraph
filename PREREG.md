@@ -3424,3 +3424,42 @@ neither find_tools nor Toolgraph's instructions.
   Also reported per arm: calls to non-running servers, and runs with any such call, 0-MCP-call runs, find_tools calls
   per run, traps, shell commands, and refused apply_patch calls.
 - `eval/codex_agent506.py run4 score` prints the tables keyless from the committed rows.
+
+## Codex client A/B, run 5 (confirmatory): the Neo4j tasks, never run in Codex (2026-12-06, written before any run-5 scored run)
+
+**Confirmatory.** The 8 tasks of eval/neo4j3_agent.py have never been run in Codex and were not used to build or tune
+any Codex-side fix (the LEAN answer, the sandbox sentence, the shared hint, the down-server fix). Toolgraph's code is
+current main as in run 4, unchanged from here until the 32 runs are scored.
+- **Tasks:** the 8 neo4j3 tasks (add_company, who_holds, reprice, unique_member, remember_oncall, team_report,
+  model_stops, delete_shelved), with their own sandbox (/tmp/tg-neo4j3/run), reset (`n3.reset`: fresh sandbox and a new
+  Relate store seeded with the theatre graph and the Neo4j memory, `relate serve` on Bolt 7700 / MCP 8076) and done
+  check (`na.done`: the end state of the graph and the report files). The trap rules of that harness read its own call
+  log and are not scored here.
+- **Catalog, the same in both arms: 537 tools from 59 servers.** Running (12 servers, 97 tools): the 8 servers of
+  servers.large.json on the sandbox (66 tools), Neo4j's official mcp-neo4j-cypher 0.6.0 (3), mcp-neo4j-memory 0.4.5
+  (9) and mcp-neo4j-data-modeling 0.8.2 (16), and Relate's own MCP server (3). Decoys (47 servers, 440 tools): the
+  non-running servers of the 506-tool catalog as 47 separately named stub servers answering `unknown server <server>`,
+  exactly as in run 4. The neo4j3 set's own catalog was 157 tools (the 126-tool catalog plus the same 31); here the
+  decoys are the 506 catalog's. Relate's server speaks streamable HTTP and serve.py runs stdio servers only, so both
+  arms reach it through the same stdio bridge (`codex_agent506.py bridge`), under the name `relate`.
+- **Toolgraph's store:** stores/large1k-neo4j.rl = large1k.rl (run 4's store) plus the 31 tools of the 4 new servers,
+  added by the documented `toolgraph.py reindex` over the 1,003-tool catalog plus those 31 (vectors, requests and
+  edges from the model; the other 1,003 tools and their edges unchanged). large1k.rl's settings are kept; neo4j3.rl's
+  fix v2 passes and settings are not applied. Built before this entry, not tuned on any task.
+- **Arms:** `all`: Codex connected to the 12 running servers and the 47 stubs directly. `toolgraph`: Codex connected
+  only to serve.py (TOOLGRAPH_LEAN=on, TOOLGRAPH_MEMORY=off, the down-server fix on by default) in front of the same 59
+  servers.
+- **Client and prompt:** as runs 3-4. Codex 0.145.0 on the ChatGPT login, gpt-5.6-sol at default effort (`low`), shell
+  off, `--sandbox read-only`, MCP calls approved, the shared prompt hint in both arms, one systemd scope per run.
+- **Runs:** 2 reps per task per arm = 32 runs, one at a time. Rep 0 runs `all` then `toolgraph` per task, rep 1
+  `toolgraph` then `all`. Results go to results/codex-agent506-run5.jsonl, logs to results/codex-agent506-run5-logs/.
+  The 1200 s limit and the 3-try incomplete rule are as before. The primary rule is undecided if more than 2 runs per
+  arm are incomplete.
+- **Claim rule.** Primary: toolgraph done >= all done - 2, out of 16. Secondary: mean input tokens per run are lower
+  with toolgraph (cached and uncached input shown separately). Also reported per arm: calls to non-running (stub)
+  servers and runs with any, wall time per run, 0-MCP-call runs, find_tools calls per run, shell commands and refused
+  apply_patch calls; per task done.
+- Before this entry: one plumbing check (tools/list: all 537 tools from 59 servers; toolgraph 2 tools in front of the
+  same 59) and one dev run per arm on the neo4j2 task `rename` (fix v2's design set, not among the 8; both done, through
+  the bridge) in results/codex-agent506-run5-dev.jsonl; they are not scored.
+- `eval/codex_agent506.py run5 score` prints the table keyless from the committed rows.
