@@ -82,7 +82,7 @@ export default function SkillLoop() {
   const runs = useRef(0);
   const narrow = useMedia(NARROW);
   const [sk, setSk] = useState(null); // /api/domains "skills": eval/long_learn.py's judge on the accepted skills, before and after
-  useEffect(() => { getJSON("/api/domains").then((x) => setSk(x.skills)).catch(() => {}); }, []);
+  useEffect(() => { getJSON("/api/domains").then((x) => setSk(x.skills)).catch(() => setSk({ failed: true })); }, []);
 
   const st = useMemo(() => parse(lines), [lines]);
   const total = st.events.length;
@@ -207,7 +207,8 @@ export default function SkillLoop() {
                 </details>
               </>
             )}
-            {sk && (
+            {sk?.failed && <p className="sl-small sl-learned">The check of the accepted skills could not be loaded.</p>}
+            {sk && !sk.failed && (
               <p className="sl-small sl-learned">
                 Skills now come only from runs the host reports done, and a skill is refused when a step is not a tool or
                 breaks a required order. Harmful skills in the long-task re-run: {sk.before.harmful} before, {sk.after.harmful} after

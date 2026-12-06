@@ -104,3 +104,8 @@
   .dm-table.dm-table-bx tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dm-bx-fold { margin-top: 12px; font-size: 14px; }
 }
+
+/* where it falls short (README's list), one muted line under the split; and the section's error state */
+.dm-head .dm-short { margin-top: 10px; font-size: 14px; color: var(--label); }
+.dm-short a { white-space: nowrap; }
+.dm-fail { margin: 16px 0 0; font-size: 15px; color: var(--mute); }

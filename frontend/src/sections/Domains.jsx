@@ -192,9 +192,39 @@ function Beyond({ rows }) {
   );
 }
 
+// where Toolgraph falls short, as README's "Where it falls short" (numbers checked against RESULTS.md); AppWorld and BFCL
+// are not in /api/domains, so their counts are RESULTS' bold lines, quoted; Neo4j's first runs are counted from the logs
+const APPWORLD = "RESULTS.md#appworld-stage-2-457-apis-multi-app-tasks-appworlds-own-agent-setup-and-evaluator-evalappworld_agentpy-prereg-appworld-stage-2";
+const BFCL = "RESULTS.md#bfcl-multi-turn-base-an-external-benchmark-its-simulators-its-checker-evalbfcl_agentpy-prereg-bfcl-multi-turn-base-an-external-benchmark-its-simulators-and-its-checker";
+
+function Short({ beyond }) {
+  const lost = (beyond || []).filter((r) => r.key.startsWith("neo4j") && r.arms.toolgraph.done < r.arms.all.done);
+  const and = (xs) => xs.join(" and ");
+  return (
+    <p className="dm-short">
+      Where it falls short: <a href={BLOB + APPWORLD}>AppWorld end to end</a>, 57 of 120 tasks against 70 for AppWorld's
+      own predictor setup; <a href={BLOB + BFCL}>BFCL multi-turn</a>, 66 of 300 against 136 for the 10
+      nearest tools (183 for every tool){lost.length > 0 && <>; and the first {kinds(lost.length)} runs on <a href={BLOB + lost[0].link}>Neo4j's servers</a>,{" "}
+        {and(lost.map((r) => r.arms.toolgraph.done))} of {lost[0].arms.toolgraph.runs} against{" "}
+        {and(lost.map((r) => r.arms.all.done))} with every tool in the prompt</>}.
+    </p>
+  );
+}
+
 export default function Domains() {
   const [d, setD] = useState(null);
-  useEffect(() => { getJSON("/api/domains").then(setD).catch(() => {}); }, []);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { getJSON("/api/domains").then(setD).catch(() => setFailed(true)); }, []);
+  if (failed) {
+    return (
+      <section id="domains" className="section domains" aria-labelledby="domains-title">
+        <div className="wrap">
+          <h2 id="domains-title">Where it works</h2>
+          <p className="dm-fail" role="status">The results by kind of work could not be loaded.</p>
+        </div>
+      </section>
+    );
+  }
   if (!d) return null;
   const rows = d.domains.filter((r) => r.arms.flat && r.arms.toolgraph);
   const ahead = rows.filter((r) => r.verdict === "Toolgraph ahead").length;
@@ -209,8 +239,11 @@ export default function Domains() {
       <div className="wrap">
         <div className="dm-head">
           <h2 id="domains-title">Ahead of search in {ahead} of {rows.length} kinds of work, behind in {num(behind)}</h2>
-          <p>{tasks} tasks on real MCP servers, split by the servers each task needs; two models, three runs each, checked
-            on the servers afterwards. Counted after the fact, no new runs. <a href={BLOB + d.results}>How the split was made</a></p>
+          <div>
+            <p>{tasks} tasks on real MCP servers, split by the servers each task needs; two models, three runs each, checked
+              on the servers afterwards. Counted after the fact, no new runs. <a href={BLOB + d.results}>How the split was made</a></p>
+            <Short beyond={d.beyond} />
+          </div>
         </div>
 
         <ul className="dm-rows" aria-label="Kinds of work">
