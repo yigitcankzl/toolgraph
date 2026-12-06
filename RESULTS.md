@@ -2785,3 +2785,20 @@ Selection is not the gap. On the 57 dev tasks:
 The remaining gap is in how the run goes. gpt-oss sometimes ended a run at turn 1 after the host's find_tools turn,
 and two tasks were lost by both models in every trial. The changes stay in serve.py, off unless asked for:
 `whole_request`, and `serve.brief` under TOOLGRAPH_EXPOSE.
+
+## Codex client A/B: every server vs Toolgraph in front (eval/codex_agent.py; PREREG "Codex client A/B")
+
+The Codex CLI 0.145.0, unmodified (gpt-5.6-sol, Codex's default effort `low`, shell off, sandbox read-only), ran the
+8 new-domains tasks with the same resets and checks as the domains harness: 2 reps per arm, 32 runs, 0 incomplete.
+**Primary rule met: Toolgraph matches, 16/16 done vs 16/16.** **Secondary not met:** with serve.py in front, Codex
+used 1.85x the input tokens per run (234k vs 126k, mostly cached). On average it called find_tools 2.4 times a run and
+read Toolgraph's skill resource. Neither arm hit a trap or ran a shell command. Every run was done, so the said-done
+judge had nothing to judge.
+
+| arm | tools offered | done | input / run | cached / run | uncached / run | output / run | MCP calls / run | wall / run |
+|---|---|---|---|---|---|---|---|---|
+| all (8 servers) | 66 | 16/16 | 125,957 | 110,768 | 15,189 | 663 | 6.3 | 28 s |
+| toolgraph (serve.py) | 2 | 16/16 | 233,566 | 212,760 | 20,806 | 1,191 | 10.2 | 56 s |
+
+Rows: results/codex-agent-runs.jsonl. Event streams: results/codex-agent-logs/. Table: `.venv/bin/python
+eval/codex_agent.py score` (no key).
