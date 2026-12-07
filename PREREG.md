@@ -3624,3 +3624,33 @@ the first, never instead of it.
 - **What follows:** if met, the README and the page may say the edges account for the difference only together with
   the first run's numbers ("met on the second run, after a fix to the empty answers; the first run did not meet it").
   If not met, RESULTS says so and nothing else changes. Either way both runs stay in RESULTS. No third run of this rule.
+
+## Guards and the environment graph on, graph removed (2026-12-07, written before any run of it)
+
+**Confirmatory, a new rule.** The two graph-removed runs measured find_tools' answer alone; neither met its rule
+(38 vs 29, 41 vs 38; RESULTS). Since then call_tool can act on the edges (ac27194, guards, `TOOLGRAPH_GUARDS=1`) and keeps
+what the agent saw (9067f80, the environment graph). This run measures the product with both on: does the graph,
+used at call time as well as in the answer, beat the same code with no edges? It is not a third run of the earlier
+rule; that rule stays not met.
+- **Harness change (this commit):** `eval/demo_agent.py` GUARDED: the toolgraph arm's call_tool runs through
+  `serve.guarded_call` (as serve.py with `TOOLGRAPH_GUARDS=1`), with a fresh environment graph per run (a temp store,
+  deleted after it; the sandbox is reset per run, so a kept one would describe tables the reset removed), and
+  find_tools' answer gets the environment graph's context line as in serve.py. Prerequisites a guard runs are not
+  logged as calls of their own; their text is in the call's result. Experience memory stays off (no learning across runs).
+- **Arms:** toolgraph on stores/large.rl and toolgraph-noedges on /tmp/tg-noedges/large-noedges.rl (every relationship
+  deleted), both with GUARDED: the only difference is the edges. Interleaved per task, as before.
+- **Tasks, harness, models:** as in "Graph removed, second run after the no-match fix": the 8 new-domain tasks, their
+  checks and traps, v2 harness, 15 turns, gpt-oss-120b and qwen3.6-35b-a3b x 3 reps, 96 runs, serve.py, toolgraph.py
+  and the harness as at this commit. `TG_TAG=guards TG_GUARDS=1 eval/noedges_agent.py run` ->
+  results/large-agent-guards-<model>.jsonl.
+- **Before it:** up to 4 dev runs (`dev`, results/large-agent-dev-guards-<model>.jsonl, not scored) only to check the
+  plumbing runs; no change to the harness, the guards or the stores after them except a crash fix, said in RESULTS.
+- **Rule:** toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of 96 incomplete
+  (`TG_TAG=guards eval/noedges_agent.py score`). Reported with it, not part of the rule: per-family done, the six traps,
+  tool errors, turns, prompt tokens, find_tools answered [], and how many results carry a guard note ("Toolgraph ran",
+  "Toolgraph: not called", "from the environment graph") per arm. The toolgraph arm of noedges2 (no guards, earlier code)
+  is shown next to it as a description only, not a comparison the rule rests on.
+- **What follows:** if met, the README and the page may say "with the guards on, the edges beat the same search with no
+  edges by N of 48", always next to the two earlier runs that did not meet their rule, and the guards may be proposed
+  on by default. If not met, RESULTS says so, the guards stay off by default, and nothing else changes. One run; no
+  second run of this rule.

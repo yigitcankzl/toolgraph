@@ -34,6 +34,7 @@ MODELS = ("gpt-oss-120b", "qwen3.6-35b-a3b")
 ARMS = ("flat", "all", "toolgraph")
 SYSTEM = "You are an agent that completes the user's request with tools. Do it, don't ask questions. {extra}"
 TURNS = 15  # model turns a run may take (large_agent.py long: 30)
+GUARDED = False  # True (PREREG "Guards and the environment graph on"): call_tool runs through serve.guarded_call, a fresh environment graph per run
 TOLERANT = False  # True: call_tool resolves names and argument types as serve.py does since the runtime fix (large_agent.py v2)
 TG_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed, "
            "then run each one with call_tool(name, arguments). Call find_tools again for another part of the request.")
@@ -105,6 +106,24 @@ def run_one(model, arm, scenario, db):
 
     task = SCENARIOS[scenario]
     known = serve.catalog(db) if TOLERANT else {}
+    ran, envdir = set(), None  # GUARDED: the tools that ran without error, as serve.py's done
+    if GUARDED:
+        import shutil
+        import tempfile
+        import datagraph
+        serve.GUARDS = True
+        serve.session_results.clear(), serve.session_called.clear(), serve.last_arguments.clear()
+        envdir = tempfile.mkdtemp(prefix="tg-ab-env-")
+        serve.env_graph = datagraph.Env(f"{envdir}/env.rl")
+        raw = call
+
+        def call(name, args):  # as serve.py's call: done, and listings into the environment graph
+            out = raw(name, args)
+            if not out.get("isError"):
+                ran.add(name)
+            if "content" in out:
+                serve.env_graph.observe(name, args or {}, out)
+            return out
     if arm == "toolgraph":
         tools, extra = META, "To find tools, " + TG_NOTE
     else:
@@ -138,12 +157,16 @@ def run_one(model, arm, scenario, db):
                 args = a  # logged with the call (replayable: eval/replay_coldopen.py)
                 mark = {"direct": True} if direct else {}
                 if n == "find_tools":
-                    res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
+                    plan = serve.find_tools(db, a.get("task", ""))
+                    res = {"content": [{"type": "text", "text": json.dumps(plan)}]}
+                    top = next((t["name"] for t in plan if t.get("role") == "main"), None)
+                    if GUARDED and top and (note := serve.env_graph.context(top.split(".")[0])):  # as serve.py
+                        res["content"].append({"type": "text", "text": note})
                 elif n == "call_tool" or direct:
                     n, args = (n, a) if direct else (a.get("name", ""), serve.call_args(a))  # as serve.py unpacks call_tool (flat since ecbc3eb)
                     try:
                         n, args = serve.tolerant(known, n, args) if TOLERANT else (n, args)
-                        res = call(n, args)
+                        res = serve.guarded_call(db, call, n, args, ran) if GUARDED else call(n, args)
                     except ValueError as e:  # as serve.py: a tool of a running server the store lacks is forwarded,
                         res = call(n, args) if "." in str(n) and str(n).split(".", 1)[0] in SPECS else {  # else not called
                             "isError": True, "content": [{"type": "text", "text": f"Toolgraph: not called. {e}"}]}
@@ -163,6 +186,10 @@ def run_one(model, arm, scenario, db):
                             **mark})
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text[:6000]})
     finally:
+        if envdir:
+            serve.env_graph.close()
+            serve.env_graph = None
+            shutil.rmtree(envdir, ignore_errors=True)
         for s in sessions.values():  # servers exit when stdin closes
             s.p.stdin.close()
             try:

@@ -8,7 +8,8 @@ relationship deleted.
   .venv/bin/python eval/noedges_agent.py score                # keyless re-score of the logs and the pre-registered rule
 
 TG_TAG=noedges2 (PREREG "Graph removed, second run after the no-match fix") writes and scores
-results/large-agent-noedges2-<model>.jsonl instead.
+results/large-agent-noedges2-<model>.jsonl instead. TG_TAG=guards TG_GUARDS=1 (PREREG "Guards and the environment graph
+on, graph removed") runs call_tool through serve.guarded_call with a fresh environment graph per run, both arms.
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -74,6 +75,8 @@ if __name__ == "__main__":
         if not STORE.exists():
             build()
         dom.setup_new()
+        dom.d.GUARDED = os.environ.get("TG_GUARDS") == "1"
+        print(f"guards {'on' if dom.d.GUARDED else 'off'}", flush=True)
         srv = dom.web()
         dbs = {a: relate.connect(str(ROOT / "stores/large.rl" if a == "toolgraph" else STORE), read_only=True) for a in ARMS}
         print(f"retrieval mode {tg.store_mode(dbs['toolgraph'])} / {tg.store_mode(dbs['toolgraph-noedges'])}", flush=True)
