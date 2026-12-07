@@ -1121,6 +1121,8 @@ RETURN p.name AS p, d.kind AS kind, d.required AS req, d.stale AS stale, d.reaso
 WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)
 session_results = {}  # guarded_call: each tool's last successful result in this session, (call number, server wrote after it?, text)
 session_called = set()  # guarded_call: every tool called in this session, failed or not
+ENV = os.environ.get("TOOLGRAPH_ENV", "on") != "off"  # the environment graph (datagraph.Env, <store>.env.rl); off: not kept or read
+env_graph = None  # main(): the session's datagraph.Env, or None
 
 
 def changes_state(db, name):
@@ -1144,14 +1146,18 @@ def guard_before(db, name, arguments, done):
     """Guard 1, before a call: ([(prerequisite, reason, its arguments)] to run first, [(prerequisite, reason)] that block
     it). Run first: a read-only prerequisite not run in this session whose arguments come from the call's own (derived),
     when its edge is required, or is a state_read whose reason does not hedge (HEDGED) and the call changes state (Graph
-    Mug: write_query's list_tables). Block: a required prerequisite that changes state and was not called in this session
+    Mug: write_query's list_tables); one that ran is run again when the environment graph holds its listing as stale
+    (a CREATE TABLE since). Block: a required prerequisite that changes state and was not called in this session
     (a stale edge, or one that was called and failed, does not block). A prerequisite a store fact says fails here is
     left to failure_notes."""
     rows = list(db.execute(PREREQS, {"n": name}))
     fails = failing(db, [r["p"] for r in rows]) if rows else {}
     write, run, block = changes_state(db, name), [], []
     for r in rows:
-        if r["p"] in done or r["p"] == name or r["p"] in fails:
+        if r["p"] == name or r["p"] in fails:
+            continue
+        if r["p"] in done and not (env_graph and datagraph.env_kind(r["p"], derived(r["s"], arguments)) and  # a listing the
+                                   not env_graph.known(r["p"], derived(r["s"], arguments) or {})):  # graph marked stale (DDL): again
             continue
         req, why = r["req"] is not False, " ".join(str(r["why"] or "").split())
         reads = not (contracts.mutates_by_name(r["p"]) if r["m"] is None else r["m"])
@@ -1178,6 +1184,8 @@ def provenance(db, name, arguments):
     -> a note, and the call still runs. A state-changing SQL statement that writes into a table the last table listing of
     this server does not show (nothing written on that server since) -> refused with that listing's names."""
     ran = {t: v for t, v in session_results.items() if t != name}
+    for t, (text_, _) in (env_graph.listers(name.split(".")[0]) if env_graph else {}).items():  # earlier sessions' listings
+        ran.setdefault(t, (0, False, text_))
     if not ran:
         return [], None
     row = next(iter(db.execute("MATCH (t:Tool {name: $n}) RETURN coalesce(t.schema, t.parameters) AS s", {"n": name})), {})
@@ -1250,6 +1258,11 @@ def guarded_call(db, call, name, arguments, done, mem=None):
         return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) + ".")
     pre = []
     for p, why, a in run:
+        if (seen := env_graph.known(p, a) if env_graph else None):  # a fresh answer in the environment graph: not run again
+            session_results[p] = (max([i for i, *_ in session_results.values()], default=0) + 1, False, seen[0])
+            done.add(p)
+            pre.append(f"Toolgraph, from the environment graph (seen {seen[1]}) in place of running {p} ({why}): {seen[0][:800]}")
+            continue
         try:
             got = call(p, a)
         except Exception as e:
@@ -1564,6 +1577,14 @@ def main(servers_path, store):
     plan = [[]]  # the last find_tools answer: its steps that never ran are named once its main tool has run
     shown, new = {}, {}  # TOOLGRAPH_EXPOSE=on: {server__tool: definition} of every tool find_tools returned in this session
     down, told = set(), set()  # servers that failed in this session (left out of find_tools from then on), and those said so
+    global env_graph
+    try:  # the environment graph: kept next to the store across sessions; serve.py is its only writer
+        env_graph = datagraph.Env(f"{store}.env.rl") if ENV else None
+    except Exception as e:  # another session holds it: this one goes without
+        print(f"environment graph not opened ({str(e)[:120]})", file=sys.stderr)
+        env_graph = None
+    if env_graph:
+        atexit.register(env_graph.close)
 
     def failed(server):  # a server that didn't start, exited, or says it is unknown / not running: its tools aren't offered
         if server in specs and server not in down:
@@ -1602,6 +1623,11 @@ def main(servers_path, store):
             log.flush()
             if not out.get("isError"):
                 done.add(name)
+            if env_graph is not None and "content" in out:
+                try:  # listings into the environment graph; a write marks what it touched stale
+                    env_graph.observe(name, arguments or {}, out)
+                except Exception as e:
+                    print(f"environment graph: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
             if mem is not None:
                 with mlock:
                     bad = bool(out.get("isError"))
@@ -1652,6 +1678,9 @@ def main(servers_path, store):
                     result = text((brief(plan[0]) if EXPOSE else lean(plan[0]) if LEAN else json.dumps(with_calls(plan[0]), indent=1))
                                   if plan[0] else no_match(db, a["task"]))
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
+                        result["content"].append({"type": "text", "text": note})
+                    top = next((t["name"] for t in plan[0] if t.get("role") == "main"), None)
+                    if env_graph and top and (note := env_graph.context(top.split(".")[0])):  # what the environment holds, fresh only
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
                         result["content"].append({"type": "text", "text": note})

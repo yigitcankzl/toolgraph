@@ -31,6 +31,13 @@ mode, the in-browser page and full setup are in [details.md](details.md).
    notes an argument that is not in the result of the tool that supplies it, refuses an SQL write into a table the
    last listing does not show, and after a write runs its `VERIFIED_BY` read once with the same path or names
    (`tests/test_guards.py`).
+   An environment graph (on unless `TOOLGRAPH_ENV=off`; `<store>.env.rl`, written only by `serve.py`) keeps what the
+   listing tools returned as nodes linked to the tool that listed them: `(:Table)-[:LISTED_BY]->(:Tool)` with columns
+   from `describe_table`, `(:Dir)-[:CONTAINS]->(:File)` from `list_directory`, each with `seen_at`. A DDL write (or a
+   file write under a listed directory) marks the listing stale. find_tools' answer adds one capped line of it for the
+   chosen server; with the guards on, a later session gets a fresh listing from it instead of running the tool again
+   ("from the environment graph (seen <when>)"), re-runs the tool once the listing is stale, and checks table names
+   against it with no listing call in the session ([datagraph.py](../datagraph.py) `Env`, `tests/test_env.py`).
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](page.png)
 

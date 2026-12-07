@@ -300,6 +300,7 @@ serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers). Two
 | `skills/demo-skills.rl` | `demo.rl` plus agent skills (SKILL.md) linked to the tools |
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl`, `<store>.calls.jsonl` | Experience memory (runs, steps, learned edges, skills) and the call log, created by `serve.py` next to the store, git-ignored |
+| `<store>.env.rl` | The environment graph: tables, columns and directories the tools listed, with when (`TOOLGRAPH_ENV=off` turns it off), created by `serve.py`, git-ignored |
 | `catalogs/` (`catalog.*.json`, `servers.*.json`), `data/`, `results/` | Tool definitions and how to start the servers; datasets (ToolLinkOS, MIT) and labelled requests; raw agent runs and saved model picks |
 
 All in single-file mode (above); every store and file: [docs/details.md](docs/details.md#where-the-data-lives). The

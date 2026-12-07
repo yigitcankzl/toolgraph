@@ -427,6 +427,143 @@ class DataGraph:
         return done
 
 
+# ---------------------------------------------------------------- the environment graph (serve.py, TOOLGRAPH_ENV)
+ENV_BUDGET = 600  # characters of environment context in a find_tools answer
+ENTRY = re.compile(r"^\s*\[(DIR|FILE)\]\s+(.+?)\s*$", re.M)  # the filesystem server's list_directory lines
+
+
+def env_kind(name, args=None):
+    """What a tool lists, by its name and arguments: 'tables' (a list verb, table in its noun, no table argument),
+    'columns' (table in its noun and a table argument: describe_table), 'dir' (a list verb, a folder noun, a path
+    argument), else None."""
+    import contracts
+    w, noun = contracts.words(name.split(".", 1)[-1]), contracts.noun(name)
+    keys = [k.lower() for k in (args or {})]
+    if "table" in noun and any("table" in k for k in keys):
+        return "columns"
+    if "table" in noun and "list" in w:
+        return "tables"
+    if "list" in w and noun & {"directory", "dir", "folder"} and any("path" in k for k in keys):
+        return "dir"
+    return None
+
+
+class Env:
+    """What the user's environment holds, as the listing tools returned it, kept across sessions next to the tool graph
+    (<store>.env.rl; serve.py is its only writer):
+
+      (:Tool {name, server, seen_at, stale})<-[:LISTED_BY]-(:Table {server, name, short, seen_at, described_at, stale})
+      (:Table)-[:HAS_COLUMN]->(:Column {server, name, type}),  (:Table)-[:DESCRIBED_BY]->(:Tool)
+      (:Dir {server, path, seen_at, stale})-[:CONTAINS]->(:Dir|:File {server, path}),  (:Dir)-[:LISTED_BY]->(:Tool)
+
+    observe() after each call: a listing (env_kind) replaces what the graph had for it, with seen_at; a write marks what
+    it touches stale (ledger.py's effect rules: a CREATE/ALTER/DROP the server's table listing and that table, a file
+    write its folder). known() answers a listing call from the graph when it is there and not stale."""
+
+    def __init__(self, path):
+        import memory
+        import relate
+        self.db = memory.Owned(lambda: relate.connect(str(path)))
+
+    def close(self):
+        self.db.close()
+
+    def observe(self, name, args, out):
+        text = facts.text_of(out)
+        if facts.is_error(out, text):
+            return
+        server, now, kind = name.split(".")[0], datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), env_kind(name, args)
+        p = {"s": server, "t": name, "now": now}
+        if kind == "tables":
+            names = [str(r.get("name") or next(iter(r.values()), "")) for r in rows_of(text) or [] if isinstance(r, dict)]
+            if not names:
+                return
+            self.db.execute("MERGE (t:Tool {name: $t}) SET t.server = $s, t.seen_at = $now, t.stale = false", p)
+            self.db.execute("MATCH (x:Table {server: $s}) WHERE NOT x.name IN $n OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) "
+                            "DETACH DELETE c, x", {**p, "n": names})
+            self.db.execute("MATCH (t:Tool {name: $t}) UNWIND $n AS n MERGE (x:Table {server: $s, name: n}) "
+                            "SET x.short = split(n, '.')[-1], x.seen_at = $now, x.stale = false MERGE (x)-[:LISTED_BY]->(t)", {**p, "n": names})
+        elif kind == "columns":
+            table = next(str(v) for k, v in args.items() if "table" in k.lower())
+            cols = [{"name": str(r.get("name") or r.get("column_name")), "type": str(r.get("type") or r.get("data_type") or "")}
+                    for r in rows_of(text) or [] if isinstance(r, dict) and (r.get("name") or r.get("column_name"))]
+            if not cols:
+                return
+            self.db.execute("MERGE (t:Tool {name: $t}) SET t.server = $s MERGE (x:Table {server: $s, name: $x}) "
+                            "SET x.short = split($x, '.')[-1], x.described_at = $now, x.stale = false MERGE (x)-[:DESCRIBED_BY]->(t) "
+                            "WITH x OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) DETACH DELETE c", {**p, "x": table})
+            self.db.execute("MATCH (x:Table {server: $s, name: $x}) UNWIND $c AS c CREATE (x)-[:HAS_COLUMN]->(:Column {server: $s, "
+                            "name: c.name, type: c.type})", {**p, "x": table, "c": cols})
+        elif kind == "dir":
+            path = os.path.normpath(next(str(v) for k, v in args.items() if "path" in k.lower()))
+            got = [{"k": "Dir" if k == "DIR" else "File", "p": os.path.join(path, n)} for k, n in ENTRY.findall(text)]
+            if not got and text.strip():
+                return
+            self.db.execute("MERGE (t:Tool {name: $t}) SET t.server = $s MERGE (d:Dir {server: $s, path: $d}) "
+                            "SET d.seen_at = $now, d.stale = false MERGE (d)-[:LISTED_BY]->(t) "
+                            "WITH d OPTIONAL MATCH (d)-[c:CONTAINS]->() DELETE c", {**p, "d": path})
+            for label in ("Dir", "File"):
+                self.db.execute(f"MATCH (d:Dir {{server: $s, path: $d}}) UNWIND $x AS x MERGE (e:{label} {{server: $s, path: x}}) "
+                                "MERGE (d)-[:CONTAINS]->(e)", {**p, "d": path, "x": [g["p"] for g in got if g["k"] == label]})
+        for rel, label, key, op in ledger.Ledger.effects(name, args)[1]:  # what a write touched is no longer known
+            if rel != "WROTE":
+                continue
+            if label == "Table" and op not in ("insert", "update", "delete"):
+                self.db.execute("MATCH (t:Tool {server: $s}) SET t.stale = true", p)
+                self.db.execute("MATCH (x:Table {server: $s}) WHERE x.name = $k OR x.short = $k SET x.stale = true", {**p, "k": key})
+            elif label in ("File", "Dir"):
+                self.db.execute("MATCH (d:Dir {server: $s}) WHERE d.path IN $d SET d.stale = true",
+                                {**p, "d": [os.path.normpath(key), os.path.dirname(os.path.normpath(key))]})
+
+    def known(self, name, args):
+        """(the listing as the tool returns it, seen_at) when the graph holds a fresh answer for this call, else None."""
+        kind, server = env_kind(name, args), name.split(".")[0]
+        if kind == "tables":
+            r = next(iter(self.db.execute("MATCH (t:Tool {name: $t}) WHERE NOT t.stale OPTIONAL MATCH (x:Table)-[:LISTED_BY]->(t) "
+                                          "RETURN t.seen_at AS at, collect(x.name) AS n", {"t": name})), None)
+            return (json.dumps([{"name": n} for n in sorted(r["n"])]), r["at"]) if r and r["n"] else None
+        if kind == "columns":
+            table = next(str(v) for k, v in args.items() if "table" in k.lower())
+            r = next(iter(self.db.execute("MATCH (x:Table {server: $s, name: $x}) WHERE NOT x.stale AND x.described_at IS NOT NULL "
+                                          "OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) RETURN x.described_at AS at, "
+                                          "collect({name: c.name, type: c.type}) AS c", {"s": server, "x": table})), None)
+            return (json.dumps(r["c"]), r["at"]) if r and r["c"] and r["c"][0]["name"] else None
+        if kind == "dir":
+            path = os.path.normpath(next(str(v) for k, v in args.items() if "path" in k.lower()))
+            r = next(iter(self.db.execute("MATCH (d:Dir {server: $s, path: $d}) WHERE NOT d.stale AND d.seen_at IS NOT NULL "
+                                          "OPTIONAL MATCH (d)-[:CONTAINS]->(e) RETURN d.seen_at AS at, "
+                                          "collect([labels(e)[0], e.path]) AS e", {"s": server, "d": path})), None)
+            if not r:
+                return None
+            return "\n".join(f"[{'DIR' if k == 'Dir' else 'FILE'}] {os.path.basename(p)}" for k, p in sorted(r["e"]) if p), r["at"]
+        return None
+
+    def listers(self, server):
+        """{lister tool: (listing text, seen_at)} of this server's fresh table listings."""
+        return {r["t"]: self.known(r["t"], {}) for r in self.db.execute("MATCH (t:Tool {server: $s}) WHERE t.seen_at IS NOT NULL "
+                                                                         "AND NOT t.stale RETURN t.name AS t", {"s": server})
+                if self.known(r["t"], {})}
+
+    def context(self, server):
+        """A few lines for find_tools: the server's fresh tables (with columns when described) and folders, capped."""
+        lines = []
+        tabs = list(self.db.execute("MATCH (x:Table {server: $s}) WHERE NOT x.stale OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) "
+                                    "WITH x, c ORDER BY c.name RETURN x.name AS n, x.seen_at AS at, x.described_at AS d, "
+                                    "collect(c.name) AS c ORDER BY n", {"s": server}))
+        if tabs:
+            at = max(t["d"] or t["at"] or "" for t in tabs)
+            lines.append(f"{server} tables (environment graph, seen {at}): " + ", ".join(
+                t["n"] + (f"({', '.join(t['c'])})" if t["c"] else "") for t in tabs))
+        for r in self.db.execute("MATCH (d:Dir {server: $s}) WHERE NOT d.stale AND d.seen_at IS NOT NULL OPTIONAL MATCH (d)-[:CONTAINS]->(e) "
+                                 "WITH d, e ORDER BY e.path RETURN d.path AS p, d.seen_at AS at, collect([labels(e)[0], e.path]) AS e "
+                                 "ORDER BY p", {"s": server}):
+            lines.append(f"{r['p']} (environment graph, seen {r['at']}): " + (", ".join(
+                os.path.basename(p) + ("/" if k == "Dir" else "") for k, p in r["e"] if p) or "empty"))
+        text = "\n".join(lines)
+        return text if len(text) <= ENV_BUDGET else text[:ENV_BUDGET - 3] + "..."
+
+
+
 def cli(argv=None):
     """`toolgraph data add <file-or-dir> ... [--store PATH]`."""
     ap = argparse.ArgumentParser(prog="toolgraph data", description="Load CSV, TSV, JSON, JSONL and text files into a data graph.")
