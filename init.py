@@ -104,22 +104,34 @@ def backups(path):
 
 
 def build(got, specs, store, servers_file):
-    """Store from a copy of large.rl: user servers whose tools match a graph server by def_hash take its name (so the
-    tools keep their edges), every other graph tool is deleted, the rest are built (key) or added without edges."""
+    """Store from a copy of large.rl: user servers whose tools match a graph server by def_hash (else by tool name) take
+    its name (so the tools keep their edges), every other graph tool is deleted, the rest are built (key) or added
+    without edges. Keyless, a tool whose definition changed upstream since the graph was built keeps its edges, marked
+    stale as toolgraph.py drift marks them (a key rebuilds it instead)."""
     shutil.copyfile(BASE, store)
     db = relate.connect(str(store))
     had = {r["n"]: (r["h"], r["s"]) for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h, t.server AS s", {})}
     same = lambda s, t: had.get(f"{s}.{t['name']}", ("",))[0] == tg.def_hash({**t, "name": f"{s}.{t['name']}"})
     rename = {}
     for u in specs:
-        score = {s: sum(same(s, t) for t in got if t["server"] == u) for s in sorted({s for _, s in had.values()})}
+        score = {s: (sum(same(s, t) for t in got if t["server"] == u), sum(f"{s}.{t['name']}" in had for t in got if t["server"] == u))
+                 for s in sorted({s for _, s in had.values()})}
         best = max(score, key=score.get)
-        rename[u] = best if score[best] and best not in rename.values() and (best == u or best not in specs) else u
+        rename[u] = best if any(score[best]) and best not in rename.values() and (best == u or best not in specs) else u
     bare = [{**t, "server": rename[t["server"]]} for t in got]
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in bare]
     reused = [t["name"] for t in ts if had.get(t["name"], ("",))[0] == tg.def_hash(t)]
-    rest = [t for t in ts if t["name"] not in reused]
-    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": [n for n in had if n not in reused]})
+    changed = [] if os.environ.get("OPENAI_API_KEY") else [t for t in ts if t["name"] in had and t["name"] not in reused]
+    rest = [t for t in ts if t["name"] not in reused and t not in changed]
+    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": [n for n in had if n not in reused + [t["name"] for t in changed]]})
+    stale = 0
+    if changed:  # the live definition replaces the old one; the edges built on the old one stay, marked stale
+        names = [t["name"] for t in changed]
+        stale = next(iter(db.execute(tg.TOUCHING + "RETURN count(d) AS c", {"n": names})))["c"]
+        db.execute(tg.TOUCHING + "SET d.stale = true, d.stale_since = $s", {"n": names, "s": datetime.date.today().isoformat()})
+        db.execute("UNWIND $t AS t MATCH (n:Tool {name: t.name}) SET n.description = t.d, n.parameters = t.p, n.schema = t.schema, "
+                   "n.def_hash = t.h", {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]),
+                                               "schema": json.dumps(t.get("input_schema") or {}), "h": tg.def_hash(t)} for t in changed]})
     edges = next(iter(db.execute("MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool) RETURN count(d) AS c", {})))["c"]
     keyed = bool(rest and os.environ.get("OPENAI_API_KEY"))
     if rest and not keyed:  # found by words (name, description) in the full-text index; no vector, no edges
@@ -137,7 +149,7 @@ def build(got, specs, store, servers_file):
     fd = os.open(servers_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # it holds your config's env values
     with os.fdopen(fd, "w") as f:
         json.dump({"mcpServers": {rename[u]: specs[u] for u in specs}}, f, indent=1)
-    return {"reused": len(reused), "edges": edges, "built": len(rest) * keyed, "no_edges": [t["name"] for t in rest] * (not keyed),
+    return {"reused": len(reused), "changed": len(changed), "stale": stale, "edges": edges, "built": len(rest) * keyed, "no_edges": [t["name"] for t in rest] * (not keyed),
             "renamed": {u: s for u, s in rename.items() if u != s}}
 
 
@@ -200,7 +212,9 @@ def main(argv):
     store.parent.mkdir(parents=True, exist_ok=True)
     servers_file = store.with_name(f"servers.{store.stem}.json")
     c = build(got, {n: specs[n] for n in ok}, store, servers_file)
-    print(f"\nStore {store}:\n  {c['reused']} tools reused from the committed graph, with its {c['edges']} edges between them"
+    print(f"\nStore {store}:\n  {c['reused'] + c['changed']} tools reused from the committed graph, with its {c['edges']} edges between them"
+          + (f"\n  of them {c['changed']} changed upstream since the graph was built: their {c['stale']} edges are kept, marked stale"
+             f" (shown as stale; with OPENAI_API_KEY, init rebuilds them)" if c["changed"] else "")
           + "".join(f" ({u} matched as {s})" for u, s in c["renamed"].items())
           + f"\n  {c['built']} tools built by the LLM (OPENAI_API_KEY)\n  {len(c['no_edges'])} tools without edges"
           + (f" (no key: found by words, not ordered; set OPENAI_API_KEY and run init again to build them): "
@@ -268,6 +282,7 @@ def check():
         "MATCH (t:Tool) WHERE t.name IN ['git.git_status', 'git.git_add', 'git.git_commit'] RETURN t.name AS n, t.description AS d, "
         "t.schema AS s ORDER BY n", {})]
     db.close()
+    tools[0]["description"] += " Changed upstream."  # git_add: the same tool, its definition changed since the graph was built
     (d / "tools.json").write_text(json.dumps(tools + [{"name": "frobnicate_widget", "description": "Frobnicate a widget.", "inputSchema": {}}]))
     (d / "fake.py").write_text(  # a stdio MCP server that lists tools.json and answers every call with "ok"
         "import json, sys\nfor line in sys.stdin:\n    m = json.loads(line)\n    if 'id' in m:\n"
@@ -294,12 +309,14 @@ def check():
             orig = desktop.read_bytes()
             c = main(["--config", str(desktop), "--store", str(d / "s.rl")])  # dry run
             assert desktop.read_bytes() == orig and not backups(desktop)
-            assert c["reused"] == 3 and c["edges"] > 0 and c["built"] == 0 and c["no_edges"] == ["git.frobnicate_widget"], c
+            assert c["reused"] == 2 and c["changed"] == 1 and c["stale"] > 0 and c["edges"] > 0 and c["built"] == 0 and c["no_edges"] == ["git.frobnicate_widget"], c
             assert c["renamed"] == {"my-git": "git"}, c
             db = relate.connect(str(d / "s.rl"), read_only=True)
             assert sorted(r["n"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n", {})) == [
                 "git.frobnicate_widget", "git.git_add", "git.git_commit", "git.git_status"]
             assert "git.frobnicate_widget" in tg.search(db, "frobnicate a widget")  # keyless: full-text
+            assert next(iter(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE 'git.git_add' IN [a.name, b.name] "
+                                        "RETURN count(d) AS n, count(d.stale) AS s", {}))) == {"n": c["stale"], "s": c["stale"]}
             db.close()
             assert json.load(open(d / "servers.s.json")) == {"mcpServers": {"git": fake}}
             assert oct((d / "servers.s.json").stat().st_mode & 0o777) == "0o600"
