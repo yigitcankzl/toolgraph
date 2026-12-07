@@ -18,6 +18,14 @@ server), `toolgraph init` reads the MCP config you already have, and its search 
 **[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)** · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
+| At a glance | |
+|---|---|
+| Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-60-seconds-no-key)) |
+| Relate | Embedded, single-file mode: every graph is a committed `stores/*.rl` ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
+| API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
+| Check every number | `./check.sh`, keyless, about 2.5 minutes; raw agent runs in `results/*.jsonl`, rules written before each run in `PREREG.md` |
+| Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
+
 ![The recorded Graph Mug runs on the page, opening on the end frame, then replayed: with the 10 nearest tools the agent skips list_tables, a step the store marks required, makes a new table, inserts the mug there and says it added it; with Toolgraph it asks find_tools once, lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
 **Measured on real MCP servers, across nine kinds of work** (two open models, three runs a task, checked on the
@@ -361,9 +369,9 @@ a graph-backed tool registry on Neo4j Aura with usage weights, co-occurrence edg
 relevant tools first and improves with every call. Toolgraph builds Michael Hunger's [Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md)
 idea for Relate ("with tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries";
 [how each part maps](docs/features.md#the-idea-tools-as-graphs)), and adds drift checks when a tool changes and agent
-skills in the same graph. Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph),
-routes tools with `SHORTEST` over their inputs and outputs; what Toolgraph adds there is the measured agent runs on real
-MCP servers.
+skills in the same graph. Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph)
+(a separate project with a similar name; none of its code is used here), routes tools with `SHORTEST` over their inputs
+and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers.
 
 ## Built with, AI tools and third parties
 
