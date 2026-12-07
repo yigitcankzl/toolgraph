@@ -48,6 +48,16 @@ mode, the in-browser page and full setup are in [details.md](details.md).
    items; created reports/sales/; git.git_push failed: Error: remote rejected the push (not resolved).`; a session that
    only read adds nothing and hides nothing. The line is also the resource `toolgraph://session/last`, and the Claude
    Code plugin's SessionStart reads it from the same store (`Env.record`, `tests/test_handoff.py`).
+   The first `find_tools` answer of a session ends with one line on the context window (`TOOLGRAPH_CONTEXT_NOTE=off`
+   turns it off): how many tools the running servers expose and roughly what their definitions would take loaded
+   directly, against what this session loaded instead, Toolgraph's own listed tools and the full text of its
+   `find_tools` answers (order, reasons and calls included, not just the tools' definitions). On `large.rl` with the 8
+   servers of `catalogs/servers.large.json`: `Toolgraph context: 66 tools on 8 running servers (~11k tokens of schemas)
+   stay out of your context; this session loaded 2 meta tools (~335) and 1 find_tools answer with 15 tools (~3.9k).`
+   Tokens are characters / 4 of each definition's name, description and input schema as JSON (no tokenizer, so a rough
+   figure), and only servers this host runs count: tools the store lists for other servers, or for a server that failed
+   in the session, do not. Each further answer adds to the total, so a long session can load more than the schemas
+   would; the resource `toolgraph://session/context` has the running total (`tests/test_context_note.py`).
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](page.png)
 

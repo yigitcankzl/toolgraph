@@ -20,7 +20,8 @@ import relate  # noqa: E402
 
 
 def session(d, on, store=None):
-    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_GRAIN": "on" if on else "off"}
+    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_GRAIN": "on" if on else "off",
+           "TOOLGRAPH_CONTEXT_NOTE": "off"}  # the blocks pinned are this feature's
     env.update({"TOOLGRAPH_GRAIN_STORE": str(store)} if store else {})
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / "sqlite.json"), str(d / "large.rl")], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

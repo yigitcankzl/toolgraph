@@ -31,6 +31,9 @@ TOOLGRAPH_LEAN=on (off by default): find_tools answers in text, one line per too
 first sentence of its description, what it needs first), about a fifth of the JSON answer; the skill resource is not
 offered; the instructions and find_tools' description ask for one find_tools call on the whole request.
 
+TOOLGRAPH_CONTEXT_NOTE=off (on by default) drops the first find_tools answer's last line: the running servers' tools and
+their schemas' tokens (chars/4) against what this session loaded; toolgraph://session/context has the running total.
+
 It also serves Toolgraph's own skill over MCP (Skills over MCP, SEP-2640): skill://toolgraph/SKILL.md, with
 skills/list, skills/get, resources/list and resources/read (TOOLGRAPH_SKILLS=<dir> serves <dir>/<path>/SKILL.md instead).
 The host reports the task's outcome with the JSON-RPC request toolgraph/outcome {"done": true|false}: the experience
@@ -1134,6 +1137,29 @@ AUTO = [False]  # guarded_call is running a prerequisite itself (ponytail: one f
 ENV = os.environ.get("TOOLGRAPH_ENV", "on") != "off"  # the environment graph (datagraph.Env, <store>.env.rl); off: not kept or read
 env_graph = None  # main(): the session's datagraph.Env, or None
 HANDOFF_URI, HANDOFF_NONE = "toolgraph://session/last", "No earlier session changed anything or left a call failing."
+CONTEXT_NOTE = os.environ.get("TOOLGRAPH_CONTEXT_NOTE", "on") != "off"  # the context-window line and toolgraph://session/context
+CONTEXT_URI = "toolgraph://session/context"
+
+
+def def_tokens(name, description, schema):
+    """A tool definition's tokens as a host would load it: name, description and input schema as JSON, chars/4.
+    ponytail: chars/4, no tokenizer; real counts differ by model (schema JSON often runs nearer 3 chars a token), so the
+    line says ~ and stays a rough figure; a per-host tokenizer would be the fix if the numbers ever need to be exact."""
+    return len(json.dumps({"name": name, "description": description or "", "inputSchema": schema})) // 4
+
+
+def kilo(n):
+    return f"{n / 1000:.0f}k" if n >= 10000 else f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def context_line(full, servers, meta, answers, tools, chars):
+    """The context-window line: full = {tool: tokens} of the running servers' tools, meta = Toolgraph's listed tools,
+    answers / tools / chars = the find_tools answers so far, the tools they returned and their text."""
+    loaded = (f"{answers} find_tools answer{'s' * (answers != 1)} with {tools} tool{'s' * (tools != 1)} (~{kilo(chars // 4)})"
+              if answers else "no find_tools answer yet")
+    return (f"Toolgraph context: {len(full)} tools on {servers} running server{'s' * (servers != 1)} (~{kilo(sum(full.values()))} "
+            f"tokens of schemas) stay out of your context; this session loaded {len(meta)} meta tools "
+            f"(~{kilo(sum(meta))}) and {loaded}.")
 
 
 def changes_state(db, name):
@@ -1660,6 +1686,16 @@ def main(servers_path, store):
     fsx = fsx if fsx and fsx.providers else None  # TOOLGRAPH_FSINDEX=on and this host runs a file server: grep_files
     grep = [fsindex.GREP] if fsx else []
     text = lambda s: {"content": [{"type": "text", "text": s}]}
+    listed = lambda: (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep \
+        + ([WORKFLOW] if workflow.accepted(mem) else [])  # tools/list when not auto
+    defs = {r["n"]: def_tokens(r["n"].split(".", 1)[-1], r["d"], json.loads(r["s"] or "{}"))
+            for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.description AS d, t.schema AS s", {})} if CONTEXT_NOTE else {}
+    seen = {"answers": 0, "chars": 0, "tools": set()}  # the find_tools answers of this session, for the context line
+
+    def context():  # only the servers running now (tg.HOST_SERVERS): tools a store lists but this host doesn't run aren't counted
+        full = {n: k for n, k in defs.items() if n.split(".", 1)[0] in tg.HOST_SERVERS}
+        meta = [def_tokens(t["name"], t.get("description"), t.get("inputSchema")) for t in listed()]
+        return context_line(full, len({n.split(".", 1)[0] for n in full}), meta, seen["answers"], len(seen["tools"]), seen["chars"])
     for line in sys.stdin:
         msg = json.loads(line)
         if "id" not in msg:
@@ -1677,6 +1713,8 @@ def main(servers_path, store):
                 result = {"resourceTemplates": []}
             elif m == "resources/list" and LEAN:  # TOOLGRAPH_LEAN=on: the skill is not offered
                 result = {"resources": []}
+            elif m == "resources/read" and p.get("uri") == CONTEXT_URI and CONTEXT_NOTE and not auto:  # the context line, this session so far
+                result = {"contents": [{"uri": CONTEXT_URI, "mimeType": "text/plain", "text": context()}]}
             elif m == "resources/read" and p.get("uri") == HANDOFF_URI and env_graph:  # the session handoff as a resource
                 result = {"contents": [{"uri": HANDOFF_URI, "mimeType": "text/plain", "text": env_graph.last() or HANDOFF_NONE}]}
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
@@ -1684,9 +1722,11 @@ def main(servers_path, store):
                 if m == "resources/list" and env_graph and env_graph.last():  # listed once there is one
                     result["resources"].append({"uri": HANDOFF_URI, "name": "last-session", "mimeType": "text/plain",
                                                 "description": "What the last session changed and left failing, from its calls"})
+                if m == "resources/list" and CONTEXT_NOTE and not auto and seen["answers"]:  # listed once find_tools answered
+                    result["resources"].append({"uri": CONTEXT_URI, "name": "session-context", "mimeType": "text/plain",
+                                                "description": "Tool schemas kept out of the context window vs what this session loaded"})
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep
-                          + ([WORKFLOW] if not auto and workflow.accepted(mem) else [])}
+                result = {"tools": auto[1] if auto else listed()}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -1720,6 +1760,12 @@ def main(servers_path, store):
                     if down - told:  # once per server: why its tools no longer come
                         result["content"].append({"type": "text", "text": DOWN_NOTE.format(", ".join(sorted(down - told)))})
                         told |= down
+                    if CONTEXT_NOTE:  # informational, so last: the running servers' schemas vs what this session loaded
+                        seen["answers"] += 1
+                        seen["chars"] += sum(len(c.get("text", "")) for c in result["content"])
+                        seen["tools"] |= {t["name"] for t in plan[0]}
+                        if seen["answers"] == 1:  # once a session; the resource has it cumulatively
+                            result["content"].append({"type": "text", "text": context()})
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
             elif m == "tools/call" and p["name"] == "run_workflow" and mem is not None:  # an accepted skill's steps, call_tool's path

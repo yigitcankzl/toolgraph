@@ -19,7 +19,7 @@ FS = "@modelcontextprotocol/server-filesystem@2025.12.18"
 
 def session(d, on):
     env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_LEDGER": "on" if on else "off",
-           "TOOLGRAPH_ENV": "off", "TOOLGRAPH_GUARDS": "0"}  # ENV off: no session handoff line from the session before; guards off: the block count is the ledger's
+           "TOOLGRAPH_ENV": "off", "TOOLGRAPH_GUARDS": "0", "TOOLGRAPH_CONTEXT_NOTE": "off"}  # ENV off: no session handoff line from the session before; context note off: not this feature's block; guards off: the block count is the ledger's
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / "fs.json"), str(d / "demo.rl")], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     n = [0]

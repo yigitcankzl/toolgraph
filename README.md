@@ -287,6 +287,7 @@ The agent calls `find_tools("commit my changes")`, gets `git_commit` with what i
 tool through `call_tool`. For your own servers (needs a key), four commands list their tools, build the graph and
 serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers). Two experimental parts, off by default
 (the data graph, FEEDS): [docs/features.md](docs/features.md#experimental-off-by-default).
+The first answer ends with what stayed out of the context, e.g. on the 8 servers of `large.rl`: `Toolgraph context: 66 tools on 8 running servers (~11k tokens of schemas) stay out of your context; this session loaded 2 meta tools (~335) and 1 find_tools answer with 15 tools (~3.9k).` (characters / 4, running servers only; the running total is the resource `toolgraph://session/context`; `TOOLGRAPH_CONTEXT_NOTE=off` turns it off; [details](docs/features.md#how-it-works-step-by-step)).
 
 ### Claude Code plugin
 

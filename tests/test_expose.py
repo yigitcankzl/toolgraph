@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def session(d, expose, state=False, servers="none.json", store="demo.rl"):
     env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_GUARDS": "0", "TOOLGRAPH_EXPOSE": "on" if expose else "off",  # GUARDS=0: the call path as PREREG "Using the found tools" measured it
-           "TOOLGRAPH_STATE": "on" if state else "off", "TOOLGRAPH_ENV": "off"}  # ENV off: no session handoff line from the session before
+           "TOOLGRAPH_STATE": "on" if state else "off", "TOOLGRAPH_ENV": "off", "TOOLGRAPH_CONTEXT_NOTE": "off"}  # ENV off: no session handoff line from the session before; context note off: the block count is this feature's
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / servers), str(d / store)], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     n = [0]
