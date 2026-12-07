@@ -6,8 +6,10 @@
 Finds your MCP config (Claude Code .mcp.json and ~/.claude.json, Claude Desktop, Cursor ~/.cursor/mcp.json, VS Code
 .vscode/mcp.json, Codex ~/.codex/config.toml; the first with servers, or --config), asks each stdio server for its tools, and builds a store from
 the committed graph (large.rl): a tool whose definition matches one there (def_hash, as drift compares) keeps its
-edges, no key needed. Other tools: with OPENAI_API_KEY the LLM builds their edges (as reindex does); without, they are
-added without edges and found by words. Writes ~/.toolgraph/<name>.rl and servers.<name>.json (or --store PATH).
+edges, no key needed, and so does one that changed only in its arguments' descriptions (contract()). A tool whose
+definition changed more: with OPENAI_API_KEY reindex rebuilds it and its edges; without, its edges stay, marked stale.
+Other tools: with OPENAI_API_KEY the LLM builds their edges (as reindex does); without, they are added without edges
+and found by words. Writes ~/.toolgraph/<name>.rl and servers.<name>.json (or --store PATH).
 Dry run by default: prints the config change. --write backs the file up, then replaces the servers it wrapped with one
 toolgraph entry (other keys untouched); --undo restores the latest backup.
 """
@@ -103,6 +105,17 @@ def backups(path):
     return sorted(path.parent.glob(f"{path.name}.toolgraph-*.bak"))
 
 
+def contract(description, schema):
+    """A tool definition without its argument docs: the description, argument names, types and the required list,
+    with every schema node's description and title left out (the keys of properties are argument names, kept). Two
+    definitions with one contract differ only in the docs of their arguments."""
+    def strip(x, names=False):
+        if isinstance(x, dict):
+            return {k: strip(v, k == "properties" and not names) for k, v in x.items() if names or k not in ("description", "title")}
+        return [strip(v) for v in x] if isinstance(x, list) else x
+    return json.dumps([description, strip(schema or {})], sort_keys=True)
+
+
 def build(got, specs, store, servers_file):
     """Store from a copy of large.rl: user servers whose tools match a graph server by def_hash (else by tool name) take
     its name (so the tools keep their edges), every other graph tool is deleted, the rest are built (key) or added
@@ -110,30 +123,38 @@ def build(got, specs, store, servers_file):
     stale as toolgraph.py drift marks them (a key rebuilds it instead)."""
     shutil.copyfile(BASE, store)
     db = relate.connect(str(store))
-    had = {r["n"]: (r["h"], r["s"]) for r in db.execute("MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h, t.server AS s", {})}
+    had = {r["n"]: (r["h"], r["s"], contract(r["d"], json.loads(r["j"] or "{}"))) for r in db.execute(
+        "MATCH (t:Tool) RETURN t.name AS n, t.def_hash AS h, t.server AS s, t.description AS d, t.schema AS j", {})}
     same = lambda s, t: had.get(f"{s}.{t['name']}", ("",))[0] == tg.def_hash({**t, "name": f"{s}.{t['name']}"})
     rename = {}
     for u in specs:
         score = {s: (sum(same(s, t) for t in got if t["server"] == u), sum(f"{s}.{t['name']}" in had for t in got if t["server"] == u))
-                 for s in sorted({s for _, s in had.values()})}
+                 for s in sorted({s for _, s, _ in had.values()})}
         best = max(score, key=score.get)
         rename[u] = best if any(score[best]) and best not in rename.values() and (best == u or best not in specs) else u
     bare = [{**t, "server": rename[t["server"]]} for t in got]
     ts = [{**t, "name": f"{t['server']}.{t['name']}"} for t in bare]
     reused = [t["name"] for t in ts if had.get(t["name"], ("",))[0] == tg.def_hash(t)]
-    changed = [] if os.environ.get("OPENAI_API_KEY") else [t for t in ts if t["name"] in had and t["name"] not in reused]
-    rest = [t for t in ts if t["name"] not in reused and t not in changed]
-    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": [n for n in had if n not in reused + [t["name"] for t in changed]]})
+    changed = [t for t in ts if t["name"] in had and t["name"] not in reused]
+    # changed upstream only in their arguments' docs (mcp-server-git added a description to every argument): the
+    # edges still hold, the definition is updated
+    docs = [t for t in changed if had[t["name"]][2] == contract(t["description"], t.get("input_schema"))]
+    changed = [t for t in changed if t not in docs]
+    rest = [t for t in ts if t["name"] not in reused and t not in changed + docs]
+    key = bool(os.environ.get("OPENAI_API_KEY"))
+    db.execute("UNWIND $n AS n MATCH (t:Tool {name: n}) DETACH DELETE t", {"n": [n for n in had if n not in reused + [t["name"] for t in changed + docs]]})
     stale = 0
-    if changed:  # the live definition replaces the old one; the edges built on the old one stay, marked stale
+    if changed:  # the edges built on the old definition stay, marked stale; keyless, the live definition replaces the old one
         names = [t["name"] for t in changed]
         stale = next(iter(db.execute(tg.TOUCHING + "RETURN count(d) AS c", {"n": names})))["c"]
         db.execute(tg.TOUCHING + "SET d.stale = true, d.stale_since = $s", {"n": names, "s": datetime.date.today().isoformat()})
+    update = docs + (changed if not key else [])  # with a key reindex sees a changed tool's old def_hash, rebuilds it and its edges
+    if update:
         db.execute("UNWIND $t AS t MATCH (n:Tool {name: t.name}) SET n.description = t.d, n.parameters = t.p, n.schema = t.schema, "
                    "n.def_hash = t.h", {"t": [{"name": t["name"], "d": t["description"], "p": json.dumps(t["parameters"]),
-                                               "schema": json.dumps(t.get("input_schema") or {}), "h": tg.def_hash(t)} for t in changed]})
+                                               "schema": json.dumps(t.get("input_schema") or {}), "h": tg.def_hash(t)} for t in update]})
     edges = next(iter(db.execute("MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool) RETURN count(d) AS c", {})))["c"]
-    keyed = bool(rest and os.environ.get("OPENAI_API_KEY"))
+    keyed = bool((rest or changed) and key)
     if rest and not keyed:  # found by words (name, description) in the full-text index; no vector, no edges
         db.execute("UNWIND $t AS t CREATE (:Tool {name: t.name, description: t.d, parameters: t.p, server: t.server, "
                    "schema: t.schema, def_hash: t.h})", {"t": [
@@ -141,15 +162,19 @@ def build(got, specs, store, servers_file):
                         "schema": json.dumps(t.get("input_schema") or {}), "h": tg.def_hash(t)} for t in rest]})
         db.execute(tg.WORDS, {})
     db.close()
-    if keyed:  # the same model calls as reindex: their vectors, requests and edges
+    if keyed:  # reindex: the changed and new tools' vectors, requests and edges (a changed tool's own edges replaced,
+        # fresh; edges into it from unchanged tools stay stale: those tools were not asked again)
         with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
             json.dump(bare, f)
             f.flush()
             tg.reindex(f.name, str(store))
+        db = relate.connect(str(store), read_only=True)
+        stale = next(iter(db.execute("MATCH (:Tool)-[d:DEPENDS_ON]->(:Tool) WHERE d.stale RETURN count(d) AS c", {})))["c"]
+        db.close()
     fd = os.open(servers_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # it holds your config's env values
     with os.fdopen(fd, "w") as f:
         json.dump({"mcpServers": {rename[u]: specs[u] for u in specs}}, f, indent=1)
-    return {"reused": len(reused), "changed": len(changed), "stale": stale, "edges": edges, "built": len(rest) * keyed, "no_edges": [t["name"] for t in rest] * (not keyed),
+    return {"reused": len(reused), "docs": len(docs), "changed": len(changed), "stale": stale, "edges": edges, "built": len(rest + changed) * keyed, "no_edges": [t["name"] for t in rest] * (not keyed),
             "renamed": {u: s for u, s in rename.items() if u != s}}
 
 
@@ -212,11 +237,15 @@ def main(argv):
     store.parent.mkdir(parents=True, exist_ok=True)
     servers_file = store.with_name(f"servers.{store.stem}.json")
     c = build(got, {n: specs[n] for n in ok}, store, servers_file)
-    print(f"\nStore {store}:\n  {c['reused'] + c['changed']} tools reused from the committed graph, with its {c['edges']} edges between them"
-          + (f"\n  of them {c['changed']} changed upstream since the graph was built: their {c['stale']} edges are kept, marked stale"
+    print(f"\nStore {store}:\n  {c['reused'] + c['docs'] + c['changed']} tools reused from the committed graph, with its {c['edges']} edges between them"
+          + (f"\n  of them {c['docs']} changed upstream only in their arguments' descriptions: definitions updated, edges kept"
+             f" (no argument, type, required argument or tool description changed)" if c["docs"] else "")
+          + (f"\n  {c['changed']} changed upstream since the graph was built: rebuilt by the LLM, their own edges"
+             f" replaced; {c['stale']} edges into them from unchanged tools stay marked stale" if c["changed"] and c["built"] else
+             f"\n  {c['changed']} changed upstream since the graph was built: their {c['stale']} edges are kept, marked stale"
              f" (shown as stale; with OPENAI_API_KEY, init rebuilds them)" if c["changed"] else "")
           + "".join(f" ({u} matched as {s})" for u, s in c["renamed"].items())
-          + f"\n  {c['built']} tools built by the LLM (OPENAI_API_KEY)\n  {len(c['no_edges'])} tools without edges"
+          + f"\n  {c['built']} tools built by the LLM (OPENAI_API_KEY: changed and new tools)\n  {len(c['no_edges'])} tools without edges"
           + (f" (no key: found by words, not ordered; set OPENAI_API_KEY and run init again to build them): "
              f"{', '.join(c['no_edges'])}" if c["no_edges"] else "")
           + f"\nServers file {servers_file} (mode 600: it holds the env values of your config)")
@@ -287,6 +316,8 @@ def check():
         "t.schema AS s ORDER BY n", {})]
     db.close()
     tools[0]["description"] += " Changed upstream."  # git_add: the same tool, its definition changed since the graph was built
+    tools[1]["inputSchema"]["properties"]["message"]["description"] = "The commit message"  # git_commit: only an argument's docs
+    assert contract("d", tools[1]["inputSchema"]) == contract("d", {**tools[1]["inputSchema"], "title": "x"}) != contract("d", {"properties": {"description": {}}})
     (d / "tools.json").write_text(json.dumps(tools + [{"name": "frobnicate_widget", "description": "Frobnicate a widget.", "inputSchema": {}}]))
     (d / "fake.py").write_text(  # a stdio MCP server that lists tools.json and answers every call with "ok"
         "import json, sys\nfor line in sys.stdin:\n    m = json.loads(line)\n    if 'id' in m:\n"
@@ -313,7 +344,7 @@ def check():
             orig = desktop.read_bytes()
             c = main(["--config", str(desktop), "--store", str(d / "s.rl")])  # dry run
             assert desktop.read_bytes() == orig and not backups(desktop)
-            assert c["reused"] == 2 and c["changed"] == 1 and c["stale"] > 0 and c["edges"] > 0 and c["built"] == 0 and c["no_edges"] == ["git.frobnicate_widget"], c
+            assert c["reused"] == 1 and c["docs"] == 1 and c["changed"] == 1 and c["stale"] > 0 and c["edges"] > 0 and c["built"] == 0 and c["no_edges"] == ["git.frobnicate_widget"], c
             assert c["renamed"] == {"my-git": "git"}, c
             db = relate.connect(str(d / "s.rl"), read_only=True)
             assert sorted(r["n"] for r in db.execute("MATCH (t:Tool) RETURN t.name AS n", {})) == [
@@ -321,6 +352,10 @@ def check():
             assert "git.frobnicate_widget" in tg.search(db, "frobnicate a widget")  # keyless: full-text
             assert next(iter(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE 'git.git_add' IN [a.name, b.name] "
                                         "RETURN count(d) AS n, count(d.stale) AS s", {}))) == {"n": c["stale"], "s": c["stale"]}
+            assert next(iter(db.execute("MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE 'git.git_commit' IN [a.name, b.name] AND NOT "
+                                        "'git.git_add' IN [a.name, b.name] RETURN count(d) AS n, count(d.stale) AS s", {}))) == {"n": 1, "s": 0}  # docs only: kept
+            assert next(iter(db.execute("MATCH (t:Tool {name: 'git.git_commit'}) RETURN t.def_hash AS h", {})))["h"] == tg.def_hash(
+                {"name": "git.git_commit", "description": tools[1]["description"], "input_schema": tools[1]["inputSchema"]})
             db.close()
             assert json.load(open(d / "servers.s.json")) == {"mcpServers": {"git": fake}}
             assert oct((d / "servers.s.json").stat().st_mode & 0o777) == "0o600"

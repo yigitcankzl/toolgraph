@@ -112,8 +112,12 @@ It finds your MCP config (Claude Code `.mcp.json` / `~/.claude.json`, Claude Des
 asks each server for its tools and builds `~/.toolgraph/<name>.rl`. It is a dry run: it prints the one `toolgraph` entry
 that would replace your servers. `--write` backs the file up first, then writes it; `--undo` restores the backup.
 Keyless: a tool whose definition matches one of the 126 in `large.rl` (git, filesystem, memory, sqlite, fetch, time,
-github, slack, ...) keeps its edges. Other tools are added without edges and found by words; with `OPENAI_API_KEY` set
-the LLM builds their edges (as `toolgraph.py reindex` does). It prints how many tools went each way.
+github, slack, ...) keeps its edges, and so does one whose definition changed upstream only in its arguments'
+descriptions or titles (same tool description, argument names, types and required list: the current `mcp-server-git`
+added a description to every argument, 12 of its 14 tools). A tool that changed more keeps its edges marked stale;
+with `OPENAI_API_KEY` set, `toolgraph.py reindex` rebuilds it and its own edges instead (edges into it from unchanged
+tools stay stale). Other tools are added without edges and found by words; with the key the LLM builds their edges.
+It prints how many tools went each way.
 
 ## A graph for your own servers
 
