@@ -1122,7 +1122,7 @@ def checked_call(db, call, name, arguments, done, mem=None):
     return with_verify(db, name, out)
 
 
-GUARDS = os.environ.get("TOOLGRAPH_GUARDS", "0") == "1"  # call_tool guards from the graph (guarded_call); off until measured (a pre-registered A/B)
+GUARDS = os.environ.get("TOOLGRAPH_GUARDS", "1") != "0"  # call_tool guards from the graph (guarded_call); on since the pre-registered A/B met its rule (RESULTS "Guards and the environment graph on"); TOOLGRAPH_GUARDS=0 turns them off
 AUTO_RUN = 3  # read-only prerequisites guarded_call runs for one call, at most
 PREREQS = """MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) WHERE coalesce(d.kind, '') <> 'fix'
 RETURN p.name AS p, d.kind AS kind, d.required AS req, d.stale AS stale, d.reason AS why, p.mutates AS m,
@@ -1130,6 +1130,7 @@ RETURN p.name AS p, d.kind AS kind, d.required AS req, d.stale AS stale, d.reaso
 WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)
 session_results = {}  # guarded_call: each tool's last successful result in this session, (call number, server wrote after it?, text)
 session_called = set()  # guarded_call: every tool called in this session, failed or not
+AUTO = [False]  # guarded_call is running a prerequisite itself (ponytail: one flag, not per thread; run_code threads may mislabel a step)
 ENV = os.environ.get("TOOLGRAPH_ENV", "on") != "off"  # the environment graph (datagraph.Env, <store>.env.rl); off: not kept or read
 env_graph = None  # main(): the session's datagraph.Env, or None
 HANDOFF_URI, HANDOFF_NONE = "toolgraph://session/last", "No earlier session changed anything or left a call failing."
@@ -1256,7 +1257,7 @@ def remember(db, name, out):
 
 
 def guarded_call(db, call, name, arguments, done, mem=None):
-    """checked_call with the guards (TOOLGRAPH_GUARDS=1; off by default): guard_before (run read-only prerequisites first,
+    """checked_call with the guards (on by default; TOOLGRAPH_GUARDS=0 turns them off): guard_before (run read-only prerequisites first,
     refuse when a required one that changes state has not run), provenance (an argument not in its source's result: a
     note; a write into a table the listing lacks: refused), then the call, then verify_after. What ran first goes
     before the tool's result, the check after it."""
@@ -1273,10 +1274,13 @@ def guarded_call(db, call, name, arguments, done, mem=None):
             done.add(p)
             pre.append(f"Toolgraph, from the environment graph (seen {seen[1]}) in place of running {p} ({why}): {seen[0][:800]}")
             continue
+        AUTO[0] = True  # the call wrapper marks this step auto: memory keeps it, skills leave it out
         try:
             got = call(p, a)
         except Exception as e:
             got = {"content": [{"type": "text", "text": str(e)[:300]}], "isError": True}
+        finally:
+            AUTO[0] = False
         remember(db, p, got)
         pre.append(f"Toolgraph ran {p} first ({why}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:800])
     notes, refused = provenance(db, name, arguments)
@@ -1642,7 +1646,7 @@ def main(servers_path, store):
             if mem is not None:
                 with mlock:
                     bad = bool(out.get("isError"))
-                    trail.append({"tool": name, "ok": not bad, "error": json.dumps(out)[:300] if bad else "", "args": arguments or {},
+                    trail.append({"tool": name, "ok": not bad, "error": json.dumps(out)[:300] if bad else "", "args": arguments or {}, "auto": AUTO[0],
                                   "out": "" if bad else error_text(out)[:memory.OUT_MAX],  # what run_workflow fills later steps from
                                   "hint": [t for t, _ in error_producers(hdb, name, error_text(out))] if bad else []})
                     memory.record(mem, run, task[0], trail)

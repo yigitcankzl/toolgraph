@@ -7,7 +7,7 @@ Fake stdio servers stand in for sqlite, git and filesystem (no real data is touc
   2. Provenance: describe_table('productz') after list_tables -> a note that the value is not in list_tables' result,
      and the call still runs; an INSERT into a table the listing lacks is refused with the listing's names.
   3. Verify: write_file, then its VERIFIED_BY read (read_text_file, same path) runs once and its result is appended.
-  Off (the default, TOOLGRAPH_GUARDS unset): write_query runs alone, as before.
+  On by default (TOOLGRAPH_GUARDS unset); TOOLGRAPH_GUARDS=0: write_query runs alone, as before.
 .venv/bin/python tests/test_guards.py"""
 import sys
 from pathlib import Path
@@ -97,8 +97,11 @@ def main():
                                          "write_file's object (file); it takes the same path): hello from the file"), text
         assert served(d) == [("write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"}),
                              ("read_text_file", {"path": "/tmp/tg-guards/a.txt"})]
-        # off
+        # on by default (unset), off with TOOLGRAPH_GUARDS=0
         [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards=None)
+        assert not bad and text.startswith(("Toolgraph ran", "Toolgraph, from the environment graph")), text
+        served(d)
+        [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards="0")
         assert not bad and not text.startswith("Toolgraph ran") and served(d) == [("write_query", {"query": mug})], text
     print("guards: ok")
 

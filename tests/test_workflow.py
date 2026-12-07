@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:  # 1. in process
 
 def session(d, guards=False):
     env = {**{k: v for k, v in os.environ.items() if k != "TOOLGRAPH_GUARDS"}, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "on",
-           "TOOLGRAPH_REPLAY_SERVERS": "", "TOOLGRAPH_SKILLS": str(d / "skills"), **({"TOOLGRAPH_GUARDS": "1"} if guards else {})}
+           "TOOLGRAPH_REPLAY_SERVERS": "", "TOOLGRAPH_SKILLS": str(d / "skills"), "TOOLGRAPH_GUARDS": "1" if guards else "0"}
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / "fs.json"), str(d / "demo.rl")], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     n = [0]
