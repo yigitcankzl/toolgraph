@@ -258,6 +258,9 @@ def cli():
     elif cmd == "serve":
         sys.argv = [str(tg.ROOT / "serve.py"), *rest]
         runpy.run_module("serve", run_name="__main__")
+    elif cmd == "memory":  # toolgraph memory review|accept|accept-skill|accept-fact <store.rl> ...: what the runs taught
+        sys.argv = [str(tg.ROOT / "memory.py"), *rest]
+        runpy.run_module("memory", run_name="__main__")
     elif cmd == "data":  # toolgraph data add <file-or-dir>: files into a data graph, no MCP server needed
         import datagraph
         datagraph.cli(rest)
@@ -267,7 +270,8 @@ def cli():
     else:
         sys.exit("usage: toolgraph init [--config PATH] [--store PATH] [--write | --undo]\n"
                  "       toolgraph serve <servers.json> <store.rl>\n"
-                 "       toolgraph data add <file-or-dir> ... [--store PATH]\n" + tg.__doc__.replace(".venv/bin/python toolgraph.py", "toolgraph"))
+                 "       toolgraph data add <file-or-dir> ... [--store PATH]\n"
+                 "       toolgraph memory review <store.rl> | accept-fact <store.rl> <tool> [instead] | accept-skill <store.rl> <name>\n" + tg.__doc__.replace(".venv/bin/python toolgraph.py", "toolgraph"))
 
 
 def check():

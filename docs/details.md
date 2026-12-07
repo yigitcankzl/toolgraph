@@ -213,6 +213,17 @@ promoted) and alternatives; `memory.py accept <store> <tool> <prereq>` writes th
 `DEPENDS_ON {kind: 'learned', reason: "learned: ... failed until ... ran (runs ...; verified by replay)"}`. Only by
 that command, never automatically.
 
+**What fails here.** A tool whose calls since its last success hold failures with one error class (the message with
+quoted names, paths and numbers blanked, `memory.error_class`) in at least 2 runs becomes a proposed fact in the memory
+store: `(:FailsHere {tool, error, count, runs, since, last, instead, status: 'proposed'})`, where `instead` is the first
+tool that ran without error after its last failure in each of those runs. It is re-derived on every recorded run (a
+later success drops a proposal). `memory.py review <store>` lists them; `memory.py accept-fact <store> <tool> [instead]`
+(or `toolgraph memory accept-fact ...`) writes it into the authored graph as a store fact on the fix edge tool ->
+instead (`instead_for: ['*']`, `instead_why: "failed here N times in M runs (<when>): <error>"`), the shape the Neo4j
+store facts use, so `find_tools` marks the tool "not a step", puts the other tool in its place and a failed call names
+it. Only by that command, never automatically. `tests/test_fails_here.py` (in `check.sh`) runs it over stdio with a fake
+server whose tool always errors.
+
 **Successful chains become skills.** The memory also keeps what worked: `memory.py skills <store>` distils every chain
 of calls that did a task in at least 2 runs into a skill candidate in the memory store. The rule (`memory.chains`): a
 run's main tool is its last successful call that changes state (`Tool.mutates`, else the name rule), and the run

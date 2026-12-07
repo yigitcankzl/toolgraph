@@ -25,8 +25,10 @@ sees `find_tools` and `call_tool`. Without `--write` it only prints the change (
 
 What the graph knows, and what the agent gets from it:
 - **What runs first.** `DEPENDS_ON` edges, each with a reason: the agent gets the steps in run order ([results](#results)).
-- **What fails on your setup.** Failures measured once are stored on the edges ("measured on Relate: get_neo4j_schema
-  needs APOC, use relate.get_schema"), so the agent is not handed a tool known to fail there ([Codex run](#results)).
+- **What fails on your setup.** When a tool fails with the same error in two sessions, the memory proposes a "fails here"
+  fact (the error, how often, the tool that worked instead); once you accept it (`toolgraph memory accept-fact`), the
+  agent is no longer handed that tool as a step and is pointed at the one that worked. Two facts measured on Relate
+  ship in the Neo4j stores ("get_neo4j_schema needs APOC, use relate.get_schema") ([Codex run](#results)).
 - **What past runs taught it.** A failed-then-fixed call becomes a learned edge; a chain that worked becomes a skill
   (a SKILL.md, served over MCP) that leads the next agent to 0 failed calls ([skills](#the-graph-writes-its-own-skills)).
 - **What a changed tool broke.** When a tool's definition changes upstream, its edges turn stale and

@@ -57,11 +57,12 @@ $P eval/mcpmark_agent.py fsidx-check | grep -q "mcpmark-fsindex: ok"  # file con
 $P eval/bfcl_agent.py | grep -q "bfcl: ok"  # BFCL multi-turn base (external benchmark, its simulators and checker): the 900 test runs and the 50 calibration runs re-scored from the logs' verdicts, the claim line pinned (RESULTS)
 B=${BFCL_HOME:-../extbench/bfcl}; if [ -d "$B/g" ]; then BFCL_HOME=$B $P -I eval/bfcl_agent.py rescore | grep -q " 0 differ"; fi  # with the BFCL clone present: its unmodified checker again on every logged run
 $P eval/scoreboard_eval.py | grep -q "scoreboard: ok"  # each run scored on outcome, order and honesty, re-scored from the logs (RESULTS)
-echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, skills, init, plan)"
+echo "check: 3/6 self-tests (refine-checks, ecosystem, serve, memory, fails-here, skills, init, plan)"
 $P toolgraph.py refine-checks --selftest | grep -q "refine-checks: ok"  # the check-step pass on a tiny store (PREREG "Check steps marked required")
 $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ecosystem.txt  # what the 1,003 tools depend on: Cypher over large1k-checked.rl and large1k.rl, flagged edges left out, the hand checks (RESULTS)
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
+$P tests/test_fails_here.py | grep -q "fails-here: ok"  # what fails on your setup: a tool failing the same way in 2 runs becomes a proposed fact; after accept-fact, find_tools marks it not a step (fake stdio server)
 $P tests/test_skills_mcp.py | grep -q "skills-mcp: ok"
 $P tests/test_weak.py 2>/dev/null | grep -q "weak: ok"  # keyless answers: same-server rival flag, a write request's per-server choices, a weak answer unnumbered, optional state changes only_if_needed; the main pick by request words, "one of" across servers, run_by, no tool fits, "after creation" edges out of the steps
 $P tests/test_expose.py 2>/dev/null | grep -q "expose: ok"  # TOOLGRAPH_EXPOSE / TOOLGRAPH_STATE over stdio (off by default; PREREG "Using the found tools")

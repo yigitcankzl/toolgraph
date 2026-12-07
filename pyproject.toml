@@ -12,7 +12,7 @@ requires-python = ">=3.11"  # tomllib (Codex config.toml)
 dependencies = ["relate-db==1.5.0", "numpy", "sqlglot==30.38.0"]
 
 [project.scripts]
-toolgraph = "init:cli"  # toolgraph init | serve <servers.json> <store.rl> | data add <file-or-dir> | plan "<task>" <store.rl> | index | drift | reindex | impact
+toolgraph = "init:cli"  # toolgraph init | serve <servers.json> <store.rl> | memory review|accept-fact <store.rl> | data add <file-or-dir> | plan "<task>" <store.rl> | index | drift | reindex | impact
 
 [tool.hatch.build.targets.wheel]  # flat modules, laid out as in the repo (serve.py finds skills/ and init.py stores/large.rl next to it)
 only-include = ["init.py", "toolgraph.py", "serve.py", "mcp_tools.py", "memory.py", "contracts.py", "skills.py", "decompose.py",

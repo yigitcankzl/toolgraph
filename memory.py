@@ -41,6 +41,17 @@ the rule), with its provenance and the failures seen on the way as anti-patterns
   .venv/bin/python memory.py export-skill <store.rl> <name> <dir>     # <dir>/<name>/SKILL.md
   .venv/bin/python memory.py accept-skill <store.rl> <name> [dir]     # into the graph as a Skill (find_tools returns it)
 
+Fails here (what fails on this setup): a tool whose calls since its last success hold failures with one error class
+(error_class: the message with names, paths and numbers blanked) in MIN_RUNS+ runs becomes a proposed fact, with the
+error, the count, the first and last time, and the tool that then ran ok after it in each of those runs (the one to use
+instead). Derived from the runs on every record; it enters the graph only when accepted, as a store fact on a fix edge
+(instead_for ['*'], instead_why "failed here N times ..."), the same shape find_tools already reads:
+
+  (:FailsHere {tool, error, count, runs, since, last, instead, status})
+
+  .venv/bin/python memory.py review <store.rl>                          # also lists the proposed facts
+  .venv/bin/python memory.py accept-fact <store.rl> <tool> [instead]    # into the graph (instead: name another tool)
+
 accept-skill refuses a skill (status 'refused', nothing written to the graph) when a step is not a Tool in the graph,
 or when a step comes before one of its required prerequisites (DEPENDS_ON {required: true}) that is also a step of the
 skill (refusal(): the order rule only; a required prerequisite the skill leaves out is not a refusal, it may already
@@ -52,13 +63,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import relate
 
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
-  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, done :: BOOLEAN}),
+  (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, done :: BOOLEAN, at :: STRING}),
   (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>}]->(:Tool),
   (:Replay => {verdict :: BOOLEAN}),
   (:Run)-[:REPLAYED =>]->(:Replay),
@@ -73,8 +85,11 @@ GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:AntiPattern => {tool :: STRING NOT NULL, before :: LIST<STRING NOT NULL>, error :: STRING}),
   (:Skill)-[:AVOIDS =>]->(:AntiPattern),
   (:AntiPattern)-[:GROUNDED_IN => {i :: INTEGER}]->(:Run),
+  (:FailsHere => {tool :: STRING NOT NULL, error :: STRING, count :: INTEGER, runs :: LIST<STRING NOT NULL>, since :: STRING,
+                  last :: STRING, instead :: STRING, status :: STRING}),
   CONSTRAINT FOR (t:Tool) REQUIRE t.name IS KEY,
   CONSTRAINT FOR (r:Run) REQUIRE r.id IS KEY,
+  CONSTRAINT FOR (f:FailsHere) REQUIRE f.tool IS KEY,
   CONSTRAINT FOR (s:Skill) REQUIRE s.name IS KEY
 }"""
 SAFE = set(os.environ.get("TOOLGRAPH_REPLAY_SERVERS", "filesystem,git,memory,time").split(","))  # servers replayed in a sandbox
@@ -218,9 +233,11 @@ def _record(mem, run_id, task, steps, done=None):
         seq = next(iter(mem.execute("MATCH (r:Run) RETURN coalesce(max(r.seq), 0) + 1 AS c")))["c"]  # max, not count: a deleted run can't make two share one
     mem.execute("MATCH (:Run {id: $id})-[s:STEP]->() DELETE s", {"id": run_id})  # the node stays: skills point to it
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
-    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.done = coalesce($done, r.done) WITH r "
+    mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.done = coalesce($done, r.done), "
+                "r.at = coalesce(r.at, $at) WITH r "
                 "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"], "done": done,
+                 "at": time.strftime("%Y-%m-%d %H:%M"),
                  "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300],
                         "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []]} for i, s in enumerate(steps)]})
     relearn(mem)
@@ -263,6 +280,52 @@ def relearn(mem):
     mem.execute("CALL () { " + ALTERNATIVES.replace("RETURN DISTINCT r.id AS run, t.name AS t, s.name AS s", "RETURN DISTINCT r, t, s")
                 + " } WITH r, t, s ORDER BY r.seq WITH t, s, collect(r.id) AS runs "
                 "CREATE (t)-[:ALTERNATIVE {support: size(runs), runs: runs}]->(s)")
+    # fails here: re-derived like the alternatives; an accepted or refused fact keeps its status, its numbers follow the runs
+    got = fails_here(mem)
+    mem.execute("MATCH (f:FailsHere {status: 'proposed'}) WHERE NOT f.tool IN $t DELETE f", {"t": [f["tool"] for f in got]})
+    mem.execute("UNWIND $f AS f MERGE (x:FailsHere {tool: f.tool}) ON CREATE SET x.status = 'proposed' "
+                "SET x.error = f.error, x.count = f.count, x.runs = f.runs, x.since = f.since, x.last = f.last, "
+                "x.instead = CASE WHEN x.status = 'accepted' THEN x.instead ELSE f.instead END", {"f": got})
+
+
+def error_class(error):
+    """A stored error as a class: its message (message()), lower case, quoted names, paths, hex ids and numbers blanked,
+    first 120 characters. Two failures of a tool are the same error when their classes match."""
+    import re
+    t = message(error).lower()
+    for pat, rep in ((r"'[^']*'|\"[^\"]*\"|`[^`]*`", "<v>"), (r"(?:[a-z]:)?[/\\][^\s:,;)]+", "<path>"),
+                     (r"\b(?:0x)?[0-9a-f]*\d[0-9a-f]*\b", "<n>"), (r"\s+", " ")):
+        t = re.sub(pat, rep, t)
+    return t.strip()[:120]
+
+
+CALLS = """MATCH (r:Run)-[s:STEP]->(t:Tool)
+RETURN t.name AS t, r.id AS run, r.at AS at, s.ok AS ok, s.error AS error ORDER BY r.seq, s.i"""
+
+
+def fails_here(mem):
+    """The proposed "fails here" facts: [{tool, error, count, runs, since, last, instead}] for each tool whose calls
+    since its last success hold failures of one error class (the latest failure's) in MIN_RUNS+ runs. instead: the first
+    tool that ran ok after the tool's last failure in each of those runs (None if no tool did in all of them)."""
+    calls, by_run = list(mem.execute(CALLS)), {}
+    for k, c in enumerate(calls):
+        by_run.setdefault(c["run"], []).append(k)
+    out = []
+    for t in dict.fromkeys(c["t"] for c in calls):
+        mine = [k for k, c in enumerate(calls) if c["t"] == t]
+        fails = mine[next((j + 1 for j in range(len(mine) - 1, -1, -1) if calls[mine[j]]["ok"]), 0):]
+        same = [k for k in fails if error_class(calls[k]["error"]) == error_class(calls[fails[-1]]["error"])] if fails else []
+        runs = list(dict.fromkeys(calls[k]["run"] for k in same))
+        if len(runs) < MIN_RUNS:
+            continue
+        after = []  # per failing run: the tools that ran ok after the tool's last failure in it, in call order
+        for r in runs:
+            last = max(k for k in same if calls[k]["run"] == r)
+            after.append(list(dict.fromkeys(calls[k]["t"] for k in by_run[r] if k > last and calls[k]["ok"] and calls[k]["t"] != t)))
+        instead = next((x for x in after[-1] if all(x in a for a in after)), None)
+        out.append({"tool": t, "error": message(calls[same[-1]]["error"])[:200], "count": len(same), "runs": runs,
+                    "since": calls[same[0]]["at"], "last": calls[same[-1]]["at"], "instead": instead})
+    return out
 
 
 def promoted(mem, tool):
@@ -387,7 +450,9 @@ def review(mem):
         e["promoted"] = e["invalidated_at"] is None and e["support"] > e["contra"] and (len(e["runs"]) >= MIN_RUNS or e["verified"])
     alts = list(mem.execute("MATCH (a:Tool)-[e:ALTERNATIVE]->(b:Tool) RETURN a.name AS tool, b.name AS also_done_by, e.support AS support, "
                             "e.runs AS runs ORDER BY tool"))
-    return {"learned prerequisites": edges, "alternatives": alts}
+    facts = list(mem.execute("MATCH (f:FailsHere) RETURN f.tool AS tool, f.error AS error, f.count AS count, f.runs AS runs, "
+                             "f.since AS since, f.last AS last, f.instead AS instead, f.status AS status ORDER BY tool"))
+    return {"learned prerequisites": edges, "alternatives": alts, "fails here": facts}
 
 
 def accept(store, mem, tool, prereq):
@@ -404,6 +469,41 @@ def accept(store, mem, tool, prereq):
     db.close()
     mem.execute("MATCH (:Tool {name: $t})-[e:LEARNED]->(:Tool {name: $p}) WHERE e.invalidated_at IS NULL SET e.accepted = true", {"t": tool, "p": prereq})
     return n[0]["n"] if n else 0
+
+
+def fact_why(f):
+    """A fact's instead_why, as find_tools shows it after "not a step"."""
+    when = f["since"] if f["since"] == f["last"] else f"{f['since']} to {f['last']}"
+    return f"failed here {f['count']} times in {len(f['runs'])} runs ({when}): {f['error']}"
+
+
+def accept_fact(store, mem, tool, instead=None):
+    """Write a proposed "fails here" fact into the authored graph (explicit command only): on the fix edge tool -> instead
+    (created if missing: kind fix, not required, source learned) instead_for ['*'] and instead_why (fact_why), the store
+    fact find_tools reads (serve.failing, toolgraph.instead). instead: the tool to use instead, else the fact's own.
+    Marks it accepted. Returns (instead, instead_why)."""
+    f = next(iter(mem.execute("MATCH (f:FailsHere {tool: $t}) RETURN f.tool AS tool, f.error AS error, f.count AS count, "
+                              "f.runs AS runs, f.since AS since, f.last AS last, f.instead AS instead", {"t": tool})), None)
+    if f is None:
+        raise SystemExit(f"no fails-here fact for {tool} (memory.py review lists them)")
+    b, why = instead or f["instead"], fact_why(f)
+    if not b:
+        raise SystemExit(f"{tool}: no tool ran ok after it in every failing run; name the one to use: accept-fact <store> {tool} <tool>")
+    db = relate.connect(str(store))
+    try:
+        known = {r["n"] for r in db.execute("MATCH (t:Tool) WHERE t.name IN $n RETURN t.name AS n", {"n": [tool, b]})}
+        if {tool, b} - known or tool == b:
+            raise SystemExit(f"not a tool pair in the graph: {tool} -> {b}")
+        p = {"a": tool, "b": b, "why": why, "r": f"learned: {tool} failed here ({len(f['runs'])} runs); {b} ran instead (runs {', '.join(f['runs'][-3:])})"}
+        n = next(iter(db.execute("MATCH (:Tool {name: $a})-[d:DEPENDS_ON {kind: 'fix'}]->(:Tool {name: $b}) "
+                                 "SET d.instead_for = ['*'], d.instead_why = $why RETURN count(d) AS n", p)))["n"]
+        if not n:
+            db.execute("MATCH (a:Tool {name: $a}), (b:Tool {name: $b}) CREATE (a)-[:DEPENDS_ON {kind: 'fix', required: false, "
+                       "reason: $r, source: 'learned', instead_for: ['*'], instead_why: $why}]->(b)", p)
+    finally:
+        db.close()
+    mem.execute("MATCH (f:FailsHere {tool: $t}) SET f.status = 'accepted', f.instead = $b", {"t": tool, "b": b})
+    return b, why
 
 
 ASOF = """MATCH (t:Tool)-[e:LEARNED]->(p:Tool) WHERE e.valid_from <= $n AND (e.invalidated_at IS NULL OR e.invalidated_at > $n)
@@ -721,7 +821,49 @@ def _selfcheck():
         assert accept(main, mem, "b", "y") == 1 and accept(main, mem, "b", "y") == 0
         assert review(mem)["learned prerequisites"][0]["accepted"]
         mem.close()
+    _factcheck()
     _skillcheck()
+
+
+def _factcheck():
+    err = lambda m: json.dumps({"content": [{"type": "text", "text": m}], "isError": True})
+    E1, E2 = err("Error: /usr/bin/pip not found (exit 127)"), err("Error: /opt/pip not found (exit 2)")
+    assert error_class(E1) == error_class(E2) == "error: <path> not found (exit <n>)" and error_class(E1) != error_class(err("timeout"))
+    call = lambda t, e=None: {"tool": t, "ok": e is None, "error": e or ""}
+    with tempfile.TemporaryDirectory() as d:
+        mem = open_store(None, Path(d) / "m.rl")
+        record(mem, "f1", "t", [call("p", E1), call("p", E2), call("u")])
+        assert fails_here(mem) == []  # one run is not enough
+        record(mem, "f2", "t", [call("s"), call("p", E2), call("u"), call("s")])
+        [f] = review(mem)["fails here"]
+        assert {k: f[k] for k in ("tool", "count", "runs", "instead", "status")} == {
+            "tool": "p", "count": 3, "runs": ["f1", "f2"], "instead": "u", "status": "proposed"}, f
+        assert f["error"] == "Error: /opt/pip not found (exit 2)" and fact_why(f).startswith("failed here 3 times in 2 runs ("), f
+        record(mem, "f3", "t", [call("p")])  # p works now: the proposal goes
+        assert review(mem)["fails here"] == []
+        record(mem, "f4", "t", [call("p", E1)])
+        record(mem, "f5", "t", [call("p", err("timeout"))])  # another error: not the same failure
+        assert fails_here(mem) == []
+        record(mem, "f6", "t", [call("p", err("timeout")), call("q")])
+        assert [(f["tool"], f["runs"], f["instead"]) for f in fails_here(mem)] == [("p", ["f5", "f6"], None)]  # f5: nothing ran ok after
+        g = relate.connect(str(Path(d) / "g.rl"))
+        g.execute("CREATE (:Tool {name: 'p', server: 's', description: 'p'}), (:Tool {name: 'q', server: 's', description: 'q'})")
+        g.close()
+        try:
+            accept_fact(Path(d) / "g.rl", mem, "p")
+            raise AssertionError("accepted with no tool to use instead")
+        except SystemExit as e:
+            assert "name the one to use" in str(e)
+        b, why = accept_fact(Path(d) / "g.rl", mem, "p", "q")
+        assert b == "q" and why.startswith("failed here 2 times in 2 runs (") and why.endswith("): timeout"), why
+        g = relate.connect(str(Path(d) / "g.rl"), read_only=True)
+        assert [(r["a"], r["b"], r["w"], r["why"]) for r in g.execute(
+            "MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix', required: false, source: 'learned'}]->(b:Tool) "
+            "RETURN a.name AS a, b.name AS b, d.instead_for AS w, d.instead_why AS why")] == [("p", "q", ["*"], why)]
+        g.close()
+        record(mem, "f7", "t", [call("p", err("timeout"))])  # an accepted fact keeps its status; its numbers follow the runs
+        assert [(f["status"], f["count"], f["instead"]) for f in review(mem)["fails here"]] == [("accepted", 3, "q")]
+        mem.close()
 
 
 def _skillcheck():
@@ -802,6 +944,9 @@ if __name__ == "__main__":
     elif cmd == ["accept"]:
         m = open_store(sys.argv[2])
         print(f"{accept(sys.argv[2], m, sys.argv[3], sys.argv[4])} edge written to {sys.argv[2]}")
+    elif cmd == ["accept-fact"]:
+        b, why = accept_fact(sys.argv[2], open_store(sys.argv[2]), sys.argv[3], *sys.argv[4:5])
+        print(f"{sys.argv[3]} -> {b}: fails here ({why}), written to {sys.argv[2]}")
     elif cmd == ["skills"]:
         m = open_store(sys.argv[2])
         g = relate.connect(sys.argv[2], read_only=True) if Path(sys.argv[2]).exists() else None
