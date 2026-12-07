@@ -3529,3 +3529,15 @@ order reversed (`toolgraph` first on the 1st, 3rd, ... task). Rows go to the sam
 rep 1. The three rules are applied to rep 1 alone (8 per arm) and to both reps pooled (16 per arm; primary: done >= all
 done - 2). Rep 0's numbers stand whatever rep 1 gives; the README states the pooled numbers, or drops the claim if the
 pooled rules are not all met.
+
+## Probe, second part: a count statement on Relate through each read tool (2026-12-07, written before the probe)
+
+**Exploratory, no agent, no model.** Judge panel 15 typed "Count the Person nodes in the Neo4j database" keyless and
+got no confident match (the explorer's own chip). Before any store fact is written for counts, the probe of
+"Probe: schema statements on Relate" is run again with two calls added at its end:
+neo4j-cypher.read_neo4j_cypher and relate.read_cypher, each `MATCH (n:Person) RETURN count(n) AS n`.
+- **Recorded:** as before, to results/schema-probe.json (the earlier calls re-run in the same order; if any earlier
+  call's error flag changes, that is reported and its fact re-checked).
+- **Use rule:** a tool that ran the count gets the statement label `COUNT NODES` in `ran_statements` (the label, not the
+  statement's first two words), so a request with a count verb that names nodes is routed to the tools measured running
+  it, in search-hit order, as toolgraph.route already does for SHOW and CREATE. Nothing else changes from this probe.
