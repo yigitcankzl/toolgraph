@@ -22,6 +22,7 @@ $P eval/long_learn.py score | grep -q "not met (learned 1, original 3, incomplet
 $P eval/long_learn.py show | grep -q "judged: edges right 4, wrong 0; skills right 23, wrong 38 (harmful 8)"
 $P eval/large_agent.py score long-learned2 | grep -E "^all models +(toolgraph +3/18|toolgraph-learned +5/18)" | wc -l | grep -qx 2  # learning from done runs only (RESULTS)
 $P eval/long_learn.py score2 | grep -qF "claim rule (harmful skills 0: no, wrong skills fewer than 38: yes, learned >= large.rl, pooled and for each model: yes, <= 3 of 36 incomplete: yes): not met"
+$P eval/long_learn.py score3 | grep -qF "claim rule (large-git.rl >= large.rl + 4, not fewer for either model, <= 3 of 36 incomplete): not met (large-git.rl 1, large.rl 1; gpt-oss-120b 0 vs 1, qwen3.6-35b-a3b 1 vs 0; incomplete 0)"  # long tasks, the git gap closed by hand (RESULTS)
 $P eval/long_learn.py show2 | grep -q "judged: edges right 4, wrong 0; skills right 20, wrong 26 (harmful 1)"
 $P tests/test_steps.py > /dev/null; $P eval/test_dataflow.py > /dev/null; $P tests/test_drift.py > /dev/null
 $P toolgraph.py impact stores/demo.rl data/git-tools.json data/git-tools.changed.json > /dev/null && exit 1 || test $? -eq 1  # CI: a broken edge exits 1
