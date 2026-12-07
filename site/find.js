@@ -249,14 +249,14 @@ export function find(ex, task, stop = new Set(), chosen = null, swap = null) {  
   const weak = other || runBy.length > 0;
   const key = n => [n in held ? 1 : 0, n === main ? 1 : 0, step[n] || 0, fixOnly.has(n) ? 1 : 0];
   const order = [...all].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; });
-  return {ran, tools: order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak || n in held ? null : step[n],
+  return {ran, tools: withNeeds(ex, task, order.map(n => ({name: n, role: n === main ? "main" : "prerequisite", step: weak || n in held ? null : step[n],
     ...(fixOnly.has(n) ? {only_if: checks[n].map(c => `${c} reports a problem`)} : {}),
     ...(n in held ? {only_if_needed: held[n]} : {}),
     ...(n === main && weak ? {weak_match: true, ...(same.length ? {one_of: same} : close.length ? {close_matches: close} : {})} : {}),
     ...(n === main && swap ? {instead_of: {tool: swap[0], why: swap[1]}} : {}),
     ...(n === main && !picked && !weak && rows[n].destructive ? {confirm: true} : {}),  // deletes or overwrites: ask first
     ...(n === main ? {other_matches: hits.map(h => h.tool).filter(h => !all.includes(h)).slice(0, 4)} : {}),
-    description: rows[n].description, needs: rows[n].needs}))};
+    description: rows[n].description, needs: rows[n].needs})))};  // serve.with_needs
 }
 
 // ---- serve.find_tools, keyless, for any store: the static site (scripts/export_static.py) -----------------------
@@ -709,7 +709,7 @@ export function findTools(ex, task, main = null, stop = new Set(), settings = ne
     m.by_server = byServer(search(run, task), 3, 5, task);
   } else if (m && !main && m.destructive) m.confirm = CONFIRM;
   if (m) { const have = new Set(found.map((t) => t.name)); m.other_matches = search(run, task).filter((h) => !have.has(h)).slice(0, 4); }
-  return settle(found);
+  return withNeeds(run, task, settle(found));
 }
 
 // serve.weak_why without a key: [why, {close_matches} of its own server or {one_of} on other servers] or [null, {}]
@@ -725,6 +725,28 @@ function weakWhy(run, task, m, stop) {
   if (obj.length) return [OFF_OBJECT(obj.join(", ")), {}];
   const runBy = generator(run, task, m.name, scores.map(([n]) => n), stop);
   return runBy.length ? [GENERATOR(action(task)), {run_by: runBy}] : [null, {}];
+}
+
+// serve.NEEDS / serve.with_needs: a date relative to today needs today's date; the serving tool (by its name words, here
+// current + time) goes first as step 1, the others one step later; a candidate entry of it moves up
+const REL_DATE = new RegExp("\\b(?:today|tonight|yesterday|tomorrow|(?:this|last|next|past|previous|coming) (?:week|month|year|quarter|" +
+  "weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:last|past|next) \\d+ (?:days|weeks|months|years)|" +
+  "\\d+ (?:days|weeks|months|years) ago|current (?:date|day|time))\\b", "i");
+const REQUEST_NEEDS = [["today's date", REL_DATE, ["current", "time"],
+  (d) => `the request gives a date relative to today (${d}): get today's date first instead of assuming it from the data`]];
+const SERVES = "MATCH (t:Tool) WHERE $s IS NULL OR t.server IN $s RETURN t.name AS n, t.description AS d, t.schema AS s ORDER BY n";
+function withNeeds(ex, task, found) {
+  for (const [need, pattern, nameWords_, why] of REQUEST_NEEDS) {
+    const hit = (task || "").match(pattern);
+    const tool = hit ? ex(SERVES, {s: null}).find((r) => nameWords_.every((w) => nameWords(shortName(r.n)).includes(w))) : null;
+    const have = tool ? found.find((t) => t.name === tool.n) : null;
+    if (!tool || !found.length || (have && have.role !== "candidate")) continue;
+    const numbered = found.some((t) => t.step);
+    for (const t of found) if (t.step) t.step += 1;
+    found.splice(0, found.length, {name: tool.n, role: "prerequisite", step: numbered ? 1 : null, need, reason: why(hit[0]),
+      description: cut(tool.d, 300), needs: []}, ...found.filter((t) => t !== have));
+  }
+  return found;
 }
 
 // serve.settle: a weak main pick's steps left out, an optional state change (only_if_needed) not numbered

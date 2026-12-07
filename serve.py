@@ -447,6 +447,38 @@ def settle(found):
     return found
 
 
+# Request-level needs: an input the request implies without naming a tool. A date relative to today ("last month",
+# "yesterday", "this week") needs today's date: the data's latest month need not be the current one (the graph-removed
+# runs: report_sales read "last month" as October, the data's latest month was November, and no run asked the time
+# server). (need, request pattern, the serving tool's name words, why); the serving tool is found by its name words
+# among the host's tools, so the table names no server. site/find.js does the same.
+REL_DATE = re.compile(r"\b(?:today|tonight|yesterday|tomorrow|(?:this|last|next|past|previous|coming) (?:week|month|year|quarter|"
+                      r"weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:last|past|next) \d+ (?:days|weeks|months|years)|"
+                      r"\d+ (?:days|weeks|months|years) ago|current (?:date|day|time))\b", re.I)
+NEEDS = [("today's date", REL_DATE, {"current", "time"},
+          "the request gives a date relative to today ({}): get today's date first instead of assuming it from the data")]
+SERVES = "MATCH (t:Tool) WHERE $s IS NULL OR t.server IN $s RETURN t.name AS n, t.description AS d, t.schema AS s ORDER BY n"
+
+
+def with_needs(db, task, found):
+    """found plus, first, the tool that serves each request-level need the request has (NEEDS), as step 1 with the
+    others' steps one later; a candidate entry of that tool moves up. Nothing when no host tool serves it or it is
+    already a step or the main tool."""
+    for need, pattern, name_words, why in NEEDS:
+        hit = pattern.search(task or "")
+        tool = next((r for r in db.execute(SERVES, {"s": tg.HOST_SERVERS}) if name_words <= set(contracts.words(r["n"].split(".", 1)[-1]))), None) if hit else None
+        have = next((t for t in found if t["name"] == tool["n"]), None) if tool else None
+        if not tool or not found or (have and have.get("role") != "candidate"):
+            continue
+        numbered = any(t.get("step") for t in found)
+        for t in found:
+            t["step"] = t["step"] + 1 if t.get("step") else t.get("step")
+        found[:] = [{"name": tool["n"], "role": "prerequisite", "step": 1 if numbered else None, "need": need,
+                     "reason": why.format(hit.group(0)), "description": (tool["d"] or "")[:300],
+                     "input_schema": json.loads(tool["s"] or "{}"), "needs": []}] + [t for t in found if t is not have]
+    return found
+
+
 # a fix edge's store fact into the tool a request was routed to (tg.route): the tool measured refusing that statement
 INTO = """MATCH (a:Tool)-[d:DEPENDS_ON {kind: 'fix'}]->(:Tool {name: $m}) WHERE d.instead_for IS NOT NULL
 RETURN a.name AS a, d.instead_for AS w, d.instead_why AS why ORDER BY a"""
@@ -514,6 +546,7 @@ def find_tools(db, task, main=None, whole=False):
     if main and not chosen and tg.config(once)["alternatives"] == "per-server":  # unset on every store but neo4j3.rl
         main.update(other_servers(once, task, main["name"]))
     settle(found)
+    with_needs(once, task, found)
     return found + [v for t in found if t.get("role") == "main" and (v := verify_entry(once, t["name"], t.get("step")))] if VERIFY else found
 
 

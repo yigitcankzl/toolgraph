@@ -14,6 +14,9 @@ mode, the in-browser page and full setup are in [details.md](details.md).
 2. **Serve.** An MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every server.
    `find_tools(task)` runs vector (or full-text) search for the main tool, then a `DEPENDS_ON` traversal for its
    prerequisites, and returns them in steps: tools in the same step can run in parallel, the main tool runs last.
+   A request can also need an input it never names: a date relative to today ("last month", "yesterday", "this week")
+   needs today's date, so the host's current-time tool comes first as step 1 with that reason (`serve.NEEDS`, by the
+   tool's name words, so no server is named; the page does the same).
    A tool can also be called by its own name (`execute_sql`), through the same path as `call_tool`. With
    `TOOLGRAPH_CODE=on` (off by default), `plan_code` compiles the same subgraph into a Python program and `run_code` runs it
    against the real servers.

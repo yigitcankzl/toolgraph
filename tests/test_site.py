@@ -37,7 +37,7 @@ TASKS = ["commit my changes to git", "rename notes.txt to old-notes.txt", "add a
          "convert 3pm New York time to Tokyo", "read a file", "list the files in a folder", "search for files named notes",
          "show the git log", "create a new branch", "switch to another branch", "show staged changes", "delete an entity",
          "create relations between entities", "open nodes by name", "copy a file", "edit a file", "make a directory",
-         "show the directory tree", "how long ago was this date"]
+         "show the directory tree", "how long ago was this date", "what did I commit yesterday"]
 
 JS = """
 import fs from "node:fs";
@@ -71,7 +71,9 @@ STATIC = {
                                   # judge panel 13's: a read order kept off a write tool; the page's Slack post
                                   "Show me the schema of my database", "Post a message to the #general Slack channel",
                                   # two actions in one request (toolgraph.keyless_actions)
-                                  "Create a branch and switch to it", "stage my files and commit them"]]
+                                  "Create a branch and switch to it", "stage my files and commit them",
+                                  # a date relative to today: today's date first (serve.NEEDS)
+                                  "Report total sales for last month from the shop database", "list the files I changed yesterday"]]
              + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"],
                 ["Save the rows of the orders table to a CSV file", "sqlite.describe_table"]],  # optional state changes: only_if_needed
     "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob",

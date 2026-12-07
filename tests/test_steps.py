@@ -80,6 +80,13 @@ assert got == {"sqlite.list_tables": 1, "sqlite.write_query": 2}, got  # read_qu
 opt = next(t for t in found if t["name"] == "sqlite.read_query")
 assert opt["step"] is None and opt["how"] == serve.OPTIONAL_READ and opt["only_if_needed"] == [
     "before sqlite.write_query: Optionally fetch current rows to decide how to modify them"], opt
+# a date relative to today (serve.NEEDS): today's date first, with its reason; none without one
+first = serve.find_tools(big, "Report total sales for last month from the shop database")[0]
+assert (first["name"], first["need"]) == ("time.get_current_time", "today's date") and "(last month)" in first["reason"], first
+dated = serve.find_tools(db, "what did I commit yesterday")
+assert dated[0]["name"] == "time.get_current_time" and dated[0]["step"] == 1 and [t["step"] for t in dated[1:] if t["step"]] == sorted(
+    t["step"] for t in dated[1:] if t["step"]) and min(t["step"] for t in dated[1:] if t["step"]) == 2, dated
+assert not any(t.get("need") for t in serve.find_tools(big, "Report total sales from the shop database"))
 held = next(t for t in found if t["name"] == "sqlite.create_table")
 assert held["step"] is None and "before sqlite.write_query: The target table must exist before an INSERT/UPDATE/DELETE can succeed" in held["only_if_needed"], held
 try:
