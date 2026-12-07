@@ -64,7 +64,7 @@ $P eval/ecosystem.py > /tmp/tg-ecosystem.txt; grep -q "ecosystem: ok" /tmp/tg-ec
 grep -qF "refine-checks claim (>= 60% of not-needed demoted: no, at most 1 always: yes, precision >= 27.5%: no): not met" /tmp/tg-ecosystem.txt  # the pass scored on the fresh sample
 $P serve.py 2>&1 | grep -q "serve: ok"; $P memory.py | grep -q "memory: ok"
 $P tests/test_fails_here.py | grep -q "fails-here: ok"  # what fails on your setup: a tool failing the same way in 2 runs becomes a proposed fact; after accept-fact, find_tools marks it not a step (fake stdio server)
-$P tests/test_guards.py | grep -q "guards: ok"  # call_tool guards (TOOLGRAPH_GUARDS=1, off by default): read-only prerequisites run first (Graph Mug: list_tables before write_query), a required state change not run refuses the call, an argument not in its source's result, a write into an unlisted table, the VERIFIED_BY read after a write (fake stdio servers)
+$P tests/test_guards.py | grep -q "guards: ok"  # call_tool guards (on by default; TOOLGRAPH_GUARDS=0 off): read-only prerequisites run first (Graph Mug: list_tables before write_query), a required state change not run refuses the call, an argument not in its source's result, a write into an unlisted table, the VERIFIED_BY read after a write (fake stdio servers)
 $P tests/test_env.py | grep -q "env: ok"  # the environment graph: a second session gets the tables with no list_tables call, a CREATE TABLE makes them stale and they are re-read, a wrong table is caught in a fresh session (fake stdio sqlite)
 $P tests/test_handoff.py | grep -q "handoff: ok"  # the session handoff: a new session's first find_tools says what the last one changed and left failing (rows inserted, a folder made, a failed push), a failure resolved in its session is not listed, a read-only session hides nothing, TOOLGRAPH_ENV=off (fake stdio servers)
 $P plugin/hooks/guard.py check | grep -q "guard check: ok"  # the Claude Code plugin hooks on a copied store: missing required steps, store-fact deny, skill anti-pattern context, SessionStart skills; bash_memory.py check: Bash fail -> fix -> FIXED_BY, the notes, noise, concurrency, latency
@@ -104,5 +104,6 @@ $P eval/verify_agent.py score | grep -q "verify-eval: ok"  # the verify-step run
 echo "check: 6/6 the live demos on real MCP servers (learned edge, skill loop, cold open)"
 L=$(mktemp -d); $P demos/learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failure it prints one "Live run failed" line
 L=$(mktemp -d); $P demos/skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
+$P eval/chain_agent.py selftest | grep -q "chain selftest: ok"  # sessions in a chain (no LLM): scripted calls on the real servers pass each session's check, wrong ones hit its trap, carry keeps the environment graph and the memory across sessions and fresh starts empty
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"
 echo "check: ok"

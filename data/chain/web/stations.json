@@ -1,0 +1,7 @@
+[
+ {"code": "WS-01", "city": "Lyon", "elevation_m": 175},
+ {"code": "WS-02", "city": "Bergen", "elevation_m": 12},
+ {"code": "WS-03", "city": "Graz", "elevation_m": 353},
+ {"code": "WS-04", "city": "Porto", "elevation_m": 94},
+ {"code": "WS-05", "city": "Tromso", "elevation_m": 10}
+]
