@@ -108,7 +108,7 @@ def main(box=None):
     mem = relate.connect(str(GRAPH) + ".memory.rl", read_only=True)
     print("memory.py asof, what it had promoted after each run: " + "; ".join(f"run {n}: {memory.asof(mem, n)}" for n in (1, 2)))
     mem.close()
-    found = json.loads(session(["switch branches"])[0]["content"][0]["text"])  # the answer; later blocks are notes (the session handoff)
+    found = json.loads(next(c["text"] for c in session(["switch branches"])[0]["content"] if c["text"].lstrip().startswith("[")))  # the answer; notes (the session handoff) are other blocks
     checkout = next((t for t in found if t["name"] == EDGE[0]), None)
     print("\nfind_tools('switch branches'), git_checkout needs:")
     for n in (checkout or {}).get("needs", []):

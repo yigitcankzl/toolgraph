@@ -69,8 +69,8 @@ def session(d, steps, env="on"):
     return out
 
 
-def last_line(text):
-    return text.splitlines()[-1]
+def last_line(text):  # the handoff note: the answer's first block since notes go before it
+    return text.splitlines()[0]
 
 
 def main():

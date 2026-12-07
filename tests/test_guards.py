@@ -91,6 +91,10 @@ def main():
         assert not bad and note.startswith("Toolgraph: 'productz' is not in sqlite.list_tables's result (items, orders).") and "INTEGER" in note, note
         assert rbad and refused.startswith("Toolgraph: not called: table 'products' is not in sqlite.list_tables's result (items, orders)."), refused
         assert served(d) == [("list_tables", {}), ("describe_table", {"table_name": "productz"})]
+        # the table check reads every listed table, not the 5 a note shows (a write into the 6th was refused)
+        import serve
+        seven = str([{"name": f"t{i}"} for i in range(7)])
+        assert len(serve.seen_values(seven, "name")) == 5 and serve.seen_values(seven, "name", None)[-1] == "t6"
         # 3. verify_after
         [(text, bad)] = session(d, [("filesystem.write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"})])
         assert not bad and text.endswith("Toolgraph checked with filesystem.read_text_file (read-only, same server: its name holds "

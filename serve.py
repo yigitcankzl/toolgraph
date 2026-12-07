@@ -1181,12 +1181,12 @@ def guard_before(db, name, arguments, done):
     return run, block
 
 
-def seen_values(text, key):
-    """A few values from a result: its rows' values under key (else every scalar value), else nothing."""
+def seen_values(text, key, limit=5):
+    """A few values from a result (limit None: all): its rows' values under key (else every scalar value), else nothing."""
     rows = facts.rows_of(text)
     rows = rows if isinstance(rows, list) else [rows] if isinstance(rows, dict) else []
     vals = [str(v) for r in rows if isinstance(r, dict) for k, v in r.items() if (k == key or key not in r) and isinstance(v, (str, int, float))]
-    return list(dict.fromkeys(vals))[:5]
+    return list(dict.fromkeys(vals))[:limit]
 
 
 def provenance(db, name, arguments):
@@ -1221,7 +1221,7 @@ def provenance(db, name, arguments):
     lister = max((t for t, v in ran.items() if t.split(".")[0] == server and not v[1] and "list" in contracts.words(t.split(".", 1)[-1])
                   and "table" in contracts.noun(t)), key=lambda t: ran[t][0], default=None)
     if into and lister and changes_state(db, name):
-        names = seen_values(ran[lister][2], "name")
+        names = seen_values(ran[lister][2], "name", None)  # every table: a write into the 6th must not be refused
         table = into.group(1).split(".")[-1].strip('`"[]').lower()
         if names and table not in {n.split(".")[-1].lower() for n in names}:
             return notes, (f"Toolgraph: not called: table '{table}' is not in {lister}'s result ({', '.join(names)}). "
@@ -1702,10 +1702,11 @@ def main(servers_path, store):
                     if state and (note := state.for_answer(plan[0], a["task"])):  # the answer's servers as they are now
                         result["content"].append({"type": "text", "text": note})
                     top = next((t["name"] for t in plan[0] if t.get("role") == "main"), None)
+                    # before the answer, not after it: a long answer (12k-19k characters keyless) buries a note at its end
                     if env_graph and top and (note := env_graph.context(top.split(".")[0])):  # what the environment holds, fresh only
-                        result["content"].append({"type": "text", "text": note})
+                        result["content"].insert(0, {"type": "text", "text": note})
                     if env_graph and (note := env_graph.handoff(a["task"])):  # once: what the last session changed, left failing
-                        result["content"].append({"type": "text", "text": note})
+                        result["content"].insert(0, {"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
                         result["content"].append({"type": "text", "text": note})
                     if mem is not None and (note := workflow.mention(mem, plan[0], db)):  # an accepted skill: run_workflow runs it

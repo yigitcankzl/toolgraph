@@ -72,7 +72,7 @@ class Server:
         return self.rpc("tools/call", {"name": "call_tool", "arguments": {"name": tool, "arguments": args}})
 
     def find(self, task):
-        return json.loads(self.rpc("tools/call", {"name": "find_tools", "arguments": {"task": task}})["content"][0]["text"])  # later blocks: notes
+        return json.loads(next(c["text"] for c in self.rpc("tools/call", {"name": "find_tools", "arguments": {"task": task}})["content"] if c["text"].lstrip().startswith("[")))  # later blocks: notes
 
     def close(self):
         self.p.stdin.close()

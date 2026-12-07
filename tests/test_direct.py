@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as d:
     assert json.loads(got["content"][-1]["text"]) == {"tool": "execute_sql", "arguments": {"sql": "SELECT 5"}}, got  # nested JSON text
     call = next(t for t in ask("tools/list")["result"]["tools"] if t["name"] == "call_tool")
     assert call["inputSchema"]["additionalProperties"] is True and "next to it" in call["description"], call
-    found = json.loads(ask("tools/call", {"name": "find_tools", "arguments": {"task": "run an SQL query on the database"}})["result"]["content"][0]["text"])
+    found = json.loads(next(c["text"] for c in ask("tools/call", {"name": "find_tools", "arguments": {"task": "run an SQL query on the database"}})["result"]["content"] if c["text"].lstrip().startswith("[")))
     assert {"name": "postgres-mcp.execute_sql", "sql": "<sql>"} in [t.get("call") for t in found], found  # each entry shows its flat call
     got = ask("tools/call", {"name": "execute_sqll", "arguments": {}})["result"]
     assert got["isError"] and "not called" in got["content"][0]["text"] and "postgres-mcp.execute_sql" in got["content"][0]["text"], got

@@ -93,7 +93,7 @@ def main():
                                                  ("sqlite.write_query", {"query": mug}),
                                                  ("sqlite.write_query", {"query": "CREATE TABLE products (sku TEXT, name TEXT)"}),
                                                  ("sqlite.write_query", {"query": mug.replace("items", "products")})])
-        assert re.search(r"\nsqlite tables \(environment graph, seen [\d-]+ [\d:]+\): items\(cost, label, sku\), orders$", found), found[-300:]
+        assert re.match(r"sqlite tables \(environment graph, seen [\d-]+ [\d:]+\): items\(cost, label, sku\), orders\n", found), found[:300]
         assert write.startswith("Toolgraph, from the environment graph (seen ") and "in place of running sqlite.list_tables (Read the list " \
             "of existing tables to confirm the table referenced in the query): [{\"name\": \"items\"}, {\"name\": \"orders\"}]" in write, write
         assert write2.startswith("Toolgraph ran sqlite.list_tables first") and "'products'" in write2 and "not called" not in write2, write2

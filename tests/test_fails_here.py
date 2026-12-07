@@ -55,7 +55,7 @@ def session(d, *calls):
             pass
         return msg["result"]
     ask("initialize", {"protocolVersion": "2025-06-18"})
-    found = json.loads(ask("tools/call", {"name": "find_tools", "arguments": {"task": TASK}})["content"][0]["text"])
+    found = json.loads(next(c["text"] for c in ask("tools/call", {"name": "find_tools", "arguments": {"task": TASK}})["content"] if c["text"].lstrip().startswith("[")))
     out = [ask("tools/call", {"name": "call_tool", "arguments": {"name": c, "arguments": {"package": "requests"}}}) for c in calls]
     p.stdin.close()
     p.wait()
