@@ -164,6 +164,8 @@ def lean(found):
             lines.append(f"- not a step: {t['name']} - {first(t.get('how'))}: {first('; '.join(t['only_if_needed']))}")
             continue
         tag = f"step {t['step']} {t.get('role', '')}" if t.get("step") else t.get("role", "candidate")
+        if t.get("only_if"):  # a fix: runs right after its check, and only if that check reports a problem
+            tag = f"step {t['step']} only if {', '.join(t['only_if'])}" if t.get("step") else f"only if {', '.join(t['only_if'])}"
         needs = "; ".join(f"after {x['tool']}" + (f" ({first(x.get('reason'))[:80]})" if x.get("reason") else "")
                           for x in t.get("needs") or [] if x.get("required"))
         sig = signature(t["input_schema"])
@@ -355,6 +357,8 @@ FAILS_HERE = ("not a run-order step: a measurement on this database says it fail
               "the tool that does its operation here")
 ONLY_FOR_WRITE = ("not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call "
                   "it only if that step runs")
+ONE_SOURCE = ("not a run-order step: one of several tools that can supply the same input (only_if_needed names it); "
+              "call one of them only if you don't have that value yet")
 GENERATOR = ("this tool changes nothing: it produces an input for tools that do, and the request asks for a change ({}) (no "
              "API key: word match only). run_by lists the tools that take its result and make the change: call find_tools "
              "again with main set to the one that does the task")
@@ -448,6 +452,13 @@ def find_tools(db, task, main=None, whole=False):
         main = next((h for h in tg.search(once, task, 50) if h.split(".", 1)[0] == main), main)
     routed = tg.route(once, task, tg.search(once, task)) if main is None and not whole else []
     if routed:  # measured running the statement the request asks for: the main tool, as if the caller chose it
+        # a tool whose required prerequisite is measured failing here goes after one whose prerequisites run here
+        # (read_neo4j_cypher needs get_neo4j_schema: no APOC on Relate; relate.read_cypher needs relate.get_schema)
+        pre = {r["a"]: r["p"] for r in once.execute(
+            "MATCH (a:Tool)-[d:DEPENDS_ON]->(b:Tool) WHERE a.name IN $n AND d.required AND d.kind <> 'fix' "
+            "RETURN a.name AS a, collect(b.name) AS p", {"n": routed})}
+        bad = failing(once, sorted({p for ps in pre.values() for p in ps})) if pre else {}
+        routed = sorted(routed, key=lambda t: any(p in bad for p in pre.get(t, [])))
         main = routed[0]
     found = _find_tools(once, task, main, whole)
     main, chosen = next((t for t in found if t.get("role") == "main"), None), main
@@ -514,6 +525,8 @@ def other_servers(db, task, main):
     try:
         alt = rest and tg.pick_main(task, rest, hits, True, tg.server_notes(db, rest))
     except (Exception, SystemExit) as e:  # no key, or the call failed: say so to the agent, not only on stderr
+        if not os.environ.get("OPENAI_API_KEY"):  # keyless is the advertised mode (no saved pick): skipped, not failed
+            return {"other_server_pick": "skipped (no API key): the other-server pick is an LLM call; by_server lists each server's best word match"}
         print(f"other-server pick failed ({str(e)[:120]})", file=sys.stderr)
         return {"other_server_pick": f"the other-server pick is an LLM call and failed ({str(e)[:80]}): no other server's tool is named"}
     if not alt:
@@ -660,6 +673,16 @@ RETURN t.name AS name, t.description AS description, t.schema AS schema, t.mutat
        collect(CASE WHEN p IS NULL THEN NULL ELSE {tool: p.name, kind: d.kind, reason: d.reason, source: d.source, stale: d.stale, required: d.required} END) AS needs"""
 
 
+def _closure(start, nxt):
+    seen, todo = set(), list(start)
+    while todo:
+        n = todo.pop()
+        if n not in seen:
+            seen.add(n)
+            todo += nxt(n)
+    return seen
+
+
 def tool_entries(db, names, mains=(), whole=False):
     # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
     # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
@@ -709,6 +732,22 @@ def tool_entries(db, names, mains=(), whole=False):
     held.update({a: [f"instead {b}: {why}" for b, why in put.items()] for a, put in fails.items()})
     behind = behind_fix([m for m in mains if m in chain] or names[:1], chain, needs, held)
     held.update(behind)
+    # several optional sources for one tool's input are choices, not steps (export_to_arrows_json: five data-model
+    # loaders); a tool reached only through such choices is not a step either
+    tops = [m for m in mains if m in chain] or names[:1]
+    reach = lambda skip: _closure(tops, lambda n: [x["tool"] for x in needs[n] if x["tool"] in chain and x["tool"] not in skip
+                                                   and (x.get("required") or x["kind"] != "parameter")])
+    sure = reach(set())
+    alt = {}
+    for n in sorted(chain):
+        opt = [x["tool"] for x in needs[n] if x["kind"] == "parameter" and not x.get("required") and x["tool"] in chain
+               and x["tool"] not in sure | set(held)]
+        for p in opt if len(opt) >= 3 else []:  # ponytail: 3+ alternatives only (demo.rl two-source chains unchanged, site/find.js parity)
+            alt.setdefault(p, n)
+    if alt:
+        live = _closure(tops, lambda n: [x["tool"] for x in needs[n] if x["tool"] in chain and x["tool"] not in alt and x["tool"] not in held])
+        alt.update({n: next(iter(alt.values())) for n in sorted(chain - live - set(held) - set(alt))})
+        held.update({p: [f"a source for {n}'s input"] for p, n in alt.items()})
     writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
@@ -726,7 +765,7 @@ def tool_entries(db, names, mains=(), whole=False):
                               {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if checks.get(n) else {}),
-             **({"only_if_needed": held[n], "how": FAILS_HERE if n in fails else ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
+             **({"only_if_needed": held[n], "how": FAILS_HERE if n in fails else ONE_SOURCE if n in alt else ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
@@ -909,6 +948,12 @@ def resolve(tools, name):
     hits = [t for t in tools if t.lower() == low] or [t for t in tools if "." not in n and t.split(".", 1)[1].lower() == low]
     if len(hits) == 1:
         return hits[0]
+    if "." in n:  # files.write_file, filesystem-mcp.write_file -> filesystem.write_file: exact tool, near-miss server
+        srv, bare = low.split(".", 1)
+        near = lambda s: s.startswith(srv) or srv.startswith(s) or difflib.SequenceMatcher(None, s, srv).ratio() >= 0.75
+        same = [t for t in tools if t.split(".", 1)[1].lower() == bare and near(t.split(".", 1)[0].lower())]
+        if len(same) == 1:
+            return same[0]
     if not n:
         raise ValueError("call_tool needs a tool name, as server.tool (from find_tools).")
     close = hits or difflib.get_close_matches(low, list(tools), 5, 0.6) or [
@@ -926,7 +971,13 @@ def coerce(schema, arguments):
     if not isinstance(arguments, dict):
         return arguments
     props, out = (schema or {}).get("properties") or {}, {}
+    required = set((schema or {}).get("required") or [])
     for k, v in arguments.items():
+        # an optional argument sent as null, or as 0 / "" where it only acts "if provided", was not meant
+        # (read_text_file head=500, tail=0 is refused: "cannot specify both")
+        if k not in required and (v is None or (v in (0, "") and not isinstance(v, bool)
+                                                and str((props.get(k) or {}).get("description", "")).lower().startswith("if provided"))):
+            continue
         want = (props.get(k) or {}).get("type")
         if isinstance(v, str) and isinstance(want, str) and want in JSON_TYPES:
             try:
@@ -1458,6 +1509,19 @@ if __name__ == "__main__":
     for asked in ("memory.open_nodes", "server.memory.open_nodes", "functions.memory.open_nodes", "Memory.Open_Nodes",
                   "open_nodes", "mcp__memory__open_nodes", "mcp__toolgraph__memory.open_nodes"):
         assert resolve(cat, asked) == "memory.open_nodes", asked
+    fs = {"filesystem.write_file": {}, "filesystem.read_text_file": {"properties": {
+        "path": {"type": "string"}, "head": {"type": "integer", "description": "If provided, returns only the first N lines"},
+        "tail": {"type": "integer", "description": "If provided, returns only the last N lines"}}, "required": ["path"]},
+        "github.create_branch": {}}
+    for asked in ("files.write_file", "filesystem-mcp.write_file", "file.write_file"):
+        assert resolve(fs, asked) == "filesystem.write_file", asked
+    try:
+        resolve(fs, "gitlab.create_branch")  # a different server, not a near miss
+        raise AssertionError("gitlab")
+    except ValueError:
+        pass
+    assert coerce(fs["filesystem.read_text_file"], {"path": "a", "head": 500, "tail": 0}) == {"path": "a", "head": 500}
+    assert coerce(fs["filesystem.read_text_file"], {"path": "", "head": None}) == {"path": ""}
     for asked, why in (("", "needs a tool name"), (None, "needs a tool name"), ("create_branch", "ambiguous"),
                        ("server.bash", "not a tool"), ("list_directories", "list_directory")):
         try:

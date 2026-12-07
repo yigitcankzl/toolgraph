@@ -178,14 +178,19 @@ def test_route():
     """8. Neighbouring Neo4j wordings (judge panel 14): a schema statement leads with the tool measured running it
     (results/schema-probe.json), and a step a '*' fact says fails here (get_neo4j_schema) is not numbered: the tool that
     does it here takes its place."""
+    # both read tools ran SHOW and the count; the one whose prerequisite runs here leads (read_neo4j_cypher needs
+    # get_neo4j_schema, which needs APOC), and the other is the fallback only if it reports a problem
     for t, want in [("Create an index on Person name", "relate.write_cypher"),
-                    ("Show me the constraints in my database", "neo4j-cypher.read_neo4j_cypher"),
-                    ("Show me the indexes", "neo4j-cypher.read_neo4j_cypher")]:
+                    ("Show me the constraints in my database", "relate.read_cypher"),
+                    ("Show me the indexes", "relate.read_cypher"),
+                    ("Count the Person nodes in the Neo4j database", "relate.read_cypher")]:
         found = serve.find_tools(neo4j, t)
         m, by = main_of(found), {x["name"]: x for x in found}
         assert m["name"] == want and m["ran_here"] and "weak_match" not in m, (t, m)
         assert not any(x["name"].startswith("neo4j-data-modeling.") and x["step"] for x in found), t
-    assert tg.route(neo4j, "Count the Person nodes") == [] and tg.route(neo4j, "what are the constraints?") == []
+    assert set(tg.route(neo4j, "Count the Person nodes")) == {"relate.read_cypher", "neo4j-cypher.read_neo4j_cypher"}
+    assert set(tg.route(neo4j, "How many Person nodes are in the graph?")) == {"relate.read_cypher", "neo4j-cypher.read_neo4j_cypher"}
+    assert tg.route(neo4j, "what are the constraints?") == [] and tg.route(neo4j, "Count the files in my folder") == []
     found = serve.find_tools(neo4j, "Count the nodes in my Neo4j database")
     by = {x["name"]: x for x in found}
     assert by["neo4j-cypher.get_neo4j_schema"]["step"] is None and by["neo4j-cypher.get_neo4j_schema"]["how"] == serve.FAILS_HERE

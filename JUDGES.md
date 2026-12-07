@@ -57,18 +57,18 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1271` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1322` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:59` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:672` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:626` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
-| Quantified path patterns | `toolgraph.py:1590` (`path_pattern`), `toolgraph.py:1608` (`walk`); `serve.py:654` (`ENTRIES`); `contracts.py:62` (`CYCLES`) | a tool's prerequisites in one walk; the run order as a query (a step is 1 + its longest prerequisite path in the answer) |
-| `CALL (x) { ... }` subqueries with `UNWIND`; `CALL () { ... UNION ALL ... }` | `toolgraph.py:1618` (`walk_many`); `memory.py:162` (`RELEARN`) | every candidate's chain in one statement; learned edges from runs and replays in one query |
-| `SHORTEST` | `contracts.py:76` (`WHY`); `site/find.js:687`; `facts.py:224` (`ANY SHORTEST` over foreign keys) | why one tool needs another; how two tables join |
+| Quantified path patterns | `toolgraph.py:1591` (`path_pattern`), `toolgraph.py:1609` (`walk`); `serve.py:667` (`ENTRIES`); `contracts.py:62` (`CYCLES`) | a tool's prerequisites in one walk; the run order as a query (a step is 1 + its longest prerequisite path in the answer) |
+| `CALL (x) { ... }` subqueries with `UNWIND`; `CALL () { ... UNION ALL ... }` | `toolgraph.py:1619` (`walk_many`); `memory.py:162` (`RELEARN`) | every candidate's chain in one statement; learned edges from runs and replays in one query |
+| `SHORTEST` | `contracts.py:76` (`WHY`); `site/find.js:710`; `facts.py:224` (`ANY SHORTEST` over foreign keys) | why one tool needs another; how two tables join |
 | `EXISTS { }` and `COUNT { }` subqueries | `contracts.py:315` (invariants); `memory.py:187` | graph invariants; support and contradictions of a learned edge |
 | `OPTIONAL MATCH` + `UNION ALL` | `toolgraph.py:810` (`DRIFT`) | tool definitions changed, added or removed since the build |
 | Graph invariants as Cypher queries | `contracts.py:312` (`INVARIANTS`) | six checks, one query each; `check.sh` pins their counts per store |
-| Typed edges with properties, written in batches (`UNWIND` + `CREATE`) | `gaps.py:293` (FEEDS writes); `toolgraph.py:1636` (`FED_BY` reads the best source per argument) | FEEDS: which result field fills which argument, with its reason |
-| Graph settings stored in the graph | `toolgraph.py:1248` (`MATCH (m:Meta)`); `serve.py:376` | each store's walk rule, hop limit and retrieval mode travel with the file |
+| Typed edges with properties, written in batches (`UNWIND` + `CREATE`) | `gaps.py:293` (FEEDS writes); `toolgraph.py:1637` (`FED_BY` reads the best source per argument) | FEEDS: which result field fills which argument, with its reason |
+| Graph settings stored in the graph | `toolgraph.py:1248` (`MATCH (m:Meta)`); `serve.py:380` | each store's walk rule, hop limit and retrieval mode travel with the file |
 | Transactions (autocommit off, commit, rollback) | `toolgraph.py:1021` (`reindex`, commit or rollback); `memory.py:111` (`atomic`) | a rebuild or a recorded run lands whole or not at all |
 | Separate stores per concern | `memory.py:85` (`<store>.memory.rl`); `ledger.py:135`; `fsindex.py:88`; `grain.py:82`; `facts.py:111` | the tool graph stays read-only during use; session data goes to its own `.rl` |
 | `relate serve --mcp` (Relate's own MCP server) | `eval/relate_mcp.py:32` (`read_cypher`); `eval/neo4j_agent.py:170` | an agent asks the same graph through Relate's `read_cypher`; same chain as the embedded store |

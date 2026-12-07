@@ -2833,6 +2833,15 @@ the data-modeling loader chain with a key). Using the read side, where both tool
 judge panel 14: a step a store fact says fails on any request (get_neo4j_schema, no APOC on Relate) is no longer
 numbered; relate.get_schema takes its place ("Count the nodes in my Neo4j database"). No agent run was made with these.
 
+**Second part (PREREG "Probe, second part"):** `MATCH (n:Person) RETURN count(n) AS n` ran through both read tools
+(neo4j-cypher.read_neo4j_cypher and relate.read_cypher); the earlier calls re-ran with the same error flags. Used as
+the rule said: both tools carry `COUNT NODES` in `ran_statements`. After judge panel 15, two product changes rest on
+these facts (post hoc, no agent run): among the tools measured running a request's statement, one whose required
+prerequisite fails here goes last (read_neo4j_cypher needs get_neo4j_schema), so "Count the Person nodes in the Neo4j
+database" -> relate.read_cypher with read_neo4j_cypher as the fallback only if it reports a problem (it was no
+confident match keyless), and "How many Person nodes are in the graph" -> the same, one main tool (with a key it was
+two); SHOW CONSTRAINTS / INDEXES now lead with relate.read_cypher for the same reason.
+
 ## Codex client A/B, run 6: a frontier client on 8 new Neo4j tasks (eval/codex_agent506.py run6; PREREG "Codex client A/B, run 6")
 
 The Codex CLI 0.145.0, unmodified (gpt-5.6-sol at its default effort, shell off, sandbox read-only), on 8 Neo4j tasks

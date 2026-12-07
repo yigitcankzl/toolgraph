@@ -207,6 +207,7 @@ export function find(ex, task, stop = new Set(), chosen = null, swap = null) {  
   // serve.optional_writes: optional steps that change state (by name: graph.json has no mutates) are not numbered
   const held = optionalWrites([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), rows, mutatesByName);
   Object.assign(held, behindFix([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve.behind_fix
+  Object.assign(held, oneSource([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve's one-source rule
   const chain = all.filter(n => !(n in held));
   if (chain.length < all.length) for (const r of run("steps", {chain})) rows[r.tool].step = r.step;  // the run order without them
 
@@ -295,6 +296,8 @@ export const UNCONFIRMED = "no steps: the main tool is unconfirmed (weak_match).
 export const ONLY_IF_NEEDED = "not a run-order step: it changes state and no tool here requires it. Call it only if the reason holds";
 export const ONLY_FOR_FIX = "not a run-order step: it only serves a step that runs if a check reports a problem (only_if names the " +
   "check). Call it only if that step runs";
+export const ONE_SOURCE = "not a run-order step: one of several tools that can supply the same input (only_if_needed names it); " +
+  "call one of them only if you don't have that value yet";
 export const ONLY_FOR_WRITE = "not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call " +
   "it only if that step runs";
 export const GENERATOR = (a) => `this tool changes nothing: it produces an input for tools that do, and the request asks for a change (${a}) (no ` +
@@ -492,6 +495,24 @@ function optionalWrites(mains, chain, needs, rows, mutates = (n) => rows[n].muta
     .map((x) => `${x.kind === "fix" ? "if " + u + " reports a problem" : "before " + u}: ${x.reason}`))]));
 }
 
+// serve.tool_entries: three or more optional sources for one tool's input are choices, not steps (export_to_arrows_json:
+// five data-model loaders); a tool reached only through such choices is not a step either. {tool: ["a source for <tool>'s input"]}
+function oneSource(mains, chain, needs, held) {
+  const closure = (start, nxt) => { const seen = new Set(), todo = [...start]; while (todo.length) { const n = todo.pop(); if (!seen.has(n)) { seen.add(n); todo.push(...nxt(n)); } } return seen; };
+  const sure = closure(mains, (n) => needs[n].filter((x) => chain.has(x.tool) && (x.required || x.kind !== "parameter")).map((x) => x.tool));
+  const alt = {};
+  for (const n of [...chain].sort()) {
+    const opt = needs[n].filter((x) => x.kind === "parameter" && !x.required && chain.has(x.tool) && !sure.has(x.tool) && !(x.tool in held)).map((x) => x.tool);
+    if (opt.length >= 3) for (const p of opt) if (!(p in alt)) alt[p] = n;
+  }
+  if (Object.keys(alt).length) {
+    const live = closure(mains, (n) => needs[n].filter((x) => chain.has(x.tool) && !(x.tool in alt) && !(x.tool in held)).map((x) => x.tool));
+    const first = Object.values(alt)[0];
+    for (const n of [...chain].sort()) if (!live.has(n) && !(n in held) && !(n in alt)) alt[n] = first;
+  }
+  return Object.fromEntries(Object.entries(alt).map(([p, n]) => [p, [`a source for ${n}'s input`]]));
+}
+
 // serve.behind_fix: chain tools reached only through a step that runs if a check reports a problem (a fix edge's target), past the
 // held ones: {tool: ["before <tool>: <reason>"]}
 function behindFix(mains, chain, needs, held) {
@@ -547,6 +568,8 @@ function toolEntries(ex, names) {
   const inChain = mains.filter((m) => chain.has(m)).length ? mains.filter((m) => chain.has(m)) : names.slice(0, 1);
   const held = optionalWrites(inChain, chain, needs, rows), behind = behindFix(inChain, chain, needs, held);
   Object.assign(held, behind);
+  const alt = oneSource(inChain, chain, needs, held);
+  Object.assign(held, alt);
   const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
   const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
@@ -562,7 +585,7 @@ function toolEntries(ex, names) {
             Object.fromEntries([...numbered].map((n) => [n, new Set(needs[n].map((x) => x.tool))])));
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
     ...(checks[n]?.length ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
-    ...(n in held ? {only_if_needed: held[n], how: (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
+    ...(n in held ? {only_if_needed: held[n], how: n in alt ? ONE_SOURCE : (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
     ...(n in lines ? {feeds: lines[n]} : {}), ...(feedsOn && role(n) === "main" ? {feeds_note: FEEDS_NOTE} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
     description: cut(rows[n].description, 300), needs: needs[n]}));

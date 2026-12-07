@@ -1496,11 +1496,12 @@ def route(db, task, hits=()):
     neo4j-memory.create_entities, "Show me the constraints in my database" sqlite.list_tables); the read side is post
     hoc (PREREG's use rule named the write side: one tool ran it). site/find.js: the stores it loads carry no such facts."""
     import contracts
-    if (task or "").strip().endswith("?"):
+    many = "how many" in " ".join(str(task or "").lower().split())  # "How many Person nodes ...?" asks for a count
+    if (task or "").strip().endswith("?") and not many:
         return []
     verbs = contracts.WRITE_VERBS | contracts.READ_VERBS
     as_verb = lambda x: x if x in verbs else next((v for v in (x[:-3], x[:-3] + "e") if x.endswith("ing") and v in verbs), None)
-    said = {v for v in map(as_verb, contracts.words(task or "")) if v}
+    said = {v for v in map(as_verb, contracts.words(task or "")) if v} | ({"count"} if many else set())
     stem = lambda s: {x[:-1] if x.endswith("xe") else x for x in words(s)}  # words() keeps "indexe" from "indexes"
     w, hits = stem(task), list(hits)
     rows = [r for r in db.execute(RAN, {"s": HOST_SERVERS}) if {"t", "s"} <= set(r.keys())]
