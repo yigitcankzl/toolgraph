@@ -3598,3 +3598,22 @@ tools (the 10 nearest by search, every tool in the prompt). None removes the gra
   pre-registered traps per arm, tool errors, turns and prompt tokens per run.
 - **What follows:** if met, the README and the page may say the graph's edges account for the difference, with both
   numbers. If not met, RESULTS says so and nothing else changes. Reported whatever it shows.
+
+## Graph removed, second run after the no-match fix (2026-12-07, written before any run of it)
+
+**Confirmatory, a second run of the same rule.** The first run ("Graph removed: the same search, no edges") did not
+meet its rule (toolgraph 38, no edges 29; qwen 19 vs 20). Its logs showed find_tools answering [] for 24 of 109 calls
+with the edges and 23 of 126 without, from the no-match check; 3ae8562 changed that check, post hoc (RESULTS). This run
+measures the same A/B on the changed code. It is a second try at a rule that failed once, so it is reported next to
+the first, never instead of it.
+- **Store, tasks, harness, arms:** exactly as in the first run (`eval/noedges_agent.py`, the 8 new-domain tasks, their
+  checks and traps, v2 harness, 15 turns, gpt-oss-120b and qwen3.6-35b-a3b x 3 reps, toolgraph on stores/large.rl and
+  toolgraph-noedges on the copy with every relationship deleted, interleaved per task). The change reaches both arms
+  (the main-tool pick is shared). serve.py, toolgraph.py and the harness as at this commit. 96 runs, `TG_TAG=noedges2`
+  -> results/large-agent-noedges2-<model>.jsonl. The first run's logs are kept and not reused.
+- **Rule:** the same: toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of
+  96 incomplete (`TG_TAG=noedges2 eval/noedges_agent.py score`). Reported with it, not part of the rule: per-family
+  done, the six traps, tool errors, turns, prompt tokens, and find_tools answered [] per arm.
+- **What follows:** if met, the README and the page may say the edges account for the difference only together with
+  the first run's numbers ("met on the second run, after a fix to the empty answers; the first run did not meet it").
+  If not met, RESULTS says so and nothing else changes. Either way both runs stay in RESULTS. No third run of this rule.

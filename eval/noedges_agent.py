@@ -6,11 +6,15 @@ relationship deleted.
   .venv/bin/python eval/noedges_agent.py dev SC ARM MODEL     # one unscored run -> results/large-agent-dev-noedges-<model>.jsonl
   .venv/bin/python eval/noedges_agent.py run [reps]           # 96 runs -> results/large-agent-noedges-<model>.jsonl
   .venv/bin/python eval/noedges_agent.py score                # keyless re-score of the logs and the pre-registered rule
+
+TG_TAG=noedges2 (PREREG "Graph removed, second run after the no-match fix") writes and scores
+results/large-agent-noedges2-<model>.jsonl instead.
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import json  # noqa: E402
+import os  # noqa: E402
 import shutil  # noqa: E402
 
 import domains_agent as dom  # noqa: E402
@@ -19,7 +23,7 @@ import toolgraph as tg  # noqa: E402
 ROOT = dom.ROOT
 STORE = Path("/tmp/tg-noedges/large-noedges.rl")
 ARMS = ("toolgraph", "toolgraph-noedges")
-TAG = "noedges"
+TAG = os.environ.get("TG_TAG", "noedges")
 
 
 def build():
@@ -48,6 +52,8 @@ def score():
     print("per task: " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in rs if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in dom.SCENARIOS_NEW))
     for k, (sentence, _) in dom.TRAPS.items():
         print(f"trap {k:18} " + "  ".join(f"{a} {sum(dom.traps(r)[k] for r in rs if r['arm'] == a)}" for a in ARMS) + f"   {sentence}")
+    finds = {a: [c for r in rs if r["arm"] == a for c in r["calls"] if c["tool"] == "find_tools"] for a in ARMS}
+    print("find_tools answered []: " + "; ".join(f"{a} {sum(c['result'].strip() == '[]' for c in fs)} of {len(fs)}" for a, fs in finds.items()))
     done = {a: sum(r["done"] for r in rs if r["arm"] == a) for a in ARMS}
     per = {m: tuple(sum(r["done"] for r in rs if r["arm"] == a and r["model"] == m) for a in ARMS) for m in dom.MODELS}
     incomplete = 96 - len(rs)
@@ -76,7 +82,7 @@ if __name__ == "__main__":
                 sc, arm, model = sys.argv[2:5]
                 r = dom.run(model, arm, sc, dbs[arm])
                 r.update(rep=-1, traps=dom.traps(r))
-                with open(ROOT / f"results/large-agent-dev-noedges-{model}.jsonl", "a") as f:
+                with open(ROOT / f"results/large-agent-dev-{TAG}-{model}.jsonl", "a") as f:
                     f.write(json.dumps(r) + "\n")
                 print(json.dumps({k: r[k] for k in ("scenario", "arm", "done", "turns", "errors", "prompt_tokens", "traps", "reply")}))
                 for c in r["calls"]:
