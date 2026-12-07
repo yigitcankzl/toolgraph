@@ -295,7 +295,11 @@ graph on every MCP tool call, even when the agent never calls `find_tools`: befo
 and a tool a store fact says fails on this setup is denied with the tool to call instead (`TOOLGRAPH_DENY=off`: a note only).
 After a failed call it gets the same fact's replacement. From the experience memory, a call a skill's runs saw fail
 (same tool, a step it failed without not run yet) gets that failure and the skill's steps, and the session opens with
-the accepted skills listed. Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
+the accepted skills listed. From the environment graph (`<store>.env.rl`, what `call_tool`'s listing tools returned in
+earlier sessions; `TOOLGRAPH_ENV=off`: not read), a call on a server with fresh listings gets one line of its tables
+(with columns when described) and folders, and the session opens with one such line per server; a write into a table
+the listing lacks, or a read of a path in a listed folder that the listing lacks, gets a note, never a deny. A stale
+listing (after a `CREATE TABLE` or a file write) says nothing. Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
 `~/.toolgraph/claude-code*.rl` from `toolgraph init`, else `stores/large.rl`; memory: `TOOLGRAPH_MEMORY` or the `memory`
 option, else `<store>.memory.rl`. Read-only, about 0.3 s a call (Relate
 loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hooks/guard.py check`.

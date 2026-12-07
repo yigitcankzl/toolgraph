@@ -20,6 +20,12 @@ Store: TOOLGRAPH_STORE, else the plugin's `store` option, else what `toolgraph i
 "off" as for serve.py), else the plugin's `memory` option, else <store>.memory.rl as serve.py writes it; none: no
 skills. Any error: exit 0, no output.
 
+Environment (datagraph.Env, <store>.env.rl as serve.py writes it; TOOLGRAPH_ENV=off: not read): what the listing tools
+returned in past sessions, fresh listings only (a stale one, after a CREATE TABLE or a file write, says nothing). Before
+a call on a server with fresh listings, one line of its tables (with columns when described) and folders, 600 characters
+at most, as find_tools gives it; a write whose SQL names a table the listing lacks, or a read of a path in a listed
+folder that the listing lacks, gets a note (never a deny). SessionStart: one line per such server, after the skills.
+
   python plugin/hooks/guard.py < payload.json     # what Claude Code runs
   python plugin/hooks/guard.py check              # self-test
 """
@@ -46,6 +52,16 @@ AVOIDS = """MATCH (s:Skill)-[:AVOIDS]->(a:AntiPattern {tool: $t}) WHERE coalesce
 OPTIONAL MATCH (a)-[g:GROUNDED_IN]->(r:Run)
 RETURN s.name AS s, s.status = 'accepted' AS acc, s.steps AS steps, a.before AS b, a.error AS e, r.id AS run, g.i AS i
 ORDER BY acc DESC, r.seq DESC, g.i DESC"""
+# environment store: fresh table listings (with columns when described) and fresh folder listings, every server
+ENV_TABLES = """MATCH (x:Table)-[:LISTED_BY]->(t:Tool) WHERE t.seen_at IS NOT NULL AND NOT coalesce(t.stale, false)
+AND NOT coalesce(x.stale, false) OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) WITH x, t, c ORDER BY c.name
+RETURN x.server AS s, x.name AS n, t.name AS t, t.seen_at AS at, x.described_at AS d, collect(c.name) AS c ORDER BY n"""
+ENV_DIRS = """MATCH (d:Dir) WHERE d.seen_at IS NOT NULL AND NOT coalesce(d.stale, false) OPTIONAL MATCH (d)-[:LISTED_BY]->(t:Tool)
+WITH d, collect(t.name) AS t OPTIONAL MATCH (d)-[:CONTAINS]->(e) WITH d, t, e ORDER BY e.path
+RETURN d.server AS s, d.path AS p, d.seen_at AS at, t, collect([labels(e)[0], e.path]) AS e ORDER BY p"""
+ENV_BUDGET = 600  # characters, as datagraph.ENV_BUDGET
+WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)  # serve.py's
+READS = {"read", "get", "head", "tail", "view", "open", "cat", "info", "stat", "list", "directory", "tree", "search", "find"}
 ACCEPTED = "MATCH (s:Skill {status: 'accepted'}) RETURN s.name AS n, s.description AS d, s.steps AS st ORDER BY n LIMIT 8"
 
 
@@ -62,9 +78,15 @@ def memory_store(tools):
     return path if path and Path(path).exists() else None
 
 
+def env_store(tools):
+    path = f"{tools}.env.rl" if tools and os.environ.get("TOOLGRAPH_ENV", "on") != "off" else ""
+    return path if path and Path(path).exists() else None
+
+
 def open_memory(path):
-    """The memory store, read from a copy: serve.py holds it open for writing all session (Relate locks it), and a
-    reader holding it would make serve.py's own open fail. Read-only loads the file once, so the copy goes right away."""
+    """The memory store (or the environment store), read from a copy: serve.py holds it open for writing all session
+    (Relate locks it), and a reader holding it would make serve.py's own open fail. Read-only loads the file once, so the
+    copy goes right away."""
     import relate
     import shutil
     import tempfile
@@ -86,7 +108,8 @@ def called(hook):
     if server == "toolgraph":
         inner = str(args.get("name") or "").removeprefix("mcp__toolgraph__").removeprefix("mcp__") if tool == "call_tool" else ""
         server, _, tool = inner.partition(".") if "." in inner else inner.partition("__")
-        args = {k: v for k, v in args.items() if k != "name"}
+        inner = args.get("arguments")  # call_tool's own schema: {name, arguments}
+        args = inner if isinstance(inner, dict) else {k: v for k, v in args.items() if k != "name"}
         if not tool:
             return None
     return server, tool, args
@@ -158,6 +181,53 @@ def accepted(mem):
                      + ["The toolgraph MCP server, if connected, serves them (skills/list) and find_tools returns them first."])
 
 
+def environment(env):
+    """{server: (tables, folders)} of the fresh listings in the environment store."""
+    out = {}
+    for r in env.execute(ENV_TABLES):
+        out.setdefault(r["s"], ({}, []))[0].setdefault(r["n"], r)  # a table two listers returned: once
+    for r in env.execute(ENV_DIRS):
+        out.setdefault(r["s"], ({}, []))[1].append(r)
+    return out
+
+
+def env_line(server, tables, dirs):
+    """One line, as datagraph.Env.context: the server's tables (columns when described) and folders, capped."""
+    parts = []
+    if tables:
+        at = max(t["d"] or t["at"] or "" for t in tables.values())
+        parts.append(f"{server} tables (environment graph, seen {at}): " + ", ".join(
+            n + (f"({', '.join(t['c'])})" if t["c"] else "") for n, t in tables.items()))
+    parts += [f"{server} folder {d['p']} (environment graph, seen {d['at']}): " + (", ".join(
+        os.path.basename(p) + ("/" if k == "Dir" else "") for k, p in d["e"] if p) or "empty") for d in dirs]
+    text = "; ".join(parts)
+    return text if len(text) <= ENV_BUDGET else text[:ENV_BUDGET - 3] + "..."
+
+
+def env_notes(tool, args, tables, dirs):
+    """A write into a table the fresh listing lacks; a read of a path in a listed folder the listing lacks. Notes only."""
+    notes = []
+    sql = next((v for k, v in args.items() if k in ("sql", "query", "statement") and isinstance(v, str)), "")
+    into = WRITE_INTO.search(sql)
+    if into and tables:
+        table = into.group(1).split(".")[-1].strip('`"[]')
+        if table.lower() not in {n.split(".")[-1].lower() for n in tables}:
+            t = next(iter(tables.values()))
+            names = list(tables)[:8] + (["..."] if len(tables) > 8 else [])
+            notes.append(f"Toolgraph: '{table}' is not in {t['t']}'s result ({', '.join(names)}; environment graph, seen "
+                         f"{t['at']}). Write into one of those tables, or create it first if the task asks for a new one.")
+    if READS & set(re.split(r"[^a-z]+", tool.lower())) and dirs:
+        listed = {d["p"]: d for d in dirs}
+        paths = [v for k, v in args.items() if "path" in k.lower() for v in (v if isinstance(v, list) else [v]) if isinstance(v, str)]
+        for p in [os.path.normpath(p) for p in paths if p.strip()][:4]:
+            d = listed.get(os.path.dirname(p))
+            if d and p not in {e for _, e in d["e"]}:
+                seen = [os.path.basename(e) + ("/" if k == "Dir" else "") for k, e in d["e"] if e]
+                notes.append(f"Toolgraph: '{p}' is not in {(d['t'] or ['the listing'])[0]}'s result for {d['p']} ("
+                             f"{', '.join(seen[:8] + (['...'] if len(seen) > 8 else [])) or 'empty'}; environment graph, seen {d['at']}).")
+    return notes
+
+
 def failed(hook):
     if hook.get("hook_event_name") == "PostToolUseFailure":
         return True
@@ -172,8 +242,14 @@ def run(hook):
     path = store()
     path = path if path and Path(path).exists() else None
     mem_path = memory_store(path)
+    env_path = env_store(path)
     if event == "SessionStart":
         text = accepted(open_memory(mem_path)) if mem_path else None
+        try:
+            env = environment(open_memory(env_path)) if env_path else {}
+        except Exception:
+            env = {}
+        text = "\n".join([text] * bool(text) + [env_line(s, *v) for s, v in sorted(env.items())]) or None
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
     got = called(hook)
     if not got or "/" in session:
@@ -189,6 +265,11 @@ def run(hook):
             lines += avoided(open_memory(mem_path), name, ran) if mem_path else []
         except Exception:
             pass  # the memory store unreadable (a copy taken mid-write): the graph's lines still go out
+        try:
+            tables, dirs = environment(open_memory(env_path)).get(name.split(".")[0], ({}, [])) if env_path else ({}, [])
+            lines += env_notes(tool, args, tables, dirs) + ([env_line(name.split(".")[0], tables, dirs)] if tables or dirs else [])
+        except Exception:
+            pass  # the same for the environment store
         out = {"hookEventName": event, **({"additionalContext": "\n".join(lines)} if lines else {})}
         if deny and os.environ.get("TOOLGRAPH_DENY", "on") != "off":
             out.update(permissionDecision="deny", permissionDecisionReason=deny)
@@ -287,6 +368,49 @@ def check():
     mem.close()
     hook("PostToolUse", "mcp__git__git_create_branch", "s4", tool_response=[{"type": "text", "text": "Created branch"}])
     assert hook("PreToolUse", "mcp__git__git_checkout", "s4", args={"branch_name": "feature-c"}) is None
+    # the environment graph: <store>.env.rl as serve.py's datagraph.Env writes it from the listing tools' results
+    import datagraph
+    (SESSIONS / "g.rl").symlink_to(REPO / "stores/large.rl")
+    os.environ["TOOLGRAPH_STORE"] = str(SESSIONS / "g.rl")
+    env = datagraph.Env(SESSIONS / "g.rl.env.rl")
+    reply = lambda text: {"content": [{"type": "text", "text": text}]}
+    env.observe("sqlite.list_tables", {}, reply(json.dumps([{"name": n} for n in ("items", "orders", "products")])))
+    env.observe("sqlite.describe_table", {"table_name": "items"}, reply(json.dumps([{"name": c, "type": "TEXT"} for c in ("sku", "label", "cost")])))
+    env.observe("filesystem.list_directory", {"path": "/w/project"}, reply("[FILE] notes.txt\n[DIR] data"))
+    env.close()
+    at, dir_at = next(iter(open_memory(SESSIONS / "g.rl.env.rl").execute(  # the minute each listing was seen
+        "MATCH (t:Tool {name: 'sqlite.list_tables'}), (d:Dir {path: '/w/project'}) RETURN t.seen_at AS a, d.seen_at AS b"))).values()
+    tables = f"sqlite tables (environment graph, seen {at}): items(cost, label, sku), orders, products"
+    folder = f"filesystem folder /w/project (environment graph, seen {dir_at}): data/, notes.txt"
+    got = pre(hook("PreToolUse", "mcp__sqlite__read_query", "s6", args={"query": "SELECT * FROM items"}))
+    assert got == tables, got  # read_query has no required step in large.rl: the environment line only
+    out = hook("PreToolUse", "mcp__sqlite__write_query", "s6", args={"query": "INSERT INTO prodcts (sku) VALUES ('a')"})
+    assert pre(out).splitlines()[-2:] == [
+        f"Toolgraph: 'prodcts' is not in sqlite.list_tables's result (items, orders, products; environment graph, seen {at}). "
+        "Write into one of those tables, or create it first if the task asks for a new one.", tables], out
+    assert "permissionDecision" not in out["hookSpecificOutput"], out  # environment data alone never denies
+    assert "is not in" not in pre(hook("PreToolUse", "mcp__toolgraph__call_tool", "s6",
+                                       args={"name": "sqlite.write_query", "arguments": {"query": "UPDATE Products SET x = 1"}}))
+    assert pre(hook("PreToolUse", "mcp__toolgraph__call_tool", "s6", args={"name": "sqlite.write_query", "arguments": {
+        "query": "DELETE FROM prodcts"}})).count("'prodcts' is not in") == 1
+    got = pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/notes.md"})).splitlines()
+    assert got[-2:] == [f"Toolgraph: '/w/project/notes.md' is not in filesystem.list_directory's result for /w/project (data/, notes.txt; "
+                        f"environment graph, seen {dir_at}).", folder], got
+    assert "is not in" not in pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/notes.txt"}))
+    assert "is not in" not in pre(hook("PreToolUse", "mcp__filesystem__write_file", "s6", args={"path": "/w/project/new.txt", "content": "x"}))
+    assert "is not in" not in pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/elsewhere/a.txt"}))
+    got = pre(hook("SessionStart", None, "s6", source="startup")).splitlines()  # the accepted skill, then one line per server
+    assert got[1].startswith("- git-create-branch-then-git-checkout:") and got[-2:] == [folder, tables], got
+    env = datagraph.Env(SESSIONS / "g.rl.env.rl")  # a CREATE TABLE: the table listing is stale, so nothing is said of it
+    env.observe("sqlite.write_query", {"query": "CREATE TABLE prodcts (sku TEXT)"}, reply("[{'affected_rows': 0}]"))
+    env.close()
+    got = pre(hook("PreToolUse", "mcp__sqlite__write_query", "s6", args={"query": "INSERT INTO prodcts (sku) VALUES ('a')"}))
+    assert "sqlite tables" not in got and "is not in" not in got, got
+    assert pre(hook("SessionStart", None, "s6", source="startup")).splitlines()[-1] == folder
+    os.environ["TOOLGRAPH_ENV"] = "off"
+    assert "environment graph" not in pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/x"}))
+    del os.environ["TOOLGRAPH_ENV"]
+    os.environ["TOOLGRAPH_STORE"] = str(REPO / "stores/large.rl")
     os.environ["TOOLGRAPH_MEMORY"] = "off"
     assert hook("SessionStart", None, "s5", source="startup") is None and hook("PreToolUse", "mcp__git__git_checkout", "s5") is None
     import shutil
