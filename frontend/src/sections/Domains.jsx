@@ -193,7 +193,7 @@ export default function Domains() {
 
         {d.catalog_size && <CatalogSize c={d.catalog_size} />}
 
-        <Fold className="dm-bench" summary={<h3>On public benchmarks, where the graph is what helps</h3>}>
+        <Fold className="dm-bench" summary={<h3>On two public benchmarks: ToolLinkOS and ToolSandbox</h3>}>
           <table className="dm-table dm-table-b">
             <thead>
               <tr>

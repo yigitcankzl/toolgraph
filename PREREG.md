@@ -3563,6 +3563,13 @@ as it is now.
 - **Use:** if both claims are met, the README's Neo4j row adds this run's numbers next to fix v2's; otherwise the
   result goes to RESULTS only. Reported whatever it shows.
 
+
+### Amendment (2026-12-07 evening, written after the run, the text above unchanged)
+
+"No product change since was made from their logs" was wrong when written: e5bf2a2 (04:30, six minutes before this
+entry) came from a review that read Codex run 6's logs on these tasks (call_tool's near-miss server name, optional
+arguments sent as null or 0). c054821 (16:17, after the run) came from the same kind of review. The run's numbers and
+rule stand as recorded.
 ## Long tasks, the git gap closed by hand (2026-12-07, written before any run of it)
 
 **Confirmatory, one change.** RESULTS "Long tasks across four servers" traced half of Toolgraph's misses to one gap:

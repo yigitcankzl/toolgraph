@@ -449,7 +449,8 @@ export default function Hero() {
         <h1 id="hero-title">Give your agent the right tools, in the right order.</h1>
         <p className="hero-sub">
           Toolgraph is an MCP server that sits in front of your other MCP servers and keeps a graph in Neo4j Relate of
-          how their tools work: what must run first, what fails on your setup, what failed runs taught it. Your agent
+          how their tools work: what must run first, what was measured failing (on Relate, Neo4j's own tools), what failed runs
+          taught it. Your agent
           asks for a task and gets the few tools it needs, in run order, each with its reason.
         </p>
         <Install />
@@ -461,7 +462,7 @@ export default function Hero() {
           <p className="hero-claim-proof">
             Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>). At 506 tools, 45/48
             vs 41/48 at 26x fewer tokens (<a href={CATSIZE}>catalog size</a>); <a href={HELD_OUT}>held-out tasks</a>,
-            45/48 vs 43/48. <a href="#measured">All results</a>
+            45/48 vs 43/48. The same tasks twice more on later code: 38 and 41 of 48. <a href="#measured">All results</a>
           </p>
         </div>
         <button type="button" className="hero-mug" onClick={watchMug}>

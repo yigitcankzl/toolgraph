@@ -14,8 +14,8 @@ const ROWS = [
       16 runs.</>, "#frontier-client"],
   ["What did the last failed run teach?",
     <>Nothing: each session starts over and can make the same failed call again.</>,
-    <>A failed-then-fixed run becomes a skill, a <code>SKILL.md</code> served over MCP; the next agent follows it
-      with 0 failed calls.</>, "#skills"],
+    <>A failed-then-fixed run becomes a skill, a <code>SKILL.md</code> served over MCP. Skills learned from one
+      model's runs cut the other's failed calls per task: qwen 0.67 to 0.04.</>, "#skills"],
   ["A tool changed upstream. What broke?",
     <>No check: a renamed argument shows up when an agent's call fails.</>,
     <>The edges built on the old definition turn stale and <code>toolgraph impact</code> exits 1 in CI.</>,

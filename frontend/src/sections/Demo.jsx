@@ -428,6 +428,9 @@ function caption(s, step, finished) {
   const k = bad(s.tg);
   const how = "The agent first asks Toolgraph what has to run first, then works through the steps in order.";
   if (!finished) return how;
+  const fresh = newTables(s); // the end frame of a run that wrote into a table it made: the contrast first
+  if (fresh.length && s.tg.done) return `${who[0].toUpperCase() + who.slice(1)} said it was done; no call failed, yet the row went `
+    + `into a new table, ${fresh.join(", ")}. With Toolgraph the same model wrote into the table that was already there.`;
   return `${how} ${k ? `${k} of ${s.tg.calls.length} calls failed. ` : ""}${s.tg.done ? "The task was done." : "This time the task was not done."}`;
 }
 

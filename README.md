@@ -70,7 +70,11 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
 
 - **[Open models, new domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
-  prompt tokens than every tool.
+  prompt tokens than every tool. The same tasks run twice more on later code, each next to a copy of the graph with
+  every edge deleted: Toolgraph 38/48 and 41/48 (126/144 over the three runs). With the edges, tool errors about
+  halved (0.62 vs 1.65 and 0.85 vs 1.71 a run), writes into a missing folder fell from 23 to 5 and 27 to 6, and
+  gpt-oss finished 19 vs 9 and 22 vs 15; qwen did as well without them, so neither run met its rule
+  ([1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges), [2](RESULTS.md#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix)).
 - <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). Every Codex number in this file is in this bullet; to drop the claim, delete this whole bullet, through the END marker. -->
   **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 12 running and 47 listed only, 32 runs):** with
   every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
@@ -334,7 +338,8 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 
 ## Limitations
 
-Every pre-registered run, with its rule and its outcome, is in [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md).
+Every pre-registered run, with its rule and its outcome, is in [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md);
+the ones that missed are listed in [JUDGES.md](JUDGES.md#receipts) under the receipts table.
 
 ## Prior work
 
