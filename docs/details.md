@@ -455,7 +455,7 @@ main-tool picks in `results/main-pick-*.json`; the graphs are the committed stor
 **3. Explore a store with Cypher** (*no key*), using the [Relate CLI](https://relatedb.ai) or its HTTP API:
 
 ```bash
-relate -d stores/demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.reason"
+relate --load stores/demo.rl "MATCH (t:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.reason"
 relate serve -d stores/demo.rl --read-only --http 7474 --auth none   # POST /db/neo4j/query/v2
 ```
 

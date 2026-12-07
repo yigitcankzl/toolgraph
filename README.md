@@ -92,6 +92,18 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
 40 (one click); with a key an LLM picks (35-36 of 40). No Python at all: the [static site](#static-site).
 
+**Ask the committed graph yourself** with the [Relate CLI](https://relatedb.ai) (`curl -sSfL https://relatedb.ai/install.sh | bash`), no key.
+`--load` reads the store into memory, so it works while `app.py` has the file open:
+
+```bash
+# what git_commit needs first, and why
+relate --load stores/demo.rl "MATCH (:Tool {name:'git.git_commit'})-[d:DEPENDS_ON]->(p) RETURN p.name, d.kind, d.required, d.reason"
+# everything move_file can depend on, up to 3 hops
+relate --load stores/demo.rl "MATCH (:Tool {name:'filesystem.move_file'})-[:DEPENDS_ON]->{1,3}(p:Tool) RETURN DISTINCT p.name"
+# Neo4j's MCP tools measured failing on Relate, the tool to use instead, and why
+relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.instead_why IS NOT NULL RETURN t.name, f.name, d.instead_why"
+```
+
 ## Use case
 
 "What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
@@ -185,6 +197,17 @@ this task", splits requests into actions and builds graphs; `EMBED_MODEL` (qwen3
 (the committed stores hold its 4096-dim vectors; another embedder falls back to full-text until you re-index). On
 plain OpenAI set `LLM_MODEL` to a chat model it serves (e.g. gpt-4.1-mini; our numbers are not measured with it). With
 a key the main tool is right on 35 of 40 held-out requests, up from 25 (36 with vector search) ([RESULTS](RESULTS.md#keyless-search-on-everyday-wording-evalkeyless_evalpy-prereg-keyless-search-everyday-wording)).
+
+With an OpenAI key, these three lines in `.env` (search stays full-text, since the stores hold qwen3-embedding-8b vectors):
+
+```bash
+OPENAI_API_BASE=https://api.openai.com/v1
+OPENAI_API_KEY=sk-...
+LLM_MODEL=gpt-4.1-mini
+```
+
+A wrong key, base URL or model name never breaks a request: the answer falls back to keyless search, and the page and
+`find_tools` say which call failed.
 
 ### Static site
 
