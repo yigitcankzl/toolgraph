@@ -2851,7 +2851,22 @@ Toolgraph ran keyless (no model call) on stores/large1k-neo4j2.rl. **All three r
   missing argument, an EXPLAIN Relate does not parse, a constraint that already held, a missing reports folder, and a
   short tool name call_tool refused.
 - Output tokens were 28% higher with Toolgraph (find_tools' answers are read and acted on).
-- `.venv/bin/python eval/codex_agent506.py run6 score` prints the table keyless from results/codex-agent506-run6.jsonl.
+- `.venv/bin/python eval/codex_agent506.py run6 score` prints the tables keyless from results/codex-agent506-run6.jsonl.
+
+**Second rep (PREREG "Codex client A/B, run 6, second rep"; arm order reversed, 16 runs, 0 incomplete): all three rules
+met again, alone and pooled.**
+
+| Arm | Done | Failed calls / run | Uncached input / run | Input / run | Output / run | Wall / run |
+|---|---|---|---|---|---|---|
+| rep 1, every server in Codex | 8/8 | 1.25 | 20,292 | 184,404 | 915 | 39 s |
+| rep 1, Toolgraph in front | **8/8** | **1.12** | **9,996** | **101,884** | 1,016 | 35 s |
+| **pooled (32 runs)**, every server in Codex | 16/16 | 1.12 | 18,086 | 165,118 | 854 | 38 s |
+| **pooled (32 runs)**, Toolgraph in front | **16/16** | **0.88** | **10,385** | **103,113** | 1,016 | 35 s |
+
+- Pooled: same tasks done; 21% fewer failed calls; 43% fewer uncached input tokens and 38% fewer input tokens in all;
+  output tokens 19% higher. Calls to the two tools recorded as failing on Relate: 12, in 7 of 16 runs, with every
+  server; 0 with Toolgraph. Rep 1's Toolgraph failures were four read_text_file calls given both head and tail, a
+  constraint that already held, a missing reports folder and three short tool names call_tool refused.
 
 **The runs before it (PREREG, same client):** run 1 (126 tools): 16/16 vs 16/16, Toolgraph 1.85x the input tokens
 (above). Run 2 (506 tools, held-out tasks): 10/16 vs 13/16. Run 3 (new domains): 13/16 vs 16/16. Run 4 (post hoc):
