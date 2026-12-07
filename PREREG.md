@@ -3579,3 +3579,22 @@ and committed on main. The learning runs did not close it. This run adds the two
 - **Rule:** large-git.rl done >= large.rl done + 4, not fewer for either model, at most 3 of 36 incomplete
   (`eval/long_learn.py score3`). If met, large-git.rl's two edges go into large.rl (the default store) after the run,
   and RESULTS says so; the README's long-task line follows the result. Reported whatever it shows.
+
+## Graph removed: the same search, no edges (2026-12-07, written before any run of it)
+
+**Confirmatory, one change: the graph itself.** Every Toolgraph result so far compares it with other ways to show
+tools (the 10 nearest by search, every tool in the prompt). None removes the graph and keeps the rest. This run does.
+- **Store:** `eval/noedges_agent.py build`: stores/large.rl copied to /tmp/tg-noedges/large-noedges.rl and every
+  relationship deleted (DEPENDS_ON 133, CONSUMES 303, PRODUCES 55, CALLED_AFTER 130, VERIFIED_BY 39, FITS 18 as of
+  this commit). Tool nodes, their text, vectors, indexes and the Meta config node are unchanged, so find_tools runs the
+  same search and the same main-tool pick, and returns no prerequisites, no store facts and no skills.
+- **Tasks and harness:** the 8 tasks of "New domains, traps fixed before the runs" (eval/domains_agent.py), their
+  checks and traps, their sandbox and local pages; the v2 harness, 15 turns, 2 models (gpt-oss-120b,
+  qwen3.6-35b-a3b) x 3 reps; arms toolgraph on large.rl and toolgraph-noedges on the copy, interleaved per task in
+  the same loop: 96 runs -> results/large-agent-noedges-<model>.jsonl. serve.py and the harness as at this commit.
+  The committed new-domains rows (Toolgraph 47/48, run earlier on an older serve.py) are not reused: both arms run now.
+- **Rule:** toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of 96
+  incomplete (`eval/noedges_agent.py score`). Reported with it, not part of the rule: per-family done, the six
+  pre-registered traps per arm, tool errors, turns and prompt tokens per run.
+- **What follows:** if met, the README and the page may say the graph's edges account for the difference, with both
+  numbers. If not met, RESULTS says so and nothing else changes. Reported whatever it shows.
