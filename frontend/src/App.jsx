@@ -1,6 +1,7 @@
 import Nav from "./sections/Nav.jsx";
 import Hero from "./sections/Hero.jsx";
-import Problem from "./sections/Problem.jsx";
+import Acts from "./sections/Acts.jsx";
+import Knows from "./sections/Knows.jsx";
 import Demo from "./sections/Demo.jsx";
 import Frontier from "./sections/Frontier.jsx";
 import Domains from "./sections/Domains.jsx";
@@ -11,23 +12,25 @@ import SelfCorrect from "./sections/SelfCorrect.jsx";
 import Trust from "./sections/Trust.jsx";
 import Footer from "./sections/Footer.jsx";
 
-// the page reads as one explainer: what it is and how to install it, the problem, watch it, how it works (and what
-// Relate stores), what it learns, what was measured, Relate under the hood, who wrote the edges
+// the page reads as one story: memory that acts at the call (hero, install, the headline A/B), what the agent knows at
+// every call (tools in order, what's there, what happened last time, what worked), watch it (Graph Mug), how it works,
+// what worked (skills), what was measured, Relate under the hood, when a tool changes, who wrote the edges
 export default function App() {
   return (
     <>
       <Nav />
       <main>
         <Hero />
-        <Problem />
+        <Acts />
+        <Knows />
         <Demo />
         <HowItWorks />
         <SkillLoop />
-        <SelfCorrect />
         <div id="measured" />
         <Frontier />
         <Domains />
         <Relate />
+        <SelfCorrect />
         <Trust />
       </main>
       <Footer />

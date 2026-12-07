@@ -132,8 +132,9 @@ export default function HowItWorks() {
             <span className="hw-num">2</span>
             <h3 className="hw-title">Write down what runs first, and why</h3>
             <p>For each tool, an LLM notes which tools run before it, the reason, and whether the step is required. The
-              map is a graph in Neo4j Relate: one file you review and commit with your code. Failures measured on your
-              setup are kept on the same edges.</p>
+              map is a graph in Neo4j Relate: one file you review and commit with your code. A failure measured on a setup
+              is kept on an edge too (two measured on Relate ship in the Neo4j stores), and so is a "fails here" fact
+              you accept from the runs.</p>
             <p className="hw-small"><code>(:Tool)-[:DEPENDS_ON {"{"}kind, required, reason, source{"}"}]-&gt;(:Tool)</code>, and
               the walk that answers a task, one Cypher query on Relate:</p>
             <pre className="log hw-config">{WALK}</pre>
@@ -144,11 +145,16 @@ export default function HowItWorks() {
         <div className="row hw-step">
           <div>
             <span className="hw-num">3</span>
-            <h3 className="hw-title">One call, every step in order</h3>
-            <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason.</p>
-            <p className="hw-small">The agent gets <code>find_tools</code>, and <code>call_tool</code>, which forwards
-              each call to the real server and records it, so failed runs become <a href="#skills">skills</a> and a
-              changed tool <a href="#keeps-itself-right">flags its steps</a>.</p>
+            <h3 className="hw-title">One call for the steps, the graph at every call</h3>
+            <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason. Then{" "}
+              <code>call_tool</code> acts on the same edges: it runs a read-only step first, refuses a skipped required
+              step or a write into a table the listing lacks, and reads back after a write.</p>
+            <p className="hw-small"><code>call_tool</code> forwards each call to the real server and records it: what the
+              listing tools returned, what the session changed and left failing, and the runs that become{" "}
+              <a href="#skills">skills</a>. The first answer also says what stayed out of the context, e.g. on 8
+              servers: <code>66 tools (~11k tokens of schemas) stay out of your context; this session loaded 2 meta tools
+              (~335) and 1 find_tools answer with 15 tools (~3.9k)</code> (characters / 4, a rough figure; a long session
+              can load more than the schemas would).</p>
           </div>
           <CallDiagram />
         </div>

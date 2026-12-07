@@ -6,16 +6,25 @@ const ITEMS = [
   ["Finds the main tool by meaning, or by words without a key",
     <>Cypher 25 <code>SEARCH</code> over a vector index with a key, a full-text index without; the filter to the servers you run sits inside the <code>SEARCH</code>.</>],
   ["Works out the run order inside the graph",
-    <>Quantified path patterns walk back over the steps that run first and rank them in the same query.</>],
-  ["Answers “why does A need B?”",
-    <>A <code>SHORTEST</code> path between the two tools, with the reason stored on each step.</>],
-  ["Learns missing steps from failed runs",
-    <>A separate memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix. A learned step waits until someone accepts it.</>],
+    <>Quantified path patterns walk back over the steps that run first and rank them in the same query; <code>SHORTEST</code> answers “why does A need B?”.</>],
+  ["Keeps what the agent saw and changed",
+    <>An environment store next to the tool graph: <code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code>, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, <code>(:Session)-[:CHANGED|LEFT_OPEN]-&gt;()</code>; a write sets <code>stale</code> on the listing it outdates.</>],
+  ["Learns from runs, through review",
+    <>A memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix into learned edges, skills and “fails here” facts. None enters the tool graph until someone accepts it.</>],
   ["Refuses broken maps",
     <>Graph types with <code>KEY</code> constraints: Relate rejects a step without a reason, or two tools with one name.</>],
-  ["One file that ships with your tools",
-    <>The embedded single-file store, also served over Bolt and MCP, and run in the browser via WebAssembly.</>],
+  ["One file per layer, shipped with your tools",
+    <>Embedded single-file stores (<code>.rl</code>, <code>.env.rl</code>, <code>.memory.rl</code>), joined on the tool's name; also served over Bolt and MCP, and run in the browser via WebAssembly.</>],
 ];
+
+// The graph model, three layers joined on the tool's name (contracts.py, datagraph.py, memory.py GRAPH_TYPE)
+const MODEL = `tools     (:Tool)-[:DEPENDS_ON {kind, required, reason, source, stale}]->(:Tool)
+          (:Tool)-[:FEEDS {from_field, to_param}]->(:Tool)   (:Tool)-[:VERIFIED_BY]->(:Tool)
+env       (:Table)-[:LISTED_BY]->(:Tool)   (:Table)-[:HAS_COLUMN]->(:Column)   (:Dir)-[:CONTAINS]->(:File)
+          (:Session)-[:CHANGED {tool, kind, rows}]->(:Table|:Dir|:File|:Effect)   (:Session)-[:LEFT_OPEN]->(:Failure)
+memory    (:Run)-[:STEP {i, ok, error}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)
+          (:Skill)-[:USES {i}]->(:Tool)   (:Skill)-[:DISTILLED_FROM]->(:Run)   (:Skill)-[:AVOIDS]->(:AntiPattern)-[:GROUNDED_IN]->(:Run)
+          (:FailsHere {tool, error, count, instead, status})`;
 
 // The first two statements find_tools ran for the hero's Slack example on large.rl without a key (from /api/find),
 // whitespace reformatted. With a key the first is the same SEARCH over VECTOR INDEX tool_emb.
@@ -53,8 +62,9 @@ export default function Relate() {
     <section id="relate" className="section rl">
       <div className="wrap">
         <h2>Built on Neo4j Relate</h2>
-        <p className="lead rl-lead">The map is one Relate file that opens inside the Toolgraph process. Every answer the
-          agent gets comes from Cypher queries over it.</p>
+        <p className="lead rl-lead">Three Relate stores open inside the Toolgraph process: the tools, the environment and
+          the memory. Every line the agent gets comes from Cypher queries over them.</p>
+        <pre className="log rl-model" aria-label="The graph model">{MODEL}</pre>
         <div className="rl-grid">
           {ITEMS.map(([plain, feature]) => (
             <div className="rl-cell" key={plain}>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
+import { GUARDS_AB } from "./Acts.jsx";
 import "./Hero.css";
 
 // the shipped catalogs a reader can switch between, each with tasks checked on it without a key: a confident main tool
@@ -30,11 +31,7 @@ const MINE_EXAMPLES = {
   github: ["Show the files changed in a pull request", "Comment on an issue"],
 };
 
-// the token result, worded and numbered as README.md's first claim and RESULTS.md (caveats included)
-const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
-const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks`;
-const NEW_DOMAINS = `${RESULTS}#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs`;
-const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
+// the headline, worded and numbered as README.md's first claim and RESULTS.md "Guards and the environment graph on, graph removed"
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -434,8 +431,9 @@ function Install() {
       </div>
       <p className="hero-install-note">
         Finds your Claude Code, Codex, Cursor, Claude Desktop or VS Code config and puts one <code>toolgraph</code> entry
-        in front of your servers, after a backup (<code>--undo</code> restores it). Restart your agent: it sees{" "}
-        <code>find_tools</code> and <code>call_tool</code>. Needs <a href="https://docs.astral.sh/uv/">uv</a>; no API key.
+        in front of your servers, after a backup (<code>--undo</code> restores it); restart your agent. Needs{" "}
+        <a href="https://docs.astral.sh/uv/">uv</a>; no API key. In Claude Code, add the plugin too: <code>/plugin marketplace add yigitcankzl/toolgraph</code>, then{" "}
+        <code>/plugin install toolgraph@toolgraph</code>.
       </p>
     </div>
   );
@@ -446,23 +444,22 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">Give your agent the right tools, in the right order.</h1>
+        <h1 id="hero-title">Memory that acts at every tool call.</h1>
         <p className="hero-sub">
-          Toolgraph is an MCP server that sits in front of your other MCP servers and keeps a graph in Neo4j Relate of
-          how their tools work: what must run first, what was measured failing (on Relate, Neo4j's own tools), what failed runs
-          taught it. Your agent
-          asks for a task and gets the few tools it needs, in run order, each with its reason.
+          Your agent writes into the table that is already there, creates the folder first, and knows what yesterday's
+          session left failing. Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate and acts
+          on it when the call is made: an MCP proxy in front of your servers, and a Claude Code plugin.
         </p>
         <Install />
         <div className="hero-claim">
           <p className="hero-claim-line">
-            With 126 real tools: 47 of 48 tasks done, against 36 with every tool in the prompt at 5x the prompt tokens,
-            and 6 of 44 with search.
+            Same search, same two open models: 46 of 48 tasks done with the graph acting at the call, 33 of 48 with its
+            edges deleted.
           </p>
           <p className="hero-claim-proof">
-            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>). At 506 tools, 45/48
-            vs 41/48 at 26x fewer tokens (<a href={CATSIZE}>catalog size</a>); <a href={HELD_OUT}>held-out tasks</a>,
-            45/48 vs 43/48. The same tasks twice more on later code: 38 and 41 of 48. <a href="#measured">All results</a>
+            Tool errors 0.35 vs 1.58 a run, writes into a missing folder in 2 runs vs 29, at 25.1k vs 34.2k prompt
+            tokens; the rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>). <a href="#acts">Why it has to
+            act</a>, <a href="#measured">all results</a>
           </p>
         </div>
         <button type="button" className="hero-mug" onClick={watchMug}>

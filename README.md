@@ -1,19 +1,12 @@
 # Toolgraph
 
-More and more products ship an MCP server, and our agents have to use them. Many hosts and gateways put every tool of
-every connected server in the prompt: connect git, GitHub, Slack, a database and a browser and the agent reads
-hundreds of tool definitions before every step. You pay for those tokens on every turn, and accuracy drops: with all 126 tools in
-the prompt, qwen called `sqlite.query`, a tool that does not exist, until its turns ran out.
-Searching the tool descriptions instead, as frontier clients such as Claude Code and the Codex CLI now do by default,
-saves the tokens but misses the tools a task needs first: to reply in a Slack thread you first need the message's
-`ts`; to insert a row you first need the table's real columns. And no search knows which tool fails on your setup.
+**Memory that acts at every tool call.** Your agent writes into the table that is already there, creates the folder
+first, and knows what yesterday's session left failing. Toolgraph keeps what an agent needs to know while using tools
+in Neo4j Relate and acts on it when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers, plus a
+Claude Code plugin (`plugin/`). It runs on your machine: Relate is embedded (no database server), `toolgraph init`
+reads the MCP config you already have, and it works without an API key.
 
-**Toolgraph sits between your agent and your MCP servers and keeps their tools as a graph in Neo4j Relate: each tool
-knows what has to run before it and which tool's result fills its arguments. The agent asks for a task and gets the
-few tools it needs, in run order, each with its reason.** It runs on your machine: Relate is embedded (no database
-server), `toolgraph init` reads the MCP config you already have, and its search works without an API key.
-
-**Put it in front of your agent** (Claude Code, Codex, Cursor, Claude Desktop, VS Code; needs [uv](https://docs.astral.sh/uv/)):
+**Install** (Claude Code, Codex, Cursor, Claude Desktop, VS Code; needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
 uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
@@ -22,17 +15,47 @@ uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
 It finds the MCP config you already have, asks each server for its tools, builds your graph in `~/.toolgraph/` and
 replaces those servers with one `toolgraph` entry, after a backup (`--undo` restores it). Restart the agent; it now
 sees `find_tools` and `call_tool`. Without `--write` it only prints the change ([more](#use-it-with-your-own-agent)).
+In Claude Code, add the plugin too: `/plugin marketplace add yigitcankzl/toolgraph`, then
+`/plugin install toolgraph@toolgraph` ([what it adds](#claude-code-plugin)). From an agent framework's MCP client,
+with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents_agent.py).
 
-What the graph knows, and what the agent gets from it:
-- **What runs first.** `DEPENDS_ON` edges, each with a reason: the agent gets the steps in run order ([results](#results)).
-- **What fails on your setup.** When a tool fails with the same error in two sessions, the memory proposes a "fails here"
-  fact (the error, how often, the tool that worked instead); once you accept it (`toolgraph memory accept-fact`), the
-  agent is no longer handed that tool as a step and is pointed at the one that worked. Two facts measured on Relate
-  ship in the Neo4j stores ("get_neo4j_schema needs APOC, use relate.get_schema") ([Codex run](#results)).
-- **What past runs taught it.** A failed-then-fixed call becomes a learned edge; a chain that worked becomes a skill
-  (a SKILL.md, served over MCP) that leads the next agent to 0 failed calls ([skills](#the-graph-writes-its-own-skills)).
-- **What a changed tool broke.** When a tool's definition changes upstream, its edges turn stale and
-  `toolgraph.py impact` exits 1 in CI ([drift](docs/details.md#edge-provenance-and-schema-drift)).
+**The result** ([pre-registered, rule met](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed)).
+8 tasks on real MCP servers (web research, reports from a database, importing web data), 126 tools, two open models x
+3 runs per arm. Both arms run the same code, the same search and the same pick of the main tool; one has the graph's
+edges, the other a copy with every edge deleted:
+
+| | **Toolgraph** | Same code, no edges |
+|---|---|---|
+| Tasks done | **46/48** | 33/48 |
+| gpt-oss-120b | **22/24** | 12/24 |
+| qwen3.6-35b-a3b | **24/24** | 21/24 |
+| Tool errors per run (the agent's calls) | **0.35** | 1.58 |
+| Wrote into a folder that did not exist | **2 runs** | 29 runs |
+| Prompt tokens per run | **25.1k** | 34.2k |
+
+**Why the graph has to act.** Memory in the prompt leaves it to the model to use it. With the same edges only in
+`find_tools`' answer, this comparison missed its rule twice (38 vs 29 and 41 vs 38 of 48:
+[1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges),
+[2](RESULTS.md#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix)).
+With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that run the environment graph's line did not
+reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on.
+
+<!-- CHAIN RESULT -->
+
+**What your agent knows at every call**, kept in Relate as three stores joined on the tool's name:
+
+| | Kept in Relate as | What the agent gets at the call |
+|---|---|---|
+| **Tools, in order** | `(:Tool)-[:DEPENDS_ON {kind, required, reason}]->(:Tool)`, `FEEDS` (which result fills which argument), `VERIFIED_BY` (the read that shows a write landed) | `find_tools(task)` returns the few tools a task needs, in run order, each with its reason. The guards act on the edges: `call_tool` runs a read-only prerequisite first, refuses a skipped required step or a write into a table the listing lacks, and does the verify-read after a write |
+| **What's there** | The environment graph, `<store>.env.rl`: `(:Table)-[:LISTED_BY]->(:Tool)` with its columns, `(:Dir)-[:CONTAINS]->(:File)` | The tables, columns and folders the agent saw, kept across sessions and marked stale by a DDL statement or a write; a later session gets a fresh listing from the graph instead of listing again |
+| **What happened last time** | `(:Session)-[:CHANGED]->(:Table\|:Dir\|:File)`, `(:Session)-[:LEFT_OPEN]->(:Failure)`, from the calls themselves | The next session opens with one line, e.g. `Last session (…): inserted 3 rows into items; created reports/sales/; git.git_push failed: Error: remote rejected the push (non-fast-forward) (not resolved).` |
+| **What worked** | The experience memory, `<store>.memory.rl`: `(:Skill)-[:USES]->(:Tool)` `DISTILLED_FROM` runs, `(:AntiPattern)`, `(:FailsHere)` facts | Skills and anti-patterns learned from runs; a tool that failed the same way in two sessions is proposed as a "fails here" fact and, once you accept it, is no longer handed over as a step; `run_workflow` replays an accepted skill with no LLM per step. In Claude Code, Bash too: ``Toolgraph: `npm test` failed here before (Cannot find module 'vitest'); `npm install` fixed it (once).`` |
+
+The first answer of a session also says what stayed out of the context, e.g. on the 8 servers of `large.rl`:
+`66 tools on 8 running servers (~11k tokens of schemas) stay out of your context; this session loaded 2 meta tools (~335)
+and 1 find_tools answer with 15 tools (~3.9k).` Tokens are characters / 4, a rough figure, and a long session can load
+more than the schemas would ([details](docs/features.md#how-it-works-step-by-step)). The
+[explorer](#try-it-in-60-seconds-no-key) shows the three layers (tools, environment, memory) in one graph.
 
 <!-- HOSTED PAGE: at submission, replace "[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)" below with "[Live page](<GitHub Pages URL>)". -->
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
@@ -42,18 +65,18 @@ What the graph knows, and what the agent gets from it:
 | At a glance | |
 |---|---|
 | Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-60-seconds-no-key)) |
-| Relate | Embedded, single-file mode: every graph is a committed `stores/*.rl` ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
+| Relate | Embedded, single-file mode: every tool graph is a committed `stores/*.rl`, with the environment and memory stores next to it ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
 | Needs | Python 3.11+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
-| Check every number | `./check.sh`, keyless, about 2.5 minutes: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
-| Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`), and failures measured on Relate are stored on the edges. Serving needs no LLM |
+| Check the scores | `./check.sh`, keyless, about 2.5 minutes: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
+| Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`). Serving needs no LLM |
 | Built | During the contest period: first commit 2026-12-02, after the Nov 11, 2026 start; no earlier code ([Built with](#built-with-ai-tools-and-third-parties)) |
 | Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; every store under 50 MB, no Git LFS; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
 
 ![The recorded Graph Mug runs on the page, opening on the end frame, then replayed: with the 10 nearest tools the agent skips list_tables, a step the store marks required, makes a new table, inserts the mug there and says it added it; with Toolgraph it asks find_tools once, lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
-**Measured on real MCP servers, across nine kinds of work** (two open models, three runs a task, checked on the
-servers afterwards; runs done):
+**More results on real MCP servers, by kind of work** (two open models, three runs a task, checked on the servers
+afterwards; runs done):
 
 | Kind of work | 10 nearest tools (search) | Every tool in the prompt | **Toolgraph** |
 |---|---|---|---|
@@ -72,11 +95,8 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
 
 - **[Open models, new domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
-  prompt tokens than every tool. The same tasks run twice more on later code, each next to a copy of the graph with
-  every edge deleted: Toolgraph 38/48 and 41/48 (126/144 over the three runs). With the edges, tool errors about
-  halved (0.62 vs 1.65 and 0.85 vs 1.71 a run), writes into a missing folder fell from 23 to 5 and 27 to 6, and
-  gpt-oss finished 19 vs 9 and 22 vs 15; qwen did as well without them, so neither run met its rule
-  ([1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges), [2](RESULTS.md#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix)).
+  prompt tokens than every tool. That run was on an older `serve.py`; the same tasks on later code are the three
+  graph-removed runs above: Toolgraph 38/48, 41/48 and, with the guards, 46/48.
 - <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). Every Codex number in this file is in this bullet; to drop the claim, delete this whole bullet, through the END marker. -->
   **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 12 running and 47 listed only, 32 runs):** with
   every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
@@ -94,13 +114,12 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
 - **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) (457 APIs):** FEEDS edges take recall@20 from 0.47 to 0.77, about
   what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool. [Details](#outside-benchmarks-in-detail).
 
-**Use it when** the catalog is too big or too costly to load into every prompt.
-
 The agent runs above use two open-weight models (OpenAI's gpt-oss-120b and Alibaba's qwen3.6-35b-a3b), and OpenAI's gpt-5.6-sol in the Codex CLI for the
 frontier-client run; each scored run's rule was written before it
 ([PREREG.md](PREREG.md)). More results (held-out tasks, catalog size, Neo4j's MCP servers, 1,003 tools) are under
-[Results](#results). `./check.sh` re-checks the agent-run numbers keyless from the committed logs and stores; AppWorld's
+[Results](#results). `./check.sh` re-scores every agent run keyless from the committed logs and stores; AppWorld's
 are committed as counts only, because its data rule keeps the catalog and store out of git.
+
 ## Try it in 60 seconds, no key
 
 ```bash
@@ -110,8 +129,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
-  126-tool graph in run order, each with its reason, with the Cypher Relate ran. Below: recorded runs replayed call by
-  call (10 nearest tools vs Toolgraph), every run scored, where it works by domain, and two live demos: *Run it live*
+  126-tool graph in run order, each with its reason, with the Cypher Relate ran. Below: the guards A/B, what the agent
+  knows at every call (tools in order, what's there, what happened last time, what worked), recorded runs replayed call
+  by call (10 nearest tools vs Toolgraph), every run scored, where it works by domain, and two live demos: *Run it live*
   (the graph writes a skill from a failed run on the real git MCP server, under 10 seconds, needs `uvx`) and *Change git_add
   upstream* (its edges turn stale and the check exits 1).
 - **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, 1,003, or Neo4j's
@@ -122,7 +142,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   CONTAINS its files); on `large.rl` from a recorded session on the real sqlite and filesystem servers
   (`demos/layers_demo.py --record`), an empty layer says how to fill it.
 - `./check.sh` (about 2.5 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
-  network the first time): every number re-checked.
+  network the first time): every agent run re-scored from its committed log.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
 40 (one click); with a key an LLM picks (35-36 of 40). No Python at all: the [static site](#static-site).
@@ -141,36 +161,46 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 
 ## Use case
 
-"What's Apple's stock price?" Search finds `get_stock_price`. But that tool needs a ticker (`get_stock_ticker`) and a
-working connection (`get_wifi_status`), and neither sounds like the request, so they are never loaded. The agent
-fails or guesses. In a pick test on ToolLinkOS (573 fictional tools, nothing run), models shown all 573 tools and
-asked which ones a request needs named the main tool and skipped its prerequisites (their picks held every needed tool
-2-5% of the time, on a 300-request sample). On real MCP servers the difference is also cost: the 573 definitions take 60,554 tokens, the 15 tools Toolgraph returns 942 on
-average (`eval/tokens.py`), and on the real-server task sets our open-model harness used about 5x to 26x fewer prompt tokens with Toolgraph
-(MCPMark's long runs: 22% fewer on average).
+A developer's agent works through MCP servers across sessions: a shop database, a project folder, git. Three things go
+wrong that no single prompt fixes. **It writes where nothing is.** Asked to *"Add a product called 'Graph Mug' that
+costs 12.5 to the shop database"* with the 10 nearest tools, the same model made a new `products` table, wrote the mug
+there and said it had added it; `items` was unchanged. Given `find_tools`, it listed the tables, read the schema and
+inserted into `items` ([both runs](results/coldopen/), replayed by `./check.sh`;
+[side by side](docs/results-table.md#the-cold-open-and-the-real-server-summary)). With the guards on, `call_tool` now
+runs `list_tables` before that write itself and refuses an INSERT into a table the listing lacks. On the 8 tasks of
+the result above, runs without the edges wrote into a folder that did not exist in 29 of 48. **It forgets what is
+there**, so every session lists the tables again or guesses; the environment graph keeps them. **It forgets what
+happened**: yesterday's session inserted rows and left a push failing; the next session opens with that line.
 
-Same model, same request, 126 real MCP tools, real servers: *"Add a product called 'Graph Mug' that costs 12.5 to the
-shop database."* Given the 10 nearest tools, the agent made a new `products` table, wrote the mug there and said it
-had added it; `items` was unchanged. Given `find_tools`, it listed the tables, read the schema and inserted into
-`items` ([both runs](results/coldopen/), replayed by `./check.sh`; [side by side](docs/results-table.md#the-cold-open-and-the-real-server-summary)).
+Search alone does not supply the first steps either: a tool's prerequisites rarely sound like the request. In a pick
+test on ToolLinkOS (573 fictional tools, nothing run), models shown all 573 tools and asked which ones a request needs
+named the main tool and skipped its prerequisites (their picks held every needed tool 2-5% of the time, on a
+300-request sample). Loading every tool costs tokens: the 573 definitions take 60,554 tokens, the 15 tools Toolgraph
+returns 942 on average (`eval/tokens.py`), and on the real-server task sets our open-model harness used about 5x to
+26x fewer prompt tokens with Toolgraph (MCPMark's long runs: 22% fewer on average).
 
-Who has this problem: **MCP gateways and hosts** choosing which tools to expose per request; **agent frameworks**
-whose tool search returns tools similar to the request, not the ones a call depends on; **platform teams with hundreds
-of internal tools**, where "create ticket" needs "get project id" and "check permissions" first, and nobody wrote that
-down.
+Who has this problem: **developers using Claude Code, Codex or Cursor with MCP servers** day to day; **MCP gateways
+and hosts** choosing which tools to expose per request; **platform teams with hundreds of internal tools**, where
+"create ticket" needs "get project id" and "check permissions" first, and nobody wrote that down.
 
 ## How it works
 
 ![How Toolgraph works: 1. your MCP servers (1,003 real tools), 2. the map of what each tool needs first, stored in Neo4j Relate, 3. your agent asks once and gets the steps in order; the map learns from mistakes and notices when a tool changes](docs/how-it-works.svg)
 
 1. **Build.** An LLM reads each tool definition (any MCP server) and writes `DEPENDS_ON` edges into a Relate store,
-   each with a kind (parameter, precondition, state read, fix), a one-line reason and its source.
-2. **Serve.** One MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every server.
-   `find_tools(task)` finds the main tool, walks its prerequisites and returns them in run steps; `call_tool`
-   forwards each call to the real server and warns before a call whose prerequisites haven't run.
-3. **Learn.** A second Relate store records every run; failed-then-fixed calls become learned edges and chains that
-   worked become skills, entering the graph only through review. A changed tool definition marks its edges stale.
-   More (code mode, `feeds`, the impact report, Skills over MCP, mcpfs): [docs/features.md](docs/features.md).
+   each with a kind (parameter, precondition, state read, fix), a one-line reason and its source. Keyless,
+   `toolgraph init` reuses the shipped edges for tools it knows.
+2. **Serve and act.** One MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every
+   server. `find_tools(task)` finds the main tool, walks its prerequisites and returns them in run steps. `call_tool`
+   forwards each call to the real server and, with the guards (on by default; `TOOLGRAPH_GUARDS=0` turns them off),
+   acts on the edges: it runs a read-only prerequisite first, refuses a call whose required state-changing step has
+   not run or an SQL write into a table the last listing lacks, and runs the `VERIFIED_BY` read after a write.
+3. **Remember.** Next to the tool graph, `serve.py` keeps the environment graph (what the listing tools returned,
+   marked stale by a write) and the session handoff (what each session changed and left failing) in `<store>.env.rl`,
+   and the experience memory in `<store>.memory.rl`: failed-then-fixed calls become learned edges, chains that worked
+   become skills, repeated failures become "fails here" proposals, each entering the graph only through review. A
+   changed tool definition marks its edges stale. More (code mode, `feeds`, the impact report, Skills over MCP,
+   mcpfs): [docs/features.md](docs/features.md).
 
 ## The graph writes its own skills
 
@@ -178,7 +208,7 @@ One agent stumbles once, the graph writes the lesson down as a skill, the next a
 `.venv/bin/python demos/skill_loop_demo.py` (keyless, under 10 seconds, needs `uvx`; scripted calls, real git MCP server, memory
 and graph): `git_checkout` fails before `git_create_branch`; the memory writes `(:Skill)-[:USES {i}]->(:Tool)`,
 `DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
-and served over Skills over MCP, it leads the next agent to 0 failed calls
+and served over Skills over MCP, it leads the next agent to 0 failed calls in this scripted demo
 ([step by step](docs/features.md#the-graph-writes-its-own-skills), with the SKILL.md and the Cypher that traces it).
 [Across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer), following
 skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both ways).
@@ -188,7 +218,7 @@ An accepted skill is also a workflow: `run_workflow("skill.<name>", {"path": ...
 
 | Relate feature | Where | What for |
 |---|---|---|
-| Embedded single-file store (`relate-db`) | every `.rl`; `relate.connect` | the graph ships and is reviewed as one file |
+| Embedded single-file store (`relate-db`) | every `.rl`; `relate.connect` | the tool graph ships and is reviewed as one file; the environment and memory stores sit next to it, joined on the tool's name |
 | Cypher 25 `SEARCH` over a vector and a full-text index, filtered before the `LIMIT` | `toolgraph.search`, `NEIGHBORS` | the main tool; edges similar tools have |
 | Quantified path patterns, `UNWIND` + `CALL` subqueries | `toolgraph.walk`, `walk_many`; `serve.ENTRIES` | prerequisites in one walk (edges most builders agree on first, ranked in the same query); the run order computed in the query |
 | `SHORTEST` | `contracts.WHY` | why A needs B |
@@ -199,10 +229,25 @@ An accepted skill is also a workflow: `run_workflow("skill.<name>", {"path": ...
 | `relate serve` (MCP `read_cypher`, Bolt), WebAssembly build | `eval/relate_mcp.py`, `site/` | the same graph for an agent, Neo4j Browser and a browser tab |
 
 ```
+tool graph, <store>.rl (committed)
 (:Tool {name, description, server, schema, def_hash, emb})-[:DEPENDS_ON {kind, required, reason, source, stale, votes}]->(:Tool)
-(:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)   (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)   typed I/O; mined from call logs
 (:Tool)-[:FEEDS {from_field, to_param, why, rank}]->(:Tool)   which result field fills which argument (gaps.py feeds)
-(:Run)-[:STEP {i, ok, error}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)   experience memory (own store)
+(:Tool)-[:VERIFIED_BY {reason, source}]->(:Tool)   the read that shows a write landed (verify.py)
+(:Tool)-[:CONSUMES]->(:Type)<-[:PRODUCES]-(:Tool)   (:Tool)-[:CALLED_AFTER {n, ok}]->(:Tool)   typed I/O; mined from call logs
+
+environment graph and session handoff, <store>.env.rl (written by serve.py)
+(:Table {server, name, seen_at, described_at, stale})-[:LISTED_BY]->(:Tool)   (:Table)-[:HAS_COLUMN]->(:Column {name, type})
+(:Dir {server, path, seen_at, stale})-[:CONTAINS]->(:Dir|:File)   (:Dir)-[:LISTED_BY]->(:Tool)
+(:Session {started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows}]->(:Table|:File|:Dir|:Effect)
+(:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})
+
+experience memory, <store>.memory.rl (written by serve.py)
+(:Run)-[:STEP {i, ok, error, args}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)
+(:Skill)-[:USES {i}]->(:Tool)   (:Skill)-[:DISTILLED_FROM]->(:Run)   (:Skill)-[:AVOIDS]->(:AntiPattern)-[:GROUNDED_IN {i}]->(:Run)
+(:FailsHere {tool, error, count, runs, instead, status})   accepted: a fix edge on the tool graph (memory.py accept-fact)
+
+Bash memory, one store per project (the Claude Code plugin)
+(:Command {key, last_ok})-[:FAILED]->(:Failure)   (:Command)-[:FIXED_BY {count, last_at}]->(:Command)
 ```
 
 **Search, then traverse,** in one store: `SEARCH` over the vector index (full-text without a key), then a quantified
@@ -226,8 +271,9 @@ git.git_commit git.git_add` runs `SHORTEST` ("changes must be staged before a co
 (`relate-db`), with no server to start. Why: the tool graph ships beside the MCP server config and changes only through
 review, so one file is one commit (read as text in `stores/demo.edges.txt`) and one thing to copy to a host; the MCP server,
 the page and `relate serve` (Bolt, MCP) open the same file read-only. Not in-memory, because the graph behind every
-number must persist and be committed; not a directory, because nothing writes to it during use (experience memory goes
-to a separate `<store>.memory.rl`). `relate serve -d stores/demo.rl --read-only --bolt 7687` ([Relate CLI](https://relatedb.ai))
+number must persist and be committed, and the environment and memory must survive the session; not a directory,
+because nothing writes to the tool graph during use (what the agent saw and did goes to the separate single-file
+`<store>.env.rl` and `<store>.memory.rl`, so the reviewed file never changes under the agent). `relate serve -d stores/demo.rl --read-only --bolt 7687` ([Relate CLI](https://relatedb.ai))
 opens it in Neo4j Browser ([how, with a screenshot](docs/details.md#open-the-graph-in-neo4j-browser)).
 
 ## Setup and run

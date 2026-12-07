@@ -1,5 +1,6 @@
 /* Built on Neo4j Relate: a thin-bordered grid (lines between cells), then the real queries and Relate's refusals. */
-.rl-lead { margin: 20px 0 40px; }
+.rl-lead { margin: 20px 0 20px; }
+.rl-model { margin: 0 0 32px; font-size: 12px; white-space: pre; border: 1px solid var(--line); border-radius: var(--radius); }
 .rl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
 .rl-cell { background: var(--ink); padding: 24px 24px 20px; }
 .rl-cell h3 { font-size: 19px; margin-bottom: 10px; }
