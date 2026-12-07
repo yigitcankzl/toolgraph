@@ -1687,8 +1687,24 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
             hits = search(db, task)
             try:
                 none = "part" if config(db)["nomatch"] == "any-part" else True
-                if not hits or pick_main(task, list(hits)[:10], hits, none, server_notes(db, list(hits)[:10])) is None:
+                if not hits:
                     return []
+                if pick_main(task, list(hits)[:10], hits, none, server_notes(db, list(hits)[:10])) is None:
+                    # the check saw the whole request's 10 nearest tools, which for a request of several parts ("fetch the
+                    # CSV and import it into the shop database") can miss every part's tool: ask once more with each
+                    # action's main tool among the candidates; still none (book a flight to Paris): no match.
+                    # Set after the graph-removed run (24 of 109 find_tools calls answered [], post hoc)
+                    import decompose
+                    acts = []
+                    names = decompose.find(db, task, k, mode, acts, hits)
+                    cands = list(dict.fromkeys(acts + list(hits)))[:10]
+                    desc = {**hits, **{r["n"]: r["d"] or "" for r in db.execute(
+                        "MATCH (t:Tool) WHERE t.name IN $n RETURN t.name AS n, t.description AS d", {"n": acts})}}
+                    if not acts or pick_main(task, cands, desc, none, server_notes(db, cands)) is None:
+                        return []
+                    if mains is not None:
+                        mains.extend(acts)
+                    return names
             except (Exception, SystemExit) as e:
                 print(f"main-tool pick failed ({str(e)[:120]}); no no-match check", file=sys.stderr)
         import decompose
