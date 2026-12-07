@@ -31,6 +31,7 @@
 
 /* the graph */
 .exg { position: relative; height: clamp(440px, calc(100vh - 290px), 880px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.exg.exg-layers { height: clamp(560px, calc(100vh - 230px), 1040px); }
 .exg svg { display: block; max-width: none; cursor: grab; font-family: var(--sans); }
 .exg svg:active { cursor: grabbing; }
 .exg-err { padding: 24px; font-size: var(--small); }
@@ -165,7 +166,59 @@
   .ex-stores button:nth-child(odd) { border-left: 0; }
   .ex-bar form { flex-basis: 100%; }
   .exg { height: 62vh; min-height: 380px; }
+  .exg.exg-layers { height: 78vh; min-height: 480px; }
   .ex-whyrow .btn { margin-left: 0; }
   .ex-side { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .exg * { animation: none !important; } }
+
+/* the three layers: memory above the tools, the environment below (layers.js, /api/layers) */
+.ex { --mem: #e0a83e; --env: #3fb9c9; }
+[data-theme="light"] .ex { --mem: #9a5b00; --env: #0b7285; }
+.ex-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ex-layers-h { color: var(--label); margin-right: 4px; }
+.ex-layer { display: inline-flex; align-items: center; gap: 7px; background: none; color: var(--mute); border: 1px solid var(--line); border-radius: 3px;
+            padding: 4px 10px; cursor: pointer; font: 400 13px var(--sans); }
+.ex-layer span:last-child { color: var(--label); font-size: 12px; }
+.ex-layer:hover { color: var(--text); border-color: var(--mute); }
+.ex-layer[aria-pressed="true"] { color: var(--text); background: var(--sunk); }
+.ex-layer[aria-pressed="false"] .k-swatch { background: none; }
+.k-swatch { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid var(--node); background: var(--node); }
+.ex-layer.memory .k-swatch, .ex-layer-row.memory .k-swatch { border-color: var(--mem); background: var(--mem); transform: rotate(45deg) scale(.85); }
+.ex-layer.env .k-swatch, .ex-layer-row.env .k-swatch { border-color: var(--env); background: var(--env); }
+.ex-layer-row .ex-edge-top { align-items: center; }
+.ex-layer-row strong { font-weight: 500; }
+.ex-fill code { font-size: 12px; overflow-wrap: anywhere; }
+.ex-lead { margin: 0 0 8px; }
+.k-diamond { width: 9px; height: 9px; background: var(--mem); transform: rotate(45deg); }
+.k-square { width: 9px; height: 9px; background: var(--env); border-radius: 1.5px; }
+
+.exg-band rect { fill: color-mix(in srgb, var(--text) 1.5%, transparent); stroke: var(--line); stroke-dasharray: 2 4; }
+.exg-band text { font: 600 11px var(--mono); letter-spacing: .04em; }
+.exg-band.memory text { fill: var(--mem); }
+.exg-band.env text { fill: var(--env); }
+.exg-edges line.anchor { stroke: var(--mute); stroke-width: 1.5; }
+.exg-edges line.anchor.opt { stroke-dasharray: 4 3; }
+.exg-anchor { fill: none; stroke: var(--text); stroke-width: 1.25; stroke-opacity: .55; }
+.exg-cross path { fill: none; stroke-width: 1.25; stroke-opacity: .7; }
+.exg-cross path.memory { stroke: var(--mem); }
+.exg-cross path.env { stroke: var(--env); }
+.exg-cross path.inner { stroke-dasharray: 3 3; stroke-opacity: .6; }
+.exg-cross.picked path { stroke-opacity: .2; }
+.exg-cross.picked path.near { stroke-opacity: 1; stroke-width: 2.25; }
+.exg-lnode path, .exg-lnode rect, .exg-lnode circle { stroke: var(--raise); stroke-width: 1.5; }
+.exg-lnode.memory path, .exg-lnode.memory circle { fill: var(--mem); }
+.exg-lnode.k-Run circle { fill: var(--raise); stroke: var(--mem); }
+.exg-lnode.k-AntiPattern path { fill: var(--raise); stroke: var(--bad); stroke-width: 1.75; }
+.exg-lnode.k-FailsHere path { fill: var(--bad); }
+.exg-lnode.env rect { fill: var(--env); }
+.exg-lnode.k-Dir rect { fill: var(--raise); stroke: var(--env); stroke-width: 1.75; }
+.exg-lnode.stale rect { stroke: var(--bad); stroke-dasharray: 2 2; }
+.exg-lnode text { font: 11px var(--mono); fill: var(--text); paint-order: stroke; stroke: var(--raise); stroke-width: 3px; stroke-linejoin: round; }
+.exg-lnode.k-Run text, .exg-lnode.k-File text { fill: var(--mute); }
+.exg-lnodes.picked .exg-lnode { opacity: .45; }
+.exg-lnodes.picked .exg-lnode.near, .exg-lnodes.picked .exg-lnode.sel { opacity: 1; }
+.exg-lnode.sel text { font-weight: 600; }
+.exg-lnode.sel path, .exg-lnode.sel rect, .exg-lnode.sel circle { stroke: var(--text); stroke-width: 2; }
+.exg-hits rect { fill: transparent; cursor: pointer; }
+.exg-on .exg-cross:not(.picked) path { stroke-opacity: .25; }

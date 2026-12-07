@@ -117,7 +117,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 - **The graph:** http://127.0.0.1:8000/explorer. Every tool of a store (126, 43, 43 with 18 skills, 1,003, or Neo4j's
   157 after fix v2) grouped by server; click a tool for what it needs first and what needs it (kind, required, reason,
   source, stale), describe a task to light its steps, ask why one tool needs another (a shortest path), each with its
-  Cypher.
+  Cypher. Three layers in one graph, each toggled: the experience memory above the tools (a Skill USES its tools,
+  DISTILLED_FROM done runs, AVOIDS a failed call) and the environment below (a Table LISTED_BY `list_tables`, a folder
+  CONTAINS its files); on `large.rl` from a recorded session on the real sqlite and filesystem servers
+  (`demos/layers_demo.py --record`), an empty layer says how to fill it.
 - `./check.sh` (about 2.5 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every number re-checked.
 
@@ -314,6 +317,7 @@ loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hook
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl`, `<store>.calls.jsonl` | Experience memory (runs, steps, learned edges, skills) and the call log, created by `serve.py` next to the store, git-ignored |
 | `<store>.env.rl` | The environment graph: tables, columns and directories the tools listed, with when (`TOOLGRAPH_ENV=off` turns it off), created by `serve.py`, git-ignored |
+| `results/layers/large.{env,memory}.rl` | One recorded session's environment graph and experience memory on `large.rl` (`demos/layers_demo.py --record`: five `serve.py` sessions on the real sqlite and filesystem servers): the explorer's layers when `stores/large.rl` has none of its own |
 | `catalogs/` (`catalog.*.json`, `servers.*.json`), `data/`, `results/` | Tool definitions and how to start the servers; datasets (ToolLinkOS, MIT) and labelled requests; raw agent runs and saved model picks |
 
 All in single-file mode (above); every store and file: [docs/details.md](docs/details.md#where-the-data-lives). The

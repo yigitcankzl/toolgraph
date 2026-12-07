@@ -4,6 +4,7 @@ import { Glyph, ThemeToggle } from "../sections/Nav.jsx";
 import { litFromFind } from "../sections/Graph.jsx";
 import Footer from "../sections/Footer.jsx";
 import Canvas from "./Canvas.jsx";
+import { LAYER_NAME, layerCounts, layerGraph, litFromLayer } from "./layers.js";
 import "./Explorer.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
@@ -50,6 +51,104 @@ function useStoreGraph(store) {
     return () => { live = false; };
   }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
   return g[store] || null;
+}
+
+// the store's environment and experience memory (app.py /api/layers), next to its tool graph
+function useStoreLayers(store) {
+  const [g, setG] = useState({});
+  useEffect(() => {
+    if (!store || g[store]) return;
+    let live = true;
+    getJSON(`/api/layers?store=${store}`).then((x) => live && setG((o) => ({ ...o, [store]: x })), (e) => live && setG((o) => ({ ...o, [store]: { error: e } })));
+    return () => { live = false; };
+  }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
+  return g[store] || null;
+}
+
+const SHOW_ALL = { tools: true, env: true, memory: true };
+const layerFile = (l) => (l?.file ? `${l.file}${l.recorded ? ", a recorded session (demos/layers_demo.py)" : ""}` : "");
+
+function LayerToggles({ show, setShow, counts, data }) {
+  return (
+    <div className="ex-layers" role="group" aria-label="Layers">
+      <span className="ex-layers-h">Layers</span>
+      {["tools", "env", "memory"].map((k) => {
+        const empty = k !== "tools" && data && !data.error && !counts[k];
+        return (
+          <button key={k} type="button" className={`ex-layer ${k}`} aria-pressed={show[k]} title={empty ? data[k].fill : undefined}
+                  onClick={() => setShow({ ...show, [k]: !show[k] })}>
+            <span className="k-swatch" aria-hidden="true" />{LAYER_NAME[k]}<span>{empty ? "empty" : counts[k] || ""}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function LayersSummary({ data, counts, info }) {
+  if (!data) return <p className="ex-note">Reading the layers from Relate</p>;
+  if (data.error) return <p className="ex-note">{STATIC ? "The layers could not load." : "The layers need the local server (app.py)."}</p>;
+  const row = (k, file, what) => (
+    <li key={k} className={`ex-layer-row ${k}`}>
+      <div className="ex-edge-top"><span className="k-swatch" aria-hidden="true" /><strong>{LAYER_NAME[k]}</strong>
+        <span className="ex-srv">{counts[k] || "empty"}</span></div>
+      <p className="ex-reason">{what}</p>
+      {k !== "tools" && !counts[k] ? <p className="ex-reason ex-fill">How to fill it: <code>{data[k].fill}</code></p>
+        : <p className="ex-meta"><span>from <code>{file}</code></span></p>}
+    </li>
+  );
+  return (
+    <section className="ex-block">
+      <h3 className="ex-h">Three layers, one graph</h3>
+      <p className="ex-small ex-lead">Joined on the tool's name: a Skill USES a tool, a Table is LISTED_BY the tool that listed it, and the tool DEPENDS_ON others in the store.</p>
+      <ul className="ex-edges">
+        {row("memory", layerFile(data.memory), "What runs taught: (:Skill)-[:USES]->(:Tool), DISTILLED_FROM the done runs, AVOIDS an (:AntiPattern) GROUNDED_IN the failed call; (:FailsHere).")}
+        {row("tools", info?.file, "(:Tool)-[:DEPENDS_ON]->(:Tool), with FEEDS and VERIFIED_BY: what each tool needs first and why.")}
+        {row("env", layerFile(data.env), "What the listing tools saw: (:Table)-[:LISTED_BY]->(:Tool) with its columns, (:Dir)-[:CONTAINS]->(:File), each with seen_at and stale.")}
+      </ul>
+      <Cypher qs={data.cypher} what="The Cypher that read the layers" />
+    </section>
+  );
+}
+
+function LayerPanel({ node, LG, graph, onPick, onPickLayer, data }) {
+  if (!node) return <p className="ex-note">{data ? "No such node in this store's layers." : "Reading the layers from Relate"}</p>;
+  const d = node.data, tool = (t) => <ToolLink name={t} onPick={onPick} />;
+  const links = (dir) => [...LG.cross, ...LG.inner].filter((e) => (dir === "out" ? e.from : e.to) === node.id);
+  const nodeLink = (id) => { const n = LG.nodes.get(id); return n ? <button type="button" className="ex-link" onClick={() => onPickLayer(id)}><code>{n.label}</code></button> : <code>{id}</code>; };
+  const deps = graph && !graph.error ? graph.edges.filter((e) => !["USES", "REQUIRES", "GUIDED_BY"].includes(e.kind)) : [];
+  const needers = (node.listers || []).flatMap((t) => deps.filter((e) => e.target === t).map((e) => ({ ...e, lister: t })));
+  const file = layerFile(data?.[node.layer]);
+  return (
+    <div aria-live="polite">
+      <h2 className="ex-title"><code>{node.label}</code></h2>
+      <p className="ex-sub">(:{node.kind}) in the {LAYER_NAME[node.layer].toLowerCase()} layer, <code>{file}</code></p>
+      {node.kind === "Skill" && <p className="ex-desc">{d.description}</p>}
+      {node.kind === "Run" && <p className="ex-desc">Task: “{d.task}”. Run {d.seq}, {d.done ? "reported done by the host" : "not reported done"}.</p>}
+      {node.kind === "AntiPattern" && <p className="ex-desc"><code>{d.tool}</code> failed{d.before?.length ? <> before <code>{d.before.map(short).join(", ")}</code> had run</> : ""}: {d.error}</p>}
+      {node.kind === "FailsHere" && <p className="ex-desc"><code>{d.tool}</code> failed {d.count} times here ({d.status}): {d.error}{d.instead ? <>; ran ok after it: <code>{d.instead}</code></> : ""}</p>}
+      {node.kind === "Table" && (
+        <p className="ex-desc">On the <strong>{d.server}</strong> server, listed {d.seen_at}{d.described_at ? `, described ${d.described_at}` : ""}.
+          {d.stale ? " Stale: a write changed the schema since; the next call that needs it lists again." : ""}{d.columns?.length ? <><br />Columns: <code>{d.columns.join(", ")}</code></> : ""}</p>
+      )}
+      {node.kind === "Dir" && <p className="ex-desc"><code>{d.path}</code>{d.seen_at ? `, listed ${d.seen_at}` : ""}{d.stale ? ", stale" : ""}</p>}
+      {node.kind === "File" && <p className="ex-desc"><code>{d.path}</code></p>}
+      <section className="ex-block">
+        <h3 className="ex-h">Its relationships</h3>
+        <ul className="ex-plain">
+          {links("out").map((e) => <li key={e.to + e.rel}>-[:{e.rel}{e.i != null ? ` {i: ${e.i}}` : ""}]-&gt; {LG.nodes.has(e.to) ? nodeLink(e.to) : tool(e.to)}{!LG.nodes.has(e.to) && <span className="ex-srv"> a tool in the tool graph</span>}</li>)}
+          {links("in").map((e) => <li key={e.from + e.rel}>&lt;-[:{e.rel}]- {nodeLink(e.from)}</li>)}
+        </ul>
+      </section>
+      {needers.length > 0 && (
+        <section className="ex-block">
+          <h3 className="ex-h">Tools that need the listing first <span>{needers.length}</span></h3>
+          <ul className="ex-plain">{needers.map((e) => <li key={e.source + e.lister}>{tool(e.source)} DEPENDS_ON <code>{short(e.lister)}</code> <span className="ex-srv">{e.required === false ? "optional" : "required"}{e.kind ? `, ${e.kind}` : ""}</span></li>)}</ul>
+          <p className="ex-small">The environment graph keeps <code>{short(node.listers[0])}</code>'s answer: with <code>TOOLGRAPH_GUARDS=1</code> a later session gets it from here in place of the call while it is not stale.</p>
+        </section>
+      )}
+    </div>
+  );
 }
 
 function Cypher({ qs, what = "The Cypher that ran" }) {
@@ -231,7 +330,7 @@ function WhyPanel({ res, onPick, onAsk }) {
   );
 }
 
-function StorePanel({ graph, info }) {
+function StorePanel({ graph, info, layers, counts }) {
   if (!graph || graph.error) return <p className="ex-note">{graph?.error ? (STATIC ? "The graph could not load." : "The graph needs the local server (app.py).") : "Reading the graph from Relate"}</p>;
   const tools = graph.nodes.filter((n) => !n.skill), skills = graph.nodes.filter((n) => n.skill);
   const deps = graph.edges.filter((e) => !["USES", "REQUIRES", "GUIDED_BY"].includes(e.kind));
@@ -254,6 +353,7 @@ function StorePanel({ graph, info }) {
         <dl className="ex-counts">{count((e) => e.provenance || "not recorded").map(([k, n]) => <div key={k}><dt><code>{k}</code></dt><dd>{fmt(n)}</dd></div>)}</dl>
         <p className="ex-small">Marked stale (the tool changed upstream since the line was written): {stale}.</p>
       </section>
+      <LayersSummary data={layers} counts={counts} info={info} />
     </div>
   );
 }
@@ -276,8 +376,15 @@ export default function Explorer({ params }) {
   const want = ALIAS[params.get("store")] || params.get("store") || "large";
   const [store, setStore] = useState(want);
   const graph = useStoreGraph(stores ? store : null);
+  const layersData = useStoreLayers(stores ? store : null);
+  const LG = useMemo(() => layerGraph(layersData), [layersData]);
+  const [show, setShow] = useState(() => {
+    const p = params.get("layers");
+    return p == null ? SHOW_ALL : { tools: p.split(",").includes("tools"), env: p.split(",").includes("env"), memory: p.split(",").includes("memory") };
+  });
   const [sel, setSel] = useState(() =>
-    params.get("tool") ? { type: "tool", name: params.get("tool") }
+    params.get("node") ? { type: "layer", id: params.get("node") }
+    : params.get("tool") ? { type: "tool", name: params.get("tool") }
       : params.get("task") ? { type: "task", task: params.get("task"), main: params.get("main") || null }
         : params.get("a") && params.get("b") ? { type: "why", a: params.get("a"), b: params.get("b") } : null);
   const [res, setRes] = useState(null);
@@ -298,8 +405,16 @@ export default function Explorer({ params }) {
 
   // run the selection against the store; the URL follows, so any view can be linked
   const key = JSON.stringify([store, sel]);
+  const shown = Object.keys(SHOW_ALL).filter((k) => show[k]).join(",");
+  useEffect(() => {
+    const u = new URLSearchParams(location.search);
+    if (shown === "tools,env,memory") u.delete("layers"); else u.set("layers", shown);
+    history.replaceState(null, "", `${location.pathname}?${u}`);
+  }, [shown]);
   useEffect(() => {
     const u = new URLSearchParams({ store });
+    if (shown !== "tools,env,memory") u.set("layers", shown);
+    if (sel?.type === "layer") u.set("node", sel.id);
     if (sel?.type === "tool") u.set("tool", sel.name);
     if (sel?.type === "task") { u.set("task", sel.task); if (sel.main) u.set("main", sel.main); }
     if (sel?.type === "why") { u.set("a", sel.a); u.set("b", sel.b); }
@@ -309,6 +424,7 @@ export default function Explorer({ params }) {
     let live = true;
     const done = (r) => { if (live) { setRes(r); setFitKey((k) => k + 1); } };
     const fail = () => live && setRes({ error: true });
+    if (sel.type === "layer") done({ layer: sel.id });
     if (sel.type === "tool") api("tool", store, { name: sel.name }).then(done, fail);
     if (sel.type === "task") api("find", store, { task: sel.task, ...(sel.main ? { main: sel.main } : {}) }).then((data) => done({ task: sel.task, main: sel.main, data, lit: litFromFind(data) }), fail);
     if (sel.type === "why") Promise.all([api("why", store, { a: sel.a, b: sel.b }), api("why", store, { a: sel.b, b: sel.a })])
@@ -343,17 +459,21 @@ export default function Explorer({ params }) {
       if (!main || (main.weak_match && !res.main)) return null;
       return { steps: res.lit.steps, edges: res.lit.edges };
     }
+    if (sel?.type === "layer") return litFromLayer(LG.nodes.get(sel.id), LG, graph);
     if (sel?.type === "why" && res.data?.path) {
       const ch = [...res.data.path.chain].reverse();
       return { steps: ch.map((name, i) => ({ name, num: i + 1, main: i === ch.length - 1 })), edges: ch.slice(1).map((to, i) => ({ from: ch[i], to })) };
     }
     return null;
-  }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [res, LG, graph]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const info = stores?.find((s) => s.id === store);
   const tools = names.size, servers = graph && !graph.error ? new Set(graph.nodes.filter((n) => !n.skill).map((n) => n.server)).size : 0;
   const label = `The tool graph of ${info?.file || "the store"}: ${tools} tools from ${servers} MCP servers, grouped by server, a line from a tool to one it needs first.` +
     (lit ? ` Lit: ${lit.steps.map((s) => (s.num != null ? `${s.num}, ${short(s.name)}` : short(s.name))).join("; ")}.` : "");
+  const counts = layerCounts(layersData, graph);
+  const titles = { memory: `MEMORY  ${counts.memory}  ·  ${layersData?.memory?.file || ""}`, env: `ENVIRONMENT  ${counts.env}  ·  ${layersData?.env?.file || ""}` };
+  const pickLayer = (id) => setSel({ type: "layer", id });
   const storeLabel = (s) => (s.skills ? `${fmt(s.tools)} tools, ${s.skills} skills` : `${fmt(s.tools)} tools`) + (s.note ? `, ${s.note}` : "");
 
   return (
@@ -398,7 +518,9 @@ export default function Explorer({ params }) {
                 )}
                 <datalist id="ex-tools">{[...names].map((n) => <option key={n} value={n} />)}</datalist>
               </div>
-              <Canvas graph={graph} lit={lit} active={active} onActive={setActive} onPick={pickTool} label={label} fitKey={`${store}|${fitKey}`} />
+              <LayerToggles show={show} setShow={setShow} counts={counts} data={layersData} />
+              <Canvas graph={graph} lit={lit} active={active} onActive={setActive} onPick={pickTool} label={label} fitKey={`${store}|${fitKey}|${shown}`}
+                      layers={LG} show={show} layerSel={sel?.type === "layer" ? sel.id : null} onPickLayer={pickLayer} titles={titles} />
               <ul className="ex-legend" aria-hidden="true">
                 {sel?.type === "tool" && lit ? (
                   <>
@@ -418,6 +540,8 @@ export default function Explorer({ params }) {
                     <li><span className="k-region" />an MCP server</li>
                     <li><span className="k-dot" />a tool</li>
                     <li><span className="k-line base" />one needs the other first</li>
+                    {(show.memory && counts.memory) ? <li><span className="k-diamond" />a skill (memory), USES its tools</li> : null}
+                    {(show.env && counts.env) ? <li><span className="k-square" />a table or folder (environment), LISTED_BY a tool</li> : null}
                     <li>Drag to move; scroll or use + and &minus; to zoom</li>
                   </>
                 )}
@@ -427,7 +551,8 @@ export default function Explorer({ params }) {
               {sel && (
                 <button type="button" className="ex-back" onClick={() => { setSel(null); setFitKey((k) => k + 1); }}>Back to the store</button>
               )}
-              {!sel && <StorePanel graph={graph} info={info} />}
+              {!sel && <StorePanel graph={graph} info={info} layers={layersData} counts={counts} />}
+              {sel?.type === "layer" && <LayerPanel node={LG.nodes.get(sel.id)} LG={LG} graph={graph} onPick={pickTool} onPickLayer={pickLayer} data={layersData} />}
               {sel?.type === "tool" && <ToolPanel data={res?.error ? { tool: null } : res} onPick={pickTool} active={active} setActive={setActive} />}
               {sel?.type === "task" && <TaskPanel res={res} onPick={pickTool} onMain={(m) => setSel({ type: "task", task: sel.task, main: m })} active={active} setActive={setActive} />}
               {sel?.type === "why" && <WhyPanel res={res} onPick={pickTool} onAsk={ask} />}
