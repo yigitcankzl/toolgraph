@@ -1837,6 +1837,13 @@ prerequisite; without them, none did. The two gpt-oss import_products runs that 
 Toolgraph arm; rep 1 also in the no-edge arm) got only empty lists and replied that no tool could fetch the file. The
 committed new-domains run (47/48) was on an older serve.py and is not reused here.
 
+Change after this run, post hoc, not measured by any agent run: the empty lists came from the no-match check, which
+saw only the whole request's 10 nearest tools and, for a request of several parts, could miss every part's tool
+(`fetch.fetch` was 2nd nearest for the Enterprise price task and the check still said none). toolgraph.find now asks
+once more with each action's main tool among the candidates. On 5 multi-part requests from these tasks' logs it went
+from 5 empty to 0; on 8 requests no tool here serves, from 7 empty to 6 ("what is the weather in Berlin" now gets
+`brave_web_search`; "schedule a dentist appointment" was already answered before). One keyed check, run once.
+
 Dev runs before the scored run (not scored): 2 in `results/large-agent-dev-noedges-gpt-oss-120b.jsonl`. Raw runs:
 `results/large-agent-noedges-<model>.jsonl`; table: `.venv/bin/python eval/noedges_agent.py score` (no key).
 
