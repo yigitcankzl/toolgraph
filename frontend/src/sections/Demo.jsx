@@ -134,7 +134,8 @@ export default function Demo() {
   const [list, setList] = useState(null);
   const [failedLoad, setFailedLoad] = useState(false);
   const [key, setKey] = useState("cold");
-  const [t, setT] = useState(0); // opens unresolved: Play reveals what each agent did and what the database holds
+  const [t, setT] = useState(Infinity); // opens on the end frame (what each agent did, what the database holds); Play replays it
+  const touched = useRef(false); // the reader played or picked a step: only then the stage scrolls itself into view
   const [playing, setPlaying] = useState(false);
   const [mark, setMark] = useState(null); // the step last clicked, to scroll the log to it
   const narrow = useMedia(NARROW); // a phone: the two panels become two tabs
@@ -180,15 +181,15 @@ export default function Demo() {
   }, [now, playing, mark]);
 
   // from a held step (a step button), Play moves on at once: the reader has already read it
-  const play = () => { if (now >= end) setT(0); else if (!playing && mark != null) setT(now + 1); setPlaying(!playing || now >= end); };
-  const restart = () => { setT(0); setPlaying(true); setMark(null); setPane("log"); };
+  const play = () => { touched.current = true; if (now >= end) setT(0); else if (!playing && mark != null) setT(now + 1); setPlaying(!playing || now >= end); };
+  const restart = () => { touched.current = true; setT(0); setPlaying(true); setMark(null); setPane("log"); };
   const choose = (k) => { setKey(k); restart(); };
-    const jump = (i) => { setT(stepEnd[i]); setPlaying(false); setMark(i); };
+  const jump = (i) => { touched.current = true; setT(stepEnd[i]); setPlaying(false); setMark(i); };
 
   // the opening example: when what went wrong comes up, bring the whole graph on screen if part of it is off screen
   const stageRef = useRef(null);
   useEffect(() => {
-    if (!stageRef.current || step === 0) return;
+    if (!stageRef.current || step === 0 || !touched.current) return;
     const id = setTimeout(() => { // once the step's lines are laid out
       const st = stageRef.current, behavior = reducedMotion() ? "auto" : "smooth";
       // a phone: the legend and the lane switch, then the shown lane's name, reason and graph; a wide screen: the whole strip
@@ -206,7 +207,7 @@ export default function Demo() {
   // stage, legend to Toolgraph's row, when it fits (the end frame)
   const finished = now >= end && end > 0;
   useEffect(() => {
-    if (!finished || !stageRef.current) return;
+    if (!finished || !stageRef.current || !touched.current) return;
     const id = setTimeout(() => {
       const st = stageRef.current, out = st?.querySelector(".lane-tg .lane-db");
       if (!out) return;
@@ -248,7 +249,7 @@ export default function Demo() {
       const item = { key: "sb", label: d.label, from, request: tidy(entry.tasks[x.scenario]), flat: a, tg: b, model: x.model,
                      run: `run ${d.rep + 1}`, tally: `Opened from ${from}, next to the same model's run ${d.rep + 1} ${x.arm === "toolgraph" ? "with search alone" : "with Toolgraph"}.` };
       setList((l) => [...l.filter((i) => i.key !== "sb"), item]);
-      setKey("sb"); setMark(null); setPane("log");
+      touched.current = true; setKey("sb"); setMark(null); setPane("log");
       setT(x.arm === "toolgraph" ? a.calls.length + 2 : 0); setPlaying(true);
       selectRef.current?.focus({ preventScroll: true });
     };

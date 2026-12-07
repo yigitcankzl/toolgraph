@@ -4,9 +4,10 @@ import "./Nav.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
 const LINKS = [
-  ["Real runs", "#demo"],
+  ["The problem", "#problem"],
   ["How it works", "#how-it-works"],
   ["Skills", "#skills"],
+  ["Results", "#measured"],
   ["Relate", "#relate"],
   ["Explorer", page("/explorer")],
   ["GitHub", REPO],

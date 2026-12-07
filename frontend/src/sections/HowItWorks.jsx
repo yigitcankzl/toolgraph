@@ -1,7 +1,6 @@
 // How it works: three real steps, each a text column and a thin-lined box diagram (see frontend/DESIGN.md).
 import { useRef } from "react";
 import { useSeenOnce } from "../motion.jsx";
-import { Fold } from "../layout.jsx";
 import "./HowItWorks.css";
 
 const SERVERS = [
@@ -29,11 +28,10 @@ const STEPS = [
 ];
 // optional steps that change state are not numbered: find_tools lists them as only if needed
 const ONLY_IF = ["create_table", "only if needed, it changes state: The target table must exist before an INSERT/UPDATE/DELETE can succeed"];
-const CONFIG = `{"mcpServers": {"toolgraph": {
-  "command": "/path/to/toolgraph/.venv/bin/python",
-  "args": ["/path/to/toolgraph/serve.py",
-           "/path/to/toolgraph/catalogs/servers.demo.json",
-           "/path/to/toolgraph/stores/demo.rl"]}}}`;
+// the walk find_tools runs from the main tool, as in toolgraph.py (shortened)
+const WALK = `MATCH (t:Tool {name: $main})
+OPTIONAL MATCH p = (t)(()-[:DEPENDS_ON]->()){1,4}(d:Tool)
+RETURN d.name, [r IN relationships(p) | r.reason]`;
 
 // each diagram's arrows draw once, in run order, the first time it is on screen; the boxes never wait
 function useDraw() {
@@ -134,7 +132,11 @@ export default function HowItWorks() {
             <span className="hw-num">2</span>
             <h3 className="hw-title">Write down what runs first, and why</h3>
             <p>For each tool, an LLM notes which tools run before it, the reason, and whether the step is required. The
-              map is a graph in Neo4j Relate: one file you review and commit with your code.</p>
+              map is a graph in Neo4j Relate: one file you review and commit with your code. Failures measured on your
+              setup are kept on the same edges.</p>
+            <p className="hw-small"><code>(:Tool)-[:DEPENDS_ON {"{"}kind, required, reason, source{"}"}]-&gt;(:Tool)</code>, and
+              the walk that answers a task, one Cypher query on Relate:</p>
+            <pre className="log hw-config">{WALK}</pre>
           </div>
           <MapDiagram />
         </div>
@@ -144,11 +146,9 @@ export default function HowItWorks() {
             <span className="hw-num">3</span>
             <h3 className="hw-title">One call, every step in order</h3>
             <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason.</p>
-            <p className="hw-small">Connect it once: one entry in your MCP config. The agent gets <code>find_tools</code>,
-              and <code>call_tool</code>, which forwards each call to the real server.</p>
-            <Fold bare className="hw-fold" summary={<span>The MCP config entry</span>}>
-              <pre className="log hw-config">{CONFIG}</pre>
-            </Fold>
+            <p className="hw-small">The agent gets <code>find_tools</code>, and <code>call_tool</code>, which forwards
+              each call to the real server and records it, so failed runs become <a href="#skills">skills</a> and a
+              changed tool <a href="#keeps-itself-right">flags its steps</a>.</p>
           </div>
           <CallDiagram />
         </div>

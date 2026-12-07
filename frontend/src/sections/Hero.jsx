@@ -1,4 +1,3 @@
-import { CODEX } from "./Frontier.jsx";
 import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
@@ -36,19 +35,6 @@ const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
 const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks`;
 const NEW_DOMAINS = `${RESULTS}#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs`;
 const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
-
-// CODEX RUN 6: one line here, the numbers and the logs in Frontier.jsx (CODEX). To drop the claim, delete CodexClaim,
-// <CodexClaim /> and Frontier.
-function CodexClaim() {
-  return (
-    <div className="hero-claim hero-claim-codex">
-      <p className="hero-claim-line">
-        In front of the Codex CLI too: calls to tools measured failing on Relate went from {CODEX.known} to none, same{" "}
-        {CODEX.done} done. <a href="#frontier-client">See the two logs</a>
-      </p>
-    </div>
-  );
-}
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -434,31 +420,50 @@ function watchMug() {
 }
 const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>;
 
+const INSTALL = "uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write";
+
+// the one install command (init.py): it finds the host's MCP config, so every host gets the same line
+function Install() {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(INSTALL).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  return (
+    <div className="hero-install">
+      <div className="hero-cmd">
+        <code><span aria-hidden="true">$ </span>{INSTALL}</code>
+        <button type="button" onClick={copy} aria-label="Copy the install command">{copied ? "Copied" : "Copy"}</button>
+      </div>
+      <p className="hero-install-note">
+        Finds your Claude Code, Codex, Cursor, Claude Desktop or VS Code config and puts one <code>toolgraph</code> entry
+        in front of your servers, after a backup (<code>--undo</code> restores it). Restart your agent: it sees{" "}
+        <code>find_tools</code> and <code>call_tool</code>. Needs <a href="https://docs.astral.sh/uv/">uv</a>; no API key.
+      </p>
+    </div>
+  );
+}
+
 export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">Every MCP server you add fills your agent's prompt.</h1>
+        <h1 id="hero-title">Give your agent the right tools, in the right order.</h1>
         <p className="hero-sub">
-          Toolgraph keeps a graph in Neo4j Relate of how your agent's tools work: what must run first,{" "}
-          <a href="#frontier-client">what fails on your setup</a>, <a href="#skills">what failed runs taught it</a> and{" "}
-          <a href="#keeps-itself-right">which steps a changed tool broke</a>. Your agent gets only the few tools a task
-          needs, in run order, each with its reason. It runs on your machine, behind one MCP server.
+          Toolgraph is an MCP server that sits in front of your other MCP servers and keeps a graph in Neo4j Relate of
+          how their tools work: what must run first, what fails on your setup, what failed runs taught it. Your agent
+          asks for a task and gets the few tools it needs, in run order, each with its reason.
         </p>
+        <Install />
         <div className="hero-claim">
           <p className="hero-claim-line">
-            With 126 real tools: 47 of 48 tasks done, against 36 with every tool in the prompt and 6 of 44 with search,
-            at 5x fewer prompt tokens.
+            With 126 real tools: 47 of 48 tasks done, against 36 with every tool in the prompt at 5x the prompt tokens,
+            and 6 of 44 with search.
           </p>
           <p className="hero-claim-proof">
-            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>; search 6 of 44, 4 runs
-            incomplete). At 506 tools, 45/48
+            Two open models, rules written before the runs (<a href={NEW_DOMAINS}>new domains</a>). At 506 tools, 45/48
             vs 41/48 at 26x fewer tokens (<a href={CATSIZE}>catalog size</a>); <a href={HELD_OUT}>held-out tasks</a>,
-            45/48 vs 43/48.
+            45/48 vs 43/48. <a href="#measured">All results</a>
           </p>
         </div>
-        <CodexClaim />
         <button type="button" className="hero-mug" onClick={watchMug}>
           <PlayIcon />Watch an agent say it added a product — and not do it
         </button>

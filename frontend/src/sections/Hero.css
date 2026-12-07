@@ -5,6 +5,14 @@
 
 /* the token result under the copy: the claim, then one short line of its numbers with links to how they were measured */
 .hero-claim { margin: 18px auto 0; max-width: 54em; }
+.hero-install { margin: 22px auto 0; max-width: 46em; }
+.hero-cmd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; text-align: left; }
+.hero-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; color: var(--text); background: none; }
+.hero-cmd code span { color: var(--mute); user-select: none; }
+.hero-cmd button { flex: none; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--text); background: var(--raise); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.hero-cmd button:hover { background: var(--bg); }
+.hero-cmd button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.hero-install-note { margin: 8px auto 0; max-width: none; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
 .hero-claim-line { margin: 0 auto; max-width: none; color: var(--text); font-size: 19px; line-height: 1.4; text-wrap: balance; }
 .hero-claim-proof { margin: 6px auto 0; max-width: none; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
 /* the frontier-client result: the same claim shape, a step smaller, under a short rule */
