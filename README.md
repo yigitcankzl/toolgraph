@@ -4,8 +4,9 @@ More and more products ship an MCP server, and our agents have to use them. Many
 every connected server in the prompt: connect git, GitHub, Slack, a database and a browser and the agent reads
 hundreds of tool definitions before every step. You pay for those tokens on every turn, and accuracy drops: with all 126 tools in
 the prompt, qwen called `sqlite.query`, a tool that does not exist, until its turns ran out.
-Searching the tool descriptions instead saves the tokens but misses the tools a task needs first: to reply in a
-Slack thread you first need the message's `ts`; to insert a row you first need the table's real columns.
+Searching the tool descriptions instead, as frontier clients such as Claude Code and the Codex CLI now do by default,
+saves the tokens but misses the tools a task needs first: to reply in a Slack thread you first need the message's
+`ts`; to insert a row you first need the table's real columns. And no search knows which tool fails on your setup.
 
 **Toolgraph sits between your agent and your MCP servers and keeps their tools as a graph in Neo4j Relate: each tool
 knows what has to run before it and which tool's result fills its arguments. The agent asks for a task and gets the
@@ -21,17 +22,25 @@ server), `toolgraph init` reads the MCP config you already have, and its search 
 
 **Measured on real MCP servers:**
 
-- **[New domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
+- **[Open models, new domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
   prompt tokens than every tool. The gap is one model: gpt-oss finished 23/24 either way.
+- <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). Every Codex number in this file is in this bullet; to drop the claim, delete this whole bullet, through the END marker. -->
+  **[A frontier client, the Codex CLI, on 8 new Neo4j
+  tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6)
+  (537 tools from 59 servers, 32 runs):** Codex alone called the two Neo4j MCP tools the graph records as failing on
+  Relate 12 times, in 7 of 16 runs (`get_neo4j_schema`: Relate has no APOC; `write_neo4j_cypher` refuses `CREATE
+  INDEX` and `CREATE CONSTRAINT`); with Toolgraph in front, 0, at 38% fewer input tokens (103,113 vs 165,118 a run;
+  uncached 10,385 vs 18,086, 43% fewer). Same accuracy, 16/16 either way, with fewer failed calls in all (0.88 vs 1.12
+  a run), 35 s vs 38 s a run. The client was unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP
+  tools behind its own search. Toolgraph ran keyless, with no model call. A smarter model still cannot know in advance
+  which tool fails on your database: the graph measured it once and keeps it. Output tokens were 19% higher; earlier
+  Codex runs, before the store knew the Neo4j tools, did not win (same link).
+  <!-- CODEX RUN 6, END -->
 - **[Held-out tasks, 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):** 45/48 at 17.9k prompt tokens a run, against 43/48 at 87.8k for every
   tool (4.9x fewer; the all-tools arm was added after the other two).
 - **[506 tools](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):** 45/48 at 25.4k tokens against 41/48 at 650k (26x fewer; the pre-registered +6 bar was
   missed by 2).
-- **[A frontier client, Codex, 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools):** the same 8/8 done with Toolgraph in front as
-  with every server, with fewer failed calls (0.62 vs 1.00 a run: Codex alone called the two tools the graph records as
-  failing on Relate 6 times, with Toolgraph 0) and 32% fewer uncached input tokens, at the same wall time. Toolgraph ran
-  keyless; earlier Codex runs, before the store knew the Neo4j tools, did not win (same link).
 - **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) (457 APIs):** FEEDS edges take recall@20 from 0.47 to 0.77, about
   what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool (on the dev tasks FEEDS was built on). [Details](#outside-benchmarks-in-detail).
 - **[MCPMark's own harness](RESULTS.md#mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server-evalmcpmark_officialpy-prereg-mcpmarks-own-harness-plain-vs-toolgraph-in-front-of-the-same-server):** 32/102 with Toolgraph against a mean of 34 for the plain server, the
