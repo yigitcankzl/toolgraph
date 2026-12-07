@@ -33,10 +33,10 @@ servers afterwards; runs done):
 | Knowledge memory | 6/18 | 13/18 | **17/18** |
 | Files and documents | 18/18 | 18/18 | **18/18** |
 | Time and dates | 10/12 | 12/12 | **12/12** |
-| [Neo4j graph database, Neo4j's own MCP servers](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) | 9/48 | 33/48 | **36/48** |
+| Neo4j graph database, Neo4j's own MCP servers ([two](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) [task sets](RESULTS.md#neo4js-mcp-servers-on-relate-open-models-on-the-makerspace-evalneo4j5_agentpy-prereg-neo4js-mcp-servers-on-relate-open-models-on-the-makerspace)) | 21/96 | 72/96 | **73/96** |
 
-Toolgraph finished 176 of 192 runs, search alone 59 of 188, and it did so at about a fifth of the prompt of every
-tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim)); the Neo4j row is its own pre-registered run.
+Toolgraph finished 213 of 240 runs, search alone 71 of 236, and it did so at about a fifth of the prompt of every
+tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim)); the Neo4j row is two pre-registered runs of 8 new tasks each.
 
 - **[Open models, new domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
@@ -264,6 +264,7 @@ returned hold every tool the request needs: embedding search 5.0%, Toolgraph wit
 | [Catalog size: 126 / 300 / 506 tools](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool) | | 42/48, 38/45, 41/48 at 85k-650k | 43/48, 45/48, 45/48 at 18-25k |
 | [1,003 tools, running servers only](RESULTS.md#large-real-catalog-held-out-tasks-on-1003-tools-large_agentpy-v3-1k-host-prereg-held-out-tasks-on-1003-tools-running-servers-only) | incomplete (API timeouts after 29 of 48 runs) | the API refuses the prompt | **46/48** at 17.4k |
 | [Neo4j's MCP servers, 8 new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) | 9/48 | 33/48 at 183k | **36/48** at 31k |
+| [Neo4j's MCP servers, 8 more new tasks](RESULTS.md#neo4js-mcp-servers-on-relate-open-models-on-the-makerspace-evalneo4j5_agentpy-prereg-neo4js-mcp-servers-on-relate-open-models-on-the-makerspace) | 12/48 | 39/48 at 138k | 37/48 at 27k |
 
 Every row, the first-run numbers, said-done-when-not, verify-before-done and what 1,003 real tools depend on:
 [docs/results-table.md](docs/results-table.md); every number with its rule: [RESULTS.md](RESULTS.md); every script:
