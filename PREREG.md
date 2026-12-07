@@ -3520,3 +3520,12 @@ a new confirmatory run with the causes fixed.
   team_report, each fix above made after one of them), results/codex-agent506-run6-dev.jsonl;
   not scored.
 - `eval/codex_agent506.py run6 score` prints the table keyless from the committed rows.
+
+## Codex client A/B, run 6, second rep (replication; 2026-12-07, written after rep 0 was scored and before any rep-1 run)
+
+Rep 0 met all three rules (RESULTS "Codex client A/B, run 6"). A second rep checks it holds: the same 8 tasks, store,
+code (unchanged since the run-6 entry: serve.py, toolgraph.py, the store and the harness), client and prompt; the arm
+order reversed (`toolgraph` first on the 1st, 3rd, ... task). Rows go to the same results/codex-agent506-run6.jsonl with
+rep 1. The three rules are applied to rep 1 alone (8 per arm) and to both reps pooled (16 per arm; primary: done >= all
+done - 2). Rep 0's numbers stand whatever rep 1 gives; the README states the pooled numbers, or drops the claim if the
+pooled rules are not all met.

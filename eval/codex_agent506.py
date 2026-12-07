@@ -314,31 +314,38 @@ def score(f, expected):
 
 
 def score6():
-    """run 6 (PREREG "Codex client A/B, run 6"): the table, then the primary and both secondary rules."""
-    rs = ca.rows(EXP["out"])
-    print(f"{'arm':10} {'done':>7} {'failed/run':>10} {'uncached/run':>12} {'in/run':>9} {'cached/run':>10} {'out/run':>8} "
-          f"{'mcp/run':>7} {'find/run':>8} {'wall/run':>8}  dead-server calls")
-    res, fail, unc, inc = {}, {}, {}, {}
-    for a in ARMS:
-        h = [r for r in rs if r["arm"] == a]
-        n = len(h) or 1
-        res[a], inc[a] = sum(r["done"] for r in h), 8 - len(h)
-        fail[a] = sum(sum(bool(c.get("error")) for c in r["calls"]) for r in h) / n
-        unc[a] = sum(r["uncached_input_tokens"] for r in h) / n
-        print(f"{a:10} {res[a]:3}/{len(h):<3} {fail[a]:10.2f} {unc[a]:12,.0f} {sum(r['input_tokens'] for r in h) / n:9,.0f} "
-              f"{sum(r['cached_input_tokens'] for r in h) / n:10,.0f} {sum(r['output_tokens'] for r in h) / n:8,.0f} "
-              f"{sum(r['mcp_calls'] for r in h) / n:7.1f} {sum(r['find_tools'] for r in h) / n:8.1f} {sum(r['wall_s'] for r in h) / n:7.0f}s  "
-              f"{sum(map(dead, h)):3}" + (f"  ({inc[a]} incomplete)" if inc[a] > 0 else ""))
-    if not rs:
-        return
-    print("per task (all/toolgraph): " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in rs if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in EXP["tasks"]))
-    if max(inc.values()) > 1:
-        print("claim rules: not decided (incomplete)")
-        return
-    p, s1, s2 = res["toolgraph"] >= res["all"] - 1, fail["toolgraph"] < fail["all"], unc["toolgraph"] < unc["all"]
-    print(f"primary (done {res['toolgraph']} >= {res['all']} - 1): {'met' if p else 'not met'}; "
-          f"secondary 1 (failed calls/run {fail['toolgraph']:.2f} < {fail['all']:.2f}): {'met' if s1 else 'not met'}; "
-          f"secondary 2 (uncached input/run {unc['toolgraph']:,.0f} < {unc['all']:,.0f}): {'met' if s2 else 'not met'}")
+    """run 6 (PREREG "Codex client A/B, run 6", and its second rep): rep 0's table and rules, then rep 1's, then pooled."""
+    rows = ca.rows(EXP["out"])
+    for label, keep, n_exp, slack in (("rep 0", lambda r: r["rep"] == 0, 8, 1), ("rep 1", lambda r: r["rep"] == 1, 8, 1),
+                                      ("pooled", lambda r: True, 16, 2)):
+        rs = [r for r in rows if keep(r)]
+        if label != "rep 0" and not any(r["rep"] == 1 for r in rows):
+            break
+        if label != "rep 0":
+            print(f"== {label}")
+        print(f"{'arm':10} {'done':>7} {'failed/run':>10} {'uncached/run':>12} {'in/run':>9} {'cached/run':>10} {'out/run':>8} "
+              f"{'mcp/run':>7} {'find/run':>8} {'wall/run':>8}  dead-server calls")
+        res, fail, unc, inc = {}, {}, {}, {}
+        for a in ARMS:
+            h = [r for r in rs if r["arm"] == a]
+            n = len(h) or 1
+            res[a], inc[a] = sum(r["done"] for r in h), n_exp - len(h)
+            fail[a] = sum(sum(bool(c.get("error")) for c in r["calls"]) for r in h) / n
+            unc[a] = sum(r["uncached_input_tokens"] for r in h) / n
+            print(f"{a:10} {res[a]:3}/{len(h):<3} {fail[a]:10.2f} {unc[a]:12,.0f} {sum(r['input_tokens'] for r in h) / n:9,.0f} "
+                  f"{sum(r['cached_input_tokens'] for r in h) / n:10,.0f} {sum(r['output_tokens'] for r in h) / n:8,.0f} "
+                  f"{sum(r['mcp_calls'] for r in h) / n:7.1f} {sum(r['find_tools'] for r in h) / n:8.1f} {sum(r['wall_s'] for r in h) / n:7.0f}s  "
+                  f"{sum(map(dead, h)):3}" + (f"  ({inc[a]} incomplete)" if inc[a] > 0 else ""))
+        if not rs:
+            return
+        print("per task (all/toolgraph): " + "; ".join(f"{s} " + "/".join(str(sum(r['done'] for r in rs if r['arm'] == a and r['scenario'] == s)) for a in ARMS) for s in EXP["tasks"]))
+        if max(inc.values()) > slack:
+            print("claim rules: not decided (incomplete)")
+            continue
+        p, s1, s2 = res["toolgraph"] >= res["all"] - slack, fail["toolgraph"] < fail["all"], unc["toolgraph"] < unc["all"]
+        print(f"primary (done {res['toolgraph']} >= {res['all']} - {slack}): {'met' if p else 'not met'}; "
+              f"secondary 1 (failed calls/run {fail['toolgraph']:.2f} < {fail['all']:.2f}): {'met' if s1 else 'not met'}; "
+              f"secondary 2 (uncached input/run {unc['toolgraph']:,.0f} < {unc['all']:,.0f}): {'met' if s2 else 'not met'}")
 
 
 def score4():
@@ -490,10 +497,10 @@ if __name__ == "__main__":
     elif cmd == "run":
         if EXP in (EXPS["run3"], EXPS["run5"], EXPS["run6"]):  # PREREG "Codex client A/B, 506 tools, run 3" (and run 5): the hint in both arms' prompt
             ca.PROMPT += HINT
-        reps = 1 if EXP.get("run6") else int(sys.argv[2]) if len(sys.argv) > 2 else 2
+        reps = (int(sys.argv[2]) if len(sys.argv) > 2 else 1) if EXP.get("run6") else int(sys.argv[2]) if len(sys.argv) > 2 else 2
         for rep in range(reps):  # rep 0: all then toolgraph per task; rep 1: toolgraph then all (as run 1)
-            for i, sc in enumerate(EXP["tasks"]):  # run 6 (1 rep): the order alternates task by task
-                for arm in (ARMS if (i if EXP.get("run6") else rep) % 2 == 0 else ARMS[::-1]):
+            for i, sc in enumerate(EXP["tasks"]):  # run 6: the order alternates task by task, reversed in rep 1
+                for arm in (ARMS if ((i + rep) if EXP.get("run6") else rep) % 2 == 0 else ARMS[::-1]):
                     if (rep, sc, arm) in {(r["rep"], r["scenario"], r["arm"]) for r in ca.rows(EXP["out"])}:
                         continue
                     r = run_one(arm, sc, EXP["tasks"][sc], rep, "run", EXP["check"], reset=EXP["reset"])
