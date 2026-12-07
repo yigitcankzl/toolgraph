@@ -3541,3 +3541,24 @@ neo4j-cypher.read_neo4j_cypher and relate.read_cypher, each `MATCH (n:Person) RE
 - **Use rule:** a tool that ran the count gets the statement label `COUNT NODES` in `ran_statements` (the label, not the
   statement's first two words), so a request with a count verb that names nodes is routed to the tools measured running
   it, in search-hit order, as toolgraph.route already does for SHOW and CREATE. Nothing else changes from this probe.
+
+## Neo4j's MCP servers on Relate, open models on the makerspace (2026-12-07, written before any run of it)
+
+**Confirmatory.** The fix-v2 run (36/48 vs 33/48 all tools, 9/48 10 nearest) is the only open-model result on Neo4j's
+servers that Toolgraph won, by 3. This run asks whether it holds on 8 tasks the open models never saw, with the store
+as it is now.
+- **Tasks and world:** eval/neo4j4_agent.py's 8 tasks, seeded graph, checks and sandbox (the makerspace; Bolt 7702, MCP
+  8078). These tasks were used once before, by the Codex CLI in "Codex client A/B, run 6" (a different client and
+  harness); no open-model run has touched them, and no product change since was made from their logs.
+- **Harness:** `eval/neo4j5_agent.py run` = eval/neo4j_agent.py's harness, arms (10 nearest / Toolgraph / all tools),
+  models (gpt-oss-120b, qwen3.6-35b-a3b), turn limit and the same 8 trap rules as the fix-v2 run, 3 reps: 144 runs.
+  The harness's call_tool now unpacks arguments as serve.py does (flat since ecbc3eb: the harness still read the nested
+  form, found in a dev run today; no scored run used the harness between the two).
+- **Store and product:** stores/neo4j3.rl at this commit (fix v2, the store facts measured on Relate, the probe's
+  statements), serve.py and toolgraph.py at this commit (the panel-14 and panel-15 changes, and the wrapper-key unpacking
+  `{"input": {...}}` seen in the same dev run). Dev runs only on neo4j3's dev set (the neo4j2 tasks).
+- **Rule (as fix v2):** at most 5 of 144 incomplete, else no claim; *near all tools*: Toolgraph done >= all tools done
+  - 4; *ahead of the 10 nearest*: Toolgraph done >= 10 nearest + 10; *beats all tools* (Toolgraph > all) reported.
+  Prompt tokens per run reported per arm. The false-done judge runs on the not-done runs, as before.
+- **Use:** if both claims are met, the README's Neo4j row adds this run's numbers next to fix v2's; otherwise the
+  result goes to RESULTS only. Reported whatever it shows.
