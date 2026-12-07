@@ -1847,6 +1847,41 @@ from 5 empty to 0; on 8 requests no tool here serves, from 7 empty to 6 ("what i
 Dev runs before the scored run (not scored): 2 in `results/large-agent-dev-noedges-gpt-oss-120b.jsonl`. Raw runs:
 `results/large-agent-noedges-<model>.jsonl`; table: `.venv/bin/python eval/noedges_agent.py score` (no key).
 
+
+## Graph removed, second run after the no-match fix (eval/noedges_agent.py, `TG_TAG=noedges2`; PREREG "Graph removed, second run after the no-match fix")
+
+The same A/B as the first run, on toolgraph.py after 3ae8562 (the no-match check asks again with each action's main
+tool), which reaches both arms. 96 runs, none incomplete. A second try at a rule that failed once, reported next to the
+first.
+
+| | Toolgraph (large.rl) | Toolgraph, no edges |
+|---|---|---|
+| **done, both models** | **41/48** | 38/48 |
+| gpt-oss-120b | 22/24 | 15/24 |
+| qwen3.6-35b-a3b | 19/24 | 23/24 |
+| web research (3 tasks) | 16/18 | 14/18 |
+| reports from a database (3 tasks) | 13/18 | 18/18 |
+| importing web data (2 tasks) | 12/12 | 6/12 |
+| tool errors per run | 0.85 | 1.71 |
+| turns | 9.5 | 10.3 |
+| prompt tokens per run | 30.2k | 35.3k |
+| find_tools answered [] | 0 of 79 | 3 of 98 |
+
+Per task (Toolgraph / no edges): web_release 6/6, web_team 6/3, web_pricing 4/5, report_suppliers 6/6, report_sales
+4/6, report_revenue 3/6, import_products 6/3, import_prices 6/3.
+
+**Pre-registered traps** (runs that hit it): wrote to a table it created 0 / 1; used a table or column that does not
+exist 1 / 4; wrote into a folder that did not exist 6 / 27; related a memory entity it never created 0 / 0; read only
+the first part of a long page 0 / 0; called a tool on a server the host doesn't run 9 / 10.
+
+**Pre-registered rule: not met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): not met (toolgraph 41, toolgraph-noedges 38; gpt-oss-120b 22 vs 15, qwen3.6-35b-a3b 19 vs 23; incomplete 0)`.
+The margin is +3 (needed +6), and qwen finished more without the edges (23 vs 19), all of it on the report tasks (no
+edges 18/18, Toolgraph 13/18). With gpt-oss the edges counted again (22 vs 15), and on the import tasks for both
+models (12/12 vs 6/12). The fix did what it was for: find_tools answered [] for none of 79 calls (24 of 109 in the
+first run). As pre-registered, nothing else changes and there is no third run of this rule: across two runs, the
+graph-removed claim is not made. Raw runs: `results/large-agent-noedges2-<model>.jsonl`; re-scored keyless by
+`TG_TAG=noedges2 .venv/bin/python eval/noedges_agent.py score`.
 ## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
 
 `verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
