@@ -95,7 +95,8 @@ FIND = {"name": "find_tools", "description": (
         "inputSchema": {**TASK, "properties": {**TASK["properties"], "main": {
             "type": "string", "description": "Optional: the main tool (server.tool) to use instead of the search's pick"},
         "whole_request": {"type": "boolean", "description": "Optional: true when task is the user's whole request (several "
-                          "parts): the 20 tools for all its parts, without the no-match check"}}}}
+                          "parts): the 20 tools for all its parts, without the no-match check"}}},
+        "_meta": {"anthropic/alwaysLoad": True}}  # Claude Code would otherwise keep it behind its own tool search
 PLAN = {"name": "plan_code", "description": (
     "Like find_tools, but returns a Python program that calls the tools in dependency order, running independent "
     "tools of a step in parallel. Fill in its ARG(...) placeholders, then run it with run_code."), "inputSchema": FIND["inputSchema"]}
@@ -107,7 +108,7 @@ CALL = {"name": "call_tool", "description": (
     "Run a tool returned by find_tools: name is its full name (server.tool) and the tool's own arguments go next to it, "
     'e.g. {"name": "postgres-mcp.execute_sql", "sql": "SELECT 1"} (each find_tools entry shows its call).'),
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "server.tool"}},
-                        "required": ["name"], "additionalProperties": True}}
+                        "required": ["name"], "additionalProperties": True}, "_meta": {"anthropic/alwaysLoad": True}}
 
 
 def call_args(a):
