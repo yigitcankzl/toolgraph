@@ -3654,3 +3654,33 @@ rule; that rule stays not met.
   edges by N of 48", always next to the two earlier runs that did not meet their rule, and the guards may be proposed
   on by default. If not met, RESULTS says so, the guards stay off by default, and nothing else changes. One run; no
   second run of this rule.
+
+## Sessions in a chain: what carries from one session to the next (2026-12-08, written before any run of it)
+
+**Confirmatory, a new question.** Every earlier agent eval ran one session from a fresh sandbox. Toolgraph now keeps the
+environment graph, the session handoff and the experience memory across sessions; this measures whether that helps the
+next session, on the same code with nothing carried.
+- **Harness:** `eval/chain_agent.py` (ec580b8), 8 chains of 3 sessions in one sandbox with no reset between them (readings,
+  stations, archive, branch, opening, monthly, release, exports; data in `data/chain/`). Each session is a new
+  conversation with its own state check and traps; later sessions depend on what an earlier one did or saw. Its LLM-free
+  selftest (`chain selftest: ok`) is in check.sh.
+- **Arms:** carry (the environment graph, the session handoff and the experience memory persist across the chain's
+  sessions, as serve.py keeps them) and fresh (the same code, all three empty every session). Both with the guards on
+  (the default since c9fbebc) through serve.guarded_call; serve.py as at 5335e1b and fd16310 (the context line, not on run_one's path). Session 1 is the same condition in both arms, so it runs once per
+  chain and rep and both arms continue from its end state.
+- **serve.py at this commit:** the two deviations the harness listed are now serve.py's own behaviour (a write into the
+  6th listed table is no longer refused; the environment and handoff lines go first in find_tools' answer), so its
+  wrapper and NOTE_FIRST (default 1) match the product.
+- **Models and size:** gpt-oss-120b and qwen3.6-35b-a3b, v2 harness, 15 turns, 3 reps: 48 chains, 96 later sessions per
+  arm. `eval/chain_agent.py run 3` -> results/chain-agent-<model>.jsonl.
+- **Before it:** up to 2 dev chains (`dev`, results/chain-agent-dev-<model>.jsonl, not scored) only to check the plumbing;
+  no change to the harness, serve.py or the stores after them except a crash fix, said in RESULTS.
+- **Primary rule:** sessions 2 and 3 done: carry >= fresh + 6 (of 96), not fewer for either model, at most 5 of 48 chains
+  incomplete (`eval/chain_agent.py score`, its "proposed rule" line).
+- **Secondary rule:** listings repeated from an earlier session with the same answer, sessions 2 and 3: carry <= half of
+  fresh, and not more for either model (its "proposed secondary" line). Reported separately; the primary decides the claim.
+- **Reported with them, not part of a rule:** per-session and per-chain done, traps, tool errors, turns, prompt tokens,
+  discovery calls, what was carried at each session start.
+- **What follows:** if the primary is met, the README and the page may say the next session finishes more when Toolgraph
+  carries what the last one did and saw, with the numbers. If not met, RESULTS says so and the carry features are
+  described without a measured claim. One run; no second run of this rule.

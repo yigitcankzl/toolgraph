@@ -1920,6 +1920,12 @@ call's result), so tool errors per run count only the agent's calls. Read with t
 the edges matter when call_tool acts on them; search with the edges in the answer alone did not meet its rule twice.
 Raw runs: `results/large-agent-guards-<model>.jsonl`; re-scored keyless by
 `TG_TAG=guards .venv/bin/python eval/noedges_agent.py score`.
+Post hoc (2026-12-08, found by the chain harness's author while reading run_one): the harness cuts every tool result at
+6,000 characters, and keyless find_tools answers are 12k-19k, so the environment graph's line that serve.py appended
+after the answer never reached the model in this run. The environment graph still acted inside the guards (a listing
+known from earlier in the run, the table check), and the guard notes go before a call's result, so they were seen.
+The 46 vs 33 therefore credits the edges acted on by the guards, not the environment line. serve.py now puts the
+environment and handoff lines before the answer; the run is not repeated.
 ## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
 
 `verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
