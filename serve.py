@@ -742,7 +742,7 @@ def tool_entries(db, names, mains=(), whole=False):
     for n in sorted(chain):
         opt = [x["tool"] for x in needs[n] if x["kind"] == "parameter" and not x.get("required") and x["tool"] in chain
                and x["tool"] not in sure | set(held)]
-        for p in opt if len(opt) >= 3 else []:  # ponytail: 3+ alternatives only (demo.rl two-source chains unchanged, site/find.js parity)
+        for p in opt if len(opt) >= 3 else []:  # ponytail: 3+ alternatives only; read_file's three path sources (list_directory, search_files, list_allowed_directories) become choices, one or two stay steps; site/find.js mirrors it
             alt.setdefault(p, n)
     if alt:
         live = _closure(tops, lambda n: [x["tool"] for x in needs[n] if x["tool"] in chain and x["tool"] not in alt and x["tool"] not in held])
@@ -948,10 +948,13 @@ def resolve(tools, name):
     hits = [t for t in tools if t.lower() == low] or [t for t in tools if "." not in n and t.split(".", 1)[1].lower() == low]
     if len(hits) == 1:
         return hits[0]
-    if "." in n:  # files.write_file, filesystem-mcp.write_file -> filesystem.write_file: exact tool, near-miss server
+    if "." in n and low.split(".", 1)[0] not in servers:  # files.write_file, filesystem-mcp.write_file -> filesystem.write_file:
+        # exact tool, near-miss server. Never when the named server exists (git.list_commits is not github.list_commits)
+        trim = lambda s: re.sub(r"[-_]?(mcp[-_]?server|mcp|server)$", "", s)  # the suffixes say nothing about which server
         srv, bare = low.split(".", 1)
-        near = lambda s: s.startswith(srv) or srv.startswith(s) or difflib.SequenceMatcher(None, s, srv).ratio() >= 0.75
-        same = [t for t in tools if t.split(".", 1)[1].lower() == bare and near(t.split(".", 1)[0].lower())]
+        srv = trim(srv)
+        near = lambda s: len(srv) >= 4 and len(s) >= 4 and (s.startswith(srv) or srv.startswith(s)) or difflib.SequenceMatcher(None, s, srv).ratio() >= 0.75
+        same = [t for t in tools if t.split(".", 1)[1].lower() == bare and near(trim(t.split(".", 1)[0].lower()))]
         if len(same) == 1:
             return same[0]
     if not n:
@@ -993,6 +996,17 @@ def coerce(schema, arguments):
                 v = x
         out[k] = v
     return out
+
+
+def renamed(asked, name):
+    """The note call_tool adds when it ran a tool on another server than the one named (resolve's near-miss rule)."""
+    a = asked.lower()
+    while p := next((p for p in HOST_PREFIXES if a.startswith(p)), None):
+        a = a[len(p):]
+    a = a.replace("__", ".", 1) if "." not in a else a
+    if "." in a and a.split(".", 1)[0] != name.split(".", 1)[0].lower():
+        return f"Toolgraph: called {name}; {asked} is not a tool here."
+    return None
 
 
 def tolerant(tools, name, arguments):
@@ -1464,6 +1478,7 @@ def main(servers_path, store):
                 result = fsx.grep(a if p["name"] in GREP_NAMES else call_args(a))  # the file contents index (fsindex.py)
             elif m == "tools/call":  # call_tool, a listed found tool, or any tool by its own name: the same path
                 name, args, result = (a.get("name"), call_args(a), None) if p["name"] == "call_tool" else (p["name"], a, None)
+                asked = str(name or "")
                 try:  # names with host prefixes or in another case, argument values sent as JSON text (tolerant)
                     name, args = tolerant(tools if p["name"] == "call_tool" else host_tools or tools, name, args)
                 except ValueError as e:
@@ -1484,6 +1499,8 @@ def main(servers_path, store):
                         result = ledger.after(name, args, result) if ledger else result  # the tally after a write
                         result = gr.after(name, args, result) if gr else result  # a grain note on an SQL result
                         result = fsx.after(name, args, result) if fsx else result  # reads recorded (coverage line), writes re-indexed
+                    if (moved := renamed(asked, name)):  # a near-miss server name: say which tool ran
+                        result.setdefault("content", []).append({"type": "text", "text": moved})
             elif m == "toolgraph/outcome":  # the host's report on this session's task (memory.outcome)
                 if mem is not None:
                     with mlock:
@@ -1520,6 +1537,17 @@ if __name__ == "__main__":
         "github.create_branch": {}}
     for asked in ("files.write_file", "filesystem-mcp.write_file", "file.write_file"):
         assert resolve(fs, asked) == "filesystem.write_file", asked
+    gh = {"git.git_log": {}, "github.list_commits": {}, "strava.check-strava-connection": {}, "postgres.query": {}}
+    for asked in ("git.list_commits", "postgres-mcp-server.check-strava-connection", "gi.list_commits"):
+        try:  # a server that exists, or a short or unrelated name: never another server's tool
+            resolve(gh, asked)
+            raise AssertionError(asked)
+        except ValueError:
+            pass
+    assert resolve(gh, "strava-mcp-server.check-strava-connection") == "strava.check-strava-connection"
+    assert renamed("files.write_file", "filesystem.write_file") and not renamed("functions.memory.open_nodes", "memory.open_nodes")
+    assert not renamed("Memory.Open_Nodes", "memory.open_nodes") and not renamed("open_nodes", "memory.open_nodes")
+    assert not renamed("mcp__toolgraph__memory.open_nodes", "memory.open_nodes") and not renamed("mcp__memory__open_nodes", "memory.open_nodes")
     try:
         resolve(fs, "gitlab.create_branch")  # a different server, not a near miss
         raise AssertionError("gitlab")

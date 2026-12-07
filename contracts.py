@@ -98,7 +98,7 @@ RETURN u.name AS tool, min(length(p)) AS hops, max(CASE WHEN all(r IN relationsh
   THEN 1 ELSE 0 END) = 1 AS required, u.mutates AS mutates ORDER BY required DESC, hops, tool"""
 READ_VERBS = {"get", "list", "read", "search", "find", "show", "check", "validate", "is", "fetch", "query", "view", "open",
               "lookup", "calculate", "compute", "convert", "count", "verify", "describe", "diff", "status", "log"}
-WRITE_VERBS = {"write", "edit", "delete", "remove", "create", "move", "rename", "commit", "set", "add", "push", "merge",
+WRITE_VERBS = {"write", "edit", "delete", "remove", "create", "move", "rename", "commit", "set", "add", "push", "merge", "fork",
                "reset", "update", "checkout", "install", "uninstall", "book", "cancel", "send", "post", "pay", "upload",
                "append", "insert", "drop", "clear", "enable", "disable", "login", "logout", "order", "schedule", "submit",
                "transfer", "save", "store", "launch", "copy", "play", "start", "stop", "turn", "change", "make", "reserve", "buy"}

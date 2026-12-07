@@ -57,7 +57,7 @@ const otherServerClose = (main, scores) => {
 export const READ_VERBS = new Set(["calculate", "check", "compute", "convert", "count", "describe", "diff", "fetch", "find", "get", "is",
   "list", "log", "lookup", "open", "query", "read", "search", "show", "status", "validate", "verify", "view"]);
 export const WRITE_VERBS = new Set(["add", "append", "book", "buy", "cancel", "change", "checkout", "clear", "commit", "copy", "create",
-  "delete", "disable", "drop", "edit", "enable", "insert", "install", "launch", "login", "logout", "make", "merge", "move", "order", "pay",
+  "delete", "disable", "drop", "edit", "enable", "fork", "insert", "install", "launch", "login", "logout", "make", "merge", "move", "order", "pay",
   "play", "post", "push", "remove", "rename", "reserve", "reset", "save", "schedule", "send", "set", "start", "stop", "store", "submit",
   "transfer", "turn", "uninstall", "update", "upload", "write"]);
 const nameWords = (name) => (name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().match(/[a-z0-9]+/g) || [])
