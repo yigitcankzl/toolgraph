@@ -165,6 +165,9 @@ function Cypher({ qs, title = "The Cypher that found it" }) {
 
 // The task box, the graph and the answer for one catalog. find(task, main) -> Promise of an /api/find answer.
 // auto: type the first example and light its route once the graph is on screen (the page's first moment)
+// serve.find_tools puts "pick"/"search" on the main tool when a key is set but the call failed (bad key, base URL, model)
+const keyNote = (tools) => { const m = (tools || []).find((t) => t.role === "main"); return m && (m.pick || m.search); };
+
 function Asker({ graph, find, examples, auto, idle, explorer, foot }) {
   const [task, setTask] = useState("");
   const [res, setRes] = useState(null);       // { task, data, lit }
@@ -276,6 +279,12 @@ function Asker({ graph, find, examples, auto, idle, explorer, foot }) {
           </a>
         )}
       </div>
+      {status === "ok" && keyNote(res.data.tools) && (
+        <p className="tgh-note tgh-keynote" role="status">
+          A key is set but the model call failed, so these steps come from keyless search: {keyNote(res.data.tools)}.
+          Check the base URL and model names in <code>.env</code> against <code>.env.example</code>.
+        </p>
+      )}
       {foot}
     </div>
   );
