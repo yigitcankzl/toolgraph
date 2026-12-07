@@ -1,0 +1,12 @@
+{
+  "name": "toolgraph",
+  "description": "Toolgraph: tool dependencies as a graph in Neo4j Relate",
+  "owner": { "name": "Yigitcan Kizil" },
+  "plugins": [
+    {
+      "name": "toolgraph",
+      "source": "./plugin",
+      "description": "Toolgraph's graph on every MCP tool call, even when the agent never calls find_tools"
+    }
+  ]
+}

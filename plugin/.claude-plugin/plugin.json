@@ -1,0 +1,16 @@
+{
+  "name": "toolgraph",
+  "description": "Toolgraph's graph on every MCP tool call: before a call, the required steps not run yet in this session and the store facts saying the tool fails on this setup, each with its reason",
+  "author": { "name": "Yigitcan Kizil" },
+  "homepage": "https://github.com/yigitcankzl/toolgraph",
+  "repository": "https://github.com/yigitcankzl/toolgraph",
+  "license": "MIT",
+  "keywords": ["mcp", "neo4j", "relate", "tool-graph"],
+  "userConfig": {
+    "store": {
+      "type": "file",
+      "title": "Toolgraph store",
+      "description": "The .rl store to read (what toolgraph init wrote, e.g. ~/.toolgraph/claude-code-user.rl). Empty: ~/.toolgraph/claude-code.rl or claude-code-user.rl, else the repo's stores/large.rl"
+    }
+  }
+}

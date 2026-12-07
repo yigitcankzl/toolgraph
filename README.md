@@ -284,6 +284,16 @@ tool through `call_tool`. For your own servers (needs a key), four commands list
 serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers). Two experimental parts, off by default
 (the data graph, FEEDS): [docs/features.md](docs/features.md#experimental-off-by-default).
 
+### Claude Code plugin
+
+`/plugin marketplace add yigitcankzl/toolgraph`, then `/plugin install toolgraph@toolgraph` (needs uv). Its hooks put the
+graph on every MCP tool call, even when the agent never calls `find_tools`: before a call (`mcp__<server>__<tool>`, or
+`call_tool` through the proxy) the agent gets the required steps not run yet in this session, each with its edge's reason,
+and a tool a store fact says fails on this setup is denied with the tool to call instead (`TOOLGRAPH_DENY=off`: a note only).
+After a failed call it gets the same fact's replacement. Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
+`~/.toolgraph/claude-code*.rl` from `toolgraph init`, else `stores/large.rl`. Read-only, about 0.3 s a call (Relate
+loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hooks/guard.py check`.
+
 ## Where the data lives
 
 | Path | What |
