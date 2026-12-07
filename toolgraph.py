@@ -1419,6 +1419,30 @@ def keyless_main(db, task, scores):
     return min(more, key=lambda h: (-rare(h), -scores[h], names.index(h)))
 
 
+PARTS = re.compile(r"\s*(?:[,;]|\band then\b|\bthen\b|\band\b)\s+", re.I)
+
+
+def keyless_actions(db, task, main):
+    """Keyless: the request's actions in order when it asks for several ("Create a branch and switch to it"). The
+    request split at "and", "then", commas; each part's keyless_main, kept when it changes state (by name:
+    contracts.mutates_by_name), holds at least half of the part's words and is not the main tool or in its chain. ->
+    [the main tool and the kept tools in the order of their parts] (the main tool at its own part, else first), or []
+    when none is kept. The key's per-action mode (decompose.py) asks the LLM instead. site/find.js does the same."""
+    import contracts
+    parts = [x for x in PARTS.split(task or "") if words(x)]
+    if len(parts) < 2:
+        return []
+    texts, chain = tool_words(db)[0], set(rank_tools(db, [main], 50, {**config(db), "fill": False}))
+    seq = []
+    for x in parts:
+        pick = keyless_main(db, x, search(db, x, scores=True))
+        w = words(x)
+        if pick == main or (pick and pick not in chain and contracts.mutates_by_name(pick) and 2 * len(w & texts.get(pick, set())) >= len(w)):
+            seq.append(pick)
+    seq = list(dict.fromkeys(seq if main in seq else [main] + seq))
+    return seq if len(seq) > 1 else []
+
+
 def no_fit(db, task):
     """Keyless: the request's words (names in capitals or quotes left out) when no tool's words hold any of them, as typed,
     sorted ("Book a flight to Berlin" on large.rl: book, flight); else []. Word match then has nothing to go on: find() answers
@@ -1727,6 +1751,10 @@ def find(db, task, k=15, mode=None, cfg=None, mains=None, none_ok=False):  # pro
         if main is None:
             return []
     main = put_instead(db, task, [main])[0]
+    acts = keyless_actions(db, task, main) if mains is not None and not os.environ.get("OPENAI_API_KEY") else []
+    if acts:  # several actions: each one's tool is a main tool too, in request order (serve.tool_entries then=True)
+        mains.extend(acts)
+        return rank_tools(db, [main] + [a for a in acts if a != main] + [h for h in hits if h not in acts], k, cfg, task)
     return rank_tools(db, [main] + [h for h in hits if h != main], k, cfg, task)
 
 

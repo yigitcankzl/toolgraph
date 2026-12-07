@@ -69,7 +69,9 @@ STATIC = {
                                   # judge panel 12's: the same operation on three servers ("one of"), no tool fits
                                   "Create a new branch called feature-x", "Book a flight to Berlin",
                                   # judge panel 13's: a read order kept off a write tool; the page's Slack post
-                                  "Show me the schema of my database", "Post a message to the #general Slack channel"]]
+                                  "Show me the schema of my database", "Post a message to the #general Slack channel",
+                                  # two actions in one request (toolgraph.keyless_actions)
+                                  "Create a branch and switch to it", "stage my files and commit them"]]
              + [["Reply to the latest message in a Slack thread", "slack.slack_post_message"], ["send an email to my boss", "fetch.fetch"],
                 ["Save the rows of the orders table to a CSV file", "sqlite.describe_table"]],  # optional state changes: only_if_needed
     "main": [[t, None] for t in TASKS[:12] + ["send an email to my boss", "forget everything about Bob",

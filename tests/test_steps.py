@@ -76,7 +76,10 @@ big = serve.served(relate.connect("stores/large.rl", read_only=True))
 mug = "Add a product called 'Graph Mug' that costs 12.5 to the shop database."
 found = serve.find_tools(big, mug, "sqlite.write_query")
 got = {t["name"]: t["step"] for t in found if t["step"]}
-assert got == {"sqlite.list_tables": 1, "sqlite.read_query": 1, "sqlite.write_query": 2}, got
+assert got == {"sqlite.list_tables": 1, "sqlite.write_query": 2}, got  # read_query: "Optionally fetch current rows" (serve.HEDGED)
+opt = next(t for t in found if t["name"] == "sqlite.read_query")
+assert opt["step"] is None and opt["how"] == serve.OPTIONAL_READ and opt["only_if_needed"] == [
+    "before sqlite.write_query: Optionally fetch current rows to decide how to modify them"], opt
 held = next(t for t in found if t["name"] == "sqlite.create_table")
 assert held["step"] is None and "before sqlite.write_query: The target table must exist before an INSERT/UPDATE/DELETE can succeed" in held["only_if_needed"], held
 try:
@@ -84,6 +87,13 @@ try:
     raise AssertionError("an unknown main tool must be an error")
 except ValueError as e:
     assert "no.such_tool" in str(e)
+tg.HOST_SERVERS = ["git"]  # keyless, a request of two actions (tg.keyless_actions): both tools are main tools, in request order
+found = serve.find_tools(big, "Create a branch and switch to it")
+tg.HOST_SERVERS = None
+got = {t["name"]: (t["role"], t["step"]) for t in found if t["step"]}
+assert got == {"git.git_status": ("prerequisite", 1), "git.git_branch": ("prerequisite", 1), "git.git_create_branch": ("main", 2),
+               "git.git_checkout": ("main", 3)}, got
+assert [t["name"] for t in found][:4] == ["git.git_status", "git.git_branch", "git.git_create_branch", "git.git_checkout"], found
 # keyless, the main tool lists the next search hits to choose from (demo.rl's store returns the chain only)
 undo = next(t for t in serve.find_tools(db, "undo the staging of my files") if t["role"] == "main")
 assert "git.git_reset" in [undo["name"]] + undo["other_matches"], undo  # the main tool since keyless_main (panel 12)

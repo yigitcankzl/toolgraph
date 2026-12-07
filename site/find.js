@@ -145,6 +145,21 @@ export function keylessMain(ex, task, scores, stop) {
   const score = Object.fromEntries(scores), at = (h) => scores.findIndex(([x]) => x === h);
   return more.sort((x, y) => rare(y) - rare(x) || score[y] - score[x] || at(x) - at(y))[0];
 }
+// toolgraph.keyless_actions: the request split at "and", "then", commas; each part's keyless pick, kept when it changes state (by
+// name), holds at least half of the part's words and is not the main tool or in its chain -> [main and those, in request order] or []
+const PARTS = /\s*(?:[,;]|\band then\b|\bthen\b|\band\b)\s+/i;
+export function keylessActions(ex, task, main, stop) {
+  const parts = (task || "").split(new RegExp(PARTS, "gi")).filter((x) => wordset(x, stop).size);
+  if (parts.length < 2) return [];
+  const {texts} = toolWords(ex, stop), chain = new Set(rankTools(ex, [main], 50, {...config(ex), fill: false}));
+  let seq = [];
+  for (const x of parts) {
+    const pick = keylessMain(ex, x, search(ex, x, 20, true), stop), w = wordset(x, stop);
+    if (pick === main || (pick && !chain.has(pick) && mutatesByName(pick) && 2 * [...w].filter((v) => texts.get(pick)?.has(v)).length >= w.size)) seq.push(pick);
+  }
+  seq = [...new Set(seq.includes(main) ? seq : [main, ...seq])];
+  return seq.length > 1 ? seq : [];
+}
 // toolgraph.no_fit: the request's words (names left out, as typed) when no tool's words hold any of them, sorted; else []
 export function noFit(ex, task, stop) {
   const names = named(task, stop), w = [...wordset(task, stop)].filter((x) => !names.has(x)), {df} = toolWords(ex, stop);
@@ -208,6 +223,7 @@ export function find(ex, task, stop = new Set(), chosen = null, swap = null) {  
   const held = optionalWrites([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), rows, mutatesByName);
   Object.assign(held, behindFix([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve.behind_fix
   Object.assign(held, oneSource([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve's one-source rule
+  Object.assign(held, optionalReads([main], new Set(all), Object.fromEntries(all.map(n => [n, rows[n].needs])), held));  // serve's optional-read rule
   const chain = all.filter(n => !(n in held));
   if (chain.length < all.length) for (const r of run("steps", {chain})) rows[r.tool].step = r.step;  // the run order without them
 
@@ -298,6 +314,9 @@ export const ONLY_FOR_FIX = "not a run-order step: it only serves a step that ru
   "check). Call it only if that step runs";
 export const ONE_SOURCE = "not a run-order step: one of several tools that can supply the same input (only_if_needed names it); " +
   "call one of them only if you don't have that value yet";
+export const OPTIONAL_READ = "not a run-order step: no tool here requires it (its edges say not required, and why: only_if_needed). Call " +
+  "it only if the reason holds";
+const HEDGED = /\b(?:optional(?:ly)?|not required|not needed|if needed|may|might|could|can be used|useful|helpful)\b/i;  // serve.HEDGED
 export const ONLY_FOR_WRITE = "not a run-order step: it only serves an optional step that changes state (only_if_needed names it). Call " +
   "it only if that step runs";
 export const GENERATOR = (a) => `this tool changes nothing: it produces an input for tools that do, and the request asks for a change (${a}) (no ` +
@@ -396,7 +415,7 @@ function levels(ordered, needs, after, required = null) {
   return step;
 }
 
-function steps(main, needs, level, required = null, mains = []) {  // serve.steps
+function steps(main, needs, level, required = null, mains = [], seq = []) {  // serve.steps
   const all = Object.values(needs).flat();
   const fixOnly = new Set(all.filter(([, k]) => k === "fix").map(([p]) => p));
   for (const [p, k] of all) if (k !== "fix") fixOnly.delete(p);
@@ -404,7 +423,7 @@ function steps(main, needs, level, required = null, mains = []) {  // serve.step
   for (const m of mains) fixOnly.delete(m);
   const ordered = Object.keys(needs).filter((n) => !fixOnly.has(n));
   const state = Object.fromEntries(ordered.map((n) => [n, new Set(needs[n].filter(([, k]) => k === "state_read").map(([p]) => p))]));
-  const after = {}, acyclic = level && ordered.every((n) => level[n]);
+  const after = Object.fromEntries(seq.slice(1).map((b, i) => [b, [seq[i]]])), acyclic = level && ordered.every((n) => level[n]);
   let step;
   for (;;) {
     step = acyclic && !Object.keys(after).length ? Object.fromEntries(ordered.map((n) => [n, level[n]])) : levels(ordered, needs, after, required);
@@ -414,7 +433,8 @@ function steps(main, needs, level, required = null, mains = []) {  // serve.step
     if (!same.length) break;
     for (const [a, b] of same) (after[b] = after[b] || []).push(a);
   }
-  step[main] = Math.max(0, ...Object.entries(step).filter(([n]) => n !== main).map(([, s]) => s)) + 1;
+  const end = seq.length ? seq[seq.length - 1] : main;
+  step[end] = Math.max(0, ...Object.entries(step).filter(([n]) => n !== end).map(([, s]) => s)) + 1;
   const checks = {};
   for (const f of fixOnly) {
     checks[f] = ordered.filter((c) => needs[c].some(([p, k]) => p === f && k === "fix"));
@@ -513,6 +533,19 @@ function oneSource(mains, chain, needs, held) {
   return Object.fromEntries(Object.entries(alt).map(([p, n]) => [p, [`a source for ${n}'s input`]]));
 }
 
+// serve.tool_entries: a tool reached only over edges that are not required and whose reason says so itself (HEDGED) is not a step
+// either (parameter edges: oneSource; fix edges: their checks). {tool: ["before <tool>: <reason>"]}
+function optionalReads(mains, chain, needs, held) {
+  const live = new Set(), todo = [...mains];
+  while (todo.length) {
+    const n = todo.pop();
+    if (!live.has(n)) { live.add(n); for (const x of needs[n]) if (chain.has(x.tool) && !(x.tool in held) && (x.required !== false || x.kind === "parameter" || x.kind === "fix" || !HEDGED.test(x.reason || ""))) todo.push(x.tool); }
+  }
+  const sorted = [...chain].sort();
+  return Object.fromEntries(sorted.filter((n) => !live.has(n) && !(n in held))
+    .map((n) => [n, sorted.flatMap((u) => needs[u].filter((x) => x.tool === n).map((x) => `before ${u}: ${x.reason}`))]));
+}
+
 // serve.behind_fix: chain tools reached only through a step that runs if a check reports a problem (a fix edge's target), past the
 // held ones: {tool: ["before <tool>: <reason>"]}
 function behindFix(mains, chain, needs, held) {
@@ -529,8 +562,9 @@ function behindFix(mains, chain, needs, held) {
 }
 
 // serve.tool_entries: the main tool's chain with steps, then the other hits as candidates
-function toolEntries(ex, names) {
-  const mains = names.slice(0, 1), cfg = {...config(ex), fill: false};
+function toolEntries(ex, names, acts = []) {  // acts: the request's actions' tools in order (keyless_actions)
+  const mains = acts.filter((m) => names.includes(m)).length ? acts.filter((m) => names.includes(m)) : names.slice(0, 1), cfg = {...config(ex), fill: false};
+  const seq = mains.length > 1 ? mains : [];
   const chainAll = new Set(mains.flatMap((m) => rankTools(ex, [m], names.length, cfg)).filter((n) => names.includes(n)));
   const rows = Object.fromEntries(ex(ENTRIES, {n: names, c: [...chainAll].sort()}).map((r) => [r.name, r]));
   names = names.filter((n) => n in rows);
@@ -570,13 +604,16 @@ function toolEntries(ex, names) {
   Object.assign(held, behind);
   const alt = oneSource(inChain, chain, needs, held);
   Object.assign(held, alt);
+  const optional = optionalReads(inChain, chain, needs, held);
+  Object.assign(held, optional);
   const numbered = new Set([...chain].filter((n) => !(n in held)));  // held: only over optional steps that change state
   const required = new Set([...numbered].flatMap((n) => needs[n].filter((x) => x.required).map((x) => `${n}>${x.tool}`)));
   const {step, checks} = steps(names[0], Object.fromEntries(names.filter((n) => numbered.has(n)).map((n) => [n, needs[n].filter((x) => numbered.has(x.tool)).map((x) => [x.tool, x.kind])])),
-    dropped || Object.keys(held).length || Object.keys(fed).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required, mains);
+    dropped || Object.keys(held).length || Object.keys(fed).length || names.some((n) => chain.has(n) && rows[n].cycle) ? null : Object.fromEntries([...chain].map((n) => [n, rows[n].level])), required, mains, seq.filter((m) => numbered.has(m)));
   for (const n of numbered)  // an optional edge that closed a cycle points against the run order: left out
     needs[n] = needs[n].filter((x) => x.kind === "fix" || x.required || !numbered.has(x.tool) || step[x.tool] < step[n]);
-  const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === names[0] ? 1 : 0, step[n] || 0, checks[n]?.length ? 1 : 0];
+  const last = [...seq].reverse().find((m) => numbered.has(m)) || names[0];  // the last action's tool (else the main tool) ends the steps
+  const key = (n) => [chain.has(n) ? 0 : 1, n in held ? 1 : 0, n === last ? 1 : 0, step[n] || 0, checks[n]?.length ? 1 : 0];
   const order = [...names].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]; });
   const role = (n) => (n === names[0] || mains.includes(n) ? "main" : chain.has(n) ? "prerequisite" : "candidate");
   const lines = feedsOn  // TOOLGRAPH_FEEDS=on: the best source of each argument, as a line; else contracts.feeds
@@ -585,7 +622,7 @@ function toolEntries(ex, names) {
             Object.fromEntries([...numbered].map((n) => [n, new Set(needs[n].map((x) => x.tool))])));
   return order.map((n) => ({name: n, role: role(n), step: n in step ? step[n] : null,
     ...(checks[n]?.length ? {only_if: checks[n].map((c) => `${c} reports a problem`)} : {}),
-    ...(n in held ? {only_if_needed: held[n], how: n in alt ? ONE_SOURCE : (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
+    ...(n in held ? {only_if_needed: held[n], how: n in alt ? ONE_SOURCE : n in optional ? OPTIONAL_READ : (rows[n].mutates ?? mutatesByName(n)) ? ONLY_IF_NEEDED : n in behind ? ONLY_FOR_FIX : ONLY_FOR_WRITE} : {}),
     ...(n in lines ? {feeds: lines[n]} : {}), ...(feedsOn && role(n) === "main" ? {feeds_note: FEEDS_NOTE} : {}),
     ...(rows[n].mutates ? {changes_state: true} : {}), ...(rows[n].destructive ? {destructive: true} : {}),
     description: cut(rows[n].description, 300), needs: needs[n]}));
@@ -631,7 +668,7 @@ function skillEntries(ex, skills, found) {
 }
 
 function findTools0(ex, task, main, stop, swaps = {}) {
-  let names;
+  let names, acts = [];
   if (main) {
     if (!ex("MATCH (t:Tool {name: $n}) RETURN t.name", {n: main}).length) throw new Error(`no tool named ${main} in this catalog`);
     names = rankTools(ex, [main, ...search(ex, task).filter((h) => h !== main)], 15, null);
@@ -641,14 +678,15 @@ function findTools0(ex, task, main, stop, swaps = {}) {
     let top = hits.length && !noFit(ex, task, stop).length ? keylessMain(ex, task, search(ex, task, 20, true), stop) : null;
     const put = top && instead(ex, task, top, stop);  // toolgraph.put_instead: a store fact replaces the pick
     if (put) { swaps[put[0]] = [top, put[1]]; top = put[0]; }
-    names = top ? rankTools(ex, [top, ...hits.filter((h) => h !== top)], 15, null) : [];
+    acts = top ? keylessActions(ex, task, top, stop) : [];  // several actions: each one's tool is a main tool too
+    names = top ? rankTools(ex, [top, ...acts.filter((a) => a !== top), ...hits.filter((h) => h !== top && !acts.includes(h))], 15, null) : [];
   }
   if (ex("MATCH (s:Skill) RETURN s.name LIMIT 1").length) {
     const found = findAll(ex, task).filter((n) => n.startsWith("skill."));
     if (names.length) for (const r of ex(LEARNED_SKILLS, {m: names[0]})) if (!found.includes(r.n)) found.push(r.n);
-    return [...skillEntries(ex, found, names), ...toolEntries(ex, names)];
+    return [...skillEntries(ex, found, names), ...toolEntries(ex, names, acts)];
   }
-  return toolEntries(ex, names);
+  return toolEntries(ex, names, acts);
 }
 
 // serve.find_tools without a key. settings: a Map kept per store (serve.SERVED)

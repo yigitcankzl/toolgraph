@@ -262,12 +262,13 @@ def levels(ordered, needs, after, required=None):
     return step
 
 
-def steps(main, needs, level=None, required=None, mains=()):
+def steps(main, needs, level=None, required=None, mains=(), seq=()):
     """Topological levels. needs: {tool: [(prerequisite, kind)]}, main tool first. Returns ({tool: step}, {fix: [checks]}).
     level: {tool: level} from Relate (tool_entries' query, None on a cycle), used as the levels unless two state
     readers share a level; otherwise graphlib (the same levels on an acyclic chain: tests/test_steps.py compares them).
     required: the (tool, prerequisite) pairs of required edges, the order when optional edges close a cycle.
-    mains: the other main tools (per-action picks): a main tool is never a fix-only step.
+    mains: the other main tools (per-action picks): a main tool is never a fix-only step. seq: the request's actions'
+    tools in order (keyless, tg.keyless_actions): each one runs after the one before it, and the last one ends the steps.
 
     Tools with the same step don't depend on each other. A tool reached only through "fix" edges runs only if its
     check reports a problem, so it orders nothing: it gets its check's step and runs right after that check."""
@@ -277,7 +278,7 @@ def steps(main, needs, level=None, required=None, mains=()):
     # Two tools that read the same state before changing it (state_read edges to one tool, e.g. set_wifi_status and
     # set_airplane_mode_status) must not share a step: the later name waits for the earlier. No such pair: unchanged.
     state = {n: {p for p, k in needs[n] if k == "state_read"} for n in ordered}
-    after = {}
+    after = {b: [a] for a, b in zip(seq, seq[1:])}
     acyclic = level and all(level.get(n) for n in ordered)  # tool_entries passes None when the query found a cycle
     while True:
         step = {n: level[n] for n in ordered} if acyclic and not after else levels(ordered, needs, after, required)
@@ -287,7 +288,8 @@ def steps(main, needs, level=None, required=None, mains=()):
             break
         for a, b in same:
             after.setdefault(b, []).append(a)
-    step[main] = max([s for n, s in step.items() if n != main], default=0) + 1
+    end = seq[-1] if seq else main
+    step[end] = max([s for n, s in step.items() if n != end], default=0) + 1
     checks = {f: [c for c in ordered if (f, "fix") in needs[c]] for f in fix_only}
     step.update({f: max([step[c] for c in cs], default=1) for f, cs in checks.items()})
     return step, checks
@@ -360,6 +362,10 @@ ONLY_FOR_WRITE = ("not a run-order step: it only serves an optional step that ch
                   "it only if that step runs")
 ONE_SOURCE = ("not a run-order step: one of several tools that can supply the same input (only_if_needed names it); "
               "call one of them only if you don't have that value yet")
+OPTIONAL_READ = ("not a run-order step: no tool here requires it (its edges say not required, and why: only_if_needed). Call "
+                 "it only if the reason holds")
+# an edge's reason that says itself the prerequisite is optional ("not required but can be used to verify ...")
+HEDGED = re.compile(r"\b(?:optional(?:ly)?|not required|not needed|if needed|may|might|could|can be used|useful|helpful)\b", re.I)
 GENERATOR = ("this tool changes nothing: it produces an input for tools that do, and the request asks for a change ({}) (no "
              "API key: word match only). run_by lists the tools that take its result and make the change: call find_tools "
              "again with main set to the one that does the task")
@@ -654,13 +660,14 @@ def _find_tools(db, task, main=None, whole=False):
         names = tg.rank_tools(db, [main] + [h for h in tg.search(db, task) if h != main], 15, None, task)
     else:
         names = tg.find(db, task, mains=mains, none_ok=True)  # with a key: [] when no tool of the catalog can do the task
+    then = bool(mains) and not main and not os.environ.get("OPENAI_API_KEY")  # keyless: the actions' tools in request order (tg.keyless_actions)
     if list(db.execute("MATCH (s:Skill) RETURN s.name LIMIT 1")):  # skills in the store: one graph for both (skills.py)
         import skills as sk  # the tool chain stays as without skills; the skills come from the same graph walk
         found = [n for n in sk.find_all(db, task, fill=False) if n.startswith("skill.")]
         # plus accepted skills distilled from runs (memory.py accept-skill) whose chain has this task's main tool
         found += [r["n"] for r in db.execute(LEARNED_SKILLS, {"m": names[0]}) if r["n"] not in found] if names else []
-        return skill_entries(db, found, names) + tool_entries(db, names, mains, whole)
-    return tool_entries(db, names, mains, whole)
+        return skill_entries(db, found, names) + tool_entries(db, names, mains, whole, then)
+    return tool_entries(db, names, mains, whole, then)
 
 
 # the tools' details, their edges among the returned tools, and each chain tool's level: 1 + its longest path of
@@ -684,10 +691,12 @@ def _closure(start, nxt):
     return seen
 
 
-def tool_entries(db, names, mains=(), whole=False):
+def tool_entries(db, names, mains=(), whole=False, then=False):
     # the main tool's own chain gets steps (per-action mode: each action's main tool and its chain); the rest (next
-    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step
+    # search hits and their prerequisites, which fill the k slots as in the evaluation) are candidates without a step.
+    # then: mains are the request's actions in order (keyless), each runs after the one before it
     mains = [m for m in mains if m in names] or names[:1]
+    seq = mains if then and len(mains) > 1 else []
     cfg = {**tg.config(db), "fill": False}
     chain = {n for m in mains for n in tg.rank_tools(db, [m], len(names), cfg)} & set(names)
     rows = {r["name"]: r for r in db.execute(ENTRIES, {"n": names, "c": sorted(chain)})}
@@ -749,14 +758,25 @@ def tool_entries(db, names, mains=(), whole=False):
         live = _closure(tops, lambda n: [x["tool"] for x in needs[n] if x["tool"] in chain and x["tool"] not in alt and x["tool"] not in held])
         alt.update({n: next(iter(alt.values())) for n in sorted(chain - live - set(held) - set(alt))})
         held.update({p: [f"a source for {n}'s input"] for p, n in alt.items()})
+    # a tool reached only over edges that are not required and whose reason says so itself (HEDGED) is not a step either
+    # ("commit my changes": git_log "not required but can be used to verify ...", git_status "may be useful"); an
+    # unhedged optional read stays a step (write_query's list_tables: "confirm the table referenced in the query");
+    # parameter edges keep the rule above, fix edges their checks
+    live = _closure(tops, lambda n: [x["tool"] for x in needs[n] if x["tool"] in chain and x["tool"] not in held
+                                     and (x.get("required") is not False or x["kind"] in ("parameter", "fix")
+                                          or not HEDGED.search(x.get("reason") or ""))])
+    optional = {n: [f"before {u}: {x['reason']}" for u in sorted(chain) for x in needs[u] if x["tool"] == n]
+                for n in sorted(chain - live - set(held))}
+    held.update(optional)
     writes = lambda n: rows[n]["mutates"] if rows[n]["mutates"] is not None else contracts.mutates_by_name(n)
     numbered = chain - set(held)  # held: reached only over optional steps that change state; no step number
     step, checks = steps(names[0], {n: [(x["tool"], x["kind"]) for x in needs[n] if x["tool"] in numbered] for n in names if n in numbered},
                          None if dropped or held or fed or any(rows[n]["cycle"] for n in chain) else {n: rows[n]["level"] for n in chain},
-                         {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")}, mains)
+                         {(n, x["tool"]) for n in numbered for x in needs[n] if x.get("required")}, mains, [m for m in seq if m in numbered])
     for n in numbered:  # an optional edge that closed a cycle points against the run order the required ones set: left out
         needs[n] = [x for x in needs[n] if x["kind"] == "fix" or x.get("required") or x["tool"] not in numbered or step[x["tool"]] < step[n]]
-    order = sorted(names, key=lambda n: (n not in chain, n in held, n == names[0], step.get(n, 0), bool(checks.get(n))))  # stable: nearest first
+    last = next((m for m in reversed(seq) if m in numbered), names[0])  # the last action's tool (else the main tool) ends the steps
+    order = sorted(names, key=lambda n: (n not in chain, n in held, n == last, step.get(n, 0), bool(checks.get(n))))  # stable: nearest first
     role = lambda n: "main" if n == names[0] or n in mains else "prerequisite" if n in chain else "candidate"
     if tg.FEEDS:  # one line per argument: where its value comes from, the best FEEDS source only (on AppWorld dev the
         # 2nd and 3rd sources were mostly wrong: another app's login, another user's profile)
@@ -766,7 +786,7 @@ def tool_entries(db, names, mains=(), whole=False):
                               {n: {x["tool"] for x in needs[n]} for n in numbered})  # which earlier step's output each argument takes
     return [{"name": n, "role": role(n), "step": step.get(n),
              **({"only_if": [f"{c} reports a problem" for c in checks[n]]} if checks.get(n) else {}),
-             **({"only_if_needed": held[n], "how": FAILS_HERE if n in fails else ONE_SOURCE if n in alt else ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
+             **({"only_if_needed": held[n], "how": FAILS_HERE if n in fails else ONE_SOURCE if n in alt else OPTIONAL_READ if n in optional else ONLY_IF_NEEDED if writes(n) else ONLY_FOR_FIX if n in behind else ONLY_FOR_WRITE} if n in held else {}),
              **({"feeds": fed[n]} if n in fed else {}), **({"feeds_note": FEEDS_NOTE} if tg.FEEDS and role(n) == "main" else {}),
              **({"changes_state": True} if rows[n]["mutates"] else {}),  # set by contracts.py risk
              **({"destructive": True} if rows[n]["destructive"] else {}),
