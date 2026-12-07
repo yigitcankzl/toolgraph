@@ -13,6 +13,16 @@ knows what has to run before it and which tool's result fills its arguments. The
 few tools it needs, in run order, each with its reason.** It runs on your machine: Relate is embedded (no database
 server), `toolgraph init` reads the MCP config you already have, and its search works without an API key.
 
+**Put it in front of your agent** (Claude Code, Codex, Cursor, Claude Desktop, VS Code; needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
+```
+
+It finds the MCP config you already have, asks each server for its tools, builds your graph in `~/.toolgraph/` and
+replaces those servers with one `toolgraph` entry, after a backup (`--undo` restores it). Restart the agent; it now
+sees `find_tools` and `call_tool`. Without `--write` it only prints the change ([more](#use-it-with-your-own-agent)).
+
 What the graph knows, and what the agent gets from it:
 - **What runs first.** `DEPENDS_ON` edges, each with a reason: the agent gets the steps in run order ([results](#results)).
 - **What fails on your setup.** Failures measured once are stored on the edges ("measured on Relate: get_neo4j_schema
@@ -32,7 +42,7 @@ What the graph knows, and what the agent gets from it:
 | Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-60-seconds-no-key)) |
 | Relate | Embedded, single-file mode: every graph is a committed `stores/*.rl` ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
-| Needs | Python 3.10+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
+| Needs | Python 3.11+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
 | Check every number | `./check.sh`, keyless, about 2.5 minutes: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
 | Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`), and failures measured on Relate are stored on the edges. Serving needs no LLM |
 | Built | During the contest period: first commit 2026-12-02, after the Nov 11, 2026 start; no earlier code ([Built with](#built-with-ai-tools-and-third-parties)) |
@@ -212,7 +222,7 @@ opens it in Neo4j Browser ([how, with a screenshot](docs/details.md#open-the-gra
 
 ## Setup and run
 
-Needs Python 3.10+. **Without a key:** the [60-second steps](#try-it-in-60-seconds-no-key) above cover the page, the
+Needs Python 3.11+. **Without a key:** the [60-second steps](#try-it-in-60-seconds-no-key) above cover the page, the
 explorer, the MCP server (full-text search in Relate), `reproduce.py` and `./check.sh`. Every command:
 [docs/details.md](docs/details.md#setup-and-run).
 
@@ -247,7 +257,7 @@ labelled. The explorer's Neo4j tab is local only (it reads `stores/neo4j3.rl` th
 
 One command (needs [uv](https://docs.astral.sh/uv/)):
 `uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init` (in a clone: `.venv/bin/python init.py`).
-It finds your MCP config (Claude Code, Claude Desktop, Cursor, VS Code; or `--config PATH`), asks each server for its
+It finds your MCP config (Claude Code, Codex, Claude Desktop, Cursor, VS Code; or `--config PATH`), asks each server for its
 tools, builds `~/.toolgraph/<name>.rl` and, as a dry run, prints the one `toolgraph` entry that would replace your
 servers (`--write` backs the file up, then writes it; `--undo` restores it). Keyless, a tool that matches one of the
 126 in `large.rl` keeps its edges; others are found by words until a key lets the LLM build their edges

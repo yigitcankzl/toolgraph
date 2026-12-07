@@ -108,7 +108,7 @@ hands `demo.rl` to Neo4j Browser over Bolt, read-only.
 
 One command (needs [uv](https://docs.astral.sh/uv/)):
 `uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init` (in a clone: `.venv/bin/python init.py`).
-It finds your MCP config (Claude Code `.mcp.json` / `~/.claude.json`, Claude Desktop, Cursor, VS Code; or `--config PATH`),
+It finds your MCP config (Claude Code `.mcp.json` / `~/.claude.json`, Claude Desktop, Cursor, VS Code, Codex `~/.codex/config.toml`; or `--config PATH`),
 asks each server for its tools and builds `~/.toolgraph/<name>.rl`. It is a dry run: it prints the one `toolgraph` entry
 that would replace your servers. `--write` backs the file up first, then writes it; `--undo` restores the backup.
 Keyless: a tool whose definition matches one of the 126 in `large.rl` (git, filesystem, memory, sqlite, fetch, time,

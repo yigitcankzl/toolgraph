@@ -419,7 +419,7 @@ and its 5 prerequisites. Query 4 in Neo4j Browser, connected to `relate serve` o
 
 ## Setup and run
 
-Needs Python 3.10+; `tests/test_site.py` also needs Node 18+, and the demo MCP servers `npx` and `uvx`. No API key is
+Needs Python 3.11+; `tests/test_site.py` also needs Node 18+, and the demo MCP servers `npx` and `uvx`. No API key is
 needed for the steps marked *no key*.
 
 ```bash
