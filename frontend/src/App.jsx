@@ -20,10 +20,10 @@ export default function App() {
       <main>
         <Hero />
         <Demo />
+        <Domains />
         <Frontier />
         <Scoreboard />
         <Numbers />
-        <Domains />
         <HowItWorks />
         <SkillLoop />
         <Relate />

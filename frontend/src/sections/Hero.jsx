@@ -40,19 +40,20 @@ const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-ev
 // "Codex client A/B, run 6"). To drop the claim, delete CODEX, CodexClaim and <CodexClaim />.
 const CODEX = {
   href: `${RESULTS}#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6`,
-  known: "12", armRuns: 16, input: "38%", done: "16 of 16", failed: "0.88 vs 1.12", tools: 537, runs: 32,
+  known: "12", failRuns: 7, armRuns: 16, input: "38%", done: "16 of 16", failed: "0.88 vs 1.12", tools: 537, runs: 32,
 };
 function CodexClaim() {
   return (
     <div className="hero-claim hero-claim-codex">
       <p className="hero-claim-line">
-        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls to tools
-        known to fail on Relate went from {CODEX.known} to 0, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
+        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls that fail
+        on Relate went from {CODEX.known} to none, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
       </p>
       <p className="hero-claim-proof">
-        Codex alone called <code>get_neo4j_schema</code> (no APOC) and <code>write_neo4j_cypher</code> (no <code>CREATE
-        INDEX</code>) {CODEX.known} times in {CODEX.armRuns} runs; the graph had measured both. Failed calls in all {CODEX.failed} a
-        run; {CODEX.tools} tools, {CODEX.runs} runs, Toolgraph keyless (<a href={CODEX.href}>Codex run 6</a>).
+        With every server connected, Codex called <code>get_neo4j_schema</code> (no APOC) and{" "}
+        <code>write_neo4j_cypher</code> with <code>CREATE INDEX</code> or <code>CONSTRAINT</code> {CODEX.known} times, in {CODEX.failRuns} of {CODEX.armRuns} runs;
+        the graph had measured both. Failed calls in all {CODEX.failed} a run; {CODEX.tools} tools, {CODEX.runs} runs,
+        Toolgraph keyless (<a href={CODEX.href}>Codex run 6</a>).
       </p>
     </div>
   );
