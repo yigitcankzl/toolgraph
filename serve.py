@@ -963,6 +963,9 @@ def resolve(tools, name):
     raise ValueError(f"{name!r} {what}; use the full name (server.tool)" + (f". Close matches: {', '.join(close)}." if close else "."))
 
 
+WRAPPERS = ("input", "args", "arguments", "parameters", "params")
+
+
 def coerce(schema, arguments):
     """Argument values sent as JSON text ('["Ada"]', '3', 'true') turned into the type the input schema declares;
     a value that doesn't parse to that type is left as it is (the server reports it)."""
@@ -972,6 +975,8 @@ def coerce(schema, arguments):
         return arguments
     props, out = (schema or {}).get("properties") or {}, {}
     required = set((schema or {}).get("required") or [])
+    if len(arguments) == 1 and (k := next(iter(arguments))) in WRAPPERS and k not in props and isinstance(arguments[k], dict):
+        arguments = arguments[k]  # {"input": {...}}: the arguments wrapped in one key the tool doesn't have
     for k, v in arguments.items():
         # an optional argument sent as null, or as 0 / "" where it only acts "if provided", was not meant
         # (read_text_file head=500, tail=0 is refused: "cannot specify both")
@@ -1522,6 +1527,8 @@ if __name__ == "__main__":
         pass
     assert coerce(fs["filesystem.read_text_file"], {"path": "a", "head": 500, "tail": 0}) == {"path": "a", "head": 500}
     assert coerce(fs["filesystem.read_text_file"], {"path": "", "head": None}) == {"path": ""}
+    assert coerce({}, {"input": {}}) == {} and coerce(fs["filesystem.read_text_file"], {"input": {"path": "a"}}) == {"path": "a"}
+    assert coerce({"properties": {"input": {"type": "object"}}}, {"input": {"x": 1}}) == {"input": {"x": 1}}  # its own argument
     for asked, why in (("", "needs a tool name"), (None, "needs a tool name"), ("create_branch", "ambiguous"),
                        ("server.bash", "not a tool"), ("list_directories", "list_directory")):
         try:

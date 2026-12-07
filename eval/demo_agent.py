@@ -140,7 +140,7 @@ def run_one(model, arm, scenario, db):
                 if n == "find_tools":
                     res = {"content": [{"type": "text", "text": json.dumps(serve.find_tools(db, a.get("task", "")))}]}
                 elif n == "call_tool" or direct:
-                    n, args = (n, a) if direct else (a.get("name", ""), a.get("arguments"))
+                    n, args = (n, a) if direct else (a.get("name", ""), serve.call_args(a))  # as serve.py unpacks call_tool (flat since ecbc3eb)
                     try:
                         n, args = serve.tolerant(known, n, args) if TOLERANT else (n, args)
                         res = call(n, args)
