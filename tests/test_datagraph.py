@@ -20,7 +20,8 @@ import relate  # noqa: E402
 
 
 def session(d, on, store):
-    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_DATA": "on" if on else "off", "TOOLGRAPH_DATA_STORE": str(store)}
+    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_DATA": "on" if on else "off", "TOOLGRAPH_DATA_STORE": str(store),
+           "TOOLGRAPH_ENV": "off"}  # ENV off: no session handoff line from the session before
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / "sqlite.json"), str(d / "large.rl")], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     n = [0]

@@ -469,12 +469,11 @@ class Env:
         import memory
         import relate
         self.db = memory.Owned(lambda: relate.connect(str(path)))
-        self.sid, self.started, self.task = f"{os.getpid()}-{stamp()}", stamp(), None  # the session (record, handoff)
+        self.sid, self.started, self.task = f"{os.getpid()}-{stamp()}", stamp(), None  # the session (record, handoff);
+        # ended_at is its last recorded change or failure (serve.py closes this at exit, after the thread pools stop)
         self.opened, self.told, self.failing = False, False, set()
 
     def close(self):
-        if self.opened:  # ended_at: the session's last moment
-            self._render(stamp())
         self.db.close()
 
     def observe(self, name, args, out):

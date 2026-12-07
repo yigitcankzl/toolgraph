@@ -17,7 +17,8 @@ FS = "@modelcontextprotocol/server-filesystem@2025.12.18"
 
 
 def session(d, on):
-    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_FSINDEX": "on" if on else "off"}
+    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_FSINDEX": "on" if on else "off",
+           "TOOLGRAPH_ENV": "off"}  # ENV off: no session handoff line from the session before
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / "fs.json"), str(d / "demo.rl")], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     n = [0]
