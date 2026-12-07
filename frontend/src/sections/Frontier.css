@@ -1,0 +1,17 @@
+/* The frontier-client moment: one task, two recorded logs side by side, quoted as they are. */
+.fr-intro { max-width: 18em; margin-bottom: 20px; }
+.fr-lead { font-size: 17px; max-width: 64ch; }
+.fr-task { margin: 20px 0 16px; color: var(--text); font-size: 16px; }
+.fr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.fr-panel { display: flex; flex-direction: column; min-width: 0; }
+.fr-panel .panel-head { color: var(--text); }
+.fr-log { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr-row { display: block; }
+.fr-row + .fr-row { margin-top: 10px; }
+.fr-call { color: var(--text); }
+.fr-out { color: var(--mute); }
+.fr-bad { color: var(--bad-hi); }
+.fr-file { padding: 8px 14px 10px; font: 12px var(--mono); overflow-wrap: anywhere; }
+.fr-small { margin: 16px 0 0; font-size: var(--small); color: var(--label); max-width: none; }
+.fr-small code { color: var(--mute); }
+@media (max-width: 860px) { .fr-grid { grid-template-columns: 1fr; } }

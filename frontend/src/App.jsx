@@ -1,6 +1,7 @@
 import Nav from "./sections/Nav.jsx";
 import Hero from "./sections/Hero.jsx";
 import Demo from "./sections/Demo.jsx";
+import Frontier from "./sections/Frontier.jsx";
 import Scoreboard from "./sections/Scoreboard.jsx";
 import Numbers from "./sections/Numbers.jsx";
 import Domains from "./sections/Domains.jsx";
@@ -19,6 +20,7 @@ export default function App() {
       <main>
         <Hero />
         <Demo />
+        <Frontier />
         <Scoreboard />
         <Numbers />
         <Domains />
