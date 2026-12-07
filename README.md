@@ -289,6 +289,25 @@ serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers). Two
 (the data graph, FEEDS): [docs/features.md](docs/features.md#experimental-off-by-default).
 The first answer ends with what stayed out of the context, e.g. on the 8 servers of `large.rl`: `Toolgraph context: 66 tools on 8 running servers (~11k tokens of schemas) stay out of your context; this session loaded 2 meta tools (~335) and 1 find_tools answer with 15 tools (~3.9k).` (characters / 4, running servers only; the running total is the resource `toolgraph://session/context`; `TOOLGRAPH_CONTEXT_NOTE=off` turns it off; [details](docs/features.md#how-it-works-step-by-step)).
 
+### Use it from an agent framework
+
+`serve.py` is a plain stdio MCP server, so an agent framework's MCP client uses it with no Toolgraph code.
+[`examples/openai_agents_agent.py`](examples/openai_agents_agent.py) (OpenAI Agents SDK: `MCPServerStdio` and
+`OpenAIChatCompletionsModel` on the `.env` endpoint) gives the agent only Toolgraph's tools in front of the real sqlite
+and filesystem servers, on a copy of `large.rl` in a temp sandbox. The task: add the Graph Mug to the shop database
+and write a receipt into a folder that does not exist yet. It prints each call with Toolgraph's notes, then checks
+the row and the file:
+
+```bash
+uv run --script examples/openai_agents_agent.py           # needs the key in .env; AGENT_MODEL=qwen3.6-35b-a3b to switch
+uv run --script examples/openai_agents_agent.py --check   # keyless, no LLM: starts serve.py through the SDK, lists its tools (check.sh)
+```
+
+Run 4 times on 2026-12-08 (openai-agents 0.26.2, gpt-oss-120b, `serve.py` keyless). In one run the guards ran
+`sqlite.list_tables` before the agent's INSERT and refused a write into a `products` table the listing lacked. The task
+was done in 1 of 4: in the others the model created that table, named a tool wrongly or stopped with an empty reply.
+Other MCP frameworks (LangGraph's MCP adapters, ...) should work the same way; they were not tested.
+
 ### Claude Code plugin
 
 `/plugin marketplace add yigitcankzl/toolgraph`, then `/plugin install toolgraph@toolgraph` (needs uv). Its hooks put the

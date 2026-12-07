@@ -333,6 +333,8 @@ Without a key, `mcp-import` links a skill to the tools its SKILL.md names, in th
 LLM reads it against every tool, as for `skills/demo-skills.rl`. The Drift tab's "Change a skill upstream" runs the
 whole loop live. [Details](details.md#skills-over-mcp-and-shell-agents).
 
+**Agent frameworks.** `serve.py` is a plain stdio MCP server; `examples/openai_agents_agent.py` runs it from the OpenAI Agents SDK (0.26.2) with no Toolgraph code, on the real sqlite and filesystem servers ([README](../README.md#use-it-from-an-agent-framework); other frameworks not tested).
+
 ## Experience memory
 
 The MCP server keeps a second Relate store, `<store>.memory.rl`, with every session as a run. When a tool fails,
