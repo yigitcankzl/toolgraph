@@ -458,14 +458,23 @@ class Env:
 
     observe() after each call: a listing (env_kind) replaces what the graph had for it, with seen_at; a write marks what
     it touches stale (ledger.py's effect rules: a CREATE/ALTER/DROP the server's table listing and that table, a file
-    write its folder). known() answers a listing call from the graph when it is there and not stale."""
+    write its folder). known() answers a listing call from the graph when it is there and not stale.
+
+    The session handoff (record, handoff): each serve.py process that changed something or left a call failing is a
+      (:Session {id, started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows}]->(:Table|:File|:Dir|:Effect)
+      (:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})   (deleted when the same tool succeeds later in the session)
+    and the next session's first find_tools gets the most recent one's line (s.handoff, rendered from those edges)."""
 
     def __init__(self, path):
         import memory
         import relate
         self.db = memory.Owned(lambda: relate.connect(str(path)))
+        self.sid, self.started, self.task = f"{os.getpid()}-{stamp()}", stamp(), None  # the session (record, handoff)
+        self.opened, self.told, self.failing = False, False, set()
 
     def close(self):
+        if self.opened:  # ended_at: the session's last moment
+            self._render(stamp())
         self.db.close()
 
     def observe(self, name, args, out):
@@ -561,6 +570,123 @@ class Env:
                 os.path.basename(p) + ("/" if k == "Dir" else "") for k, p in r["e"] if p) or "empty"))
         text = "\n".join(lines)
         return text if len(text) <= ENV_BUDGET else text[:ENV_BUDGET - 3] + "..."
+
+    # the session handoff: each serve.py process is one (:Session); its calls, not a summary, say what it left behind
+    def record(self, name, args, out, writes):
+        """After each call. A failure is LEFT_OPEN until the same tool succeeds later in this session; a successful
+        state-changing call (writes: serve.changes_state) is CHANGED {tool, at, kind, rows} to the table, file or folder
+        it touched (ledger.py's effect rules), else to an (:Effect {tool, summary}). The Session node is made at the
+        first of these, so a session that only read leaves nothing; its handoff line is rendered again from the edges."""
+        text, now = facts.text_of(out), stamp()
+        p, bad = {"id": self.sid, "t": name, "at": now}, facts.is_error(out, text)
+        if bad:
+            self._open()
+            self.failing.add(name)
+            self.db.execute("MATCH (s:Session {id: $id}) CREATE (s)-[:LEFT_OPEN]->(:Failure {tool: $t, error: $e, at: $at})",
+                            {**p, "e": " ".join((text or "no reply from the server").split())[:120]})
+        elif name in self.failing:  # resolved: the same tool succeeded after it failed
+            self.failing.discard(name)
+            self.db.execute("MATCH (:Session {id: $id})-[:LEFT_OPEN]->(f:Failure {tool: $t}) DETACH DELETE f", p)
+            self._render(now)
+        if writes and not bad:
+            hits = [(label, key, op) for rel, label, key, op in ledger.Ledger.effects(name, args)[1]
+                    if rel == "WROTE" and (label == "Table" or label in ("File", "Dir") and op in FILE_OPS)]
+            m = ROWS.search(text) if sum(h[0] == "Table" for h in hits) == 1 else None
+            self._open()
+            for label, key, op in hits:
+                q = {**p, "s": name.split(".")[0], "op": op, "r": int(next(g for g in m.groups() if g)) if m and label == "Table" else None}
+                if label == "Table":  # the table the listing knows by this name (or its short name), else a new node
+                    known = next(iter(self.db.execute("MATCH (x:Table {server: $s}) WHERE x.name = $k OR x.short = $k RETURN x.name AS n",
+                                                      {**q, "k": key})), {})
+                    self.db.execute("MATCH (s:Session {id: $id}) MERGE (x:Table {server: $s, name: $k}) ON CREATE SET x.short = split($k, '.')[-1] "
+                                    "CREATE (s)-[:CHANGED {tool: $t, at: $at, kind: $op, rows: $r}]->(x)", {**q, "k": known.get("n", key)})
+                else:
+                    self.db.execute(f"MATCH (s:Session {{id: $id}}) MERGE (x:{label} {{server: $s, path: $k}}) "
+                                    "CREATE (s)-[:CHANGED {tool: $t, at: $at, kind: $op}]->(x)", {**q, "k": os.path.normpath(key)})
+            if not hits:
+                summary = ", ".join(f"{k}={v}" for k, v in args.items() if isinstance(v, (str, int, float, bool)))
+                self.db.execute("MATCH (s:Session {id: $id}) CREATE (s)-[:CHANGED {tool: $t, at: $at}]->(:Effect {tool: $t, summary: $x})",
+                                {**p, "x": " ".join(summary.split())[:80]})
+        if bad or writes:
+            self._render(now)
+
+    def _open(self):
+        if not self.opened:
+            self.db.execute("CREATE (s:Session {id: $id, started_at: $st, ended_at: $st}) SET s.task = $task",
+                            {"id": self.sid, "st": self.started, "task": self.task})
+            self.opened = True
+
+    def _render(self, now):
+        changes = self.db.execute("MATCH (:Session {id: $id})-[r:CHANGED]->(x) RETURN labels(x)[0] AS l, coalesce(x.name, x.path) AS k, "
+                                  "x.summary AS sum, r.tool AS t, r.kind AS kind, r.rows AS rows, r.at AS at ORDER BY at", {"id": self.sid})
+        fails = self.db.execute("MATCH (:Session {id: $id})-[:LEFT_OPEN]->(f:Failure) RETURN f.tool AS t, f.error AS e, f.at AS at "
+                                "ORDER BY at", {"id": self.sid})
+        self.db.execute("MATCH (s:Session {id: $id}) SET s.ended_at = $now, s.task = $task, s.handoff = $h",
+                        {"id": self.sid, "now": now, "task": self.task, "h": handoff_line(now, self.task, changes, fails)})
+
+    def last(self):
+        """The handoff line of the most recent earlier session that changed something or left a call failing, or None."""
+        r = next(iter(self.db.execute(HANDOFF, {"id": self.sid})), None)
+        return r["h"] if r else None
+
+    def handoff(self, task):
+        """The first find_tools of a session: its task is kept, and last() is returned once."""
+        if self.task is None and task:
+            self.task = task
+            if self.opened:
+                self._render(stamp())
+        if self.told:
+            return None
+        self.told = True
+        return self.last()
+
+
+HANDOFF = ("MATCH (s:Session) WHERE s.id <> $id AND s.handoff IS NOT NULL AND s.handoff <> '' "  # plugin/hooks/guard.py: the same
+           "RETURN s.handoff AS h ORDER BY s.started_at DESC LIMIT 1")
+FILE_OPS = {"write", "create", "edit", "move", "rename", "copy", "append", "mkdir", "make", "save", "delete", "remove", "overwrite",
+            "patch", "upload", "moved_away"}  # file and folder writes; a push or a commit on a repo path is an (:Effect)
+ROWS = re.compile(r"affected_rows\W{0,4}(\d+)|\b(\d+)\s+rows?\s+(?:affected|inserted|updated|deleted|changed)\b|"
+                  r"^\s*(?:INSERT\s+\d+|UPDATE|DELETE)\s+(\d+)\s*$", re.I | re.M)
+PAST = {"insert": "inserted", "update": "updated", "delete": "deleted", "create": "created", "drop": "dropped", "alter": "altered",
+        "truncate": "truncated", "write": "wrote", "edit": "edited", "append": "appended to", "move": "moved", "rename": "renamed",
+        "copy": "copied", "remove": "removed", "mkdir": "created", "make": "created", "save": "saved", "overwrite": "overwrote",
+        "patch": "patched", "upload": "uploaded"}
+
+
+def stamp():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+def handoff_line(at, task, changes, fails):
+    """'Last session (<at>, task "..."): inserted 3 rows into items; created reports/sales/; git.git_push failed: ... (not
+    resolved).' from a session's CHANGED and LEFT_OPEN rows, capped at ENV_BUDGET; '' when it has neither."""
+    groups = {}
+    for c in changes:
+        if c["kind"] == "moved_away":  # the move's destination says it
+            continue
+        g = groups.setdefault((c["l"], c["t"] if c["l"] == "Effect" else c["k"], c["kind"]), {"rows": 0, "n": 0, "sum": c["sum"]})
+        g["n"] += 1
+        g["rows"] = None if g["rows"] is None or c["rows"] is None else g["rows"] + c["rows"]
+    parts = []
+    for (label, key, kind), g in groups.items():
+        if label == "Effect":
+            parts.append(f"ran {key}" + (f" {g['n']} times" if g["n"] > 1 else f" ({g['sum']})" if g["sum"] else ""))
+        elif label == "Table" and kind in ("insert", "update", "delete"):
+            n = g["rows"]
+            parts.append(f"{PAST[kind]} " + (f"{n} row{'s' * (n != 1)} " if n is not None else "") +
+                         {"insert": "into", "update": "in", "delete": "from"}[kind] + f" {key}")
+        else:
+            parts.append(f"{PAST.get(kind, kind)} " + ("to " if kind in ("move", "rename", "copy") else "table " if label == "Table" else "")
+                         + key + ("/" if label == "Dir" else ""))
+    last = {}
+    for f in fails:  # the last error of each tool still failing
+        last.pop(f["t"], None)
+        last[f["t"]] = f["e"]
+    parts += [f"{t} failed: {e} (not resolved)" for t, e in last.items()]
+    if not parts:
+        return ""
+    line = f"Last session ({at[:16]}" + (f', task "{" ".join(task.split())[:120]}"' if task else "") + "): " + "; ".join(parts) + "."
+    return line if len(line) <= ENV_BUDGET else line[:ENV_BUDGET - 3] + "..."
 
 
 

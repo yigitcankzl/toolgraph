@@ -38,6 +38,16 @@ mode, the in-browser page and full setup are in [details.md](details.md).
    chosen server; with the guards on, a later session gets a fresh listing from it instead of running the tool again
    ("from the environment graph (seen <when>)"), re-runs the tool once the listing is stale, and checks table names
    against it with no listing call in the session ([datagraph.py](../datagraph.py) `Env`, `tests/test_env.py`).
+   The same store keeps a session handoff, from the calls themselves, not an LLM summary: each `serve.py` session that
+   changed something or left a call failing is a `(:Session {started_at, ended_at, task})` (task: its first `find_tools`
+   request) with `-[:CHANGED {tool, at, kind, rows}]->` to the table an INSERT, UPDATE, DELETE or CREATE TABLE touched
+   (rows when the result says so), the file or folder a write, `create_directory` or move touched, else an
+   `(:Effect {tool, summary})`, and `-[:LEFT_OPEN]->(:Failure {tool, error, at})` for a failed call the same tool never
+   succeeded after in that session. The next session's first `find_tools` answer gets one line (600 characters at
+   most) for the most recent such session, e.g. `Last session (2026-12-07 21:40, task "..."): inserted 3 rows into
+   items; created reports/sales/; git.git_push failed: Error: remote rejected the push (not resolved).`; a session that
+   only read adds nothing and hides nothing. The line is also the resource `toolgraph://session/last`, and the Claude
+   Code plugin's SessionStart reads it from the same store (`Env.record`, `tests/test_handoff.py`).
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](page.png)
 

@@ -1123,6 +1123,7 @@ session_results = {}  # guarded_call: each tool's last successful result in this
 session_called = set()  # guarded_call: every tool called in this session, failed or not
 ENV = os.environ.get("TOOLGRAPH_ENV", "on") != "off"  # the environment graph (datagraph.Env, <store>.env.rl); off: not kept or read
 env_graph = None  # main(): the session's datagraph.Env, or None
+HANDOFF_URI, HANDOFF_NONE = "toolgraph://session/last", "No earlier session changed anything or left a call failing."
 
 
 def changes_state(db, name):
@@ -1623,9 +1624,10 @@ def main(servers_path, store):
             log.flush()
             if not out.get("isError"):
                 done.add(name)
-            if env_graph is not None and "content" in out:
-                try:  # listings into the environment graph; a write marks what it touched stale
+            if env_graph is not None:
+                try:  # listings into the environment graph; a write marks what it touched stale; the session handoff
                     env_graph.observe(name, arguments or {}, out)
+                    env_graph.record(name, arguments or {}, out, not out.get("isError") and changes_state(pdb, name))
                 except Exception as e:
                     print(f"environment graph: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
             if mem is not None:
@@ -1661,8 +1663,13 @@ def main(servers_path, store):
                 result = {"resourceTemplates": []}
             elif m == "resources/list" and LEAN:  # TOOLGRAPH_LEAN=on: the skill is not offered
                 result = {"resources": []}
+            elif m == "resources/read" and p.get("uri") == HANDOFF_URI and env_graph:  # the session handoff as a resource
+                result = {"contents": [{"uri": HANDOFF_URI, "mimeType": "text/plain", "text": env_graph.last() or HANDOFF_NONE}]}
             elif m in ("skills/list", "skills/get", "resources/list", "resources/read"):
                 result = skill_method(m, p)
+                if m == "resources/list" and env_graph and env_graph.last():  # listed once there is one
+                    result["resources"].append({"uri": HANDOFF_URI, "name": "last-session", "mimeType": "text/plain",
+                                                "description": "What the last session changed and left failing, from its calls"})
             elif m == "tools/list":
                 result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
@@ -1681,6 +1688,8 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                     top = next((t["name"] for t in plan[0] if t.get("role") == "main"), None)
                     if env_graph and top and (note := env_graph.context(top.split(".")[0])):  # what the environment holds, fresh only
+                        result["content"].append({"type": "text", "text": note})
+                    if env_graph and (note := env_graph.handoff(a["task"])):  # once: what the last session changed, left failing
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
                         result["content"].append({"type": "text", "text": note})

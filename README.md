@@ -299,7 +299,8 @@ the accepted skills listed. From the environment graph (`<store>.env.rl`, what `
 earlier sessions; `TOOLGRAPH_ENV=off`: not read), a call on a server with fresh listings gets one line of its tables
 (with columns when described) and folders, and the session opens with one such line per server; a write into a table
 the listing lacks, or a read of a path in a listed folder that the listing lacks, gets a note, never a deny. A stale
-listing (after a `CREATE TABLE` or a file write) says nothing. Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
+listing (after a `CREATE TABLE` or a file write) says nothing. The session also opens with the last `serve.py` session's handoff, one line from its calls: what it
+changed and which failed call it left unresolved ([session handoff](docs/features.md#how-it-works-step-by-step)). Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
 `~/.toolgraph/claude-code*.rl` from `toolgraph init`, else `stores/large.rl`; memory: `TOOLGRAPH_MEMORY` or the `memory`
 option, else `<store>.memory.rl`. Read-only, about 0.3 s a call (Relate
 loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hooks/guard.py check`.

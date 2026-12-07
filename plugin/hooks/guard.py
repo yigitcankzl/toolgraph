@@ -25,6 +25,7 @@ returned in past sessions, fresh listings only (a stale one, after a CREATE TABL
 a call on a server with fresh listings, one line of its tables (with columns when described) and folders, 600 characters
 at most, as find_tools gives it; a write whose SQL names a table the listing lacks, or a read of a path in a listed
 folder that the listing lacks, gets a note (never a deny). SessionStart: one line per such server, after the skills.
+Then the session handoff: the line of the last serve.py session that changed something or left a call failing.
 
   python plugin/hooks/guard.py < payload.json     # what Claude Code runs
   python plugin/hooks/guard.py check              # self-test
@@ -59,6 +60,8 @@ RETURN x.server AS s, x.name AS n, t.name AS t, t.seen_at AS at, x.described_at 
 ENV_DIRS = """MATCH (d:Dir) WHERE d.seen_at IS NOT NULL AND NOT coalesce(d.stale, false) OPTIONAL MATCH (d)-[:LISTED_BY]->(t:Tool)
 WITH d, collect(t.name) AS t OPTIONAL MATCH (d)-[:CONTAINS]->(e) WITH d, t, e ORDER BY e.path
 RETURN d.server AS s, d.path AS p, d.seen_at AS at, t, collect([labels(e)[0], e.path]) AS e ORDER BY p"""
+HANDOFF = """MATCH (s:Session) WHERE s.id <> $id AND s.handoff IS NOT NULL AND s.handoff <> ''
+RETURN s.handoff AS h ORDER BY s.started_at DESC LIMIT 1"""  # the last serve.py session's handoff line, as datagraph.HANDOFF
 ENV_BUDGET = 600  # characters, as datagraph.ENV_BUDGET
 WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)  # serve.py's
 READS = {"read", "get", "head", "tail", "view", "open", "cat", "info", "stat", "list", "directory", "tree", "search", "find"}
@@ -246,10 +249,15 @@ def run(hook):
     if event == "SessionStart":
         text = accepted(open_memory(mem_path)) if mem_path else None
         try:
-            env = environment(open_memory(env_path)) if env_path else {}
+            edb = open_memory(env_path) if env_path else None
+            env = environment(edb) if edb else {}
         except Exception:
-            env = {}
-        text = "\n".join([text] * bool(text) + [env_line(s, *v) for s, v in sorted(env.items())]) or None
+            edb, env = None, {}
+        try:  # the session handoff: what the last serve.py session changed and left failing
+            last = [r["h"] for r in edb.execute(HANDOFF, {"id": ""})] if edb else []
+        except Exception:
+            last = []
+        text = "\n".join([text] * bool(text) + [env_line(s, *v) for s, v in sorted(env.items())] + last) or None
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
     got = called(hook)
     if not got or "/" in session:
@@ -407,7 +415,16 @@ def check():
     got = pre(hook("PreToolUse", "mcp__sqlite__write_query", "s6", args={"query": "INSERT INTO prodcts (sku) VALUES ('a')"}))
     assert "sqlite tables" not in got and "is not in" not in got, got
     assert pre(hook("SessionStart", None, "s6", source="startup")).splitlines()[-1] == folder
+    env = datagraph.Env(SESSIONS / "g.rl.env.rl")  # the session handoff: serve.py's last session, one line after the servers'
+    env.handoff("Add a mug")
+    env.record("sqlite.write_query", {"query": "INSERT INTO items (sku) VALUES ('a')"}, reply("[{'affected_rows': 1}]"), True)
+    env.record("git.git_push", {"repo_path": "/w"}, {**reply("Error: rejected"), "isError": True}, True)
+    env.close()
+    got = pre(hook("SessionStart", None, "s6", source="startup")).splitlines()
+    assert got[-2] == folder and re.fullmatch(r'Last session \(.{16}, task "Add a mug"\): inserted 1 row into items; '
+                                              r'git.git_push failed: Error: rejected \(not resolved\)\.', got[-1]), got
     os.environ["TOOLGRAPH_ENV"] = "off"
+    assert "Last session" not in json.dumps(hook("SessionStart", None, "s6", source="startup"))
     assert "environment graph" not in pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/x"}))
     del os.environ["TOOLGRAPH_ENV"]
     os.environ["TOOLGRAPH_STORE"] = str(REPO / "stores/large.rl")
