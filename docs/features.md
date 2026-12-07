@@ -408,6 +408,37 @@ After a fix to how skills are shown, gpt-oss with qwen's skills made 0.50 fewer 
 and finished 21 of 24 vs 20 of 24 (second run; the first run, before the fix, failed more, 0.50 -> 2.29, mostly by
 calling the skill's name as a tool) ([RESULTS](../RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer)).
 
+## Bash memory in the Claude Code plugin
+
+The same fail-then-fix idea, applied to Claude Code's most used tool. `plugin/hooks/bash_memory.py` keeps one Relate
+store per project, `${CLAUDE_PLUGIN_DATA:-~/.toolgraph}/commands-<sha1 of the project root>.rl`:
+
+```
+(:Command {key, last_ok})-[:FAILED]->(:Failure {error, exit, at, session})     the last 5 failures of a command
+(:Command)-[:FIXED_BY {count, last_at}]->(:Command)                          A failed, B ran ok, then A ran ok
+```
+
+A command's key is its head: `cd web && CI=1 npm test -- --run` is `npm test`, `.venv/bin/python3 -m pytest -x` is
+`python -m pytest`, `git -C repo push origin main` is `git push` (env assignments, wrappers such as `sudo`/`timeout`,
+flags and paths dropped; the last non-noise command of a line counts). Read-only noise (`ls`, `cat`, `grep`,
+`git status`, ...) is never a failure or a fix. In one session, when A fails, other commands run, and A then succeeds, the
+most recent other command that ran ok since the failure gets a `FIXED_BY` edge from A. Before a Bash call, the agent
+gets one line, never a deny:
+
+```
+Toolgraph: `npm test` failed here before (Cannot find module 'vitest'); `npm install` fixed it (2 times).
+Toolgraph: `pytest` failed here last time (ModuleNotFoundError: No module named 'relate').
+```
+
+The second form only for a failure from an earlier session with no success since. The session opens with the learned
+fixes in one line. Failures come from `PostToolUseFailure` (Claude Code's `error` starts `Exit code N`); interrupts and
+background runs are skipped. A plain success touches only a small session file, so Bash hooks cost about 0.05 s
+(success), 0.08 s (before a call) and 0.2-0.25 s (a failure, or a fix being learned), measured through `uv run --script`.
+Concurrent hooks share a file lock (shared to read, exclusive to write, 3 s at most); any error is a no-op.
+The heuristic's ceiling: the credited fix is the last command that ran ok before the retry, not a proven cause, and an
+edit made with Claude's Edit tool in between is invisible. Self-test: `.venv/bin/python plugin/hooks/bash_memory.py check`
+(also run by `guard.py check`).
+
 ## Experimental, off by default
 
 Data graph (off by default, not measured yet: PREREG "The data graph"). `TOOLGRAPH_DATA=on` keeps the data the tools

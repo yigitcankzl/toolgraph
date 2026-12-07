@@ -303,6 +303,10 @@ listing (after a `CREATE TABLE` or a file write) says nothing. Store: `TOOLGRAPH
 `~/.toolgraph/claude-code*.rl` from `toolgraph init`, else `stores/large.rl`; memory: `TOOLGRAPH_MEMORY` or the `memory`
 option, else `<store>.memory.rl`. Read-only, about 0.3 s a call (Relate
 loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hooks/guard.py check`.
+On Bash, the plugin learns per project (`${CLAUDE_PLUGIN_DATA:-~/.toolgraph}/commands-<hash>.rl`) which commands failed
+and which command fixed them in the same session, and puts one line before the next run, never a deny:
+``Toolgraph: `npm test` failed here before (Cannot find module 'vitest'); `npm install` fixed it (2 times).``
+([Bash memory](docs/features.md#bash-memory-in-the-claude-code-plugin)).
 
 ## Where the data lives
 

@@ -415,6 +415,8 @@ def check():
     assert hook("SessionStart", None, "s5", source="startup") is None and hook("PreToolUse", "mcp__git__git_checkout", "s5") is None
     import shutil
     shutil.rmtree(SESSIONS)
+    import bash_memory  # the Bash hooks (a sibling file, run by hooks.json directly): their own self-test
+    bash_memory.check()
     print(f"guard check: ok, {len(ms)} hook calls, {min(ms):.0f}-{max(ms):.0f} ms each (median {sorted(ms)[len(ms) // 2]:.0f})")
 
 

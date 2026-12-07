@@ -1,6 +1,6 @@
 {
   "name": "toolgraph",
-  "description": "Toolgraph's graph on every MCP tool call: before a call, the required steps not run yet in this session and the store facts saying the tool fails on this setup, each with its reason",
+  "description": "Toolgraph's graph on every MCP tool call: before a call, the required steps not run yet in this session and the store facts saying the tool fails on this setup, each with its reason; on Bash, the commands that failed in this project and the command that fixed them, as a note",
   "author": { "name": "Yigitcan Kizil" },
   "homepage": "https://github.com/yigitcankzl/toolgraph",
   "repository": "https://github.com/yigitcankzl/toolgraph",
