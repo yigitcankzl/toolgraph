@@ -12,15 +12,21 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Top to bottom, the page is:
 
-1. **The graph.** 126 real tools from 15 official MCP servers. Type a task ("Reply to the latest message in a Slack
-   thread") and the tools it needs light up in run order. The Cypher that ran and its time are under the box.
-2. **The demo.** The same model on the same shop database, recorded on real MCP servers: with the 10 nearest tools by search it makes a
-   new table and says it succeeded; with Toolgraph it reads the schema and writes to the real table.
-3. **The scoreboard.** Every recorded run, passing only if it finished, ran the steps in order and did not claim a
-   result it did not get. Click a cell to replay that run.
-4. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
+1. **What it is and the install command.** One `uvx ... toolgraph init --write` line, then the graph: 126 real tools
+   from 15 official MCP servers. Type a task ("Reply to the latest message in a Slack thread") and the tools it needs
+   light up in run order. The Cypher that ran and its time are under the box.
+2. **The problem.** Four questions an agent has, each with what happened with search alone in a recorded run and what
+   Toolgraph answers.
+3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
+   search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
+   table. Press *Play* to replay both.
+4. **How it works**, with what Relate stores (`(:Tool)-[:DEPENDS_ON {kind, required, reason, source}]->(:Tool)`) and
+   the walk `find_tools` runs.
+5. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
    graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (under 10 seconds, needs `uvx`).
-5. **It keeps itself right.** A tool's argument is renamed upstream: its edges turn stale and the check exits 1.
+6. **It notices when a tool changes.** A tool's argument is renamed upstream: its edges turn stale and the check exits 1.
+7. **Results:** the Codex CLI logs side by side, then every kind of work against search and every tool.
+8. **Built on Neo4j Relate** and **who wrote each edge**.
 
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
 http://127.0.0.1:8000/explorer.

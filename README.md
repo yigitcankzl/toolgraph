@@ -260,7 +260,7 @@ One command (needs [uv](https://docs.astral.sh/uv/)):
 It finds your MCP config (Claude Code, Codex, Claude Desktop, Cursor, VS Code; or `--config PATH`), asks each server for its
 tools, builds `~/.toolgraph/<name>.rl` and, as a dry run, prints the one `toolgraph` entry that would replace your
 servers (`--write` backs the file up, then writes it; `--undo` restores it). Keyless, a tool that matches one of the
-126 in `large.rl` keeps its edges; others are found by words until a key lets the LLM build their edges
+126 in `large.rl` keeps its edges (marked stale if its definition changed upstream since); others are found by words until a key lets the LLM build their edges
 ([in full](docs/features.md#toolgraph-init-in-full)).
 
 Or by hand, in your MCP host (Claude Desktop, Claude Code, Cursor...) with absolute paths; the demo servers run through
