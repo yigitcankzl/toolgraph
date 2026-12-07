@@ -39,6 +39,7 @@ SKILLLOOP = ROOT / "results/skill-loop-run.txt"
 # what the pages GET from app.py, saved as it answers keyless (one place: add a new endpoint here)
 RECORDED = ["stores", "coldopen", "runs", "falsedone", "scoreboard", "domains", "provenance?store=large", "drift"]
 GRAPHS = True  # /api/graph?store=<id> for each store /api/stores lists
+LAYERS = True  # /api/layers?store=<id> for each store: its environment and experience memory (app.layers)
 LIVE = {"find", "why", "tool"}  # answered in the browser (frontend/src/static.js)
 # stores app.py serves that the static site leaves out: neo4j3.rl's (:Meta) settings (optional "same-server", pick
 # "servers", alternatives "per-server"; toolgraph.config) are not ported to site/find.js, so its find answers would differ
@@ -130,14 +131,14 @@ def page_paths():
 
 
 def uncovered():
-    known = {p.partition("?")[0] for p in RECORDED} | LIVE | set(STREAMED) | ({"graph"} if GRAPHS else set())
+    known = {p.partition("?")[0] for p in RECORDED} | LIVE | set(STREAMED) | ({"graph"} if GRAPHS else set()) | ({"layers"} if LAYERS else set())
     return sorted(page_paths() - known)
 
 
 def answers(srv):
     """{recorded file: bytes} for every saved URL."""
     stores = [s for s in json.loads(srv.get("stores")) if s["id"] not in NOT_STATIC]
-    paths = RECORDED + ([f"graph?store={s['id']}" for s in stores] if GRAPHS else [])
+    paths = RECORDED + ([f"graph?store={s['id']}" for s in stores] if GRAPHS else []) + ([f"layers?store={s['id']}" for s in stores] if LAYERS else [])
     files = {recorded_file(p): srv.get(p) for p in paths}
     files[recorded_file("stores")] = json.dumps(stores).encode()
     return stores, files

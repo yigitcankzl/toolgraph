@@ -225,6 +225,73 @@ def tool(rec, name):
             "cypher": rec.ran}
 
 
+LAYERS = ROOT / "results/layers"  # a recorded session's <id>.env.rl and <id>.memory.rl (demos/layers_demo.py --record)
+ENV_Q = {  # datagraph.Env: what the listing tools returned
+    "tables": "MATCH (x:Table) OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) WITH x, c ORDER BY id(c) RETURN x.server AS server, x.name AS name, "
+              "x.seen_at AS seen_at, x.described_at AS described_at, x.stale AS stale, collect(c.name + ' ' + c.type) AS columns ORDER BY name",
+    "dirs": "MATCH (d:Dir) WHERE d.seen_at IS NOT NULL RETURN d.server AS server, d.path AS path, d.seen_at AS seen_at, d.stale AS stale ORDER BY path",
+    "files": "MATCH (d:Dir)-[:CONTAINS]->(e) RETURN d.path AS dir, e.path AS path, labels(e)[0] AS label ORDER BY path",
+    "listed": "MATCH (x)-[r:LISTED_BY|DESCRIBED_BY]->(t:Tool) RETURN coalesce(x.name, x.path) AS key, labels(x)[0] AS label, type(r) AS rel, "
+              "t.name AS tool ORDER BY key, rel"}
+MEMORY_Q = {  # memory.py: skills distilled from done runs, their anti-patterns, what fails here
+    "skills": "MATCH (s:Skill) RETURN s.name AS name, s.description AS description, s.steps AS steps, s.status AS status ORDER BY name",
+    "uses": "MATCH (s:Skill)-[u:USES]->(t:Tool) RETURN s.name AS skill, t.name AS tool, u.i AS i ORDER BY skill, i",
+    "runs": "MATCH (s:Skill)-[:DISTILLED_FROM]->(r:Run) RETURN s.name AS skill, r.id AS id, r.seq AS seq, r.task AS task, r.done AS done ORDER BY seq",
+    "avoids": "MATCH (s:Skill)-[:AVOIDS]->(a:AntiPattern) OPTIONAL MATCH (a)-[g:GROUNDED_IN]->(r:Run) RETURN s.name AS skill, a.tool AS tool, "
+              "a.before AS before, a.error AS error, r.id AS run, g.i AS at ORDER BY skill, tool",
+    "fails": "MATCH (f:FailsHere) RETURN f.tool AS tool, f.error AS error, f.count AS count, f.instead AS instead, f.status AS status ORDER BY tool",
+    "all_runs": "MATCH (r:Run) RETURN count(r) AS n"}
+
+
+def read_copy(path, queries):
+    """{key: rows} of each query on a copy of a .rl file (serve.py may hold the file itself), and the Cypher that ran."""
+    tmp = Path(tempfile.mkdtemp(prefix="tg-layer-"))
+    try:
+        shutil.copy(path, tmp / "x.rl")
+        db = relate.connect(str(tmp / "x.rl"), read_only=True)
+        try:
+            labels = {r["label"] for r in db.execute("CALL db.labels() YIELD label RETURN label", {})}
+            rec = Recorder(db)
+            return {k: rec.execute(q) if labels else [] for k, q in queries.items()}, rec.ran
+        finally:
+            db.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def layers(stores, k):
+    """The store as three layers of one graph, joined on the tool's name: the tools (the store), the environment the
+    listing tools saw (<store>.env.rl, datagraph.Env) and the experience memory (<store>.memory.rl, memory.py). Each is
+    read from the file serve.py keeps next to the store, else from the recorded session for this store (results/layers/,
+    demos/layers_demo.py); an empty layer says how to fill it."""
+    store = stores.paths[k]
+    rel = lambda p: str(p.resolve().relative_to(ROOT)) if p.resolve().is_relative_to(ROOT) else str(p)
+    out = {"store": k, "file": store.name, "cypher": []}
+    for layer, queries, filled in (("env", ENV_Q, lambda r: r["tables"] or r["dirs"]),
+                                   ("memory", MEMORY_Q, lambda r: r["skills"] or r["fails"])):
+        rows, src = None, None
+        for f in (Path(f"{store}.{layer}.rl"), LAYERS / f"{k}.{layer}.rl"):
+            if f.is_file():
+                got, ran = read_copy(f, queries)
+                if filled(got):
+                    rows, src = got, f
+                    out["cypher"] += [dict(q, file=rel(f)) for q in ran]
+                    break
+        out[layer] = {"file": rel(src) if src else None, "recorded": bool(src) and src.parent == LAYERS, **(rows or {q: [] for q in queries})}
+        if layer == "memory":
+            out[layer]["all_runs"] = rows["all_runs"][0]["n"] if rows else 0
+    s = rel(store)
+    out["env"]["fill"] = (f"No listing kept for {store.name} yet. Each list_tables, describe_table or list_directory call made through "
+                          f"serve.py on it is kept in {s}.env.rl: .venv/bin/python serve.py <servers.json> {s}"
+                          + (". Or record the demo session on the real sqlite and filesystem servers: "
+                             ".venv/bin/python demos/layers_demo.py --record" if k == "large" else ""))
+    out["memory"]["fill"] = (f"No skill learned for {store.name} yet. Each serve.py session on it is a run in {s}.memory.rl; a chain "
+                             f"of calls done in 2 runs (the host reports toolgraph/outcome done) becomes a skill: "
+                             f".venv/bin/python memory.py skills {s}"
+                             + (". Or: .venv/bin/python demos/layers_demo.py --record" if k == "large" else ""))
+    return out
+
+
 def scope(db, task):
     """TOOLGRAPH_SCOPE=plan for a task: the tools find_tools allows, the catalog, and what a call would be refused for."""
     plan = serve.find_tools(db, task) if task.strip() else []
@@ -403,6 +470,8 @@ def main(store, port=8000):
             task = q.get("task", "")[:500]
             if url.path == "/api/graph":
                 return self.send(graph)
+            if url.path == "/api/layers":  # the explorer's three layers: tools, environment, memory
+                return self.send(layers(stores, k))
             if url.path == "/api/find":  # the result, and every Cypher statement find_tools ran on Relate for it
                 rec = Recorder(db)
                 tools = serve.find_tools(rec, task, q.get("main")) if task.strip() else []
