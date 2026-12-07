@@ -95,6 +95,9 @@ def main():
         import serve
         seven = str([{"name": f"t{i}"} for i in range(7)])
         assert len(serve.seen_values(seven, "name")) == 5 and serve.seen_values(seven, "name", None)[-1] == "t6"
+        # a path under an allowed root or a listed name is in the result (was a false "not in" note)
+        assert serve.in_result("/tmp/c/reports/a.md", "Allowed directories: /tmp/c") and serve.in_result("/w/p/n.txt", "[FILE] n.txt")
+        assert not serve.in_result("/etc/passwd", "Allowed directories: /tmp/c") and not serve.in_result("productz", "items, orders")
         # 3. verify_after
         [(text, bad)] = session(d, [("filesystem.write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"})])
         assert not bad and text.endswith("Toolgraph checked with filesystem.read_text_file (read-only, same server: its name holds "

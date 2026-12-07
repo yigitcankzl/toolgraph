@@ -1215,6 +1215,17 @@ def seen_values(text, key, limit=5):
     return list(dict.fromkeys(vals))[:limit]
 
 
+def in_result(v, text):
+    """v is in a tool's result: as text, or a path under a directory the result names (list_allowed_directories gives
+    roots, list_directory gives names in it), not only the same string."""
+    if v in text:
+        return True
+    if v.startswith("/"):
+        roots = re.findall(r"/[^\s,'\"\]\[]*", text)
+        return any(v.startswith(r.rstrip("/") + "/") for r in roots if len(r) > 1) or os.path.basename(v.rstrip("/")) in text
+    return False
+
+
 def provenance(db, name, arguments):
     """Guard 2, before a call: (notes, refusal or None). An argument an earlier tool's result supplies (FEEDS edges,
     else contracts.feeds: by type or by the source's noun) whose value is not in that tool's last result in this session
@@ -1238,7 +1249,7 @@ def provenance(db, name, arguments):
     notes = []
     for arg, a, key in dict.fromkeys(src):
         v = (arguments or {}).get(arg)
-        if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip() and str(v) not in ran[a][2]:
+        if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip() and not in_result(str(v), ran[a][2]):
             seen = seen_values(ran[a][2], key)
             notes.append(f"Toolgraph: '{v}' is not in {a}'s result" + (f" ({', '.join(seen)})" if seen else "") + ".")
     sql = next((v for k, v in (arguments or {}).items() if k in facts.SQL_ARGS and isinstance(v, str)), None)

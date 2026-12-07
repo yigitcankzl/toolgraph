@@ -120,7 +120,10 @@ class Owned:
         return self.pool.submit(lambda: list(self.db.execute(q, p) if p is not None else self.db.execute(q))).result()
 
     def close(self):
-        self.pool.submit(self.db.close).result()
+        try:
+            self.pool.submit(self.db.close).result()
+        except RuntimeError:  # at interpreter exit the pool takes no work: nothing to close on it, Relate's WAL has the writes
+            pass
         self.pool.shutdown()
 
 
