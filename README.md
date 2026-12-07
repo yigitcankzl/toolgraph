@@ -23,8 +23,11 @@ server), `toolgraph init` reads the MCP config you already have, and its search 
 | Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-60-seconds-no-key)) |
 | Relate | Embedded, single-file mode: every graph is a committed `stores/*.rl` ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
-| Check every number | `./check.sh`, keyless, about 2.5 minutes; raw agent runs in `results/*.jsonl`, rules written before each run in `PREREG.md` |
-| Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
+| Needs | Python 3.10+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
+| Check every number | `./check.sh`, keyless, about 2.5 minutes: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
+| Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`), and failures measured on Relate are stored on the edges. Serving needs no LLM |
+| Built | During the contest period: first commit 2026-12-02, after the Nov 11, 2026 start; no earlier code ([Built with](#built-with-ai-tools-and-third-parties)) |
+| Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; every store under 50 MB, no Git LFS; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
 
 ![The recorded Graph Mug runs on the page, opening on the end frame, then replayed: with the 10 nearest tools the agent skips list_tables, a step the store marks required, makes a new table, inserts the mug there and says it added it; with Toolgraph it asks find_tools once, lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
 
@@ -68,15 +71,11 @@ tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-wo
 
 **Use it when** the catalog is too big or too costly to load into every prompt.
 
-The agent runs above use two open models (gpt-oss-120b, qwen3.6-35b-a3b), and gpt-5.6-sol in the Codex CLI for the
+The agent runs above use two open-weight models (OpenAI's gpt-oss-120b and Alibaba's qwen3.6-35b-a3b), and OpenAI's gpt-5.6-sol in the Codex CLI for the
 frontier-client run; each scored run's rule was written before it
 ([PREREG.md](PREREG.md)). More results (held-out tasks, catalog size, Neo4j's MCP servers, 1,003 tools) are under
 [Results](#results). `./check.sh` re-checks the agent-run numbers keyless from the committed logs and stores; AppWorld's
 are committed as counts only, because its data rule keeps the catalog and store out of git.
-[^wilson]: Wilson score interval, z = 1.96: center (k + z²/2) / (n + z²), half-width z / (n + z²) ·
-    sqrt(k(n - k)/n + z²/4). `python3 -c "from math import sqrt; z=1.96; f=lambda k,n: ((k+z*z/2-z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z), (k+z*z/2+z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z)); print([f(*x) for x in ((47,48),(36,48),(6,44))])"`.
-    It treats each run as independent; runs of the same task are correlated, so a task-level interval would be wider.
-
 ## Try it in 60 seconds, no key
 
 ```bash
@@ -244,19 +243,8 @@ Or by hand, in your MCP host (Claude Desktop, Claude Code, Cursor...) with absol
 
 The agent calls `find_tools("commit my changes")`, gets `git_commit` with what it needs first and why, and runs each
 tool through `call_tool`. For your own servers (needs a key), four commands list their tools, build the graph and
-serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers).
-
-Data graph (off by default, not measured yet: PREREG "The data graph"). `TOOLGRAPH_DATA=on` keeps the data the tools
-return as graph data (datasets and fields, tables and columns, files and lines) and adds one line to a call's result:
-the rows an UPDATE or DELETE changed ("matched 0 rows" with the values the column holds), or "did you mean" for a column
-or table name the database does not have as written. No new tool. `toolgraph data add <file-or-dir>` loads CSV, JSON,
-JSONL and text files into the same graph with no MCP server (`--store PATH`, default `~/.toolgraph/data.rl`); serve
-with `TOOLGRAPH_DATA_STORE=<path>` and find_tools' answer lists their fields ([datagraph.py](datagraph.py)).
-
-FEEDS (off by default, dev numbers only: [AppWorld notes](docs/appworld-dev-notes.md)). `gaps.py feeds` adds
-`(:Tool)-[:FEEDS {from_field, to_param}]->(:Tool)` edges from the tools' input and result schemas; with
-`TOOLGRAPH_FEEDS=on` find_tools adds each required argument's source to the chain and shows one line per argument,
-e.g. `access_token: from spotify.login -> access_token` ([how](docs/features.md#where-each-value-comes-from)).
+serve it: [docs/features.md](docs/features.md#a-graph-for-your-own-servers). Two experimental parts, off by default
+(the data graph, FEEDS): [docs/features.md](docs/features.md#experimental-off-by-default).
 
 ## Where the data lives
 
@@ -388,3 +376,7 @@ the contest period (Nov 11 to Dec 11, 2026); no earlier code was reused.
 ## License
 
 MIT ([LICENSE](LICENSE)).
+
+[^wilson]: Wilson score interval, z = 1.96: center (k + z²/2) / (n + z²), half-width z / (n + z²) ·
+    sqrt(k(n - k)/n + z²/4). `python3 -c "from math import sqrt; z=1.96; f=lambda k,n: ((k+z*z/2-z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z), (k+z*z/2+z*sqrt(k*(n-k)/n+z*z/4))/(n+z*z)); print([f(*x) for x in ((47,48),(36,48),(6,44))])"`.
+    It treats each run as independent; runs of the same task are correlated, so a task-level interval would be wider.

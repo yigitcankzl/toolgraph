@@ -386,3 +386,17 @@ from gpt-oss's runs, qwen made 0.63 fewer failed calls per task (0.67 -> 0.04) a
 After a fix to how skills are shown, gpt-oss with qwen's skills made 0.50 fewer failed calls per task (0.50 -> 0.00)
 and finished 21 of 24 vs 20 of 24 (second run; the first run, before the fix, failed more, 0.50 -> 2.29, mostly by
 calling the skill's name as a tool) ([RESULTS](../RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer)).
+
+## Experimental, off by default
+
+Data graph (off by default, not measured yet: PREREG "The data graph"). `TOOLGRAPH_DATA=on` keeps the data the tools
+return as graph data (datasets and fields, tables and columns, files and lines) and adds one line to a call's result:
+the rows an UPDATE or DELETE changed ("matched 0 rows" with the values the column holds), or "did you mean" for a column
+or table name the database does not have as written. No new tool. `toolgraph data add <file-or-dir>` loads CSV, JSON,
+JSONL and text files into the same graph with no MCP server (`--store PATH`, default `~/.toolgraph/data.rl`); serve
+with `TOOLGRAPH_DATA_STORE=<path>` and find_tools' answer lists their fields ([datagraph.py](../datagraph.py)).
+
+FEEDS (off by default, dev numbers only: [AppWorld notes](appworld-dev-notes.md)). `gaps.py feeds` adds
+`(:Tool)-[:FEEDS {from_field, to_param}]->(:Tool)` edges from the tools' input and result schemas; with
+`TOOLGRAPH_FEEDS=on` find_tools adds each required argument's source to the chain and shows one line per argument,
+e.g. `access_token: from spotify.login -> access_token` ([how](#where-each-value-comes-from)).
