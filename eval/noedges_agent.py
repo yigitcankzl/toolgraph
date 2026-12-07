@@ -55,6 +55,10 @@ def score():
         print(f"trap {k:18} " + "  ".join(f"{a} {sum(dom.traps(r)[k] for r in rs if r['arm'] == a)}" for a in ARMS) + f"   {sentence}")
     finds = {a: [c for r in rs if r["arm"] == a for c in r["calls"] if c["tool"] == "find_tools"] for a in ARMS}
     print("find_tools answered []: " + "; ".join(f"{a} {sum(c['result'].strip() == '[]' for c in fs)} of {len(fs)}" for a, fs in finds.items()))
+    if TAG == "guards":  # results are logged to 200 characters: a note after a long result is not seen
+        notes = ("Toolgraph ran", "Toolgraph: not called", "from the environment graph", "Toolgraph checked", "is not in")
+        print("results with a guard note: " + "; ".join(
+            f"{a} {sum(any(n in c['result'] for n in notes) for r in rs if r['arm'] == a for c in r['calls'])}" for a in ARMS))
     done = {a: sum(r["done"] for r in rs if r["arm"] == a) for a in ARMS}
     per = {m: tuple(sum(r["done"] for r in rs if r["arm"] == a and r["model"] == m) for a in ARMS) for m in dom.MODELS}
     incomplete = 96 - len(rs)
