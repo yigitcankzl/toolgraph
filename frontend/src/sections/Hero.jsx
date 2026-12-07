@@ -1,3 +1,4 @@
+import { CODEX } from "./Frontier.jsx";
 import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
@@ -36,24 +37,14 @@ const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-
 const NEW_DOMAINS = `${RESULTS}#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs`;
 const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
 
-// CODEX RUN 6, pooled (2 reps, 32 runs, 16 per arm): every Codex number on the page is in this one object (RESULTS
-// "Codex client A/B, run 6"). To drop the claim, delete CODEX, CodexClaim and <CodexClaim />.
-const CODEX = {
-  href: `${RESULTS}#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6`,
-  known: "12", failRuns: 7, armRuns: 16, input: "38%", done: "16 of 16", failed: "0.88 vs 1.12", tools: 537, runs: 32,
-};
+// CODEX RUN 6: one line here, the numbers and the logs in Frontier.jsx (CODEX). To drop the claim, delete CodexClaim,
+// <CodexClaim /> and Frontier.
 function CodexClaim() {
   return (
     <div className="hero-claim hero-claim-codex">
       <p className="hero-claim-line">
-        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls to the tools
-        measured failing on Relate went from {CODEX.known} to none, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
-      </p>
-      <p className="hero-claim-proof">
-        With every server connected, Codex called <code>get_neo4j_schema</code> (no APOC) and{" "}
-        <code>write_neo4j_cypher</code> with <code>CREATE INDEX</code> or <code>CONSTRAINT</code> {CODEX.known} times, in {CODEX.failRuns} of {CODEX.armRuns} runs;
-        the graph had measured both. Failed calls in all {CODEX.failed} a run; {CODEX.tools} tools, {CODEX.runs} runs,
-        Toolgraph keyless (<a href={CODEX.href}>Codex run 6</a>).
+        In front of the Codex CLI too: calls to tools measured failing on Relate went from {CODEX.known} to none, same{" "}
+        {CODEX.done} done. <a href="#frontier-client">See the two logs</a>
       </p>
     </div>
   );

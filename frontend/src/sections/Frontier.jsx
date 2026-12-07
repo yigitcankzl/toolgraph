@@ -1,7 +1,15 @@
 // The frontier-client moment (Codex run 6, task email_index, rep 0): the same task in the unmodified Codex CLI, every
-// server connected vs Toolgraph in front. Every line is quoted from the recorded logs (shortened with "…" only);
-// numbers stay in the hero (Hero.jsx CODEX). To drop the Codex claim, delete this file and its two lines in App.jsx.
+// server connected vs Toolgraph in front. Every line is quoted from the recorded logs (shortened with "…" only).
+// To drop the Codex claim, delete this file, its two lines in App.jsx and Hero.jsx's CodexClaim.
 import "./Frontier.css";
+
+const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
+// CODEX RUN 6, pooled (2 reps, 32 runs, 16 per arm): every Codex number on the page is in this one object (RESULTS
+// "Codex client A/B, run 6").
+export const CODEX = {
+  href: `${RESULTS}#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6`,
+  known: "12", failRuns: 7, armRuns: 16, input: "38%", done: "16 of 16", failed: "0.88 vs 1.12", tools: 537, runs: 32,
+};
 
 const LOGS = "https://github.com/yigitcankzl/toolgraph/blob/main/results/codex-agent506-run6-logs";
 const TASK = "Looking up members by email address in the Neo4j graph database is slow. Add an index for it.";
@@ -19,18 +27,21 @@ const WITH = [
 step 3 main: relate.write_cypher(statement*: string, …) - Execute one writing Cypher statement…
 not a step: neo4j-cypher.get_neo4j_schema - … measured on Relate: get_neo4j_schema runs apoc.meta.schema and Relate has no APOC…` },
   { call: "relate.write_cypher(\"CREATE INDEX member_email_addr_index IF NOT EXISTS FOR (m:Member) ON (m.email_addr)\")",
-    out: "\"indexes_added\":1" },
+    out: "\"indexes_added\":1", good: true },
 ];
 
-function Log({ title, rows, file }) {
+// a find_tools line that carries a fact measured on Relate is the point of the panel
+const line = (l, i) => <span key={i} className={l.startsWith("not a step") ? "fr-fact" : undefined}>{l}{"\n"}</span>;
+
+function Log({ title, badge, ok, rows, file }) {
   return (
     <div className="panel fr-panel">
-      <div className="panel-head">{title}</div>
+      <div className="panel-head">{title}<span className={"fr-badge " + (ok ? "fr-badge-ok" : "fr-badge-bad")}>{badge}</span></div>
       <pre className="log fr-log">
         {rows.map((r) => (
           <span key={r.call} className="fr-row">
             <span className="fr-call">{r.call}</span>{"\n"}
-            <span className={r.bad ? "fr-bad" : "fr-out"}>{r.out}</span>{"\n"}
+            <span className={r.bad ? "fr-bad" : r.good ? "fr-good" : "fr-out"}>{r.out.split("\n").map(line)}</span>
           </span>
         ))}
       </pre>
@@ -50,13 +61,21 @@ export default function Frontier() {
           INDEX</code>. The graph measured that once and keeps it, so <code>find_tools</code> hands Codex the tool that
           works here, with the reason.
         </p>
-        <p className="fr-task">“{TASK}”</p>
+        <dl className="fr-stats" aria-label={`Codex run 6, ${CODEX.runs} runs`}>
+          <div><dt>Calls to tools measured failing on Relate</dt><dd>{CODEX.known} → 0</dd><dd className="fr-note">in {CODEX.failRuns} of {CODEX.armRuns} runs without</dd></div>
+          <div><dt>Runs done</dt><dd>{CODEX.done}</dd><dd className="fr-note">either way</dd></div>
+          <div><dt>Input tokens</dt><dd>{CODEX.input} fewer</dd><dd className="fr-note">with Toolgraph, keyless</dd></div>
+          <div><dt>Failed calls, all kinds</dt><dd>{CODEX.failed}</dd><dd className="fr-note">a run, with vs without</dd></div>
+        </dl>
+        <p className="fr-src">8 Neo4j tasks, {CODEX.tools} tools, {CODEX.runs} runs, 2 reps with the arm order reversed: <a href={CODEX.href}>Codex run 6 in RESULTS</a></p>
+        <p className="fr-task">One of the tasks: “{TASK}”</p>
         <div className="fr-grid">
-          <Log title="Every server connected to Codex (its own tool search)" rows={ALONE} file="run-email_index-all-rep0.jsonl" />
-          <Log title="Toolgraph in front" rows={WITH} file="run-email_index-toolgraph-rep0.jsonl" />
+          <Log title="Every server connected to Codex (its own tool search)" badge="Done after 4 failed calls, 3 to tools known to fail here" rows={ALONE} file="run-email_index-all-rep0.jsonl" />
+          <Log title="Toolgraph in front" ok badge="Done after 1 failed call, none to tools known to fail here" rows={WITH} file="run-email_index-toolgraph-rep0.jsonl" />
         </div>
-        <p className="fr-small">Both runs finished the task; excerpts, shortened with “…”. The Toolgraph run had one failed
-          call of its own later, an <code>EXPLAIN</code> Relate does not parse.</p>
+        <p className="fr-small">Excerpts, shortened with “…”. Failed calls counted from the whole log: without Toolgraph,{" "}
+          <code>get_neo4j_schema</code>, two <code>CREATE INDEX</code> through <code>write_neo4j_cypher</code> and a{" "}
+          <code>db.awaitIndex</code>; with it, one <code>EXPLAIN</code> Relate does not parse.</p>
       </div>
     </section>
   );
