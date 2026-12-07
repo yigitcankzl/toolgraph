@@ -46,5 +46,19 @@
   "statement": null,
   "error": false,
   "reply": "{\"Person\":{\"type\":\"node\",\"count\":1,\"properties\":{\"age\":{\"type\":\"Integer\"},\"name\":{\"type\":\"String\"}}}}"
+ },
+ {
+  "tool": "neo4j-cypher.read_neo4j_cypher",
+  "statement": "MATCH (n:Person) RETURN count(n) AS n",
+  "error": false,
+  "reply": "[{\"n\": 1}]",
+  "label": "COUNT NODES"
+ },
+ {
+  "tool": "relate.read_cypher",
+  "statement": "MATCH (n:Person) RETURN count(n) AS n",
+  "error": false,
+  "reply": "{\"columns\":[\"n\"],\"columnTypes\":[\"INTEGER\"],\"rows\":[{\"n\":1}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"no",
+  "label": "COUNT NODES"
  }
 ]

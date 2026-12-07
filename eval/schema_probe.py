@@ -20,7 +20,10 @@ CALLS = [
     ("relate", "read_cypher", "SHOW CONSTRAINTS"),
     ("relate", "read_cypher", "SHOW INDEXES"),
     ("relate", "get_schema", None),
+    ("neo4j-cypher", "read_neo4j_cypher", "MATCH (n:Person) RETURN count(n) AS n"),  # PREREG "Probe, second part"
+    ("relate", "read_cypher", "MATCH (n:Person) RETURN count(n) AS n"),
 ]
+LABEL = {"MATCH (n:Person) RETURN count(n) AS n": "COUNT NODES"}  # the ran_statements label route() matches on
 ARG = {"write_cypher": "statement", "read_cypher": "statement", "write_neo4j_cypher": "query", "read_neo4j_cypher": "query"}
 
 
@@ -37,7 +40,8 @@ def main():
             r = s.request("tools/call", {"name": tool, "arguments": {ARG[tool]: stmt} if stmt else {}})
             text = "".join(c.get("text", "") for c in r.get("content", []))
             err = bool(r.get("isError")) or text.lower().startswith(("error", "neo4j error"))
-            out.append({"tool": f"{server}.{tool}", "statement": stmt, "error": err, "reply": text[:300]})
+            out.append({"tool": f"{server}.{tool}", "statement": stmt, "error": err, "reply": text[:300],
+                        **({"label": LABEL[stmt]} if stmt in LABEL else {})})
             print(f"{server}.{tool} {stmt or ''}: {'ERROR' if err else 'ok'}: {text[:120]!r}")
         Path(na.ROOT / "results/schema-probe.json").write_text(json.dumps(out, indent=1) + "\n")
     finally:

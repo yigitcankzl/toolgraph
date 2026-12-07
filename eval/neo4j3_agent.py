@@ -242,7 +242,7 @@ def facts(store=STORE):
     ran = {}  # results/schema-probe.json: the schema statements each tool ran (toolgraph.route reads them)
     for c in json.loads((ROOT / "results/schema-probe.json").read_text()):
         if c["statement"] and not c["error"]:
-            ran.setdefault(c["tool"], []).append(" ".join(c["statement"].split()[:2]).upper())
+            ran.setdefault(c["tool"], []).append(c.get("label") or " ".join(c["statement"].split()[:2]).upper())
     db.execute("MATCH (t:Tool) WHERE t.ran_statements IS NOT NULL REMOVE t.ran_statements")
     db.execute("UNWIND $r AS r MATCH (t:Tool {name: r.t}) SET t.ran_statements = r.s", {"r": [{"t": k, "s": v} for k, v in sorted(ran.items())]})
     print(f"facts: {len(FACTS)} fix edges, {fixed[0]['n']} alternatives reasons corrected, statements on {len(ran)} tools")
