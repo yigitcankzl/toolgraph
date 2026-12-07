@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def session(d, expose, state=False, servers="none.json", store="demo.rl"):
-    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_EXPOSE": "on" if expose else "off",
+    env = {**os.environ, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off", "TOOLGRAPH_GUARDS": "0", "TOOLGRAPH_EXPOSE": "on" if expose else "off",  # GUARDS=0: the call path as PREREG "Using the found tools" measured it
            "TOOLGRAPH_STATE": "on" if state else "off"}
     p = subprocess.Popen([sys.executable, str(ROOT / "serve.py"), str(d / servers), str(d / store)], cwd=ROOT, env=env,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

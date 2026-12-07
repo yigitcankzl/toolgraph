@@ -1,0 +1,107 @@
+"""call_tool guards from the graph (serve.guarded_call, TOOLGRAPH_GUARDS), over stdio on a copy of large.rl's edges, keyless.
+
+Fake stdio servers stand in for sqlite, git and filesystem (no real data is touched); each answers by tool name.
+  1. Graph Mug shape: write_query with nothing run first -> list_tables (a state_read edge, read-only, no arguments)
+     runs first and its result comes before the write's; a required prerequisite that changes state (git_commit needs
+     git_add) is not run and the call is refused.
+  2. Provenance: describe_table('productz') after list_tables -> a note that the value is not in list_tables' result,
+     and the call still runs; an INSERT into a table the listing lacks is refused with the listing's names.
+  3. Verify: write_file, then its VERIFIED_BY read (read_text_file, same path) runs once and its result is appended.
+  Off (the default, TOOLGRAPH_GUARDS unset): write_query runs alone, as before.
+.venv/bin/python tests/test_guards.py"""
+import sys
+from pathlib import Path
+_root = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_root)]
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+
+FAKE = r'''
+import json, sys
+ANSWERS = {"list_tables": "[{'name': 'items'}, {'name': 'orders'}]", "write_query": "[{'affected_rows': 1}]",
+           "describe_table": "[{'name': 'id', 'type': 'INTEGER'}]", "read_text_file": "hello from the file",
+           "write_file": "Successfully wrote to /tmp/tg-guards/a.txt"}
+log = open(sys.argv[2], "a")
+for line in sys.stdin:
+    m = json.loads(line)
+    if "id" not in m:
+        continue
+    p = m.get("params") or {}
+    if m["method"] == "tools/call":
+        log.write(json.dumps([sys.argv[1], p["name"], p.get("arguments")]) + "\n")
+        log.flush()
+    r = ({"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": sys.argv[1], "version": "0"}}
+         if m["method"] == "initialize" else {"content": [{"type": "text", "text": ANSWERS.get(p.get("name"), "ok")}]})
+    print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
+'''
+
+
+def session(d, calls, guards="1"):  # guards None: TOOLGRAPH_GUARDS unset (the default)
+    """One serve.py session: call_tool for each (name, arguments) -> [(text of the reply, isError)]."""
+    p = subprocess.Popen([sys.executable, str(_root / "serve.py"), str(d / "servers.json"), str(d / "g.rl")], text=True,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         env={**{k: v for k, v in os.environ.items() if k != "TOOLGRAPH_GUARDS"}, "OPENAI_API_KEY": "", "TOOLGRAPH_MEMORY": "off",
+                              **({"TOOLGRAPH_GUARDS": guards} if guards else {})})
+    out = []
+    for i, (name, args) in enumerate([("initialize", None)] + calls):
+        msg = {"jsonrpc": "2.0", "id": i, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}} if name == "initialize" else \
+            {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "call_tool", "arguments": {"name": name, "arguments": args}}}
+        p.stdin.write(json.dumps(msg) + "\n")
+        p.stdin.flush()
+        while (r := json.loads(p.stdout.readline())).get("id") != i:
+            pass
+        if i:
+            out.append(("\n".join(c["text"] for c in r["result"]["content"]), bool(r["result"].get("isError"))))
+    p.stdin.close()
+    p.wait()
+    return out
+
+
+def served(d):
+    """The calls the fake servers got, then empties the log."""
+    f = d / "calls.jsonl"
+    got = [tuple(json.loads(x)[1:2]) + (json.loads(x)[2],) for x in f.read_text().splitlines()] if f.exists() else []
+    f.unlink(missing_ok=True)
+    return got
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir="/tmp") as d:
+        d = Path(d)
+        shutil.copy(_root / "stores/large.rl", d / "g.rl")  # serve.py writes its call log next to the store
+        (d / "fake.py").write_text(FAKE)
+        json.dump({"mcpServers": {s: {"command": sys.executable, "args": [str(d / "fake.py"), s, str(d / "calls.jsonl")]}
+                                  for s in ("sqlite", "git", "filesystem")}}, open(d / "servers.json", "w"))
+        mug = "INSERT INTO items (name, price) VALUES ('Graph Mug', 12.5)"
+        # 1. guard_before
+        [(text, bad), (refused, rbad)] = session(d, [("sqlite.write_query", {"query": mug}),
+                                                      ("git.git_commit", {"repo_path": "/tmp/r", "message": "m"})])
+        assert not bad and text.startswith("Toolgraph ran sqlite.list_tables first (Read the list of existing tables to confirm "
+                                           "the table referenced in the query): [{'name': 'items'}, {'name': 'orders'}]"), text
+        assert "[{'affected_rows': 1}]" in text and "read_query" not in text, text  # read_query: a hedged state_read, not run
+        assert rbad and refused == ("Toolgraph: not called: git.git_add must run first (Changes must be staged before a commit "
+                                    "can succeed)."), refused
+        assert served(d) == [("list_tables", {}), ("write_query", {"query": mug})]  # git_commit never reached the server
+        # 2. provenance
+        [_, (note, bad), (refused, rbad)] = session(d, [("sqlite.list_tables", {}), ("sqlite.describe_table", {"table_name": "productz"}),
+                                                       ("sqlite.write_query", {"query": mug.replace("items", "products")})])
+        assert not bad and note.startswith("Toolgraph: 'productz' is not in sqlite.list_tables's result (items, orders).") and "INTEGER" in note, note
+        assert rbad and refused.startswith("Toolgraph: not called: table 'products' is not in sqlite.list_tables's result (items, orders)."), refused
+        assert served(d) == [("list_tables", {}), ("describe_table", {"table_name": "productz"})]
+        # 3. verify_after
+        [(text, bad)] = session(d, [("filesystem.write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"})])
+        assert not bad and text.endswith("Toolgraph checked with filesystem.read_text_file (read-only, same server: its name holds "
+                                         "write_file's object (file); it takes the same path): hello from the file"), text
+        assert served(d) == [("write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"}),
+                             ("read_text_file", {"path": "/tmp/tg-guards/a.txt"})]
+        # off
+        [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards=None)
+        assert not bad and not text.startswith("Toolgraph ran") and served(d) == [("write_query", {"query": mug})], text
+    print("guards: ok")
+
+
+if __name__ == "__main__":
+    main()

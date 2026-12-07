@@ -1113,6 +1113,159 @@ def checked_call(db, call, name, arguments, done, mem=None):
     return with_verify(db, name, out)
 
 
+GUARDS = os.environ.get("TOOLGRAPH_GUARDS", "0") == "1"  # call_tool guards from the graph (guarded_call); off until measured (a pre-registered A/B)
+AUTO_RUN = 3  # read-only prerequisites guarded_call runs for one call, at most
+PREREQS = """MATCH (:Tool {name: $n})-[d:DEPENDS_ON]->(p:Tool) WHERE coalesce(d.kind, '') <> 'fix'
+RETURN p.name AS p, d.kind AS kind, d.required AS req, d.stale AS stale, d.reason AS why, p.mutates AS m,
+       coalesce(p.schema, p.parameters) AS s ORDER BY p"""
+WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)
+session_results = {}  # guarded_call: each tool's last successful result in this session, (call number, server wrote after it?, text)
+session_called = set()  # guarded_call: every tool called in this session, failed or not
+
+
+def changes_state(db, name):
+    """t.mutates (contracts.py risk), else by name (contracts.mutates_by_name)."""
+    m = next(iter(db.execute("MATCH (t:Tool {name: $n}) RETURN t.mutates AS m", {"n": name})), {}).get("m")
+    return contracts.mutates_by_name(name) if m is None else bool(m)
+
+
+def derived(schema, arguments):
+    """A tool's arguments taken from another call's by name: {} when it needs none, None when one it requires is not
+    there (nothing is guessed). An SQL statement is never carried over (write_query's INSERT is no query for
+    read_query). schema: an MCP input schema (dict or JSON text)."""
+    s = json.loads(schema or "{}") if isinstance(schema, str) else schema or {}
+    have = {k: v for k, v in (arguments or {}).items() if k not in facts.SQL_ARGS}
+    if not isinstance(s, dict) or any(r not in have for r in s.get("required", [])):
+        return None
+    return {k: have[k] for k in s.get("properties") or {} if k in have}
+
+
+def guard_before(db, name, arguments, done):
+    """Guard 1, before a call: ([(prerequisite, reason, its arguments)] to run first, [(prerequisite, reason)] that block
+    it). Run first: a read-only prerequisite not run in this session whose arguments come from the call's own (derived),
+    when its edge is required, or is a state_read whose reason does not hedge (HEDGED) and the call changes state (Graph
+    Mug: write_query's list_tables). Block: a required prerequisite that changes state and was not called in this session
+    (a stale edge, or one that was called and failed, does not block). A prerequisite a store fact says fails here is
+    left to failure_notes."""
+    rows = list(db.execute(PREREQS, {"n": name}))
+    fails = failing(db, [r["p"] for r in rows]) if rows else {}
+    write, run, block = changes_state(db, name), [], []
+    for r in rows:
+        if r["p"] in done or r["p"] == name or r["p"] in fails:
+            continue
+        req, why = r["req"] is not False, " ".join(str(r["why"] or "").split())
+        reads = not (contracts.mutates_by_name(r["p"]) if r["m"] is None else r["m"])
+        if req and not reads and not r["stale"] and r["p"] not in session_called:
+            block.append((r["p"], why))
+        elif reads and (req or (write and r["kind"] == "state_read" and not HEDGED.search(why))):
+            a = derived(r["s"], arguments)
+            if a is not None and len(run) < AUTO_RUN:
+                run.append((r["p"], why, a))
+    return run, block
+
+
+def seen_values(text, key):
+    """A few values from a result: its rows' values under key (else every scalar value), else nothing."""
+    rows = facts.rows_of(text)
+    rows = rows if isinstance(rows, list) else [rows] if isinstance(rows, dict) else []
+    vals = [str(v) for r in rows if isinstance(r, dict) for k, v in r.items() if (k == key or key not in r) and isinstance(v, (str, int, float))]
+    return list(dict.fromkeys(vals))[:5]
+
+
+def provenance(db, name, arguments):
+    """Guard 2, before a call: (notes, refusal or None). An argument an earlier tool's result supplies (FEEDS edges,
+    else contracts.feeds: by type or by the source's noun) whose value is not in that tool's last result in this session
+    -> a note, and the call still runs. A state-changing SQL statement that writes into a table the last table listing of
+    this server does not show (nothing written on that server since) -> refused with that listing's names."""
+    ran = {t: v for t, v in session_results.items() if t != name}
+    if not ran:
+        return [], None
+    row = next(iter(db.execute("MATCH (t:Tool {name: $n}) RETURN coalesce(t.schema, t.parameters) AS s", {"n": name})), {})
+    schema = json.loads(row.get("s") or "{}")
+    schema = schema if isinstance(schema, dict) else {}
+    pre = {r["p"] for r in db.execute(PREREQS, {"n": name})}
+    try:
+        src = [(r["param"], r["a"], r["field"]) for r in db.execute(FED, {"n": [name]}) if r["rank"] == 0 and r["a"] in ran]
+    except Exception:  # a store from before FEEDS (no such relationship type)
+        src = []
+    src += [(f["arg"], f["from_tool"], f["from_field"]) for f in contracts.feeds(db, {name: schema}, {**{t: 0 for t in ran}, name: 1},
+                                                                                 {name: pre}).get(name, [])]
+    notes = []
+    for arg, a, key in dict.fromkeys(src):
+        v = (arguments or {}).get(arg)
+        if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip() and str(v) not in ran[a][2]:
+            seen = seen_values(ran[a][2], key)
+            notes.append(f"Toolgraph: '{v}' is not in {a}'s result" + (f" ({', '.join(seen)})" if seen else "") + ".")
+    sql = next((v for k, v in (arguments or {}).items() if k in facts.SQL_ARGS and isinstance(v, str)), None)
+    into = WRITE_INTO.search(sql or "")
+    server = name.split(".")[0]
+    lister = max((t for t, v in ran.items() if t.split(".")[0] == server and not v[1] and "list" in contracts.words(t.split(".", 1)[-1])
+                  and "table" in contracts.noun(t)), key=lambda t: ran[t][0], default=None)
+    if into and lister and changes_state(db, name):
+        names = seen_values(ran[lister][2], "name")
+        table = into.group(1).split(".")[-1].strip('`"[]').lower()
+        if names and table not in {n.split(".")[-1].lower() for n in names}:
+            return notes, (f"Toolgraph: not called: table '{table}' is not in {lister}'s result ({', '.join(names)}). "
+                           "Write into one of those tables, or create the table first if the task asks for a new one.")
+    return notes, None
+
+
+def verify_after(db, call, name, arguments, out):
+    """Guard 3, after a successful call that changes state: its VERIFIED_BY read run once with arguments taken from the
+    call's own (derived; else nothing) -> one line, or None."""
+    v = verify_entry(db, name) if not out.get("isError") and changes_state(db, name) else None
+    a = derived(v["input_schema"], arguments) if v else None
+    if a is None:
+        return None
+    try:
+        got = call(v["name"], a)
+    except Exception as e:
+        got = {"content": [{"type": "text", "text": str(e)[:300]}], "isError": True}
+    remember(db, v["name"], got)
+    return f"Toolgraph checked with {v['name']} ({v['reason']}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:600]
+
+
+def remember(db, name, out):
+    """session_results after a call: its result if it worked; a write marks the earlier results of its server."""
+    session_called.add(name)
+    if out.get("isError"):
+        return
+    if changes_state(db, name):
+        for t, (i, _, text_) in list(session_results.items()):
+            if t.split(".")[0] == name.split(".")[0]:
+                session_results[t] = (i, True, text_)
+    session_results[name] = (max([i for i, *_ in session_results.values()], default=0) + 1, False, error_text(out))
+
+
+def guarded_call(db, call, name, arguments, done, mem=None):
+    """checked_call with the guards (TOOLGRAPH_GUARDS=1; off by default): guard_before (run read-only prerequisites first,
+    refuse when a required one that changes state has not run), provenance (an argument not in its source's result: a
+    note; a write into a table the listing lacks: refused), then the call, then verify_after. What ran first goes
+    before the tool's result, the check after it."""
+    if not GUARDS:
+        return checked_call(db, call, name, arguments, done, mem)
+    say = lambda note: {"content": [{"type": "text", "text": note}], "isError": True}
+    run, block = guard_before(db, name, arguments, done)
+    if block:
+        return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) + ".")
+    pre = []
+    for p, why, a in run:
+        try:
+            got = call(p, a)
+        except Exception as e:
+            got = {"content": [{"type": "text", "text": str(e)[:300]}], "isError": True}
+        remember(db, p, got)
+        pre.append(f"Toolgraph ran {p} first ({why}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:800])
+    notes, refused = provenance(db, name, arguments)
+    if refused:
+        return {**say(refused), "content": [{"type": "text", "text": t} for t in pre + [refused]]}
+    out = checked_call(db, call, name, arguments, done, mem)
+    remember(db, name, out)
+    check = verify_after(db, call, name, arguments, out)
+    head = [{"type": "text", "text": t} for t in pre + notes]
+    return {**out, "content": head + out.get("content", []) + ([{"type": "text", "text": check}] if check else [])}
+
+
 SCOPE = os.environ.get("TOOLGRAPH_SCOPE", "off")  # "plan": call_tool / run_code run only tools of the last find_tools answer
 
 
@@ -1547,7 +1700,7 @@ def main(servers_path, store):
                     with mlock:
                         ran = preflight(db, call, name, done)
                         pre = dg.before(name, args) if dg else None  # rows an UPDATE/DELETE will match, read before it runs
-                        result = with_notes(checked_call(db, call, name, args, done, mem), ran, plan[0], name, done)
+                        result = with_notes(guarded_call(db, call, name, args, done, mem), ran, plan[0], name, done)
                         result = dg.after(name, args, result, pre) if dg else result  # profiled; rows changed, did you mean
                         result = state.after(name, args, result) if state else result  # "did you mean"; stale after a write
                         result = ledger.after(name, args, result) if ledger else result  # the tally after a write

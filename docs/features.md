@@ -24,6 +24,13 @@ mode, the in-browser page and full setup are in [details.md](details.md).
    says what the graph says should have run first. It also accepts the names and argument types models actually send (host prefixes,
    a bare tool name, a list sent as JSON text), and never guesses between two tools. A second Relate store records every run and learns new
    prerequisites from fail -> fix sequences (experience memory, below).
+   With `TOOLGRAPH_GUARDS=1` (off by default, until a pre-registered comparison) `call_tool` acts on the graph instead
+   of only warning: it runs a call's read-only prerequisites first when their arguments come from the call's own (a
+   required edge, or before a state-changing call an unhedged `state_read`: `write_query` gets `list_tables`' result
+   in front of its own), refuses a call whose required prerequisite changes state and was not called in the session,
+   notes an argument that is not in the result of the tool that supplies it, refuses an SQL write into a table the
+   last listing does not show, and after a write runs its `VERIFIED_BY` read once with the same path or names
+   (`tests/test_guards.py`).
 
 ![Toolgraph page: the chain found for "commit my changes to git" in run order, each reason tagged with the edge's source, and why git_commit needs git_add (a SHORTEST path query)](page.png)
 
