@@ -3562,3 +3562,20 @@ as it is now.
   Prompt tokens per run reported per arm. The false-done judge runs on the not-done runs, as before.
 - **Use:** if both claims are met, the README's Neo4j row adds this run's numbers next to fix v2's; otherwise the
   result goes to RESULTS only. Reported whatever it shows.
+
+## Long tasks, the git gap closed by hand (2026-12-07, written before any run of it)
+
+**Confirmatory, one change.** RESULTS "Long tasks across four servers" traced half of Toolgraph's misses to one gap:
+`git_commit` has no edge to `git_checkout`, and `git_checkout` none to `git_create_branch`, so runs created the branch
+and committed on main. The learning runs did not close it. This run adds the two edges by hand and measures that alone.
+- **Store:** `eval/long_learn.py git-store`: stores/large.rl copied to stores/large-git.rl plus two optional
+  precondition edges, source `hand`: git_checkout -> git_create_branch ("a new branch has to exist before it can be
+  checked out") and git_commit -> git_checkout ("the commit lands on the checked-out branch: to commit on another
+  branch, check it out first"). find_tools shows git_checkout as not a step, with that reason, before git_commit.
+- **Tasks and harness:** the 3 held-out variants (reorder, northwind, bestsellers) of "Long tasks: does the graph learn
+  the missing step?", their checks, in their own sandbox (/tmp/tg-long-git); `eval/large_agent.py long-git`: the v2
+  harness, 30 turns, 2 models x 3 reps, arms toolgraph on large.rl and toolgraph on large-git.rl, run in the same loop:
+  36 runs. The harness and serve.py as at this commit (call_tool's arguments unpacked as serve.py does).
+- **Rule:** large-git.rl done >= large.rl done + 4, not fewer for either model, at most 3 of 36 incomplete
+  (`eval/long_learn.py score3`). If met, large-git.rl's two edges go into large.rl (the default store) after the run,
+  and RESULTS says so; the README's long-task line follows the result. Reported whatever it shows.

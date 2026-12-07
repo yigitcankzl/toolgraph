@@ -158,6 +158,8 @@ WANT.update({"reorder": ("reorder", "orders/reorder.md", [p for p, v in PRODUCTS
 # PREREG "Long tasks, learning from done runs only": the same three variants in their own sandbox (only the path changes)
 LBOX2 = Path("/tmp/tg-long-learned2")
 SCENARIOS_LONG_NEW2 = {k: v.replace(str(LBOX), str(LBOX2)) for k, v in SCENARIOS_LONG_NEW.items()}
+LBOX3 = Path("/tmp/tg-long-git")  # PREREG "Long tasks, the git gap closed by hand": the same variants, own sandbox
+SCENARIOS_LONG_NEW3 = {k: v.replace(str(LBOX), str(LBOX3)) for k, v in SCENARIOS_LONG_NEW.items()}
 PRICED = ("acme", "northwind")  # tasks whose report lines must hold each product's price
 
 
@@ -366,6 +368,10 @@ if __name__ == "__main__":
         d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW, done_long, reset_long, 30, ("toolgraph", "toolgraph-learned")
         BOX, REPO, DB = LBOX, LBOX / "repo", LBOX / "shop.db"
         d.BOX, d.SPECS = BOX, json.loads(json.dumps(d.SPECS).replace("/tmp/tg-large", str(LBOX)))
+    if "long-git" in sys.argv[1:3]:  # PREREG "Long tasks, the git gap closed by hand": toolgraph on large.rl vs large-git.rl
+        d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW3, done_long, reset_long, 30, ("toolgraph", "toolgraph-git")
+        BOX, REPO, DB, LEARNED = LBOX3, LBOX3 / "repo", LBOX3 / "shop.db", ROOT / "stores/large-git.rl"
+        d.BOX, d.SPECS = BOX, json.loads(json.dumps(d.SPECS).replace("/tmp/tg-large", str(LBOX3)))
     if "long-learned2" in sys.argv[1:3]:  # PREREG "Long tasks, learning from done runs only": both arms again, own sandbox
         d.SCENARIOS, d.done, d.reset, d.TURNS, d.ARMS = SCENARIOS_LONG_NEW2, done_long, reset_long, 30, ("toolgraph", "toolgraph-learned")
         BOX, REPO, DB, LEARNED = LBOX2, LBOX2 / "repo", LBOX2 / "shop.db", LEARNED2
@@ -388,7 +394,7 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     elif sys.argv[1:2] in (["long"], ["dev-long"]):  # the v2 harness, all three arms (PREREG "Long tasks across four servers")
         tag, d.TOLERANT = sys.argv.pop(1) + "-", True
-    elif sys.argv[1:2] in (["long-learned"], ["long-learned2"]):  # the v2 harness, toolgraph on both stores
+    elif sys.argv[1:2] in (["long-learned"], ["long-learned2"], ["long-git"]):  # the v2 harness, toolgraph on both stores
         tag, d.TOLERANT = sys.argv.pop(1) + "-", True
     elif sys.argv[1:2] in (["1k"], ["1k-host"], ["1k-host2"], ["v3-1k-host"], ["v3-1k-host-flat"]):  # the v2 harness on 1,003 tools; context rejections recorded once (api_1k)
         tag, store, d.TOLERANT = "1k-", "large1k.rl", True
@@ -409,7 +415,7 @@ if __name__ == "__main__":
         sys.argv.pop(1)
     reps = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     db = relate.connect(str(ROOT / "stores" / store), read_only=True)
-    if tag in ("long-learned-", "long-learned2-"):  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
+    if tag in ("long-learned-", "long-learned2-", "long-git-"):  # the learned copy: eval/long_learn.py learn writes it (not committed: 26 MB)
         ldb = relate.connect(str(LEARNED), read_only=True)
         print(f"{LEARNED} retrieval mode: {tg.store_mode(ldb)}", flush=True)
     print(f"{store} retrieval mode: {tg.store_mode(db)}, tolerant call_tool: {d.TOLERANT}", flush=True)
@@ -426,7 +432,7 @@ if __name__ == "__main__":
                         for attempt in range(4):  # API down (503 after tg.api's own retries): redo the run from a fresh reset
                             Turn.context = None
                             try:
-                                r = d.run_one(model, "toolgraph", sc, ldb) if arm == "toolgraph-learned" else d.run_one(model, arm, sc, db)
+                                r = d.run_one(model, "toolgraph", sc, ldb) if arm in ("toolgraph-learned", "toolgraph-git") else d.run_one(model, arm, sc, db)
                                 r["arm"] = arm
                                 break
                             except (OSError, RuntimeError) as e:  # HTTPError, URLError, a read timeout: the API, after tg.api's retries

@@ -257,11 +257,11 @@ def show(out=None):
     print("long-learn: ok")
 
 
-def score(tag="long-learned"):
+def score(tag="long-learned", arms=("toolgraph", "toolgraph-learned")):
     """Keyless, from the scored logs: done per arm, model and task, the requirements, the git steps, calls that named a
     skill as if it were a tool, and the pre-registered claim rule."""
     rows = [json.loads(line) for m in MODELS if (f := ROOT / f"results/large-agent-{tag}-{m}.jsonl").exists() for line in open(f)]
-    arms, tasks = ("toolgraph", "toolgraph-learned"), ("reorder", "northwind", "bestsellers")
+    tasks = ("reorder", "northwind", "bestsellers")
     ok = lambda r, t: [i for i, c in enumerate(r["calls"]) if c["tool"] == t and not c["error"]]
     skillcall = lambda c: "-then-" in c["tool"] or c["tool"].startswith("skill.")
     print("arm                model            done   " + " ".join(f"{t:11}" for t in tasks) + " report main db memory | checkout  checkout<commit  skill-as-tool  failed  turns  prompt")
@@ -312,5 +312,41 @@ def judged2():
     return sum(x == "wrong" for x, _ in v), sum("harmful" in w for _, w in v)
 
 
+# ---------------------------------------------------------------- PREREG "Long tasks, the git gap closed by hand"
+GIT_STORE = ROOT / "stores/large-git.rl"
+GIT_EDGES = [  # (tool, prerequisite, kind, reason): the gap RESULTS "Long tasks across four servers" named, by hand
+    ("git.git_checkout", "git.git_create_branch", "precondition",
+     "A new branch has to exist before it can be checked out: create it first when the task asks for a new branch"),
+    ("git.git_commit", "git.git_checkout", "precondition",
+     "The commit lands on the checked-out branch: to commit on another branch, a new one included, check it out first"),
+]
+
+
+def git_store():
+    """stores/large.rl copied to stores/large-git.rl with the two optional git edges above (source 'hand')."""
+    import shutil
+    import relate
+    shutil.copyfile(ROOT / "stores/large.rl", GIT_STORE)
+    db = relate.connect(str(GIT_STORE))
+    for a, b, kind, why in GIT_EDGES:
+        db.execute("MATCH (a:Tool {name: $a}), (b:Tool {name: $b}) MERGE (a)-[d:DEPENDS_ON]->(b) "
+                   "SET d.kind = $k, d.required = false, d.source = 'hand', d.reason = $w", {"a": a, "b": b, "k": kind, "w": why})
+    n = list(db.execute("MATCH (:Tool)-[d:DEPENDS_ON {source: 'hand'}]->(:Tool) RETURN count(d) AS n", {}))[0]["n"]
+    db.close()
+    print(f"{GIT_STORE.name}: large.rl plus {n} hand edges")
+
+
+def score3():
+    """PREREG "Long tasks, the git gap closed by hand": the table, then the claim rule."""
+    rows, d = score("long-git", arms=("toolgraph", "toolgraph-git"))
+    arms = ("toolgraph", "toolgraph-git")
+    per = {m: tuple(sum(r["done"] for r in rows if r["arm"] == a and r["model"] == m) for a in arms) for m in MODELS}
+    incomplete = 2 * 2 * 3 * 3 - len(rows)
+    met = d[arms[1]] >= d[arms[0]] + 4 and all(b >= a for a, b in per.values()) and incomplete <= 3
+    print(f"claim rule (large-git.rl >= large.rl + 4, not fewer for either model, <= 3 of 36 incomplete): {'met' if met else 'not met'} "
+          f"(large-git.rl {d[arms[1]]}, large.rl {d[arms[0]]}; " + ", ".join(f"{m} {b} vs {a}" for m, (a, b) in per.items()) + f"; incomplete {incomplete})")
+
+
 if __name__ == "__main__":
-    {"learn": learn, "show": show, "score": score, "learn2": learn2, "show2": show2, "score2": score2}[sys.argv[1]]()
+    {"learn": learn, "show": show, "score": score, "learn2": learn2, "show2": show2, "score2": score2,
+     "git-store": git_store, "score3": score3}[sys.argv[1]]()
