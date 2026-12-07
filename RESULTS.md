@@ -1782,6 +1782,64 @@ Dev runs before the pre-registration (not scored): 3 in `results/large-agent-dev
 the PREREG entry; nothing changed after them. Raw runs: `results/large-agent-domains-<model>.jsonl`; judge verdicts
 `results/large-agent-domains-judge.json`; table: `.venv/bin/python eval/domains_agent.py score new` (no key).
 
+## Graph removed: the same search, no edges (eval/noedges_agent.py; PREREG "Graph removed: the same search, no edges")
+
+The 8 new-domain tasks above, their checks and traps, the v2 harness, 15 turns, 2 models x 3 reps, two arms
+interleaved per task in one loop: toolgraph on stores/large.rl, and toolgraph-noedges on a copy with every
+relationship deleted (`eval/noedges_agent.py build`: 332 nodes kept, 0 relationships; DEPENDS_ON 133, CONSUMES 303,
+PRODUCES 55, CALLED_AFTER 130, VERIFIED_BY 39, FITS 18 removed). Both arms run the same search and the same pick of
+the main tool. The no-edge arm gets no prerequisites, store facts or skills. 96 runs, none incomplete (one API
+timeout, redone by the harness's rule). One process from start to end, on serve.py as at dbc1f61. The later
+call_tool change (c054821) landed on main during the run but was not pulled into the working tree until after it.
+
+| | Toolgraph (large.rl) | Toolgraph, no edges |
+|---|---|---|
+| **done, both models** | **38/48** | 29/48 |
+| gpt-oss-120b | 19/24 | 9/24 |
+| qwen3.6-35b-a3b | 19/24 | 20/24 |
+| web research (3 tasks) | 18/18 | 11/18 |
+| reports from a database (3 tasks) | 11/18 | 11/18 |
+| importing web data (2 tasks) | 9/12 | 7/12 |
+| tool errors per run | 0.62 | 1.65 |
+| turns | 9.4 | 10.3 |
+| prompt tokens per run | 30.8k | 36.3k |
+
+Per task (Toolgraph / no edges): web_release 6/4, web_team 6/3, web_pricing 6/4, report_suppliers 4/5, report_sales
+4/4, report_revenue 3/2, import_products 4/3, import_prices 5/4. By model: gpt-oss 9/2 on web, 7/6 on reports, 3/1
+on imports. qwen 9/9, 4/5, 6/6.
+
+**Pre-registered traps** (runs that hit it, of them not done):
+
+| Trap | Toolgraph | no edges |
+|---|---|---|
+| wrote to a table it created | 0 | 1 (1) |
+| used a table or column that does not exist | 2 (0) | 7 (6) |
+| wrote into a folder that did not exist | 5 (0) | 23 (8) |
+| related or annotated a memory entity it never created | 1 (0) | 0 |
+| read only the first part of a long page | 0 | 0 |
+| called a tool on a server the host doesn't run | 10 (0) | 7 (2) |
+| **any of the six** | **12** | **30** |
+
+Not-done runs by their first matching rule: Toolgraph: none 10. No edges: guessed name 5, missing folder 5, own
+table 1, none 8.
+
+**Pre-registered rule: not met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): not met (toolgraph 38, toolgraph-noedges 29; gpt-oss-120b 19 vs 9, qwen3.6-35b-a3b 19 vs 20; incomplete 0)`.
+The total margin passes (+9, needed +6), but qwen finished one run more without the edges (20 vs 19), and the rule
+needed toolgraph not fewer for either model. So the README and the page do not say the edges account for the
+difference. With gpt-oss the edges counted (19 vs 9, almost all on the web tasks). With qwen they made no measured
+difference. Without the edges, runs hit more traps (30 vs 12), mostly writing into a folder that did not exist (23 vs
+5).
+
+After the run, descriptive only: `find_tools` returned an empty list for 24 of 109 calls with the edges and 23 of 126
+without, the same in both arms because the main-tool pick is the same. With the edges, 57 calls returned a
+prerequisite; without them, none did. The two gpt-oss import_products runs that stopped after 3 turns (reps 1 and 2,
+Toolgraph arm; rep 1 also in the no-edge arm) got only empty lists and replied that no tool could fetch the file. The
+committed new-domains run (47/48) was on an older serve.py and is not reused here.
+
+Dev runs before the scored run (not scored): 2 in `results/large-agent-dev-noedges-gpt-oss-120b.jsonl`. Raw runs:
+`results/large-agent-noedges-<model>.jsonl`; table: `.venv/bin/python eval/noedges_agent.py score` (no key).
+
 ## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
 
 `verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
