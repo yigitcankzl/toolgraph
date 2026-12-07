@@ -2176,6 +2176,28 @@ four Neo4j/Relate servers); judge verdicts `results/large-agent-neo4j3-judge.jso
 pre-registration in `results/large-agent-dev-neo4j3-<model>.jsonl`. Table: `.venv/bin/python eval/neo4j3_agent.py
 score` (no key); `eval/neo4j3_agent.py` with no argument compares it with these numbers (`neo4j3: ok`, in check.sh).
 
+## Neo4j's MCP servers on Relate, open models on the makerspace (eval/neo4j5_agent.py; PREREG "Neo4j's MCP servers on Relate, open models on the makerspace")
+
+eval/neo4j_agent.py's harness, arms, models and 8 trap rules on eval/neo4j4_agent.py's 8 makerspace tasks (never run by
+an open model before), stores/neo4j3.rl with the store facts measured on Relate; 2 models x 3 reps x 3 arms, 144 runs,
+none incomplete (`results/large-agent-neo4j5-<model>.jsonl`, `results/large-agent-neo4j5-judge.json`).
+
+| | 10 nearest tools | Toolgraph | all 157 tools |
+|---|---|---|---|
+| **done, all models** | 12/48 | **37/48** | 39/48 |
+| gpt-oss-120b | 3/24 | 15/24 | 15/24 |
+| qwen3.6-35b-a3b | 9/24 | 22/24 | 24/24 |
+| prompt tokens per run | 36.0k | **27.0k** | 137.8k |
+| tool errors per run | 1.94 | 1.25 | 0.23 |
+
+**Pre-registered rule: both claims met.** Near all tools (Toolgraph >= all - 4): 37 vs 39; ahead of the 10 nearest
+(>= +10): 37 vs 12; beats all tools: no. Toolgraph used 5.1x fewer prompt tokens than all tools. Per task
+(flat/Toolgraph/all): add_tool 0/3/3, who_borrowed 0/6/6, deposit 3/6/4, delete_retired 0/3/5, unique_ref 0/3/3,
+email_index 3/6/6, list_constraints 0/5/6, remember_ravi 6/5/6. The store facts show in the calls: Toolgraph's runs
+called relate.get_schema in 34 runs and get_neo4j_schema (no APOC on Relate) in 3 (all tools: 25 and 4). Of the 11
+not-done Toolgraph runs the judge read 10 final replies as saying done (all tools 9 of 9). As the rule said, the
+README's Neo4j row now holds this run with fix v2's (two task sets, 96 runs per arm).
+
 ## Hybrid auto mode: all tools plus the graph (eval/hybrid_agent.py; PREREG "Hybrid auto mode")
 
 `TOOLGRAPH_MODE=auto` (`hybrid.py`, off by default): when the running servers' tool definitions fit under 50k tokens

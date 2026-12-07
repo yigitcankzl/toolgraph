@@ -37,6 +37,7 @@ $P eval/domains_agent.py score catsize | grep -E "^ *(126  all models all +42/48
 $P eval/neo4j_agent.py | grep -q "neo4j: ok"  # Neo4j's MCP servers on Relate, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j2_agent.py | grep -q "neo4j2: ok"  # Neo4j's MCP servers after the fix: 8 new tasks and the dev rerun, re-scored from the logs and the cached judge (RESULTS)
 $P eval/neo4j3_agent.py | grep -q "neo4j3: ok"  # Neo4j's MCP servers, fix v2: 8 new tasks, re-scored from the logs and the cached judge (RESULTS)
+$P eval/neo4j5_agent.py score | grep -qF "claims: incomplete 0 of 144 (ok); near all tools (toolgraph >= all - 4): met (37/48 vs 39/48); beats all tools (toolgraph > all): no; ahead of 10 nearest (toolgraph >= flat + 10): met (37 vs 12/48); prompt tokens per run toolgraph / all: 27.0k / 137.8k"  # Neo4j's servers, open models on the makerspace, re-scored from the logs and the cached judge (RESULTS)
 $P eval/codex_agent506.py run6 score | grep -q "primary (done 8 >= 8 - 1): met; secondary 1 (failed calls/run 0.62 < 1.00): met; secondary 2 (uncached input/run 10,773 < 15,880): met"  # Codex run 6, re-scored from the committed rows (RESULTS)
 $P eval/codex_agent506.py run6 score | grep -q "primary (done 16 >= 16 - 2): met; secondary 1 (failed calls/run 0.88 < 1.12): met; secondary 2 (uncached input/run 10,385 < 18,086): met"  # run 6 pooled with its second rep
 $P hybrid.py | grep -q "hybrid: ok"  # auto mode: hints from required edges, the nearest-tool redirect, the token budget
