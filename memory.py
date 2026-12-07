@@ -236,12 +236,12 @@ def _record(mem, run_id, task, steps, done=None):
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
     mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.done = coalesce($done, r.done), "
                 "r.at = coalesce(r.at, $at) WITH r "
-                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint, args: s.args, out: s.out}]->(t)",
+                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint, args: s.args, out: s.out, auto: s.auto}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"], "done": done,
                  "at": time.strftime("%Y-%m-%d %H:%M"),
                  "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300],
                         "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []], "args": step_args(s),
-                        "out": (s.get("out") or "")[:OUT_MAX] if s["ok"] else None} for i, s in enumerate(steps)]})
+                        "out": (s.get("out") or "")[:OUT_MAX] if s["ok"] else None, "auto": bool(s.get("auto"))} for i, s in enumerate(steps)]})
     relearn(mem)
 
 
@@ -621,7 +621,7 @@ def distil(mem, graph=None):
     DEPENDS_ON reasons of the steps."""
     import contracts
     runs = {}
-    for r in mem.execute("MATCH (r:Run)-[s:STEP]->(t:Tool) WHERE r.done = true RETURN r.seq AS seq, r.id AS id, r.task AS task, s.i AS i, "
+    for r in mem.execute("MATCH (r:Run)-[s:STEP]->(t:Tool) WHERE r.done = true AND coalesce(s.auto, false) = false RETURN r.seq AS seq, r.id AS id, r.task AS task, s.i AS i, "
                          "s.ok AS ok, s.error AS e, t.name AS t ORDER BY seq, i"):
         runs.setdefault((r["seq"], r["id"], r["task"]), []).append((r["t"], r["ok"], r["e"] or ""))
     m = {r["n"]: r["m"] for r in graph.execute("MATCH (t:Tool) WHERE t.mutates IS NOT NULL RETURN t.name AS n, t.mutates AS m")} if graph else {}
