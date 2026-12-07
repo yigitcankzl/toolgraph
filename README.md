@@ -54,7 +54,7 @@ tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-wo
   prompt tokens than every tool.
 - <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). Every Codex number in this file is in this bullet; to drop the claim, delete this whole bullet, through the END marker. -->
   **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 32 runs):** with
-  every server connected, Codex made 12 calls that fail on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
+  every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
   APOC, which Relate lacks; `write_neo4j_cypher` refuses `CREATE INDEX` and `CREATE CONSTRAINT`); with Toolgraph in
   front, none, at 38% fewer input tokens (103,113 vs 165,118 a run; uncached 10,385 vs 18,086, 43% fewer). Same
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was

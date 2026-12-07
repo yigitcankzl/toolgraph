@@ -46,8 +46,8 @@ function CodexClaim() {
   return (
     <div className="hero-claim hero-claim-codex">
       <p className="hero-claim-line">
-        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls that fail
-        on Relate went from {CODEX.known} to none, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
+        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls to the tools
+        measured failing on Relate went from {CODEX.known} to none, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
       </p>
       <p className="hero-claim-proof">
         With every server connected, Codex called <code>get_neo4j_schema</code> (no APOC) and{" "}
