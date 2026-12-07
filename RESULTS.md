@@ -2846,8 +2846,9 @@ Toolgraph ran keyless (no model call) on stores/large1k-neo4j2.rl. **All three r
 
 - Primary, done >= all - 1: met (8 vs 8). Secondary 1, fewer failed calls: met (5 vs 8). Secondary 2, fewer uncached
   input tokens: met (32% fewer; 28% fewer input tokens in all).
-- Codex alone called the two tools the graph records as failing on Relate 6 times (get_neo4j_schema: no APOC, 3;
-  write_neo4j_cypher refusing CREATE CONSTRAINT / CREATE INDEX, 3). With Toolgraph: 0. Its 5 failed calls were a
+- Codex alone made 6 calls that fail on Relate, to the two tools the graph records as failing (get_neo4j_schema: no
+  APOC, 3; write_neo4j_cypher refusing CREATE CONSTRAINT / CREATE INDEX, 3). With Toolgraph: 0 (its write_neo4j_cypher
+  calls were data writes, which work). Its 5 failed calls were a
   missing argument, an EXPLAIN Relate does not parse, a constraint that already held, a missing reports folder, and a
   short tool name call_tool refused.
 - Output tokens were 28% higher with Toolgraph (find_tools' answers are read and acted on).
@@ -2864,8 +2865,8 @@ met again, alone and pooled.**
 | **pooled (32 runs)**, Toolgraph in front | **16/16** | **0.88** | **10,385** | **103,113** | 1,016 | 35 s |
 
 - Pooled: same tasks done; 21% fewer failed calls; 43% fewer uncached input tokens and 38% fewer input tokens in all;
-  output tokens 19% higher. Calls to the two tools recorded as failing on Relate: 12, in 7 of 16 runs, with every
-  server; 0 with Toolgraph. Rep 1's Toolgraph failures were four read_text_file calls given both head and tail, a
+  output tokens 19% higher. Calls that fail on Relate (get_neo4j_schema, or a CREATE INDEX / CONSTRAINT on
+  write_neo4j_cypher): 12, in 7 of 16 runs, with every server; 0 with Toolgraph. Rep 1's Toolgraph failures were four read_text_file calls given both head and tail, a
   constraint that already held, a missing reports folder and three short tool names call_tool refused.
 
 **The runs before it (PREREG, same client):** run 1 (126 tools): 16/16 vs 16/16, Toolgraph 1.85x the input tokens
