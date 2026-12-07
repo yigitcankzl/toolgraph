@@ -22,6 +22,7 @@ sandbox, MCP calls approved.
   .venv/bin/python eval/codex_agent506.py long probe SC...      # dev probe: long tasks, Codex direct -> results/codex-long-probe-runs.jsonl
 """
 import json
+import re
 import shutil
 import sys
 
@@ -342,6 +343,11 @@ def score6():
         if max(inc.values()) > slack:
             print("claim rules: not decided (incomplete)")
             continue
+        if label == "pooled":  # the tools measured failing on Relate (store facts APOC, DDL): get_neo4j_schema; CREATE ... INDEX/CONSTRAINT
+            known = lambda c: c["tool"].endswith("get_neo4j_schema") or (c["tool"].endswith("write_neo4j_cypher") and bool(
+                re.search(r"CREATE\s+(\w+\s+)?(INDEX|CONSTRAINT)", json.dumps(c.get("arguments") or {}), re.I)))
+            k = {a: [sum(map(known, r["calls"])) for r in rs if r["arm"] == a] for a in ARMS}
+            print("calls to tools measured failing on Relate: " + "; ".join(f"{a} {sum(v)} in {sum(x > 0 for x in v)} of {len(v)} runs" for a, v in k.items()))
         p, s1, s2 = res["toolgraph"] >= res["all"] - slack, fail["toolgraph"] < fail["all"], unc["toolgraph"] < unc["all"]
         print(f"primary (done {res['toolgraph']} >= {res['all']} - {slack}): {'met' if p else 'not met'}; "
               f"secondary 1 (failed calls/run {fail['toolgraph']:.2f} < {fail['all']:.2f}): {'met' if s1 else 'not met'}; "
