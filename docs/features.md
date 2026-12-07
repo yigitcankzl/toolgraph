@@ -348,6 +348,17 @@ into the graph (refused if a step is not a tool in the graph or runs before one 
 skill), and `find_tools` returns it next to the tools. On the real servers, 12 agent runs gave 4 candidates
 ([an example](../results/learned-skills/git-branch-then-git-create-branch-then-git-checkout/SKILL.md)).
 
+**Skills are learned workflows: `run_workflow` replays one.** Once the memory holds an accepted skill, `serve.py` also
+lists `run_workflow(skill, params)`: it calls the skill's steps in order through `call_tool`'s path (the guards when
+on, the environment graph, the memory record), no LLM call per step, stops at the first failed step and then adds the
+skill's anti-patterns. Each step's arguments come from the calls of its `DISTILLED_FROM` runs (`STEP.args`): a value
+that is the same in every run stays fixed; one that differs between the runs or appears in the run's task text becomes
+a parameter named after its argument key (`path`, `table`, `url`); a string holding an earlier parameter's value keeps
+the rest (`{path}/notes.txt`); a value an earlier step's result held under one key (a `FEEDS` edge, or the stored
+result) is filled from the new result. Without its required params it runs nothing and lists them with the runs'
+example values; `find_tools` answers that include the skill name the call. Values are substituted whole: an SQL body
+that changes is one parameter holding the whole query ([workflow.py](../workflow.py), `tests/test_workflow.py`).
+
 Two pre-registered trials on the real servers learned true edges (`add_observations -> create_entities` in all six
 streams of the second), but neither met its rule for fewer errors on both models, so no effect is claimed.
 [How it works](details.md#experience-memory-the-graph-learns-from-failed-calls),

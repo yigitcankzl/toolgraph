@@ -182,6 +182,7 @@ and served over Skills over MCP, it leads the next agent to 0 failed calls
 ([step by step](docs/features.md#the-graph-writes-its-own-skills), with the SKILL.md and the Cypher that traces it).
 [Across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer), following
 skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both ways).
+An accepted skill is also a workflow: `run_workflow("skill.<name>", {"path": ...})` replays its steps with new values, no LLM per step ([how params are derived](docs/features.md#experience-memory)).
 
 ## How it uses Relate
 

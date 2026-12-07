@@ -3,7 +3,8 @@
 A separate Relate store next to the graph (<store>.memory.rl, git-ignored), so normal use never changes the committed
 graph:
 
-  (:Run {id, seq, task, ok, done})-[:STEP {i, ok, error, hint}]->(:Tool {name})   evidence: Cypher over STEP
+  (:Run {id, seq, task, ok, done})-[:STEP {i, ok, error, hint, args, out}]->(:Tool {name})   evidence: Cypher over STEP; args
+      (JSON) and the start of an ok result are what run_workflow replays (workflow.py)
   (:Run)-[:REPLAYED]->(:Replay {verdict})-[:OF]->(t:Tool), (:Replay)-[:NEEDS]->(x:Tool)   a sandbox replay of "t needs x"
   (dep:Tool)-[:LEARNED {support, contra, runs, valid_from, invalidated_at, verified, accepted}]->(pre:Tool)
   (t:Tool)-[:ALTERNATIVE {support, runs}]->(s:Tool)
@@ -71,7 +72,7 @@ import relate
 GRAPH_TYPE = """ALTER CURRENT GRAPH TYPE SET {
   (:Tool => {name :: STRING NOT NULL}),
   (:Run => {id :: STRING NOT NULL, seq :: INTEGER, task :: STRING, ok :: BOOLEAN, done :: BOOLEAN, at :: STRING}),
-  (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>}]->(:Tool),
+  (:Run)-[:STEP => {i :: INTEGER, ok :: BOOLEAN, error :: STRING, hint :: LIST<STRING NOT NULL>, args :: STRING, out :: STRING}]->(:Tool),
   (:Replay => {verdict :: BOOLEAN}),
   (:Run)-[:REPLAYED =>]->(:Replay),
   (:Replay)-[:OF =>]->(:Tool),
@@ -235,12 +236,24 @@ def _record(mem, run_id, task, steps, done=None):
     mem.execute("UNWIND $t AS n MERGE (:Tool {name: n})", {"t": sorted({s["tool"] for s in steps})})
     mem.execute("MERGE (r:Run {id: $id}) SET r.seq = $seq, r.task = $task, r.ok = $ok, r.done = coalesce($done, r.done), "
                 "r.at = coalesce(r.at, $at) WITH r "
-                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint}]->(t)",
+                "UNWIND $s AS s MATCH (t:Tool {name: s.tool}) CREATE (r)-[:STEP {i: s.i, ok: s.ok, error: s.error, hint: s.hint, args: s.args, out: s.out}]->(t)",
                 {"id": run_id, "seq": seq, "task": task or "", "ok": bool(steps) and steps[-1]["ok"], "done": done,
                  "at": time.strftime("%Y-%m-%d %H:%M"),
                  "s": [{"i": i, "tool": s["tool"], "ok": s["ok"], "error": (s.get("error") or "")[:300],
-                        "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []]} for i, s in enumerate(steps)]})
+                        "hint": None if s["ok"] else [str(h) for h in s.get("hint") or []], "args": step_args(s),
+                        "out": (s.get("out") or "")[:OUT_MAX] if s["ok"] else None} for i, s in enumerate(steps)]})
     relearn(mem)
+
+
+ARGS_MAX, OUT_MAX = 20000, 2000  # a step's arguments as JSON (longer: not kept), and the start of an ok call's result
+
+
+def step_args(step):
+    """A step's arguments as JSON for STEP.args (run_workflow replays them, workflow.py), None when not given or too long."""
+    if "args" not in step:
+        return None
+    a = json.dumps(step["args"] or {}, ensure_ascii=False, sort_keys=True)
+    return a if len(a) <= ARGS_MAX else None
 
 
 def add_check(mem, run_id, t, x, verdict):

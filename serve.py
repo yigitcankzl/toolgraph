@@ -67,6 +67,7 @@ import hybrid
 import ledger as ledger_mod
 import memory
 import toolgraph as tg
+import workflow
 from mcp_tools import Session
 
 tg.V = "v5"  # final retrieval settings (two-hop closure)
@@ -109,6 +110,14 @@ CALL = {"name": "call_tool", "description": (
     'e.g. {"name": "postgres-mcp.execute_sql", "sql": "SELECT 1"} (each find_tools entry shows its call).'),
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "server.tool"}},
                         "required": ["name"], "additionalProperties": True}, "_meta": {"anthropic/alwaysLoad": True}}
+WORKFLOW = {"name": "run_workflow", "description": (  # listed only when the experience memory has an accepted skill (workflow.py)
+    "Run a learned skill (a find_tools entry of kind skill) as a workflow: Toolgraph calls its steps in order with the "
+    "arguments of the runs it was learned from and your params, no call per step, and stops at the first failed step. "
+    "Without its required params it runs nothing and lists them with example values."),
+            "inputSchema": {"type": "object", "properties": {
+                "skill": {"type": "string", "description": "the skill's name as find_tools gives it (skill.<name>)"},
+                "params": {"type": "object", "description": "the skill's parameters by name", "additionalProperties": True}},
+                "required": ["skill"]}}
 
 
 def call_args(a):
@@ -1634,6 +1643,7 @@ def main(servers_path, store):
                 with mlock:
                     bad = bool(out.get("isError"))
                     trail.append({"tool": name, "ok": not bad, "error": json.dumps(out)[:300] if bad else "", "args": arguments or {},
+                                  "out": "" if bad else error_text(out)[:memory.OUT_MAX],  # what run_workflow fills later steps from
                                   "hint": [t for t, _ in error_producers(hdb, name, error_text(out))] if bad else []})
                     memory.record(mem, run, task[0], trail)
                     verify_later(mem, mlock, specs, run, trail, queued)
@@ -1671,7 +1681,8 @@ def main(servers_path, store):
                     result["resources"].append({"uri": HANDOFF_URI, "name": "last-session", "mimeType": "text/plain",
                                                 "description": "What the last session changed and left failing, from its calls"})
             elif m == "tools/list":
-                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep}
+                result = {"tools": auto[1] if auto else (listing(shown) if EXPOSE else [FIND_LEAN if LEAN else FIND, *([PLAN, RUN] if CODE else []), CALL]) + grep
+                          + ([WORKFLOW] if not auto and workflow.accepted(mem) else [])}
             elif m == "tools/call" and auto:  # auto mode: any tool by name; a name that isn't one runs the nearest, said so
                 try:
                     name, args, note = hybrid.route(auto[0], p["name"], a)
@@ -1693,6 +1704,8 @@ def main(servers_path, store):
                         result["content"].append({"type": "text", "text": note})
                     if ledger and (note := ledger.tally()):  # what this session read and changed so far
                         result["content"].append({"type": "text", "text": note})
+                    if mem is not None and (note := workflow.mention(mem, plan[0], db)):  # an accepted skill: run_workflow runs it
+                        result["content"].append({"type": "text", "text": note})
                     if GRAIN and (note := gr.for_answer(plan[0], a["task"])):  # rows per key, history tables, common values
                         result["content"].append({"type": "text", "text": note})
                     if fsx and (note := fsx.for_answer(plan[0], a["task"])):  # once per file server: grep_files exists
@@ -1704,6 +1717,11 @@ def main(servers_path, store):
                         told |= down
                 new = {d["name"]: d for d in exposed(db, plan[0]) if d["name"] not in shown} if EXPOSE else {}
                 shown.update(new)  # TOOLGRAPH_EXPOSE=on: the answer's tools become callable tools (tools/list_changed below)
+            elif m == "tools/call" and p["name"] == "run_workflow" and mem is not None:  # an accepted skill's steps, call_tool's path
+                task[0] = task[0] or f"run_workflow {a.get('skill')} {json.dumps(a.get('params') or {})}"
+                with mlock:
+                    result = workflow.result(*workflow.run(mem, a.get("skill"), a.get("params"),
+                                                           lambda n, x: guarded_call(db, call, n, x, done, mem), db))
             elif m == "tools/call" and p["name"] in ("plan_code", "run_code") and not CODE:
                 result = {**text(f"Toolgraph: not called. {p['name']} is off on this server (TOOLGRAPH_CODE=on turns it on); "
                                  "call the tools find_tools returned, by name or with call_tool."), "isError": True}
