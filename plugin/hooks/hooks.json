@@ -1,5 +1,12 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "uv run --quiet --script \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" 2>/dev/null || true", "timeout": 60 }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "mcp__.*",

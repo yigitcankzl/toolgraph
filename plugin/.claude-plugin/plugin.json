@@ -11,6 +11,11 @@
       "type": "file",
       "title": "Toolgraph store",
       "description": "The .rl store to read (what toolgraph init wrote, e.g. ~/.toolgraph/claude-code-user.rl). Empty: ~/.toolgraph/claude-code.rl or claude-code-user.rl, else the repo's stores/large.rl"
+    },
+    "memory": {
+      "type": "file",
+      "title": "Toolgraph memory store",
+      "description": "The experience-memory store whose skills the hooks use. Empty: <store>.memory.rl, which serve.py writes next to the store"
     }
   }
 }
