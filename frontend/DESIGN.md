@@ -70,6 +70,13 @@ Use only the CSS variables in src/styles.css (colors, fonts, sizes, .btn, .panel
   "replay", a fixed rule: search not done and Toolgraph done, the domain's top trap, fewest calls), played by Demo.jsx.
   New domains (web research, reports, importing; 8 tasks): all tools 36/48, Toolgraph 47/48, 10 nearest 6/44; gpt-oss
   23/24 both ways; 11 of the 12 all-tools misses are qwen calling sqlite.query, a tool the server doesn't have.
+- CODEX RUN 6, pooled (2 reps, arm order reversed in rep 1, 32 runs, 16 per arm, 0 incomplete; Hero.jsx CODEX, delete
+  with it): the unmodified Codex CLI 0.145 (gpt-5.6-sol; it defers MCP tools behind its own search, PREREG run 3), 8
+  new Neo4j tasks, 537 tools from 59 servers: done 16/16 both arms; calls to the two tools the graph records as failing
+  on Relate (get_neo4j_schema: no APOC; write_neo4j_cypher refusing CREATE CONSTRAINT / INDEX) 12, in 7 of 16 runs,
+  with Toolgraph 0; failed calls 0.88 vs 1.12 a run; input 103,113 vs 165,118 a run (38% fewer); uncached input 10,385
+  vs 18,086 (43% fewer); wall 35 s vs 38 s; output 1,016 vs 854 (19% more with Toolgraph). Say "same accuracy", never
+  "beat"; runs 1-5 did not win. Frontier.jsx quotes the run-email_index-*-rep0 logs, no numbers.
 - Catalog size (domains.json "catalog_size", RESULTS "Catalog size"): the 8 held-out tasks; all tools in the prompt 42/48
   at 85k tokens a run (126 tools), 38/45 at 322k (300), 41/48 at 650k (506); Toolgraph 43/48 at 18.4k, 45/48 at 23.6k,
   45/48 at 25.4k (26x fewer tokens at 506). The pre-registered bar (Toolgraph >= all + 6 at 506) was missed, 45 vs 41.

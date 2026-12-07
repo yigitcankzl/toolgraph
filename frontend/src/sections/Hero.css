@@ -7,6 +7,10 @@
 .hero-claim { margin: 18px auto 0; max-width: 54em; }
 .hero-claim-line { margin: 0 auto; max-width: none; color: var(--text); font-size: 19px; line-height: 1.4; text-wrap: balance; }
 .hero-claim-proof { margin: 6px auto 0; max-width: none; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
+/* the frontier-client result: the same claim shape, a step smaller, under a short rule */
+.hero-claim-codex { position: relative; margin-top: 14px; padding-top: 14px; max-width: 50em; }
+.hero-claim-codex::before { content: ""; position: absolute; top: 0; left: 50%; width: 48px; margin-left: -24px; border-top: 1px solid var(--line); }
+.hero-claim-codex .hero-claim-line { font-size: 17px; }
 
 /* the recorded Graph Mug runs, one click from the first screen (Demo.jsx plays them) */
 .hero-mug { display: inline-flex; align-items: center; gap: 10px; margin: 16px auto 0; padding: 9px 16px; background: var(--raise);

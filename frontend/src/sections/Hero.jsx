@@ -36,6 +36,28 @@ const HELD_OUT = `${RESULTS}#large-real-catalog-held-out-tasks-large_agentpy-v3-
 const NEW_DOMAINS = `${RESULTS}#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs`;
 const CATSIZE = `${RESULTS}#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool`;
 
+// CODEX RUN 6, pooled (2 reps, 32 runs, 16 per arm): every Codex number on the page is in this one object (RESULTS
+// "Codex client A/B, run 6"). To drop the claim, delete CODEX, CodexClaim and <CodexClaim />.
+const CODEX = {
+  href: `${RESULTS}#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6`,
+  known: "12", armRuns: 16, input: "38%", done: "16 of 16", failed: "0.88 vs 1.12", tools: 537, runs: 32,
+};
+function CodexClaim() {
+  return (
+    <div className="hero-claim hero-claim-codex">
+      <p className="hero-claim-line">
+        A frontier client too: in front of the Codex CLI, which already searches its MCP tools itself, calls to tools
+        known to fail on Relate went from {CODEX.known} to 0, at {CODEX.input} fewer input tokens; {CODEX.done} runs done either way.
+      </p>
+      <p className="hero-claim-proof">
+        Codex alone called <code>get_neo4j_schema</code> (no APOC) and <code>write_neo4j_cypher</code> (no <code>CREATE
+        INDEX</code>) {CODEX.known} times in {CODEX.armRuns} runs; the graph had measured both. Failed calls in all {CODEX.failed} a
+        run; {CODEX.tools} tools, {CODEX.runs} runs, Toolgraph keyless (<a href={CODEX.href}>Codex run 6</a>).
+      </p>
+    </div>
+  );
+}
+
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // reasons written by the graph builder quote argument names in backticks
@@ -433,6 +455,7 @@ export default function Hero() {
             45/48 vs 43/48.
           </p>
         </div>
+        <CodexClaim />
         <button type="button" className="hero-mug" onClick={watchMug}>
           <PlayIcon />Watch an agent say it added a product — and not do it
         </button>
