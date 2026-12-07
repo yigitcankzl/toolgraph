@@ -164,7 +164,7 @@ def undo(path):
     get(cur, keypath[:-1])[keypath[-1]] = get(old, keypath)
     if cur == old:
         write_atomic(path, bak.read_text(), path.stat().st_mode)
-        print(f"{path}: restored {bak.name}")
+        print(f"{path}: restored {bak.name} (kept: the backup, and the store in ~/.toolgraph/ or --store)")
     elif path.suffix == ".toml":
         sys.exit(f"{path}: changed since --write; the backup before it is {bak} (copy its [mcp_servers] tables back by hand)")
     else:  # the host changed other keys since --write: keep those, put back the servers only
@@ -227,7 +227,7 @@ def main(argv):
     for n in ok:
         del block[n]
     block["toolgraph"] = entry
-    print(f"\nConfig change{'' if a.write else ' (dry run, nothing written)'}: {path}, {'.'.join(keypath)}:\n"
+    print(f"\nConfig change{'' if a.write else ' (dry run: the config is not changed; the store above is written)'}: {path}, {'.'.join(keypath)}:\n"
           f"  remove {', '.join(ok)}\n  keep {', '.join(n for n in block if n != 'toolgraph') or 'nothing else'}\n"
           f"  add \"toolgraph\": {json.dumps(entry)}\n"
           f"Claude Code instead: claude mcp add toolgraph -- {shlex.join([command, *entry['args']])}\n"
