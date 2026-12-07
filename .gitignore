@@ -14,3 +14,4 @@ catalogs/catalog.appworld.json
 stores/appworld*.rl
 results/appworld-*.jsonl
 *.env.rl
+!results/layers/*.rl
