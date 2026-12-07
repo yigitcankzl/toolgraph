@@ -55,14 +55,14 @@ servers afterwards; runs done):
 | Time and dates | 10/12 | 12/12 | **12/12** |
 | Neo4j graph database, Neo4j's own MCP servers ([two](RESULTS.md#neo4js-mcp-servers-on-relate-fix-v2-evalneo4j3_agentpy-prereg-neo4js-mcp-servers-on-relate-fix-v2) [task sets](RESULTS.md#neo4js-mcp-servers-on-relate-open-models-on-the-makerspace-evalneo4j5_agentpy-prereg-neo4js-mcp-servers-on-relate-open-models-on-the-makerspace)) | 21/96 | 72/96 | **73/96** |
 
-Toolgraph finished 213 of 240 runs, search alone 71 of 236, and it did so at about a fifth of the prompt of every
-tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim)); the Neo4j row is two pre-registered runs of 8 new tasks each.
+Toolgraph finished 213 of 240 runs, every tool in the prompt 199 of 240, search alone 71 of 236 (4 runs incomplete),
+and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind of work from the recorded runs ([how](RESULTS.md#where-it-works-the-recorded-runs-by-domain-evaldomains_evalpy-after-the-fact-no-new-claim)); the Neo4j row is two pre-registered runs of 8 new tasks each.
 
 - **[Open models, new domains, 126 tools](RESULTS.md#new-domains-traps-fixed-before-the-runs-evaldomains_agentpy-new-prereg-new-domains-traps-fixed-before-the-runs):** Toolgraph finished 47/48 tasks (95% interval 89.1-99.6%[^wilson]),
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
   prompt tokens than every tool.
 - <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). Every Codex number in this file is in this bullet; to drop the claim, delete this whole bullet, through the END marker. -->
-  **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 32 runs):** with
+  **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 12 running and 47 listed only, 32 runs):** with
   every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
   APOC, which Relate lacks; `write_neo4j_cypher` refuses `CREATE INDEX` and `CREATE CONSTRAINT`); with Toolgraph in
   front, none, at 38% fewer input tokens (103,113 vs 165,118 a run; uncached 10,385 vs 18,086, 43% fewer). Same
