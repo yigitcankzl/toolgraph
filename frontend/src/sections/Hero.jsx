@@ -441,8 +441,10 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Every MCP server you add fills your agent's prompt.</h1>
         <p className="hero-sub">
-          Toolgraph keeps your servers' tools as a graph in Neo4j Relate and hands your agent only the few a task needs,
-          in run order, each with its reason. It runs on your machine, behind one MCP server.
+          Toolgraph keeps a graph in Neo4j Relate of how your agent's tools work: what must run first,{" "}
+          <a href="#frontier-client">what fails on your setup</a>, <a href="#skills">what failed runs taught it</a> and{" "}
+          <a href="#keeps-itself-right">which steps a changed tool broke</a>. Your agent gets only the few tools a task
+          needs, in run order, each with its reason. It runs on your machine, behind one MCP server.
         </p>
         <div className="hero-claim">
           <p className="hero-claim-line">

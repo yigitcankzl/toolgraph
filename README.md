@@ -13,6 +13,15 @@ knows what has to run before it and which tool's result fills its arguments. The
 few tools it needs, in run order, each with its reason.** It runs on your machine: Relate is embedded (no database
 server), `toolgraph init` reads the MCP config you already have, and its search works without an API key.
 
+What the graph knows, and what the agent gets from it:
+- **What runs first.** `DEPENDS_ON` edges, each with a reason: the agent gets the steps in run order ([results](#results)).
+- **What fails on your setup.** Failures measured once are stored on the edges ("measured on Relate: get_neo4j_schema
+  needs APOC, use relate.get_schema"), so the agent is not handed a tool known to fail there ([Codex run](#results)).
+- **What past runs taught it.** A failed-then-fixed call becomes a learned edge; a chain that worked becomes a skill
+  (a SKILL.md, served over MCP) that leads the next agent to 0 failed calls ([skills](#the-graph-writes-its-own-skills)).
+- **What a changed tool broke.** When a tool's definition changes upstream, its edges turn stale and
+  `toolgraph.py impact` exits 1 in CI ([drift](docs/details.md#edge-provenance-and-schema-drift)).
+
 <!-- HOSTED PAGE: at submission, replace "[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)" below with "[Live page](<GitHub Pages URL>)". -->
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
 **[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)** · **[For judges](JUDGES.md)** ·
@@ -143,6 +152,17 @@ down.
 3. **Learn.** A second Relate store records every run; failed-then-fixed calls become learned edges and chains that
    worked become skills, entering the graph only through review. A changed tool definition marks its edges stale.
    More (code mode, `feeds`, the impact report, Skills over MCP, mcpfs): [docs/features.md](docs/features.md).
+
+## The graph writes its own skills
+
+One agent stumbles once, the graph writes the lesson down as a skill, the next agent gets it right the first time.
+`.venv/bin/python demos/skill_loop_demo.py` (keyless, under 10 seconds, needs `uvx`; scripted calls, real git MCP server, memory
+and graph): `git_checkout` fails before `git_create_branch`; the memory writes `(:Skill)-[:USES {i}]->(:Tool)`,
+`DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
+and served over Skills over MCP, it leads the next agent to 0 failed calls
+([step by step](docs/features.md#the-graph-writes-its-own-skills), with the SKILL.md and the Cypher that traces it).
+[Across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer), following
+skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both ways).
 
 ## How it uses Relate
 
@@ -301,17 +321,6 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
   rest comes from search and graph walks. With no LLM call at all (full-text search, no key): 0.815, 10 of 57 complete.
   FEEDS was built on these dev tasks ([notes](docs/appworld-dev-notes.md), `results/appworld-stage1.json`, PREREG
   "AppWorld trial").
-
-## The graph writes its own skills
-
-One agent stumbles once, the graph writes the lesson down as a skill, the next agent gets it right the first time.
-`.venv/bin/python demos/skill_loop_demo.py` (keyless, under 10 seconds, needs `uvx`; scripted calls, real git MCP server, memory
-and graph): `git_checkout` fails before `git_create_branch`; the memory writes `(:Skill)-[:USES {i}]->(:Tool)`,
-`DISTILLED_FROM` its runs, with an `(:AntiPattern)` `GROUNDED_IN` the failed call; exported as a SKILL.md, accepted
-and served over Skills over MCP, it leads the next agent to 0 failed calls
-([step by step](docs/features.md#the-graph-writes-its-own-skills), with the SKILL.md and the Cypher that traces it).
-[Across models](RESULTS.md#cross-model-skill-transfer-evalskill_transferpy-prereg-cross-model-skill-transfer), following
-skills learned from gpt-oss's runs, qwen's failed calls per task fell from 0.67 to 0.04 (24/24 done both ways).
 
 ## Limitations
 

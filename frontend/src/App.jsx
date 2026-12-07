@@ -22,14 +22,14 @@ export default function App() {
         <Demo />
         <Domains />
         <Frontier />
+        <SkillLoop />
+        <SelfCorrect />
+        <HowItWorks />
+        <Relate />
+        <Trust />
+        <AgentGets />
         <Scoreboard />
         <Numbers />
-        <HowItWorks />
-        <SkillLoop />
-        <Relate />
-        <SelfCorrect />
-        <AgentGets />
-        <Trust />
       </main>
       <Footer />
     </>
