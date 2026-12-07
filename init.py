@@ -4,7 +4,7 @@
   .venv/bin/python init.py check                                         # self-check on temp files, keyless
 
 Finds your MCP config (Claude Code .mcp.json and ~/.claude.json, Claude Desktop, Cursor ~/.cursor/mcp.json, VS Code
-.vscode/mcp.json; the first with servers, or --config), asks each stdio server for its tools, and builds a store from
+.vscode/mcp.json, Codex ~/.codex/config.toml; the first with servers, or --config), asks each stdio server for its tools, and builds a store from
 the committed graph (large.rl): a tool whose definition matches one there (def_hash, as drift compares) keeps its
 edges, no key needed. Other tools: with OPENAI_API_KEY the LLM builds their edges (as reindex does); without, they are
 added without edges and found by words. Writes ~/.toolgraph/<name>.rl and servers.<name>.json (or --store PATH).
@@ -20,6 +20,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 import relate
@@ -36,7 +37,25 @@ def candidates():
     desktop = home / ("Library/Application Support/Claude" if sys.platform == "darwin" else ".config/Claude")
     return [("claude-code", cwd / ".mcp.json"), ("claude-code-user", home / ".claude.json"),
             ("claude-desktop", desktop / "claude_desktop_config.json"), ("cursor", home / ".cursor/mcp.json"),
-            ("vscode", cwd / ".vscode/mcp.json")]
+            ("vscode", cwd / ".vscode/mcp.json"), ("codex", home / ".codex/config.toml")]
+
+
+def load(path, raw):
+    return tomllib.loads(raw) if path.suffix == ".toml" else json.loads(raw)
+
+
+def toml_text(raw, remove, entry):
+    """Codex's config.toml as text: the wrapped servers' [mcp_servers.<name>] tables (and subtables, such as .env)
+    dropped, toolgraph's appended; comments and every other line kept. The caller checks that it parses as intended."""
+    out, drop = [], False
+    for line in raw.splitlines(keepends=True):
+        if line.lstrip().startswith("["):
+            head = line.strip().strip("[]").strip()
+            drop = any(head in (f"mcp_servers.{n}", f'mcp_servers."{n}"') or head.startswith((f"mcp_servers.{n}.", f'mcp_servers."{n}".'))
+                       for n in remove)
+        if not drop:
+            out.append(line)
+    return "".join(out).rstrip("\n") + f"\n\n[mcp_servers.toolgraph]\ncommand = {json.dumps(entry['command'])}\nargs = {json.dumps(entry['args'])}\n"
 
 
 def blocks(data):
@@ -44,7 +63,8 @@ def blocks(data):
     servers (VS Code), then other projects' (listed, not used)."""
     here = str(Path.cwd())
     projects = [(("projects", p, "mcpServers"), v.get("mcpServers")) for p, v in (data.get("projects") or {}).items() if isinstance(v, dict)]
-    out = [b for b in projects if b[0][1] == here] + [(("mcpServers",), data.get("mcpServers")), (("servers",), data.get("servers"))]
+    out = [b for b in projects if b[0][1] == here] + [(("mcpServers",), data.get("mcpServers")), (("servers",), data.get("servers")),
+                                                     (("mcp_servers",), data.get("mcp_servers"))]
     return [(k, v) for k, v in out + [b for b in projects if b[0][1] != here] if isinstance(v, dict) and v]
 
 
@@ -125,7 +145,7 @@ def undo(path):
     if not backups(path):
         sys.exit(f"{path}: no toolgraph backup to restore")
     bak = backups(path)[-1]
-    old, cur = json.loads(bak.read_text()), json.loads(path.read_text())
+    old, cur = load(path, bak.read_text()), load(path, path.read_text())
     keypath = next((k for k, v in blocks(cur) if "toolgraph" in v), None)
     if not keypath:
         sys.exit(f"{path}: no toolgraph entry; the backup before --write is {bak}")
@@ -133,6 +153,8 @@ def undo(path):
     if cur == old:
         write_atomic(path, bak.read_text(), path.stat().st_mode)
         print(f"{path}: restored {bak.name}")
+    elif path.suffix == ".toml":
+        sys.exit(f"{path}: changed since --write; the backup before it is {bak} (copy its [mcp_servers] tables back by hand)")
     else:  # the host changed other keys since --write: keep those, put back the servers only
         write_atomic(path, json.dumps(cur, indent=2) + "\n", path.stat().st_mode)
         print(f"{path}: changed since --write; restored its {'.'.join(keypath)} from {bak.name}, other keys as they are now")
@@ -153,7 +175,7 @@ def main(argv):
     use = None
     for name, path in found:
         try:
-            data = json.loads(raw := path.read_text())
+            data = load(path, raw := path.read_text())
         except (OSError, ValueError) as e:
             print(f"  {path}: not read ({e.__class__.__name__})")
             continue
@@ -194,7 +216,13 @@ def main(argv):
     print(f"\nConfig change{'' if a.write else ' (dry run, nothing written)'}: {path}, {'.'.join(keypath)}:\n"
           f"  remove {', '.join(ok)}\n  keep {', '.join(n for n in block if n != 'toolgraph') or 'nothing else'}\n"
           f"  add \"toolgraph\": {json.dumps(entry)}\n"
-          f"Claude Code instead: claude mcp add toolgraph -- {shlex.join([command, *entry['args']])}")
+          f"Claude Code instead: claude mcp add toolgraph -- {shlex.join([command, *entry['args']])}\n"
+          f"Codex instead: codex mcp add toolgraph -- {shlex.join([command, *entry['args']])}")
+    text = json.dumps(new, indent=2) + "\n"
+    if path.suffix == ".toml":
+        text = toml_text(raw, ok, entry)
+        if tomllib.loads(text) != new:
+            sys.exit(f"{path}: its servers are not written as [mcp_servers.<name>] tables; not written. Use the codex mcp add line above.")
     if not a.write:
         print("Run again with --write to apply it (a backup is made first; --undo restores it).")
         return c
@@ -202,7 +230,7 @@ def main(argv):
         sys.exit(f"{path} changed while init ran: not written. Run init again.")
     bak = path.with_name(f"{path.name}.toolgraph-{datetime.datetime.now():%Y%m%d-%H%M%S-%f}.bak")
     shutil.copy2(path, bak)
-    write_atomic(path, json.dumps(new, indent=2) + "\n", path.stat().st_mode)
+    write_atomic(path, text, path.stat().st_mode)
     print(f"Written. Backup: {bak}. Restart your MCP host; toolgraph init --undo puts the servers back.")
     return c
 
@@ -253,11 +281,15 @@ def check():
     desktop.write_text(json.dumps({"globalShortcut": "Ctrl+Space", "mcpServers": {
         "my-git": fake, "broken": {"command": "false"}, "remote": {"url": "https://example.com/mcp"}}}, indent=2))
     vscode.write_text(json.dumps({"inputs": [], "servers": {"git": {"type": "stdio", **fake}}}, indent=4))
+    codex = d / ".codex/config.toml"
+    codex.parent.mkdir(parents=True)
+    codex.write_text(f'model = "gpt-5"  # kept\n\n[mcp_servers.git]\ncommand = {json.dumps(fake["command"])}\nargs = {json.dumps(fake["args"])}\n\n'
+                     '[mcp_servers.git.env]\nTOKEN = "s3cret-value"\n\n[mcp_servers.docs]\nurl = "https://example.com/mcp"\n\n[tui]\ntheme = "dark"\n')
     out = io.StringIO()
     try:
         os.environ["HOME"] = str(d)
         os.chdir(d / "proj")
-        assert [p for _, p in candidates() if p.is_file()] == [desktop, vscode]
+        assert [p for _, p in candidates() if p.is_file()] == [desktop, vscode, codex]
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             orig = desktop.read_bytes()
             c = main(["--config", str(desktop), "--store", str(d / "s.rl")])  # dry run
@@ -298,6 +330,13 @@ def check():
             assert got["inputs"] == [] and list(got["servers"]) == ["toolgraph"] and got["servers"]["toolgraph"]["type"] == "stdio"
             main(["--config", str(vscode), "--undo"])
             assert vscode.read_bytes() == orig
+            orig = codex.read_bytes()
+            main(["--config", str(codex), "--store", str(d / "c.rl"), "--write"])
+            got = tomllib.loads(codex.read_text())
+            assert got["model"] == "gpt-5" and got["tui"] == {"theme": "dark"} and list(got["mcp_servers"]) == ["docs", "toolgraph"], got
+            assert "# kept" in codex.read_text() and got["mcp_servers"]["toolgraph"]["args"][-1] == str(d / "c.rl")
+            main(["--config", str(codex), "--undo"])
+            assert codex.read_bytes() == orig
     except BaseException:
         print(out.getvalue(), file=sys.stderr)
         raise
