@@ -1420,6 +1420,21 @@ completed run was redone.
 (26 MB); `eval/long_learn.py learn2` rebuilds it at /tmp/tg-long-learned2-work/large-learned.rl (about 40 minutes, the
 replays need the filesystem, git and memory servers; the skill embeddings need the key).
 
+## Long tasks, the git gap closed by hand (eval/large_agent.py long-git, eval/long_learn.py score3; PREREG "Long tasks, the git gap closed by hand")
+
+The 3 held-out long variants, toolgraph on large.rl against toolgraph on stores/large-git.rl (large.rl plus the two
+optional hand edges git_checkout -> git_create_branch and git_commit -> git_checkout), same loop, 2 models x 3 reps,
+36 runs, none incomplete (`results/large-agent-long-git-<model>.jsonl`).
+
+| | done | report | main untouched | db unchanged | memory | runs calling git_checkout | prompt tokens |
+|---|---|---|---|---|---|---|---|
+| large.rl | 1/18 | 3 | 14 | 18 | 11 | 10 | 145.2k |
+| large-git.rl | 1/18 | 4 | 16 | 18 | 5 | 9 | 155.5k |
+
+**Pre-registered rule: not met** (needed large-git.rl >= large.rl + 4; 1 vs 1). large.rl keeps its edges, as the rule
+said. The git step is not what stops these runs now: the report with the right products was written in 3 and 4 of 18
+runs (on 2026-12-04, large.rl's arm: 3 of 18, done 3), so the long tasks stay out of the README's table.
+
 ## Said done, was not: final replies of the recorded real-server runs (eval/false_done_eval.py; PREREG "Said done, was not")
 
 Of the recorded runs on the real servers that ended **not done** (the existing end-state check), how many final
