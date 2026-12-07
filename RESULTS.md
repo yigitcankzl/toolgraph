@@ -1882,6 +1882,44 @@ models (12/12 vs 6/12). The fix did what it was for: find_tools answered [] for 
 first run). As pre-registered, nothing else changes and there is no third run of this rule: across two runs, the
 graph-removed claim is not made. Raw runs: `results/large-agent-noedges2-<model>.jsonl`; re-scored keyless by
 `TG_TAG=noedges2 .venv/bin/python eval/noedges_agent.py score`.
+## Guards and the environment graph on, graph removed (eval/noedges_agent.py, `TG_TAG=guards TG_GUARDS=1`; PREREG "Guards and the environment graph on, graph removed")
+
+The same 8 tasks, models and harness as the two graph-removed runs, with call_tool going through `serve.guarded_call`
+(guards on) and a fresh environment graph per run, in both arms: the only difference is the edges. 96 runs, none
+incomplete. A new rule, not a third run of the earlier one (which stays not met).
+
+| | Toolgraph (large.rl) | Toolgraph, no edges |
+|---|---|---|
+| **done, both models** | **46/48** | 33/48 |
+| gpt-oss-120b | 22/24 | 12/24 |
+| qwen3.6-35b-a3b | 24/24 | 21/24 |
+| web research (3 tasks) | 16/18 | 12/18 |
+| reports from a database (3 tasks) | 18/18 | 17/18 |
+| importing web data (2 tasks) | 12/12 | 4/12 |
+| tool errors per run | 0.35 | 1.58 |
+| turns | 8.9 | 10.2 |
+| prompt tokens per run | 25.1k | 34.2k |
+| find_tools answered [] | 2 of 67 | 8 of 102 |
+| results with a guard note | 63 | 5 |
+
+Per task (Toolgraph / no edges): web_release 6/4, web_team 6/3, web_pricing 4/5, report_suppliers 6/6, report_sales
+6/5, report_revenue 6/6, import_products 6/0, import_prices 6/4.
+
+**Pre-registered traps** (runs that hit it): wrote to a table it created 0 / 0; used a table or column that does not
+exist 3 / 2; wrote into a folder that did not exist 2 / 29; related a memory entity it never created 0 / 0; read only
+the first part of a long page 0 / 0; called a tool on a server the host doesn't run 5 / 13.
+
+**Pre-registered rule: met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): met (toolgraph 46, toolgraph-noedges 33; gpt-oss-120b 22 vs 12, qwen3.6-35b-a3b 24 vs 21; incomplete 0)`.
+The margin is +13 (needed +6), and both models finished more with the edges. Most of it is the import tasks (12/12 vs
+4/12) and the folder trap (2 vs 29 runs). Without edges a guard has nothing to act on, so the no-edges arm got 5 guard
+notes against 63. Described only, not part of the rule: the Toolgraph arm without guards in the second graph-removed
+run (earlier code) finished 41/48 with 0.85 tool errors per run.
+Limits: one run of this rule. Prerequisites a guard ran are not logged as calls of their own (their text is in the
+call's result), so tool errors per run count only the agent's calls. Read with the two earlier runs, the claim is that
+the edges matter when call_tool acts on them; search with the edges in the answer alone did not meet its rule twice.
+Raw runs: `results/large-agent-guards-<model>.jsonl`; re-scored keyless by
+`TG_TAG=guards .venv/bin/python eval/noedges_agent.py score`.
 ## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
 
 `verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
