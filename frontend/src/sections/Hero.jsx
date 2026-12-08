@@ -444,24 +444,23 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
+        <p className="hero-claim-line">
+          Same search, same two open models: 46 of 48 tasks done with the graph acting at the call, 33 of 48 with its
+          edges deleted. Tool errors 0.35 vs 1.58 a run; writes into a folder that wasn't there, 2 runs vs 29.
+        </p>
+        <p className="hero-claim-proof">The rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>).</p>
         <p className="hero-sub">
-          Your agent sees the tables and folders before it writes. An INSERT into a table that isn't there is refused
-          once (so far in the tests and a recording, not a measured run), a write is read back where the graph names a read, and Neo4j Relate keeps what was run, refused and
-          checked.
+          With the edges deleted, an agent told the user a file was saved, and it was not there. Toolgraph shows your agent
+          the tables and folders before it writes, reads a write back where the graph names a read, and keeps in Neo4j
+          Relate what was run, refused and checked.
         </p>
         <Install />
-        <div className="hero-claim">
-          <p className="hero-claim-line">
-            Same search, same two open models: 46 of 48 tasks done with the graph acting at the call, 33 of 48 with its
-            edges deleted. Tool errors 0.35 vs 1.58 a run; writes into a folder that wasn't there, 2 runs vs 29.
-          </p>
-          <p className="hero-claim-proof">
-            The rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>).
-          </p>
+        <div className="hero-actions">
+          <button type="button" className="hero-mug" onClick={watchMug}>
+            <PlayIcon />Watch an agent say it added a product — and not do it
+          </button>
+          <a className="hero-mug" href="#ask"><PlayIcon />Ask Relate what the guard refused, in this tab</a>
         </div>
-        <button type="button" className="hero-mug" onClick={watchMug}>
-          <PlayIcon />Watch an agent say it added a product — and not do it
-        </button>
       </div>
     </section>
   );

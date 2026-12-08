@@ -8,7 +8,7 @@ import { LAYER_NAME, layerCounts, layerGraph, litFromLayer } from "./layers.js";
 import "./Explorer.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
-const LINKS = [["Why it acts", page("/#acts")], ["Demo", page("/#demo")], ["How it works", page("/#relate")], ["All results", page("/#more")], ["GitHub", REPO]];
+const LINKS = [["Why it acts", page("/#acts")], ["Demo", page("/#demo")], ["Ask Relate", page("/#ask")], ["How it works", page("/#relate")], ["All results", page("/#more")], ["GitHub", REPO]];
 const ORDER = ["large", "main", "skills", "large1k", "neo4j"];
 const ALIAS = { demo: "main", "1k": "large1k" };
 // requests a Neo4j user types first, each checked on neo4j3.rl keyless and with a key

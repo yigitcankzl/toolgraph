@@ -33,22 +33,5 @@
   .rl-cell p { font-size: 14px; line-height: 1.5; }
 }
 
-/* what the guards decided, from the recording (Relate.jsx Decisions) */
-.rl-ask { margin-top: 40px; }
-.rl-ask h3 { font-size: 22px; margin-bottom: 8px; }
-.rl-ask > p { max-width: 72ch; color: var(--mute); font-size: 15px; }
-.rl-ask-pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; margin-top: 16px; align-items: start; }
-.rl-ask-pair .rl-code { border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.rl-rows { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
-.rl-scroll { overflow-x: auto; }
-.rl-rows td, .rl-rows th { padding: 6px 10px; border-top: 1px solid var(--line); color: var(--text); vertical-align: top; text-align: left; }
-.rl-rows th { color: var(--label); font-weight: 400; }
-.rl-rows td:nth-child(2):last-child { min-width: 24ch; }
-.rl-null { color: var(--label); }
-.rl-ask-note { margin-top: 12px; font-size: 14px !important; }
-@media (max-width: 960px) { .rl-ask-pair { grid-template-columns: minmax(0, 1fr); } }
-.rl-rows td:first-child, .rl-rows td:nth-child(3) { white-space: nowrap; }
-.rl-ask-run { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-.rl-ask-run span { color: var(--mute); font-size: 14px; max-width: 70ch; }
-.rl-took { color: var(--violet); }
+.rl-ask-link { margin-top: 32px; color: var(--mute); }
 [data-theme="light"] .rl-arch { filter: invert(1) hue-rotate(180deg); }  /* the diagram is drawn dark: light page, light diagram */

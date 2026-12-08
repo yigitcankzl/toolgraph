@@ -4,6 +4,7 @@ import Hero, { HeroTry } from "./sections/Hero.jsx";
 import Acts from "./sections/Acts.jsx";
 import Knows from "./sections/Knows.jsx";
 import Demo from "./sections/Demo.jsx";
+import Ask from "./sections/Ask.jsx";
 import Frontier, { NeoStrip } from "./sections/Frontier.jsx";
 import Domains from "./sections/Domains.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
@@ -25,7 +26,9 @@ function More() {
   // open from the first render when the link points inside (setting .open during the page load left it unpainted)
   const [open, setOpen] = useState(() => !!inMore());
   useEffect(() => {
+    let stop = () => {};
     const go = () => {
+      stop();  // a newer link wins: the hold of the last one ends here
       const id = inMore();
       if (!id) return;
       setOpen(true);
@@ -37,8 +40,9 @@ function More() {
       const html = document.documentElement;
       html.style.scrollBehavior = "auto";
       let n = 0, held = 0, t;
-      const stop = () => { clearInterval(t); html.style.scrollBehavior = ""; for (const k of ["wheel", "touchstart", "keydown"]) removeEventListener(k, stop); };
-      for (const k of ["wheel", "touchstart", "keydown"]) addEventListener(k, stop, { passive: true });
+      const EV = ["wheel", "touchstart", "keydown", "pointerdown"];
+      stop = () => { clearInterval(t); html.style.scrollBehavior = ""; for (const k of EV) removeEventListener(k, stop); stop = () => {}; };
+      for (const k of EV) addEventListener(k, stop, { passive: true });
       t = setInterval(() => {
         const el = document.getElementById(id);
         if (!el) { if (++n > 80) stop(); return; }
@@ -59,7 +63,7 @@ function More() {
     go();
     addEventListener("hashchange", go);
     document.addEventListener("click", click);
-    return () => { removeEventListener("hashchange", go); document.removeEventListener("click", click); };
+    return () => { stop(); removeEventListener("hashchange", go); document.removeEventListener("click", click); };
   }, []);
   return (
     <details id="more" className="more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -96,6 +100,7 @@ export default function App() {
         <Acts />
         <NeoStrip />
         <Demo />
+        <Ask />
         <Relate />
         <More />
       </main>

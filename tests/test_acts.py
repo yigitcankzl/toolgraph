@@ -1,7 +1,7 @@
 """The page's Acts graph (frontend/src/sections/Acts.jsx EDGES) quotes three edges of stores/large.rl: each is there,
-with that relationship, kind and reason, keyless. The Relate section's decision rows (Relate.jsx REFUSED_ROWS,
-CHANGED_ROWS) are the committed recording's (results/layers/large.env.rl), row for row, and site/large.env.json (the
-page runs the two queries on it in Relate WebAssembly) is that recording exported (scripts/export_env.py).
+with that relationship, kind and reason, keyless. The Ask section's presets (Ask.jsx PRESETS) return
+those rows on the committed recording (results/layers/large.env.rl), and site/large.env.json (the page runs them on it
+in Relate WebAssembly) is that recording exported (scripts/export_env.py).
 .venv/bin/python tests/test_acts.py"""
 import re
 from pathlib import Path
@@ -19,25 +19,21 @@ for a, rel, kind, b, why in edges:
     assert got and got[0]["why"] == why and (got[0]["k"] or "") == kind, (a, rel, b, got)
 db.close()
 
-import json, os, shutil, tempfile
-rel = (ROOT / "frontend/src/sections/Relate.jsx").read_text()
-def quoted(name):
-    out, body = [], rel[rel.index(f"const {name} = [") + len(f"const {name} = ["):]
-    for l in body.split("\n"):
-        if l.strip() == "];":
-            return out
-        if l.strip().startswith("["):
-            out.append(json.loads(l.strip().rstrip(",")))
+import json, shutil, tempfile
+ask = (ROOT / "frontend/src/sections/Ask.jsx").read_text()
+body = ask[ask.index("export const PRESETS = [") + len("export const PRESETS = ["):ask.index("\n];", ask.index("export const PRESETS = ["))]
+presets = [json.loads(l.strip().rstrip(",")) for l in body.split("\n") if l.strip().startswith("{")]
+assert len(presets) == 3, presets
+short = lambda v: v.rstrip("/").split("/")[-1] if isinstance(v, str) and v.startswith("/") else v  # Ask.jsx short
 with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to read
     shutil.copy(ROOT / "results/layers/large.env.rl", f"{d}/e.rl")
     env = relate.connect(f"{d}/e.rl", read_only=True)
-    refused = [[r["t"], r["w"]] for r in env.execute("MATCH (:Session)-[r:REFUSED]->(t:Tool) RETURN t.name AS t, r.why AS w")]
-    changed = sorted([r["t"], os.path.basename(str(r["x"]).rstrip("/")), r["by"], r["ok"]] for r in env.execute(
-        "MATCH (:Session)-[c:CHANGED]->(x) RETURN c.tool AS t, coalesce(x.name, x.path) AS x, c.verified_by AS by, c.verified AS ok"))
+    for p in presets:
+        rows = list(env.execute(p["query"]))
+        assert rows and p["head"] == list(rows[0].keys()), (p["label"], rows)
+        assert p["rows"] == [[short(v) for v in r.values()] for r in rows], (p["label"], p["rows"], rows)
+    assert len(list(env.execute("MATCH (s:Session) RETURN s"))) == 4  # the page says four sessions
     env.close()
-page = quoted("REFUSED_ROWS")
-assert len(page) == len(refused) and all(t == rt and w.removesuffix(" …") in rw for (t, w), (rt, rw) in zip(page, refused)), (page, refused)
-assert sorted(quoted("CHANGED_ROWS"), key=str) == sorted(changed, key=str), (quoted("CHANGED_ROWS"), changed)
 import sys
 sys.path.insert(0, str(ROOT / "scripts"))
 import export_env

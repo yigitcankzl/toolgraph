@@ -167,3 +167,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .tgh * { animation: none !important; } }
 .hero-install-note code { white-space: nowrap; }
+.hero-inner > .hero-claim-line { margin: 20px auto 0; max-width: 46em; font-size: 22px; }
+.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
+.hero-actions .hero-mug { margin: 0; color: var(--text); text-decoration: none; }
+@media (max-width: 600px) { .hero-inner > .hero-claim-line { font-size: 18px; } }

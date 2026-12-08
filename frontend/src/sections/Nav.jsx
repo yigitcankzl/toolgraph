@@ -6,6 +6,7 @@ const REPO = "https://github.com/yigitcankzl/toolgraph";
 const LINKS = [
   ["Why it acts", "#acts"],
   ["Demo", "#demo"],
+  ["Ask Relate", "#ask"],
   ["How it works", "#relate"],
   ["All results", "#more"],
   ["Explorer", page("/explorer")],
