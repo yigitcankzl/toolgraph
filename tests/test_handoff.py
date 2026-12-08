@@ -133,6 +133,10 @@ def main():
         e.observe("sqlite.write_query", {"query": "CREATE TABLE IF NOT EXISTS readings (id INTEGER, name TEXT)"}, ok("ok"))
         cols = sorted(r["c"] for r in e.db.execute("MATCH (:Table {name: 'readings'})-[:HAS_COLUMN]->(c:Column) RETURN c.name AS c"))
         assert cols == ["celsius", "sensor", "taken_on"], cols
+        # a read a guard ran itself and expected to fail (list_directory before create_directory) is not left open
+        bad = {"content": [{"type": "text", "text": "ENOENT: no such file or directory"}], "isError": True}
+        e.record("filesystem.list_directory", {"path": "/w/new"}, bad, False, auto=True)
+        assert not list(e.db.execute("MATCH (:Session)-[:LEFT_OPEN]->(f:Failure {tool: 'filesystem.list_directory'}) RETURN f")), "guard read left open"
         e.close()
     print("handoff: ok")
 

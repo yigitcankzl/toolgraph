@@ -582,13 +582,17 @@ class Env:
         return text if len(text) <= ENV_BUDGET else text[:ENV_BUDGET - 3] + "..."
 
     # the session handoff: each serve.py process is one (:Session); its calls, not a summary, say what it left behind
-    def record(self, name, args, out, writes):
+    def record(self, name, args, out, writes, auto=False):
         """After each call. A failure is LEFT_OPEN until the same tool succeeds later in this session; a successful
         state-changing call (writes: serve.changes_state) is CHANGED {tool, at, kind, rows} to the table, file or folder
         it touched (ledger.py's effect rules), else to an (:Effect {tool, summary}). The Session node is made at the
-        first of these, so a session that only read leaves nothing; its handoff line is rendered again from the edges."""
+        first of these, so a session that only read leaves nothing; its handoff line is rendered again from the edges.
+        auto: a read a guard ran itself (a listing before a write, a read-back); its failure is what the guard checks
+        for, not something the session left open."""
         text, now = facts.text_of(out), stamp()
         p, bad = {"id": self.sid, "t": name, "at": now}, facts.is_error(out, text)
+        if bad and auto:
+            return
         if bad:
             self._open()
             self.failing.add(name)

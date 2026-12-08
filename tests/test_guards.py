@@ -137,6 +137,9 @@ def main():
         served(d)
         [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards="0")
         assert not bad and not text.startswith("Toolgraph ran") and served(d) == [("write_query", {"query": mug})], text
+    # an SQL write read back by a listing (create_table VERIFIED_BY list_tables) shows as its table's name, not its text
+    assert serve.shows_write({"query": "CREATE TABLE IF NOT EXISTS products (id INTEGER)"}, {}, "[{'name': 'items'}, {'name': 'products'}]")
+    assert not serve.shows_write({"query": "CREATE TABLE products (id INTEGER)"}, {}, "[{'name': 'items'}]")
     print("guards: ok")
 
 

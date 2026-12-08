@@ -1294,11 +1294,16 @@ def verify_after(db, call, name, arguments, out):
 
 def shows_write(arguments, read_args, text):
     """Does the read's result show what the write wrote? Each string argument the read was not given (a file's content,
-    a commit message) must be in it, its first 200 characters, whitespace aside; with none (a path the read takes as
-    well), the read succeeding on that path is the check."""
+    a commit message) must be in it, its first 200 characters, whitespace aside; an SQL statement (create_table read back
+    by list_tables) shows as the tables it wrote, by name; with none (a path the read takes as well), the read
+    succeeding on that path is the check."""
     flat = " ".join((text or "").split())
-    return all(" ".join(v.split())[:200] in flat for k, v in arguments.items()
-               if isinstance(v, str) and v.strip() and v not in read_args.values())
+    def want(v):
+        if ledger_mod.is_sql(v):
+            return [n.split(".")[-1].strip('`"[]') for op, n, label in ledger_mod.sql_effects(v)[1] if label == "Table"]
+        return [" ".join(v.split())[:200]]
+    return all(w in flat for k, v in arguments.items()
+               if isinstance(v, str) and v.strip() and v not in read_args.values() for w in want(v))
 
 
 def remember(db, name, out):
@@ -1716,7 +1721,7 @@ def main(servers_path, store):
             if env_graph is not None:
                 try:  # listings into the environment graph; a write marks what it touched stale; the session handoff
                     env_graph.observe(name, arguments or {}, out)
-                    env_graph.record(name, arguments or {}, out, not out.get("isError") and changes_state(pdb, name))
+                    env_graph.record(name, arguments or {}, out, not out.get("isError") and changes_state(pdb, name), auto=AUTO[0])
                 except Exception as e:
                     print(f"environment graph: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
             if mem is not None:
