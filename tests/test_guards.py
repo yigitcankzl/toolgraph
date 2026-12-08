@@ -125,6 +125,9 @@ def main():
         refused = sorted((r["t"], r["w"][:30]) for r in env.db.execute("MATCH (:Session)-[r:REFUSED]->(t:Tool) RETURN t.name AS t, r.why AS w"))
         assert refused == [("git.git_commit", "git.git_add must run first (Ch"),
                            ("sqlite.write_query", "table 'products' is not in sql")], refused
+        # the same INSERT again went through (once, by design): the trace says so on that REFUSED edge
+        retried = {r["t"]: r["at"] for r in env.db.execute("MATCH (:Session)-[r:REFUSED]->(t:Tool) RETURN t.name AS t, r.retried_at AS at")}
+        assert retried["sqlite.write_query"] is not None, retried
         checked = {(r["t"], r["by"], r["ok"]) for r in env.db.execute("MATCH (:Session)-[r:CHANGED]->() RETURN r.tool AS t, "
                                                                      "r.verified_by AS by, r.verified AS ok")}
         assert ("filesystem.write_file", "filesystem.read_text_file", True) in checked and \

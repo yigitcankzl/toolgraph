@@ -32,9 +32,10 @@ Top to bottom, the page is five sections, then one fold:
    table. Press *Play* to replay both.
 4. **Ask Relate.** The guards' own recording (scripted calls on the real servers, no model) in Relate WebAssembly in
    your tab: pick a query (refused then written; what was refused and why; what each session changed and whether the
-   read-back showed it) or type your own Cypher, press *Run*. The first answers in one row: the INSERT into `products`
-   refused, the mug written into `items` 25 ms later. Each preset says whether Relate's rows are the recorded ones
-   (`tests/test_acts.py` runs every preset on the store).
+   read-back showed it; the same as paths, drawn as nodes and edges) or type your own Cypher, press *Run*. The first
+   answers in one row: the INSERT into `products` refused, then the mug written into `items`, a table `list_tables`
+   listed. Each preset says whether Relate's rows are the recorded ones (`tests/test_acts.py` runs every preset on the
+   store); a write shows Relate's own counts.
 5. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
    the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.
 6. **All results and details** (closed; any link into it opens it): the full Codex panel; type a task and see the
@@ -68,7 +69,7 @@ demos on real MCP servers. Each line of `check.sh` greps for one number; the tab
 | Relate and connected context (30) | [The table below](#relate-feature---where-toolgraph-uses-it) (each feature with file:line) and README [How it uses Relate](README.md#how-it-uses-relate): graph types with KEY, vector and full-text `SEARCH`, a quantified path walk, `SHORTEST`, transactions, the same store in the browser through WASM. The graph is the product: every answer is a walk over `DEPENDS_ON` edges, each with its reason and source. Six invariants are Cypher queries (`contracts.py check --invariants`). |
 | Functionality and completeness (25) | `./check.sh`; the MCP server `serve.py` (`find_tools`, `call_tool`, skills over MCP); `toolgraph init` wraps the servers you already use |
 | Usefulness (20) | README [Results](README.md#results); [RESULTS.md](RESULTS.md) for the results above, failed runs included |
-| Documentation and reproducibility (15) | This file, the README, [PREREG.md](PREREG.md) (each rule written before its run), `reproduce.py` (about 20 s) |
+| Documentation and reproducibility (15) | This file, the README, [PREREG.md](PREREG.md) (each run's scoring rule written before it ran), `reproduce.py` (about 20 s) |
 | Creativity (10) | The idea is in the judges' own list ("tools as graphs"); README [The graph writes its own skills](README.md#the-graph-writes-its-own-skills) and its [Prior work](README.md#prior-work) section say what is new |
 
 ## Relate feature -> where Toolgraph uses it
@@ -78,7 +79,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1658` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1660` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:72` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:788` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:742` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |

@@ -463,7 +463,7 @@ class Env:
     The session handoff (record, handoff): each serve.py process that changed something or left a call failing is a
       (:Session {id, started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows}]->(:Table|:File|:Dir|:Effect)
       (:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})   (deleted when the same tool succeeds later in the session)
-      (:Session)-[:REFUSED {at, why}]->(:Tool)   (a guard stopped the call), CHANGED {verified_by, verified} (the read-back)
+      (:Session)-[:REFUSED {at, why, retried_at}]->(:Tool)   (a guard stopped the call; retried_at: the same call let through after), CHANGED {verified_by, verified} (the read-back)
     and the next session's first find_tools gets the most recent one's line (s.handoff, rendered from those edges)."""
 
     def __init__(self, path):
@@ -630,6 +630,12 @@ class Env:
         self.db.execute("MATCH (s:Session {id: $id}) MERGE (t:Tool {name: $t}) SET t.server = $s "
                         "CREATE (s)-[:REFUSED {at: $at, why: $w}]->(t)",
                         {"id": self.sid, "t": name, "s": name.split(".")[0], "at": stamp(), "w": " ".join(why.split())[:300]})
+
+    def retried(self, name):
+        """The same call again after a refusal goes through (once, by design: the table may exist outside the listing):
+        this session's last REFUSED edge to that tool gets retried_at, so the trace says it was let through."""
+        self.db.execute("MATCH (:Session {id: $id})-[r:REFUSED]->(:Tool {name: $t}) WHERE r.retried_at IS NULL "
+                        "WITH r ORDER BY r.at DESC LIMIT 1 SET r.retried_at = $at", {"id": self.sid, "t": name, "at": stamp()})
 
     def checked(self, name, by, ok):
         """verify_after read the write back with `by`: this session's CHANGED edges of that tool not checked yet get
