@@ -140,6 +140,7 @@ def main():
     # an SQL write read back by a listing (create_table VERIFIED_BY list_tables) shows as its table's name, not its text
     assert serve.shows_write({"query": "CREATE TABLE IF NOT EXISTS products (id INTEGER)"}, {}, "[{'name': 'items'}, {'name': 'products'}]")
     assert not serve.shows_write({"query": "CREATE TABLE products (id INTEGER)"}, {}, "[{'name': 'items'}]")
+    assert not serve.shows_write({"query": "CREATE TABLE item (id INTEGER)"}, {}, "[{'name': 'items'}]")  # a whole name
     print("guards: ok")
 
 

@@ -1299,10 +1299,11 @@ def shows_write(arguments, read_args, text):
     succeeding on that path is the check."""
     flat = " ".join((text or "").split())
     def want(v):
-        if ledger_mod.is_sql(v):
-            return [n.split(".")[-1].strip('`"[]') for op, n, label in ledger_mod.sql_effects(v)[1] if label == "Table"]
+        if ledger_mod.is_sql(v):  # a table name as a whole name: 'item' is not shown by 'items'
+            return [re.compile(r"(?<![\w$])" + re.escape(n.split(".")[-1].strip('`"[]')) + r"(?![\w$])")
+                    for op, n, label in ledger_mod.sql_effects(v)[1] if label == "Table"]
         return [" ".join(v.split())[:200]]
-    return all(w in flat for k, v in arguments.items()
+    return all((w.search(flat) if isinstance(w, re.Pattern) else w in flat) for k, v in arguments.items()
                if isinstance(v, str) and v.strip() and v not in read_args.values() for w in want(v))
 
 
