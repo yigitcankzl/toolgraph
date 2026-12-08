@@ -16,6 +16,7 @@ uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
 It finds the MCP config you already have, asks each server for its tools, builds your graph in `~/.toolgraph/` and
 replaces those servers with one `toolgraph` entry, after a backup (`--undo` restores it). Restart the agent; it now
 sees `find_tools` and `call_tool`. Without `--write` it only prints the change ([more](#use-it-with-your-own-agent)).
+The first run fetches the repo with its history, about 1 GB (the committed stores' past versions), about a minute.
 In Claude Code, add the plugin too: `/plugin marketplace add yigitcankzl/toolgraph`, then
 `/plugin install toolgraph@toolgraph` ([what it adds](#claude-code-plugin)). From an agent framework's MCP client,
 with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents_agent.py).
