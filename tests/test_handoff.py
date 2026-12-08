@@ -118,6 +118,18 @@ def main():
         # off: no line, no resource
         found, listed = session(d, [("find", "push the repo"), ("resource", None)], env="off")
         assert "Last session" not in found and "toolgraph://session/last" not in listed, (found[-300:], listed)
+        # a table a session created: the next session gets its columns from the CREATE TABLE (it guessed them before)
+        import datagraph
+        e = datagraph.Env(d / "made.rl")
+        ok = lambda t: {"content": [{"type": "text", "text": t}]}
+        for name, sql, out in [("sqlite.create_table", "CREATE TABLE readings (sensor TEXT, taken_on TEXT, celsius REAL)", "Table created"),
+                               ("sqlite.write_query", "INSERT INTO readings VALUES ('a', 'b', 1)", "[{'affected_rows': 1}]")]:
+            e.observe(name, {"query": sql}, ok(out))
+            e.record(name, {"query": sql}, ok(out), True)
+        h = next(iter(e.db.execute("MATCH (s:Session) RETURN s.handoff AS h")))["h"]
+        assert h.endswith("created table readings (celsius, sensor, taken_on); inserted 1 row into readings."), h
+        assert e.context("sqlite").endswith("readings(celsius, sensor, taken_on)"), e.context("sqlite")
+        e.close()
     print("handoff: ok")
 
 

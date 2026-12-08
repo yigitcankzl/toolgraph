@@ -522,6 +522,12 @@ class Env:
             elif label in ("File", "Dir"):
                 self.db.execute("MATCH (d:Dir {server: $s}) WHERE d.path IN $d SET d.stale = true",
                                 {**p, "d": [os.path.normpath(key), os.path.dirname(os.path.normpath(key))]})
+        for table, cols in created_tables(next((v for k, v in args.items() if k in facts.SQL_ARGS and isinstance(v, str)), "")):
+            # the CREATE TABLE's own columns: a later session gets them instead of guessing (chain run, RESULTS)
+            self.db.execute("MERGE (x:Table {server: $s, name: $x}) SET x.short = split($x, '.')[-1], x.described_at = $now, "
+                            "x.stale = false WITH x OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) DETACH DELETE c", {**p, "x": table})
+            self.db.execute("MATCH (x:Table {server: $s, name: $x}) UNWIND $c AS c CREATE (x)-[:HAS_COLUMN]->(:Column {server: $s, "
+                            "name: c.name, type: c.type})", {**p, "x": table, "c": cols})
 
     def known(self, name, args):
         """(the listing as the tool returns it, seen_at) when the graph holds a fresh answer for this call, else None."""
@@ -616,8 +622,9 @@ class Env:
             self.opened = True
 
     def _render(self, now):
-        changes = self.db.execute("MATCH (:Session {id: $id})-[r:CHANGED]->(x) RETURN labels(x)[0] AS l, coalesce(x.name, x.path) AS k, "
-                                  "x.summary AS sum, r.tool AS t, r.kind AS kind, r.rows AS rows, r.at AS at ORDER BY at", {"id": self.sid})
+        changes = self.db.execute("MATCH (:Session {id: $id})-[r:CHANGED]->(x) OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) "
+                                  "WITH x, r, c ORDER BY c.name WITH x, r, collect(c.name) AS cols RETURN labels(x)[0] AS l, coalesce(x.name, x.path) AS k, "
+                                  "x.summary AS sum, r.tool AS t, r.kind AS kind, r.rows AS rows, r.at AS at, cols ORDER BY at", {"id": self.sid})
         fails = self.db.execute("MATCH (:Session {id: $id})-[:LEFT_OPEN]->(f:Failure) RETURN f.tool AS t, f.error AS e, f.at AS at "
                                 "ORDER BY at", {"id": self.sid})
         self.db.execute("MATCH (s:Session {id: $id}) SET s.ended_at = $now, s.task = $task, s.handoff = $h",
@@ -656,6 +663,17 @@ def stamp():
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
+def created_tables(sql):
+    """[(table, [{name, type}])] for each CREATE TABLE with a column list in sql; [] without sqlglot or on a parse error."""
+    try:
+        trees = sqlglot.parse(sql, read="sqlite") if sql and "create" in sql.lower() else []
+    except Exception:
+        return []
+    return [(t.this.this.name, [{"name": c.name, "type": c.args["kind"].sql("sqlite") if c.args.get("kind") else ""}
+                                for c in t.this.expressions if isinstance(c, exp.ColumnDef)])
+            for t in trees if isinstance(t, exp.Create) and t.kind == "TABLE" and isinstance(t.this, exp.Schema)]
+
+
 def handoff_line(at, task, changes, fails):
     """'Last session (<at>, task "..."): inserted 3 rows into items; created reports/sales/; git.git_push failed: ... (not
     resolved).' from a session's CHANGED and LEFT_OPEN rows, capped at ENV_BUDGET; '' when it has neither."""
@@ -664,19 +682,22 @@ def handoff_line(at, task, changes, fails):
         if c["kind"] == "moved_away":  # the move's destination says it
             continue
         g = groups.setdefault((c["l"], c["t"] if c["l"] == "Effect" else c["k"], c["kind"]), {"rows": 0, "n": 0, "sum": c["sum"]})
+        g["cols"] = c.get("cols") or []
         g["n"] += 1
         g["rows"] = None if g["rows"] is None or c["rows"] is None else g["rows"] + c["rows"]
-    parts = []
+    parts, told = [], set()
     for (label, key, kind), g in groups.items():
+        cols = f" ({', '.join(g['cols'])})" if label == "Table" and g["cols"] and key not in told else ""  # once per table
+        told.add(key) if cols else None
         if label == "Effect":
             parts.append(f"ran {key}" + (f" {g['n']} times" if g["n"] > 1 else f" ({g['sum']})" if g["sum"] else ""))
         elif label == "Table" and kind in ("insert", "update", "delete"):
             n = g["rows"]
             parts.append(f"{PAST[kind]} " + (f"{n} row{'s' * (n != 1)} " if n is not None else "") +
-                         {"insert": "into", "update": "in", "delete": "from"}[kind] + f" {key}")
+                         {"insert": "into", "update": "in", "delete": "from"}[kind] + f" {key}{cols}")
         else:
             parts.append(f"{PAST.get(kind, kind)} " + ("to " if kind in ("move", "rename", "copy") else "table " if label == "Table" else "")
-                         + key + ("/" if label == "Dir" else ""))
+                         + key + ("/" if label == "Dir" else "") + cols)
     last = {}
     for f in fails:  # the last error of each tool still failing
         last.pop(f["t"], None)
