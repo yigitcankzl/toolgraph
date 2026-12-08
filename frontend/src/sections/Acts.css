@@ -15,3 +15,15 @@
   .ac-stats > div:nth-child(3) { border-left: 0; }
   .ac-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
+.ac-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 28px 0 0; }
+.ac-run { margin: 0; padding: 14px 16px; background: var(--sunk); border: 1px solid var(--line); border-top: 2px solid var(--line); }
+.ac-run.ac-bad { border-top-color: var(--bad); }
+.ac-run.ac-ok { border-top-color: var(--ok); }
+.ac-run figcaption { font-size: var(--small); color: var(--mute); margin-bottom: 8px; }
+.ac-run ol { margin: 0; padding-left: 20px; font-size: 13px; color: var(--mute); }
+.ac-run li { margin: 4px 0; overflow-wrap: anywhere; }
+.ac-run li code { color: var(--text); }
+.ac-run li.ac-bad { color: var(--bad-hi); }
+.ac-run li.ac-tg { color: var(--violet-hi); }
+.ac-reply { margin: 10px 0 0; font-size: 14px; color: var(--text); }
+@media (max-width: 860px) { .ac-pair { grid-template-columns: 1fr; } }

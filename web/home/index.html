@@ -8,12 +8,12 @@
   try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
   catch { document.documentElement.dataset.theme = "dark"; }
 </script>
-<title>Toolgraph: one MCP server between your agent and every tool</title>
-<meta name="description" content="Toolgraph is a map of what every MCP tool needs first, kept in Neo4j Relate. Your agent asks once and gets each step, in order, with the reason.">
-  <script type="module" crossorigin src="/assets/index-Bm1v2SSG.js"></script>
+<title>Toolgraph: memory that acts at every tool call</title>
+<meta name="description" content="Toolgraph keeps what an agent needs to know about its MCP tools in Neo4j Relate and acts on it at each call: it runs the step that comes first, refuses a write into a table that is not there, and reads back after a write.">
+  <script type="module" crossorigin src="/assets/index-DSF_si7n.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/shared-DtC-RSHN.js">
   <link rel="stylesheet" crossorigin href="/assets/shared-DKRkrfnt.css">
-  <link rel="stylesheet" crossorigin href="/assets/index-q4nqsiUj.css">
+  <link rel="stylesheet" crossorigin href="/assets/index-ZqqvHoQy.css">
 </head>
 <body>
 <div id="root"></div>

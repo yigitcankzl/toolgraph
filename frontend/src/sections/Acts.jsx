@@ -9,6 +9,22 @@ const NOEDGES = `${RESULTS}#graph-removed-the-same-search-no-edges-evalnoedges_a
 const CHAIN = `${RESULTS}#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain`;
 const NOEDGES2 = `${RESULTS}#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix`;
 
+const LOG = "https://github.com/yigitcankzl/toolgraph/blob/main/results/large-agent-guards-gpt-oss-120b.jsonl";
+// One task, rep 0, gpt-oss-120b, quoted from that log (web_release): the same write without the edges and with them.
+const PAIR = [
+  ["Edges deleted", "bad", [
+    ["fetch.fetch", "the release page"],
+    ["filesystem.write_file", "Parent directory does not exist: /tmp/tg-domains/research/atlas", "bad"],
+    ["filesystem.create_directory", "Successfully created directory"],
+  ], "\u201cThe release information has been saved.\u201d The file was never written: task not done."],
+  ["Edges on, Toolgraph acts", "ok", [
+    ["fetch.fetch", "the release page"],
+    ["filesystem.create_directory", "Toolgraph ran filesystem.list_directory first: ENOENT, then the agent's call", "tg"],
+    ["filesystem.write_file", "Successfully wrote to .../atlas/release.md"],
+    ["", "Toolgraph checked with filesystem.read_text_file: Version: 4.2.1, Release Date: 30 November 2026", "tg"],
+  ], "\u201cThe version number and release date have been extracted and saved.\u201d Task done, 0 errors."],
+];
+
 const STATS = [
   ["Tasks done", "46 vs 33", "of 48; gpt-oss 22 vs 12, qwen 24 vs 21"],
   ["Tool errors a run", "0.35 vs 1.58", "the agent's own calls"],
@@ -32,14 +48,29 @@ export default function Acts() {
             <div key={k}><dt>{k}</dt><dd>{v}</dd><dd className="ac-note">{note}</dd></div>
           ))}
         </dl>
+        <div className="ac-pair" aria-label="The same task from the A/B log, without and with the edges">
+          {PAIR.map(([title, tone, calls, reply]) => (
+            <figure key={title} className={`ac-run ac-${tone}`}>
+              <figcaption>{title}</figcaption>
+              <ol>
+                {calls.map(([tool, out, kind], i) => (
+                  <li key={i} className={kind ? `ac-${kind}` : undefined}>{tool && <code>{tool}</code>} {out}</li>
+                ))}
+              </ol>
+              <p className="ac-reply">{reply}</p>
+            </figure>
+          ))}
+        </div>
+        <p className="ac-src">Above: the release-notes task, gpt-oss-120b, run 1 of 3 in each arm, quoted from <a href={LOG}>the
+          A/B log</a>. Below: all 96 runs.</p>
         <p className="ac-src">8 tasks on real MCP servers (web research, reports from a database, importing web data), 126
           tools, 2 models x 3 runs per arm; the rule was written before the run and met: <a href={GUARDS_AB}>guards A/B in
           RESULTS</a></p>
         <p className="ac-small">With the edges in <code>find_tools</code>' answer alone, the same comparison missed its
           rule twice (<a href={NOEDGES}>38 vs 29</a>, <a href={NOEDGES2}>41 vs 38</a> of 48). The environment line did
           not reach the model in the run above, so the credit goes to the edges the guards acted on.</p>
-        <p className="ac-small">Across sessions, keeping what the last one did and saw cut repeated listings (81 vs 135) but
-          did not raise how many later sessions finished (<a href={CHAIN}>64 vs 64 of 94</a>).</p>
+        <p className="ac-small">Across sessions, keeping what the last one did and saw did not raise how many later
+          sessions finished (<a href={CHAIN}>64 vs 64 of 94</a>, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34).</p>
       </div>
     </section>
   );
