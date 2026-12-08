@@ -371,12 +371,14 @@ After a failed call it gets the same fact's replacement. From the experience mem
 (same tool, a step it failed without not run yet) gets that failure and the skill's steps, and the session opens with
 the accepted skills listed. From the environment graph (`<store>.env.rl`, what `call_tool`'s listing tools returned in
 earlier sessions; `TOOLGRAPH_ENV=off`: not read), a call on a server with fresh listings gets one line of its tables
-(with columns when described) and folders, and the session opens with one such line per server; a write into a table
-the listing lacks, or a read of a path in a listed folder that the listing lacks, gets a note, never a deny. A stale
-listing (after a `CREATE TABLE` or a file write) says nothing. The session also opens with the last `serve.py` session's handoff, one line from its calls: what it
+(with columns when described) and folders, and the session opens with one such line per server. A write into a table
+the listing lacks is denied as `call_tool` refuses it, once (the same call again goes through, said so;
+`TOOLGRAPH_DENY=off`: a note); a read of a path in a listed folder that the listing lacks gets a note. A stale listing
+(after a `CREATE TABLE` or a file write) says nothing. A direct MCP call's result goes into that environment graph as
+`serve.py` would put it, so the plugin builds it without the proxy (not into the repo's own stores). The session also opens with the last `serve.py` session's handoff, one line from its calls: what it
 changed and which failed call it left unresolved ([session handoff](docs/features.md#how-it-works-step-by-step)). Store: `TOOLGRAPH_STORE` or the plugin's `store` option, else
 `~/.toolgraph/claude-code*.rl` from `toolgraph init`, else `stores/large.rl`; memory: `TOOLGRAPH_MEMORY` or the `memory`
-option, else `<store>.memory.rl`. Read-only, about 0.3 s a call (Relate
+option, else `<store>.memory.rl`. It reads the tool store and writes only the environment graph, about 0.3 s a call (Relate
 loads the store); any error is a no-op. Self-test: `.venv/bin/python plugin/hooks/guard.py check`.
 On Bash, the plugin learns per project (`${CLAUDE_PLUGIN_DATA:-~/.toolgraph}/commands-<hash>.rl`) which commands failed
 and which command fixed them in the same session, and puts one line before the next run, never a deny:

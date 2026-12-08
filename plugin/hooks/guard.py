@@ -24,7 +24,10 @@ Environment (datagraph.Env, <store>.env.rl as serve.py writes it; TOOLGRAPH_ENV=
 returned in past sessions, fresh listings only (a stale one, after a CREATE TABLE or a file write, says nothing). Before
 a call on a server with fresh listings, one line of its tables (with columns when described) and folders, 600 characters
 at most, as find_tools gives it; a write whose SQL names a table the listing lacks, or a read of a path in a listed
-folder that the listing lacks, gets a note (never a deny). SessionStart: one line per such server, after the skills.
+folder that the listing lacks, gets a note. The write is denied (as serve.py refuses it), once: the same call again
+goes through, said so (TOOLGRAPH_DENY=off: a note only). PostToolUse on a direct MCP call (not through the proxy) puts
+the result into that environment graph as serve.py would, so the plugin alone builds it. SessionStart: one line per
+such server, after the skills.
 Then the session handoff: the line of the last serve.py session that changed something or left a call failing.
 
   python plugin/hooks/guard.py < payload.json     # what Claude Code runs
@@ -208,8 +211,10 @@ def env_line(server, tables, dirs):
 
 
 def env_notes(tool, args, tables, dirs):
-    """A write into a table the fresh listing lacks; a read of a path in a listed folder the listing lacks. Notes only."""
-    notes = []
+    """(notes, deny reason or None): a write into a table the fresh listing lacks is denied, as serve.py's provenance
+    refuses it (run() lets the same call through the second time); a read of a path in a listed folder the listing
+    lacks gets a note."""
+    notes, deny = [], None
     sql = next((v for k, v in args.items() if k in ("sql", "query", "statement") and isinstance(v, str)), "")
     into = WRITE_INTO.search(sql)
     if into and tables:
@@ -217,8 +222,8 @@ def env_notes(tool, args, tables, dirs):
         if table.lower() not in {n.split(".")[-1].lower() for n in tables}:
             t = next(iter(tables.values()))
             names = list(tables)[:8] + (["..."] if len(tables) > 8 else [])
-            notes.append(f"Toolgraph: '{table}' is not in {t['t']}'s result ({', '.join(names)}; environment graph, seen "
-                         f"{t['at']}). Write into one of those tables, or create it first if the task asks for a new one.")
+            deny = (f"Toolgraph: not called: table '{table}' is not in {t['t']}'s result ({', '.join(names)}; environment graph, seen "
+                    f"{t['at']}). Write into one of those tables, or create it first if the task asks for a new one.")
     if READS & set(re.split(r"[^a-z]+", tool.lower())) and dirs:
         listed = {d["p"]: d for d in dirs}
         paths = [v for k, v in args.items() if "path" in k.lower() for v in (v if isinstance(v, list) else [v]) if isinstance(v, str)]
@@ -228,7 +233,35 @@ def env_notes(tool, args, tables, dirs):
                 seen = [os.path.basename(e) + ("/" if k == "Dir" else "") for k, e in d["e"] if e]
                 notes.append(f"Toolgraph: '{p}' is not in {(d['t'] or ['the listing'])[0]}'s result for {d['p']} ("
                              f"{', '.join(seen[:8] + (['...'] if len(seen) > 8 else [])) or 'empty'}; environment graph, seen {d['at']}).")
-    return notes
+    return notes, deny
+
+
+def denied_before(session, key):
+    """True if this exact call was denied earlier in the session (the graph sees only what it was told: the table may
+    exist after all), and records the denial otherwise."""
+    path = SESSIONS / f"{session}.denied"
+    seen = set(path.read_text().splitlines()) if path.exists() else set()
+    if key in seen:
+        return True
+    SESSIONS.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        f.write(key + "\n")
+    return False
+
+
+def observe(path, name, args, response):
+    """PostToolUse on a direct MCP call (not through the toolgraph proxy, which observes for itself): the result goes
+    into the environment graph as serve.py's would (datagraph.Env.observe: listings, described columns, a write marks
+    what it touched stale), so a plugin without the proxy builds the same graph."""
+    sys.path.insert(0, str(REPO))
+    import datagraph
+    out = response if isinstance(response, dict) and "content" in response else {
+        "content": response if isinstance(response, list) else [{"type": "text", "text": response if isinstance(response, str) else json.dumps(response)}]}
+    env = datagraph.Env(path)
+    try:
+        env.observe(name, args, out)
+    finally:
+        env.close()
 
 
 def failed(hook):
@@ -275,7 +308,15 @@ def run(hook):
             pass  # the memory store unreadable (a copy taken mid-write): the graph's lines still go out
         try:
             tables, dirs = environment(open_memory(env_path)).get(name.split(".")[0], ({}, [])) if env_path else ({}, [])
-            lines += env_notes(tool, args, tables, dirs) + ([env_line(name.split(".")[0], tables, dirs)] if tables or dirs else [])
+            notes, refuse = env_notes(tool, args, tables, dirs)
+            if refuse and os.environ.get("TOOLGRAPH_DENY", "on") != "off":
+                if denied_before(session, json.dumps([name, args], sort_keys=True, default=str)):
+                    notes.append("Toolgraph: called on the second try, though the table is not in the environment graph's listing.")
+                else:
+                    deny = deny or refuse
+            elif refuse:
+                notes.append(refuse.replace("Toolgraph: not called: table", "Toolgraph: table"))
+            lines += notes + ([env_line(name.split(".")[0], tables, dirs)] if tables or dirs else [])
         except Exception:
             pass  # the same for the environment store
         out = {"hookEventName": event, **({"additionalContext": "\n".join(lines)} if lines else {})}
@@ -287,6 +328,13 @@ def run(hook):
         SESSIONS.mkdir(parents=True, exist_ok=True)
         with open(SESSIONS / f"{session}.jsonl", "a") as f:
             f.write(json.dumps({"tool": name, "ok": not bad}) + "\n")
+        direct = not str(hook.get("tool_name") or "").startswith("mcp__toolgraph__")
+        mine = path and Path(path).parent.resolve() != (REPO / "stores").resolve()  # not the repo's committed stores
+        if direct and not bad and mine and os.environ.get("TOOLGRAPH_ENV", "on") != "off":
+            try:
+                observe(f"{path}.env.rl", name, args, hook.get("tool_response"))
+            except Exception:
+                pass  # the environment store held open by serve.py, or unreadable: the call's record above still stands
         lines = after(db, name, args) if bad and row else []
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": "\n".join(lines)}} if lines else None
     return None
@@ -392,15 +440,23 @@ def check():
     folder = f"filesystem folder /w/project (environment graph, seen {dir_at}): data/, notes.txt"
     got = pre(hook("PreToolUse", "mcp__sqlite__read_query", "s6", args={"query": "SELECT * FROM items"}))
     assert got == tables, got  # read_query has no required step in large.rl: the environment line only
-    out = hook("PreToolUse", "mcp__sqlite__write_query", "s6", args={"query": "INSERT INTO prodcts (sku) VALUES ('a')"})
-    assert pre(out).splitlines()[-2:] == [
-        f"Toolgraph: 'prodcts' is not in sqlite.list_tables's result (items, orders, products; environment graph, seen {at}). "
-        "Write into one of those tables, or create it first if the task asks for a new one.", tables], out
-    assert "permissionDecision" not in out["hookSpecificOutput"], out  # environment data alone never denies
-    assert "is not in" not in pre(hook("PreToolUse", "mcp__toolgraph__call_tool", "s6",
-                                       args={"name": "sqlite.write_query", "arguments": {"query": "UPDATE Products SET x = 1"}}))
-    assert pre(hook("PreToolUse", "mcp__toolgraph__call_tool", "s6", args={"name": "sqlite.write_query", "arguments": {
-        "query": "DELETE FROM prodcts"}})).count("'prodcts' is not in") == 1
+    typo, was = {"query": "INSERT INTO prodcts (sku) VALUES ('a')"}, os.environ.pop("TOOLGRAPH_DENY", None)  # denies on
+    out = hook("PreToolUse", "mcp__sqlite__write_query", "s6", args=typo)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny" and out["permissionDecisionReason"] == (
+        f"Toolgraph: not called: table 'prodcts' is not in sqlite.list_tables's result (items, orders, products; environment "
+        f"graph, seen {at}). Write into one of those tables, or create it first if the task asks for a new one."), out
+    assert out["additionalContext"].splitlines()[-1] == tables, out
+    out = hook("PreToolUse", "mcp__sqlite__write_query", "s6", args=typo)["hookSpecificOutput"]  # the same call again: through
+    assert "permissionDecision" not in out and "called on the second try" in out["additionalContext"], out
+    os.environ["TOOLGRAPH_DENY"] = "off"  # a note only
+    got = pre(hook("PreToolUse", "mcp__sqlite__write_query", "s7", args=typo))
+    assert got.startswith("Toolgraph: table 'prodcts' is not in sqlite.list_tables's result"), got
+    del os.environ["TOOLGRAPH_DENY"]
+    assert "permissionDecision" not in hook("PreToolUse", "mcp__toolgraph__call_tool", "s6",
+                                            args={"name": "sqlite.write_query", "arguments": {"query": "UPDATE Products SET x = 1"}})["hookSpecificOutput"]
+    out = hook("PreToolUse", "mcp__toolgraph__call_tool", "s6", args={"name": "sqlite.write_query", "arguments": {"query": "DELETE FROM prodcts"}})
+    assert "'prodcts' is not in" in out["hookSpecificOutput"]["permissionDecisionReason"], out
+    os.environ.update({"TOOLGRAPH_DENY": was} if was else {})
     got = pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/notes.md"})).splitlines()
     assert got[-2:] == [f"Toolgraph: '/w/project/notes.md' is not in filesystem.list_directory's result for /w/project (data/, notes.txt; "
                         f"environment graph, seen {dir_at}).", folder], got
@@ -423,6 +479,15 @@ def check():
     got = pre(hook("SessionStart", None, "s6", source="startup")).splitlines()
     assert got[-2] == folder and re.fullmatch(r'Last session \(.{16}, task "Add a mug"\): inserted 1 row into items \(cost, label, sku\); '
                                               r'git.git_push failed: Error: rejected \(not resolved\)\.', got[-1]), got
+    # the plugin alone (a direct MCP call, no proxy) puts a listing into the environment graph: the new table is known
+    hook("PostToolUse", "mcp__sqlite__list_tables", "s8", tool_response=[{"type": "text", "text": json.dumps(
+        [{"name": n} for n in ("items", "orders", "products", "gadgets")])}])
+    was = os.environ.pop("TOOLGRAPH_DENY", None)
+    out = hook("PreToolUse", "mcp__sqlite__write_query", "s8", args={"query": "INSERT INTO gadgets (sku) VALUES ('g')"})
+    assert "permissionDecision" not in out["hookSpecificOutput"] and "gadgets" in pre(out), out
+    assert hook("PreToolUse", "mcp__sqlite__write_query", "s8", args={"query": "INSERT INTO gizmos (sku) VALUES ('g')"}
+                )["hookSpecificOutput"]["permissionDecision"] == "deny"
+    os.environ.update({"TOOLGRAPH_DENY": was} if was else {})
     os.environ["TOOLGRAPH_ENV"] = "off"
     assert "Last session" not in json.dumps(hook("SessionStart", None, "s6", source="startup"))
     assert "environment graph" not in pre(hook("PreToolUse", "mcp__filesystem__read_text_file", "s6", args={"path": "/w/project/x"}))
