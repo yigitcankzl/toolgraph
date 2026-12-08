@@ -631,11 +631,11 @@ class Env:
                         "CREATE (s)-[:REFUSED {at: $at, why: $w}]->(t)",
                         {"id": self.sid, "t": name, "s": name.split(".")[0], "at": stamp(), "w": " ".join(why.split())[:300]})
 
-    def retried(self, name):
+    def retried(self, name, why):
         """The same call again after a refusal goes through (once, by design: the table may exist outside the listing):
-        this session's last REFUSED edge to that tool gets retried_at, so the trace says it was let through."""
-        self.db.execute("MATCH (:Session {id: $id})-[r:REFUSED]->(:Tool {name: $t}) WHERE r.retried_at IS NULL "
-                        "WITH r ORDER BY r.at DESC LIMIT 1 SET r.retried_at = $at", {"id": self.sid, "t": name, "at": stamp()})
+        the REFUSED edge with that tool and reason (the reason names the arguments) gets retried_at."""
+        self.db.execute("MATCH (:Session {id: $id})-[r:REFUSED]->(:Tool {name: $t}) WHERE r.why = $w AND r.retried_at IS NULL "
+                        "SET r.retried_at = $at", {"id": self.sid, "t": name, "w": " ".join(why.split())[:300], "at": stamp()})
 
     def checked(self, name, by, ok):
         """verify_after read the write back with `by`: this session's CHANGED edges of that tool not checked yet get

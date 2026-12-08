@@ -1339,14 +1339,14 @@ def guarded_call(db, call, name, arguments, done, mem=None):
     say = lambda note: {"content": [{"type": "text", "text": note}], "isError": True}
     run, block = guard_before(db, name, arguments, done)
     pre, key = [], (name, json.dumps(arguments, sort_keys=True, default=str))
+    blocked = "; ".join(f"{p} must run first ({why})" for p, why in block)
     if block and key not in REFUSED:  # the graph only sees this session's calls: the same call again goes through
         REFUSED.add(key)
-        kept("refused", name, "; ".join(f"{p} must run first ({why})" for p, why in block))
-        return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) +
-                   ". If it already ran outside this session, call again with the same arguments.")
+        kept("refused", name, blocked)
+        return say("Toolgraph: not called: " + blocked + ". If it already ran outside this session, call again with the same arguments.")
     if block:
         pre.append("Toolgraph: called on the second try, though " + ", ".join(p for p, _ in block) + " did not run in this session.")
-        kept("retried", name)
+        kept("retried", name, blocked)
     for p, why, a in run:
         if (seen := env_graph.known(p, a) if env_graph else None):  # a fresh answer in the environment graph: not run again
             session_results[p] = (max([i for i, *_ in session_results.values()], default=0) + 1, False, seen[0])
@@ -1370,7 +1370,7 @@ def guarded_call(db, call, name, arguments, done, mem=None):
         return {**say(refused), "content": [{"type": "text", "text": t} for t in pre + [refused]]}
     if refused:
         pre.append("Toolgraph: called on the second try, though " + refused.removeprefix("Toolgraph: not called: ").split(". ")[0] + ".")
-        kept("retried", name)
+        kept("retried", name, refused.removeprefix("Toolgraph: not called: "))
     out = checked_call(db, call, name, arguments, done, mem)
     remember(db, name, out)
     check = verify_after(db, call, name, arguments, out)
