@@ -446,8 +446,8 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
         <p className="hero-sub">
-          Your agent writes into the table that is already there, creates the folder first, and knows what yesterday's
-          session left failing. Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate and acts
+          Your agent is stopped before it writes into a table that isn't there, creates the folder first, and knows what
+          yesterday's session left failing. It reads every write back instead of taking the agent's word. Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate and acts
           on it when the call is made: an MCP proxy in front of your servers, and a Claude Code plugin.
         </p>
         <Install />
@@ -457,9 +457,8 @@ export default function Hero() {
             edges deleted.
           </p>
           <p className="hero-claim-proof">
-            Tool errors 0.35 vs 1.58 a run, writes into a missing folder in 2 runs vs 29, at 25.1k vs 34.2k prompt
-            tokens; the rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>). <a href="#acts">Why it has to
-            act</a>, <a href="#measured">all results</a>
+            Tool errors 0.35 vs 1.58 a run, writes into a missing folder in 2 runs vs 29; the rule was written before
+            the run (<a href={GUARDS_AB}>RESULTS</a>). <a href="#acts">Why it acts</a>, <a href="#measured">all results</a>
           </p>
         </div>
         <button type="button" className="hero-mug" onClick={watchMug}>

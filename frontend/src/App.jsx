@@ -22,12 +22,12 @@ export default function App() {
       <main>
         <Hero />
         <Acts />
+        <div id="measured" />
+        <Frontier />
         <Knows />
         <Demo />
         <HowItWorks />
         <SkillLoop />
-        <div id="measured" />
-        <Frontier />
         <Domains />
         <Relate />
         <SelfCorrect />

@@ -13,7 +13,7 @@ const ROWS = [
       <span className="kn-line">Toolgraph ran sqlite.list_tables first (Read the list of existing tables to confirm the
         table referenced in the query): [{"{"}'name': 'items'{"}"}, {"{"}'name': 'orders'{"}"}]</span>
       <span className="kn-line">Toolgraph: not called: table 'products' is not in sqlite.list_tables's result (items,
-        orders).</span></>, "#demo"],
+        orders).</span></>, "#acts"],
   ["What's there",
     <><code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code> with its columns, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, in
       <code> &lt;store&gt;.env.rl</code>; a <code>CREATE TABLE</code> or a file write marks a listing stale.</>,

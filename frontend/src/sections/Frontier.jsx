@@ -58,7 +58,7 @@ export default function Frontier() {
         <p className="fr-lead">
           Same task, same model: gpt-5.6-sol in the unmodified Codex CLI, with Neo4j's own MCP servers among 537 tools (12 servers running).
           On Relate, <code>get_neo4j_schema</code> needs APOC and <code>write_neo4j_cypher</code> refuses <code>CREATE
-          INDEX</code>. The graph measured that once and keeps it, so <code>find_tools</code> hands Codex the tool that
+          INDEX</code>. Our runs measured that once and Relate keeps it on the edge, so <code>find_tools</code> hands Codex the tool that
           works here, with the reason.
         </p>
         <dl className="fr-stats" aria-label={`Codex run 6, ${CODEX.runs} runs`}>

@@ -146,6 +146,7 @@
 @media (max-width: 720px) {
   .hero { padding: 28px 0 40px; }
   .hero-sub { font-size: 16px; }
+  .hero-install-note { display: none; }  /* the README says it; the Mug button stays above the fold on a phone */
   .hero-claim { margin-top: 14px; }
   .hero-claim-line { font-size: 17px; }
   .hero-claim-proof { font-size: 13px; }
