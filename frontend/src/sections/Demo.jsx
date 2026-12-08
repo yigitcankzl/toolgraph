@@ -385,11 +385,12 @@ function SaidDone() {
       {v?.failed && <p className="sd-sub sd-verify">The verify-step counts could not be loaded.</p>}
       {v && !v.failed && (
         <p className="sd-sub sd-verify">
-          With the opt-in verify step (a <code>VERIFIED_BY</code> edge names the read that shows each change), agents
+          With the opt-in verify-before-done step (the agent is asked to run the <code>VERIFIED_BY</code> read itself before it
+          says done; the guards' read-back after a write is separate and on), agents
           with the 10 nearest tools said done when it was not in {v.flat.verify.claims_done} runs instead
           of {v.flat.base.claims_done}, and finished {v.flat.verify.done} instead of {v.flat.base.done} of {v.flat.verify.runs} on
           the first 8 tasks. With Toolgraph there was no gain (said done when not: {v.toolgraph.base.claims_done}, then{" "}
-          {v.toolgraph.verify.claims_done}), so it is {v.default} by default. <a href={BLOB + v.link}>Verify before done</a>
+          {v.toolgraph.verify.claims_done}), so that step is {v.default} by default. <a href={BLOB + v.link}>Verify before done</a>
         </p>
       )}
       <Fold bare className="sd-fold" summary={<span>Two of those replies, and what the servers showed</span>}>

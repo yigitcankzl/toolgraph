@@ -40,8 +40,8 @@ export const EDGES = [
     "the guard read the file back after the write"],
 ];
 // Nodes in a 2x2 grid; per arm: what happened to each tool in the logged run (step: call order, who: agent or guard).
-const NODES = { "filesystem.create_directory": [10, 30], "filesystem.write_file": [350, 30],
-  "filesystem.list_directory": [10, 130], "filesystem.read_text_file": [350, 130] };
+const NODES = { "filesystem.create_directory": [2, 30], "filesystem.write_file": [306, 30],
+  "filesystem.list_directory": [2, 136], "filesystem.read_text_file": [306, 136] };
 const RAN = {
   bad: { "filesystem.write_file": [1, "bad", "failed: no folder"], "filesystem.create_directory": [2, "ok", "after the failure"],
     "filesystem.list_directory": [0, "off", "not run"], "filesystem.read_text_file": [0, "off", "not run"] },
@@ -52,10 +52,10 @@ const RAN = {
 const cypher = (kind) => { const [rel, k] = kind.split(" "); return k ? `${rel} {kind: '${k}'}` : rel; };
 
 function RunGraph({ tone }) {
-  const W = 180, H = 52, on = tone === "ok";
+  const W = 192, H = 58, on = tone === "ok";
   const mid = (n) => [NODES[n][0] + W / 2, NODES[n][1] + H / 2];
   return (
-    <svg className="ac-graph" viewBox="0 0 540 200" role="img"
+    <div className="ac-graph-wrap"><svg className="ac-graph" viewBox="0 0 500 200" role="img"
       aria-label={on ? "The three edges on: the guard ran list_directory, the agent created the folder and wrote, the guard read the file back"
         : "The same three edges deleted: write_file failed on a missing folder, create_directory ran after, nothing was read back"}>
       <defs><marker id={`ah-${tone}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -77,12 +77,12 @@ function RunGraph({ tone }) {
         return (
           <g key={n} className={`ac-node ac-n-${state}`}>
             <rect x={x} y={y} width={W} height={H} rx="4" />
-            <text x={x + 12} y={y + 21} className="ac-n-name">{step ? `${step}. ` : ""}{n.split(".")[1]}</text>
-            <text x={x + 12} y={y + 39} className="ac-n-note">{note}</text>
+            <text x={x + 10} y={y + 24} className="ac-n-name">{step ? `${step}. ` : ""}{n.split(".")[1]}</text>
+            <text x={x + 10} y={y + 45} className="ac-n-note">{note}</text>
           </g>
         );
       })}
-    </svg>
+    </svg></div>
   );
 }
 
@@ -97,11 +97,11 @@ export default function Acts() {
   return (
     <section id="acts" className="section ac" aria-labelledby="ac-title">
       <div className="wrap">
-        <h2 id="ac-title" className="ac-intro">Memory helps when it acts at the call</h2>
+        <h2 id="ac-title" className="ac-intro">The graph's edges, in the answer and at the call</h2>
         <p className="ac-lead">
           Memory in the prompt leaves it to the model to use it. Toolgraph acts on it: before a call it runs the
-          read-only step the graph says comes first, refuses a skipped required step or a write into a table the listing
-          lacks, and reads back after a write. Below, the same code with every edge of the graph deleted: same search,
+          read-only step the graph says comes first, refuses (once) a skipped required step or an INSERT into a table the
+          listing lacks, and reads a write back where the graph names a read. Below, the same code with every edge of the graph deleted: same search,
           same main-tool pick, same two open models.
         </p>
         <dl className="ac-stats" aria-label="Toolgraph with its edges vs the same code with every edge deleted, 96 runs">

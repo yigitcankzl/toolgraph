@@ -1,11 +1,12 @@
 # Toolgraph
 
-**Memory that acts at every tool call.** Your agent is stopped before it writes into a table that isn't there, creates
-the folder first, and knows what yesterday's session left failing. It doesn't take the agent's word that a write landed:
-it reads it back, and every refusal and read-back is kept in the graph, so one Cypher query shows what was stopped and
-which writes were confirmed. Toolgraph keeps what an agent needs to know while using tools
-in Neo4j Relate and acts on it when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs
-the guards), plus a Claude Code plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks.
+**Memory that acts at every tool call.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate
+(which tools a task needs and in what order, which tables and folders are there, what each session did) and acts on it
+when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs the guards), plus a Claude Code
+plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks. Your agent sees the tables and
+folders before it writes; an INSERT into a table that isn't there is refused (once); a write is read back where the
+graph names a read (files, folders, commits; not SQL yet), and the read is compared with what was written. The agent's
+word is not the record: the proxy keeps each refusal and read-back in the graph, and one Cypher query shows them.
 It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
 have, and it works without an API key.
 
@@ -26,7 +27,7 @@ with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents
 **The result** ([pre-registered, rule met](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed)).
 8 tasks on real MCP servers (web research, reports from a database, importing web data), 126 tools, two open models x
 3 runs per arm. Both arms run the same code, the same search and the same pick of the main tool; one has the graph's
-edges, the other a copy with every edge deleted:
+edges, the other a copy with every edge deleted (the guards were written after two earlier runs on these 8 tasks):
 
 | | **Toolgraph** | Same code, no edges |
 |---|---|---|
@@ -75,7 +76,7 @@ more than the schemas would ([details](docs/features.md#how-it-works-step-by-ste
 | Relate | Embedded, single-file mode: every tool graph is a committed `stores/*.rl`, with the environment and memory stores next to it ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
 | Needs | Python 3.11+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
-| Check the scores | `./check.sh`, keyless, about 11 minutes on 2 cores: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
+| Check the scores | `./check.sh`, keyless, about 12 minutes on 2 cores: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
 | Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`). Serving needs no LLM |
 | Built | During the contest period: first commit 2026-12-02, after the Nov 11, 2026 start; no earlier code ([Built with](#built-with-ai-tools-and-third-parties)) |
 | Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; every store under 50 MB, no Git LFS; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
@@ -111,13 +112,13 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   front, none, at 38% fewer input tokens (103,113 vs 165,118 a run; uncached 10,385 vs 18,086, 43% fewer). Same
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was
   unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP tools behind its own search; Toolgraph ran
-  keyless. A smarter model still cannot know in advance which tool fails on your database: our runs measured it
-  once, and Relate keeps it on the edge (with the reason).
+  keyless. A smarter model still cannot know in advance which tool fails on your database: we measured it in our
+  runs and wrote it onto the edge in Relate, with the reason (`eval/neo4j3_agent.py facts`).
   <!-- CODEX RUN 6, END -->
 - **[Held-out tasks, 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):** 45/48 at 17.9k prompt tokens a run, against 43/48 at 87.8k for every
   tool (4.9x fewer).
 - **[506 tools](RESULTS.md#catalog-size-toolgraph-against-loading-every-tool-evaldomains_agentpy-catsize-prereg-catalog-size-toolgraph-against-loading-every-tool):** 45/48 at 25.4k tokens against 41/48 at 650k (26x fewer).
-- **[1,003 tools](RESULTS.md#large-real-catalog-held-out-tasks-on-1003-tools-large_agentpy-v3-1k-host-prereg-held-out-tasks-on-1003-tools-running-servers-only):** 46/48 at 17.4k tokens; every tool in the prompt does not fit, the API refuses it.
+- **[1,003 tools](RESULTS.md#large-real-catalog-held-out-tasks-on-1003-tools-large_agentpy-v3-1k-host-prereg-held-out-tasks-on-1003-tools-running-servers-only):** 46/48 at 17.4k tokens, searching the 66 tools of the servers the host runs (38/48 without that filter); every tool in the prompt does not fit, the API refuses it.
 - **[AppWorld, which APIs a task needs](RESULTS.md#appworld-trials-the-graphs-tools-as-functions-dev-split-exploratory-prereg-appworld-trial) (457 APIs):** FEEDS edges take recall@20 from 0.47 to 0.77, about
   what AppWorld's own LLM API predictor reaches (0.675-0.791), with one LLM call that picks only the main tool. [Details](#outside-benchmarks-in-detail).
 
@@ -148,7 +149,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   DISTILLED_FROM done runs, AVOIDS a failed call) and the environment below (a Table LISTED_BY `list_tables`, a folder
   CONTAINS its files); on `large.rl` from a recorded session on the real sqlite and filesystem servers
   (`demos/layers_demo.py --record`), an empty layer says how to fill it.
-- `./check.sh` (about 11 minutes on 2 cores, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
+- `./check.sh` (about 12 minutes on 2 cores, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every agent run re-scored from its committed log.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
@@ -172,17 +173,19 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 ### Ask the graph what happened
 
 The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
-read-back confirmed a write and what a guard stopped and why. On the recorded session (five `serve.py` sessions on the
-real sqlite and filesystem servers, `demos/layers_demo.py --record`):
+read-back showed what was written and what a guard refused and why. On the committed recording (five `serve.py`
+sessions of scripted calls, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`; the
+first session scripts the Graph Mug runs' mistake, an INSERT into a `products` table the shop doesn't have):
 
 ```bash
-# what each session changed, and which read confirmed it (null: no read-back edge, e.g. sqlite's write_query)
-relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN s.task, c.tool, coalesce(x.name, x.path), c.verified_by, c.verified"
-# what a guard refused, and why (empty here: those sessions skipped no step; tests/test_guards.py fills it)
+# what a guard refused, and why (1 row: the INSERT into products; the next call wrote into items)
 relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Tool) RETURN s.task, t.name, r.why"
+# what each session changed, and whether the read-back showed it (null: no read whose arguments come from the
+# write, so SQL writes are not read back yet; false: the read ran but did not show what was written)
+relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN s.task, c.tool, coalesce(x.name, x.path), c.verified_by, c.verified"
 ```
 
-On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`.
+On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`. The plugin's denials are not kept there; the proxy's refusals are.
 
 ## Use case
 
@@ -465,10 +468,16 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 
 ## Limitations
 
-Every pre-registered run, with its rule and its outcome, is in [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md);
-the ones that missed are listed in [JUDGES.md](JUDGES.md#receipts) under the receipts table.
-Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the
-environment graph (its stderr says so; the tool graph is read-only and shared).
+- Not met, each pre-registered: the edges in `find_tools`' answer alone (38 vs 29, 41 vs 38 of 48); the guards on 8
+  tasks written after them (44 vs 43); carrying a session's record across a chain of sessions (64 vs 64 of 94); long
+  tasks across four servers (2 of 12). Every run, with its rule: [RESULTS.md](RESULTS.md), [PREREG.md](PREREG.md),
+  [JUDGES.md](JUDGES.md#receipts).
+- In the measured agent runs no guard refusal fired and no read-back caught a failed write; the refusal and the
+  mismatch are shown by tests and the scripted recording. SQL writes are not read back yet (no read takes the write's
+  arguments), and the plugin's denials are not kept in the environment graph.
+- Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the
+  environment graph (its stderr says so; the tool graph is read-only and shared). Keyless search matches words and
+  misses a task that names a value instead of the action (the Graph Mug request on `large.rl`).
 
 ## Prior work
 
