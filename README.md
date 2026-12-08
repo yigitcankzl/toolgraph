@@ -5,9 +5,14 @@
 [run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
-**Memory that acts at every tool call.** With its tool graph's edges deleted, an open model (gpt-oss-120b) told the user a file was
-saved, and it was not there. With them, Toolgraph acted at the call: on 8 real MCP tasks, 46 of 48 done vs 33 of 48
-under a rule written before the run, and tool errors 0.35 vs 1.58 a run (the table below).
+**Memory that acts at every tool call.** Even a frontier model can't know which tool fails on your database. Toolgraph
+writes it on an edge in Neo4j Relate, with the reason, and acts on it before the call. Asked to add an index, the
+unmodified Codex CLI (gpt-5.6-sol) with Neo4j's own MCP servers on Relate made 13 calls, 4 failed, in 74 s; with
+Toolgraph in front, 5 calls, 0 failed, in 28 s ([logs](results/codex-agent506-run6-logs/run-email_index-all-rep1.jsonl),
+[with Toolgraph](results/codex-agent506-run6-logs/run-email_index-toolgraph-rep1.jsonl)). Both added it; over 32 runs,
+calls to the two tools measured failing on Relate went 12 → 0. With open models the edges change the outcome: on 8
+real MCP tasks, 46 of 48 done vs 33 of 48 with the edges deleted, under a rule written before the run, and tool errors
+0.35 vs 1.58 a run (the table below).
 
 **How.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate (which tools a task needs and
 in what order, which tables and folders are there, what each session did) and acts on it at the call: an MCP proxy

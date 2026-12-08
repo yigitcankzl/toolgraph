@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
 import { GUARDS_AB } from "./Acts.jsx";
+import { PAIR, LOG_URL } from "./Frontier.jsx";
 import "./Hero.css";
 
 // the shipped catalogs a reader can switch between, each with tasks checked on it without a key: a confident main tool
@@ -408,13 +409,6 @@ export function HeroTry() {
   );
 }
 
-// the recorded Graph Mug runs (Demo.jsx): scroll to the replay and play it from the start
-const NAV = 72;
-function watchMug() {
-  const el = document.querySelector("#demo .demo-frame") || document.getElementById("demo");
-  if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - NAV, behavior: reduced() ? "auto" : "smooth" });
-  window.dispatchEvent(new CustomEvent("toolgraph:play-cold"));
-}
 const PlayIcon = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor" /></svg>;
 
 const INSTALL = "uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write";
@@ -445,13 +439,40 @@ function askRelate() {
   dispatchEvent(new Event("tg-ask-run"));
 }
 
+// the Codex pair (Frontier.jsx, run 6, email_index, rep 1): the same task, the first line each side got back
+function CodexPair() {
+  const side = (who, p, line, ok) => (
+    <a className={"hp-side " + (ok ? "hp-ok" : "hp-bad")} href={LOG_URL(p.file)}>
+      <span className="hp-who">{who}</span>
+      <code className="hp-line">{line}</code>
+      <span className="hp-num"><b>{p.calls}</b> calls · <b>{p.failed}</b> failed · <b>{p.s}</b> s</span>
+    </a>
+  );
+  return (
+    <div className="hero-pair">
+      <p className="hp-task">gpt-5.6-sol in the unmodified Codex CLI, 537 tools with Neo4j's own MCP servers, on Relate:
+        “Looking up members by email address in the Neo4j graph database is slow. Add an index for it.”</p>
+      <div className="hp-grid">
+        {side("Codex alone", PAIR.alone, "get_neo4j_schema → This instance of Neo4j does not have the APOC plugin installed.", false)}
+        {side("Codex + Toolgraph", PAIR.with, "find_tools → not a step: get_neo4j_schema … measured on Relate … Relate has no APOC", true)}
+      </div>
+      <p className="hp-foot">Both added the index. Over 32 runs, calls to the two tools measured failing on Relate went 12 → 0.{" "}
+        <a href="#frontier-client">The logs</a></p>
+    </div>
+  );
+}
+
 export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
-        <p className="hero-claim-line">Same search, same two open models, 8 tasks on real MCP servers: first number, the graph acting at the call; second, its edges deleted.</p>
+        <p className="hero-lead">Even a frontier model can't know which tool fails on your database. Toolgraph writes it on
+          an edge in Neo4j Relate, with the reason, and acts on it before the call.</p>
+        <CodexPair />
+        <p className="hero-claim-line">With open models, the edges change the outcome. Same search, 8 tasks on real MCP
+          servers: first number, the graph acting at the call; second, its edges deleted.</p>
         <dl className="hero-tiles">
           <div><dt>Tasks done, of 48</dt><dd><b>46</b> vs 33</dd></div>
           <div><dt>Tool errors per run</dt><dd><b>0.35</b> vs 1.58</dd></div>
@@ -460,16 +481,12 @@ export default function Hero() {
         <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={GUARDS_AB}>RESULTS</a>); with the
           edges only in the search answer, two earlier runs missed theirs (38 vs 29, 41 vs 38).</p>
         <p className="hero-sub">
-          With the edges deleted, an agent replied “The release information has been saved.” The file was not there.
-          Toolgraph shows your agent
-          the tables and folders before it writes, reads a write back where the graph names a read, and keeps in Neo4j
-          Relate what was run, refused and checked.
+          At the call, Toolgraph runs the step the agent skipped, shows it the tables and folders before it writes, reads
+          a write back where the graph names a read, and keeps in Neo4j Relate what was run, refused and checked.
         </p>
         <Install />
         <div className="hero-actions">
-          <button type="button" className="hero-mug" onClick={watchMug}>
-            <PlayIcon />Watch an agent say it added a product — and not do it
-          </button>
+          <a className="hero-mug" href="#frontier-client"><PlayIcon />See the two Codex runs, call by call</a>
           <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate what the guard refused, in this tab</button>
         </div>
       </div>

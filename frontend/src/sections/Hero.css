@@ -186,3 +186,24 @@
   .hero-tiles dd { font-size: 13px; }
   .hero-tiles b { display: block; font-size: 26px; margin: 0; }
 }
+
+/* the remember-line and the Codex pair: the same task, what each side got back first, and the counts */
+.hero-inner > .hero-lead { margin: 16px auto 0; max-width: 40em; font-size: 21px; line-height: 1.45; color: var(--text); text-wrap: balance; }
+.hero-pair { margin: 22px auto 0; max-width: 60em; }
+.hp-task { margin: 0 auto 10px; max-width: 52em; font-size: 14px; line-height: 1.5; color: var(--mute); text-wrap: balance; }
+.hp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; text-align: left; }
+.hp-side { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--raise); border: 1px solid var(--line);
+           border-left-width: 4px; border-radius: 4px; color: var(--text); text-decoration: none; }
+.hp-side:hover { background: var(--sunk); }
+.hp-bad { border-left-color: var(--bad); }
+.hp-ok { border-left-color: var(--ok); }
+.hp-who { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--label); }
+.hp-line { font-size: 13px; line-height: 1.45; white-space: normal; background: none; }
+.hp-bad .hp-line { color: var(--bad); }
+.hp-num { font-size: 15px; color: var(--mute); }
+.hp-num b { font-size: 24px; font-weight: 500; color: var(--text); }
+.hp-foot { margin: 10px auto 0; max-width: none; font-size: 14px; color: var(--mute); text-wrap: balance; }
+@media (max-width: 700px) {
+  .hero-inner > .hero-lead { font-size: 18px; }
+  .hp-grid { grid-template-columns: minmax(0, 1fr); }
+}

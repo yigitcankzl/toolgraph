@@ -5,7 +5,7 @@ import Acts from "./sections/Acts.jsx";
 import Knows from "./sections/Knows.jsx";
 import Demo from "./sections/Demo.jsx";
 import Ask from "./sections/Ask.jsx";
-import Frontier, { NeoStrip } from "./sections/Frontier.jsx";
+import Frontier from "./sections/Frontier.jsx";
 import Domains from "./sections/Domains.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import Relate from "./sections/Relate.jsx";
@@ -101,7 +101,6 @@ export default function App() {
       <main>
         <Hero />
         <Acts />
-        <NeoStrip />
         <Demo />
         <Ask />
         <Relate />
