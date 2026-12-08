@@ -41,7 +41,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-LOCK_WAIT = 3.0
+LOCK_WAIT = 6.0  # under the hook's 10 s timeout (hooks.json); 3 s ran out with 12 hooks at once on 2 busy cores
 KEEP_FAILURES = 5
 NOISE = set("""ls ll la dir cat bat head tail less more pwd echo printf cd pushd popd which whereis type command wc grep egrep fgrep rg
 ag ack find fd tree stat file du df date whoami id uname printenv true false sleep clear history man help diff cmp sort uniq
