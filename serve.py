@@ -1301,7 +1301,7 @@ def shows_write(arguments, read_args, text):
     flat = " ".join((text or "").split())
     def want(v):
         if ledger_mod.is_sql(v):  # a table name as a whole name: 'item' is not shown by 'items'
-            return [re.compile(r"(?<![\w$])" + re.escape(n.split(".")[-1].strip('`"[]')) + r"(?![\w$])")
+            return [re.compile(r"(?<![\w$])" + re.escape(n.split(".")[-1].strip('`"[]')) + r"(?![\w$])", re.I)  # SQL names ignore case
                     for op, n, label in ledger_mod.sql_effects(v)[1] if label == "Table"]
         return [" ".join(v.split())[:200]]
     return all((w.search(flat) if isinstance(w, re.Pattern) else w in flat) for k, v in arguments.items()

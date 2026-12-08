@@ -144,6 +144,7 @@ def main():
     assert serve.shows_write({"query": "CREATE TABLE IF NOT EXISTS products (id INTEGER)"}, {}, "[{'name': 'items'}, {'name': 'products'}]")
     assert not serve.shows_write({"query": "CREATE TABLE products (id INTEGER)"}, {}, "[{'name': 'items'}]")
     assert not serve.shows_write({"query": "CREATE TABLE item (id INTEGER)"}, {}, "[{'name': 'items'}]")  # a whole name
+    assert serve.shows_write({"query": "CREATE TABLE Products (id INTEGER)"}, {}, "[{'name': 'products'}]")  # case aside
     print("guards: ok")
 
 
