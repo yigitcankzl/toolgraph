@@ -131,3 +131,14 @@ details[open]::details-content { block-size: auto; }
                          transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
 .fold[open] > summary::after { transform: translateY(1px) rotate(225deg); }
 .fold > summary:hover::after { border-color: var(--text); }
+
+/* everything below the four opening sections, one click down (App.jsx More) */
+.more { border-top: 1px solid var(--line); }
+.more > summary { display: block; cursor: pointer; list-style: none; padding-top: 56px; padding-bottom: 56px; }
+.more > summary::-webkit-details-marker { display: none; }
+.more-title { display: block; font-size: 28px; color: var(--text); }
+.more-title::after { content: " +"; color: var(--violet); }
+.more[open] .more-title::after { content: " −"; }
+.more-list { display: block; margin-top: 8px; max-width: 70ch; color: var(--mute); font-size: 16px; }
+.more > summary:hover .more-title { color: var(--violet); }
+.more > summary:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }

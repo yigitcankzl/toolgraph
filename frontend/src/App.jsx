@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import Nav from "./sections/Nav.jsx";
-import Hero from "./sections/Hero.jsx";
+import Hero, { HeroTry } from "./sections/Hero.jsx";
 import Acts from "./sections/Acts.jsx";
 import Knows from "./sections/Knows.jsx";
 import Demo from "./sections/Demo.jsx";
@@ -12,9 +13,61 @@ import SelfCorrect from "./sections/SelfCorrect.jsx";
 import Trust from "./sections/Trust.jsx";
 import Footer from "./sections/Footer.jsx";
 
-// the page reads as one story: memory that acts at the call (hero, install, the headline A/B), what the agent knows at
-// every call (tools in order, what's there, what happened last time, what worked), watch it (Graph Mug), how it works,
-// what worked (skills), what was measured, Relate under the hood, when a tool changes, who wrote the edges
+// the page opens on four things a judge reads in a few minutes: what it is (hero), why it acts (the logged pair and the
+// A/B), watch it (Graph Mug), what Neo4j Relate keeps; everything else (the tool graph to try, Codex results, what it
+// knows, how it works, skills, every kind of work, a tool that changes, who wrote the edges) is one click down, in
+// #more, which opens by itself when a link points inside it
+export const MORE = ["try", "measured", "frontier-client", "knows", "how-it-works", "skills", "domains", "keeps-itself-right", "trust"];
+
+const inMore = () => { const id = decodeURIComponent(location.hash.slice(1)); return id === "more" || MORE.includes(id) ? id : null; };
+
+function More() {
+  // open from the first render when the link points inside (setting .open during the page load left it unpainted)
+  const [open, setOpen] = useState(() => !!inMore());
+  useEffect(() => {
+    const go = () => {
+      const id = inMore();
+      if (!id) return;
+      setOpen(true);
+      // some sections draw nothing until their data is in (Domains; the 1,003-tool store can take seconds cold): wait for
+      // the element, then jump; scroll anchoring keeps it in place as the sections above grow
+      // ponytail: polls every 250 ms for up to 20 s; a MutationObserver if that ever shows
+      let n = 0;
+      const t = setInterval(() => {
+        const el = document.getElementById(id);
+        if (el || ++n > 80) clearInterval(t);
+        el?.scrollIntoView({ behavior: "instant" });
+      }, 250);
+    };
+    go();
+    addEventListener("hashchange", go);
+    return () => removeEventListener("hashchange", go);
+  }, []);
+  return (
+    <details id="more" className="more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="wrap">
+        <span className="more-title">All results and details</span>
+        <span className="more-list">Try the tool graph, Codex on Neo4j's own servers, what the agent knows at each
+          call, how it works, the skills it writes, every kind of work, a tool that changes, who wrote each edge</span>
+      </summary>
+      <section id="try" className="section">
+        <div className="wrap">
+          <h2>Type a task, see the tools it needs in run order</h2>
+          <HeroTry />
+        </div>
+      </section>
+      <div id="measured" />
+      <Frontier />
+      <Knows />
+      <HowItWorks />
+      <SkillLoop />
+      <Domains />
+      <SelfCorrect />
+      <Trust />
+    </details>
+  );
+}
+
 export default function App() {
   return (
     <>
@@ -22,16 +75,9 @@ export default function App() {
       <main>
         <Hero />
         <Acts />
-        <div id="measured" />
-        <Frontier />
-        <Knows />
         <Demo />
-        <HowItWorks />
-        <SkillLoop />
-        <Domains />
         <Relate />
-        <SelfCorrect />
-        <Trust />
+        <More />
       </main>
       <Footer />
     </>

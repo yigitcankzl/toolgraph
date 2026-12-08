@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJSON, short } from "../api.js";
-import { Fold, NARROW, useMedia } from "../layout.jsx";
+import { NARROW, useMedia } from "../layout.jsx";
 import { reducedMotion } from "../motion.jsx";
 import "./Demo.css";
 
@@ -378,6 +378,8 @@ function SaidDone() {
         Given the 10 nearest tools, the agent told the user the task was done in <b>{flat.claims_done} of {flat.not_done}</b> runs
         the servers show were not done.
       </p>
+      <details className="sd-fold">
+      <summary>How it was counted, the verify step, and two of those replies</summary>
       <p className="sd-sub">
         {flat.no_reply} of the {flat.not_done} ended with no reply. Runs the servers show not done: 10 nearest tools {flat.not_done} of {flat.runs}, Toolgraph {tg.not_done} of {tg.runs}, all tools in the prompt {all.not_done} of {all.runs}.{" "}
         <a href={SAID_DONE}>How the replies were judged</a>
@@ -393,7 +395,6 @@ function SaidDone() {
           {v.toolgraph.verify.claims_done}), so that step is {v.default} by default. <a href={BLOB + v.link}>Verify before done</a>
         </p>
       )}
-      <Fold bare className="sd-fold" summary={<span>Two of those replies, and what the servers showed</span>}>
       <ul className="sd-list">
         {examples.map((e) => (
           <li key={e.key}>
@@ -407,7 +408,7 @@ function SaidDone() {
           </li>
         ))}
       </ul>
-      </Fold>
+      </details>
     </div>
   );
 }

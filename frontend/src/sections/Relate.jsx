@@ -1,5 +1,5 @@
 // Built on Neo4j Relate: what Relate does for Toolgraph, plain words first, the feature second (see frontend/DESIGN.md).
-import { Fold } from "../layout.jsx";
+import ARCH from "../../../docs/how-it-works.svg?url";
 import "./Relate.css";
 
 const ITEMS = [
@@ -61,10 +61,12 @@ export default function Relate() {
   return (
     <section id="relate" className="section rl">
       <div className="wrap">
-        <h2>Built on Neo4j Relate</h2>
-        <p className="lead rl-lead">Three Relate stores open inside the Toolgraph process: the tools, the environment and
-          the memory. Every line the agent gets comes from Cypher queries over them.</p>
-        <pre className="log rl-model" aria-label="The graph model">{MODEL}</pre>
+        <h2>How it works, on Neo4j Relate</h2>
+        <p className="lead rl-lead">Toolgraph sits between your agent and your MCP servers. Three Relate stores open inside
+          it: the tools, the environment and the memory. Every line the agent gets, and every check at the call, comes from
+          Cypher over them.</p>
+        <img className="rl-arch" src={ARCH} width="1200" height="660" loading="lazy"
+             alt="Your agent calls find_tools and call_tool on Toolgraph, an MCP proxy whose guards act before and after each call on your unchanged MCP servers; Toolgraph reads and writes three Relate stores: the tools in order, what is there and what happened, and what worked." />
         <div className="rl-grid">
           {ITEMS.map(([plain, feature]) => (
             <div className="rl-cell" key={plain}>
@@ -73,7 +75,9 @@ export default function Relate() {
             </div>
           ))}
         </div>
-        <Fold bare className="rl-fold" summary={<span>The Cypher Relate ran, and what it refuses</span>}>
+        <details className="rl-fold">
+        <summary>The graph model, the Cypher Relate ran, and what it refuses</summary>
+        <pre className="log rl-model" aria-label="The graph model">{MODEL}</pre>
         <div className="rl-pair">
           <div className="panel">
             <div className="panel-head">Search, then walk: the first two statements for the Slack example above, as Relate ran them</div>
@@ -101,7 +105,7 @@ export default function Relate() {
             </div>
           </div>
         </div>
-        </Fold>
+        </details>
       </div>
     </section>
   );

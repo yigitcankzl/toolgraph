@@ -1,5 +1,6 @@
 /* Built on Neo4j Relate: a thin-bordered grid (lines between cells), then the real queries and Relate's refusals. */
 .rl-lead { margin: 20px 0 20px; }
+.rl-arch { display: block; width: 100%; height: auto; margin: 0 0 32px; border: 1px solid var(--line); border-radius: var(--radius); }
 .rl-model { margin: 0 0 32px; font-size: 12px; white-space: pre; border: 1px solid var(--line); border-radius: var(--radius); }
 .rl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
 .rl-cell { background: var(--ink); padding: 24px 24px 20px; }
@@ -22,7 +23,8 @@
 
 /* a phone: tighter cells; the Cypher and Relate's answers folded (Relate.jsx) */
 .rl-fold { margin-top: 24px; }
-.rl-fold > summary { font-size: 15px; color: var(--text); }
+.rl-fold .rl-model { margin: 14px 0 0; overflow-x: auto; }
+.rl-fold > summary { cursor: pointer; font-size: 15px; color: var(--text); }
 .rl-fold .rl-pair { margin-top: 14px; }
 @media (max-width: 760px) {
   .rl-lead { margin: 14px 0 24px; }

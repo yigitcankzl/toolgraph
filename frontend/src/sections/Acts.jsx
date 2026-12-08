@@ -99,10 +99,8 @@ export default function Acts() {
       <div className="wrap">
         <h2 id="ac-title" className="ac-intro">The graph's edges, in the answer and at the call</h2>
         <p className="ac-lead">
-          Memory in the prompt leaves it to the model to use it. Toolgraph acts on it: before a call it runs the
-          read-only step the graph says comes first, refuses (once) a skipped required step or an INSERT into a table the
-          listing lacks, and reads a write back where the graph names a read. Below, the same code with every edge of the graph deleted: same search,
-          same main-tool pick, same two open models.
+          Same code, same search, same two open models, 96 logged runs. On the left every edge of the graph is deleted;
+          on the right Toolgraph acts on them at the call.
         </p>
         <dl className="ac-stats" aria-label="Toolgraph with its edges vs the same code with every edge deleted, 96 runs">
           {STATS.map(([k, v, note]) => (
@@ -123,23 +121,27 @@ export default function Acts() {
             </figure>
           ))}
         </div>
-        <dl className="ac-edges" aria-label="The three edges of stores/large.rl behind this run">
-          {EDGES.map(([a, kind, b, why, did]) => (
-            <div key={kind + a}><dt><code>{`${a.split(".")[1]} -[:${cypher(kind)}]-> ${b.split(".")[1]}`}</code></dt>
-              <dd>{`\u201c${why}\u201d`} <span>In the run: {did}.</span></dd></div>
-          ))}
-        </dl>
-        <p className="ac-src">Above: the release-notes task, gpt-oss-120b, run 1 of 3 in each arm, quoted from <a href={LOG}>the
-          A/B log</a>. Below: all 96 runs.</p>
-        <p className="ac-src">8 tasks on real MCP servers (web research, reports from a database, importing web data), 126
-          tools, 2 models x 3 runs per arm; the rule was written before the run and met: <a href={GUARDS_AB}>guards A/B in
-          RESULTS</a></p>
-        <p className="ac-small">With the edges in <code>find_tools</code>' answer alone, the same comparison missed its
-          rule twice (<a href={NOEDGES}>38 vs 29</a>, <a href={NOEDGES2}>41 vs 38</a> of 48). The environment line did
-          not reach the model in the run above, so the credit goes to the edges the guards acted on. On 8 tasks written after
-          the guards it was <a href={FRESH}>44 vs 43</a> of 48 (not met: both arms finished almost all).</p>
-        <p className="ac-small">Across sessions, keeping what the last one did and saw did not raise how many later
-          sessions finished (<a href={CHAIN}>64 vs 64 of 94</a>, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34).</p>
+        <p className="ac-src">The guards were written after two earlier runs on these 8 tasks; on 8 new tasks both arms finished
+          almost all (<a href={FRESH}>44 vs 43</a> of 48, the rule not met).</p>
+        <details className="ac-more">
+          <summary>The three edges, and the runs behind these numbers</summary>
+          <dl className="ac-edges" aria-label="The three edges of stores/large.rl behind this run">
+            {EDGES.map(([a, kind, b, why, did]) => (
+              <div key={kind + a}><dt><code>{`${a.split(".")[1]} -[:${cypher(kind)}]-> ${b.split(".")[1]}`}</code></dt>
+                <dd>{`\u201c${why}\u201d`} <span>In the run: {did}.</span></dd></div>
+            ))}
+          </dl>
+          <p className="ac-src">The pair: the release-notes task, gpt-oss-120b, run 1 of 3 in each arm, quoted from <a href={LOG}>the
+            A/B log</a>. The numbers: all 96 runs.</p>
+          <p className="ac-src">8 tasks on real MCP servers (web research, reports from a database, importing web data), 126
+            tools, 2 models x 3 runs per arm; the rule was written before the run and met: <a href={GUARDS_AB}>guards A/B in
+            RESULTS</a></p>
+          <p className="ac-small">With the edges in <code>find_tools</code>' answer alone, the same comparison missed its
+            rule twice (<a href={NOEDGES}>38 vs 29</a>, <a href={NOEDGES2}>41 vs 38</a> of 48). The environment line did
+            not reach the model in the pair above, so the credit goes to the edges the guards acted on.</p>
+          <p className="ac-small">Across sessions, keeping what the last one did and saw did not raise how many later
+            sessions finished (<a href={CHAIN}>64 vs 64 of 94</a>, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34).</p>
+        </details>
       </div>
     </section>
   );

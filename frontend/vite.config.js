@@ -26,5 +26,5 @@ export default defineConfig(({ mode }) => ({
                 assetFileNames: (a) => (/\.css$/.test(a.names?.[0] || "") && !/^(index|explorer)\./.test(a.names[0]) ? "assets/shared-[hash][extname]" : "assets/[name]-[hash][extname]") },
     },
   },
-  server: { proxy: { "/api": "http://127.0.0.1:8000", "/vendor": "http://127.0.0.1:8000" }, fs: { allow: [".", "../site", "../data"] } },
+  server: { proxy: { "/api": "http://127.0.0.1:8000", "/vendor": "http://127.0.0.1:8000" }, fs: { allow: [".", "../site", "../data", "../docs"] } },
 }));

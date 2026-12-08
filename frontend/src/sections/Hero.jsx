@@ -373,7 +373,7 @@ function Mine() {
   );
 }
 
-function HeroTry() {
+export function HeroTry() {
   const [cat, setCat] = useState(CATALOGS[0].id);
   const [counts, setCounts] = useState({});
   const moved = useRef(false); // the reader switched: no typing animation after the first catalog
@@ -430,10 +430,9 @@ function Install() {
         <button type="button" onClick={copy} aria-label="Copy the install command">{copied ? "Copied" : "Copy"}</button>
       </div>
       <p className="hero-install-note">
-        Finds your Claude Code, Codex, Cursor, Claude Desktop or VS Code config and puts one <code>toolgraph</code> entry
-        in front of your servers, after a backup (<code>--undo</code> restores it); restart your agent. Needs{" "}
-        <a href="https://docs.astral.sh/uv/">uv</a>; no API key. In Claude Code, add the plugin too: <code>/plugin marketplace add yigitcankzl/toolgraph</code>, then{" "}
-        <code>/plugin install toolgraph@toolgraph</code>.
+        Puts one <code>toolgraph</code> entry in front of your MCP servers in Claude Code, Codex, Cursor, Claude Desktop or
+        VS Code (<code>--undo</code> restores it). Needs <a href="https://docs.astral.sh/uv/">uv</a>, no API key. A Claude Code
+        plugin too: <code>/plugin marketplace add yigitcankzl/toolgraph</code>.
       </p>
     </div>
   );
@@ -446,10 +445,8 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
         <p className="hero-sub">
-          Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate and acts on it when the call is
-          made: your agent sees the tables and folders before it writes, an INSERT into a table that isn't there is
-          refused, and a write is read back where the graph names a read, with each check kept in the graph. An MCP
-          proxy in front of your servers, and a Claude Code plugin.
+          Your agent sees the tables and folders before it writes. An INSERT into a table that isn't there is refused,
+          a write is read back where the graph names a read, and Neo4j Relate keeps what was run, refused and checked.
         </p>
         <Install />
         <div className="hero-claim">
@@ -458,14 +455,12 @@ export default function Hero() {
             edges deleted.
           </p>
           <p className="hero-claim-proof">
-            Tool errors 0.35 vs 1.58 a run, writes into a missing folder in 2 runs vs 29; the rule was written before
-            the run (<a href={GUARDS_AB}>RESULTS</a>). <a href="#acts">Why it acts</a>, <a href="#measured">all results</a>
+            The rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>).
           </p>
         </div>
         <button type="button" className="hero-mug" onClick={watchMug}>
           <PlayIcon />Watch an agent say it added a product — and not do it
         </button>
-        <HeroTry />
       </div>
     </section>
   );

@@ -49,3 +49,7 @@
 .ac-edges dt code { font-size: 13px; color: var(--text); }
 .ac-edges dd { margin: 2px 0 0; font-size: 14px; color: var(--mute); }
 .ac-edges dd span { color: var(--label); }
+
+/* the edges and the runs behind the numbers: closed until asked for */
+.ac-more { margin-top: 20px; }
+.ac-more > summary { cursor: pointer; font-size: 15px; color: var(--text); }

@@ -166,3 +166,4 @@
   .tgh-foot { flex-direction: column; padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .tgh * { animation: none !important; } }
+.hero-install-note code { white-space: nowrap; }
