@@ -49,4 +49,16 @@ with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to 
 sys.path.insert(0, str(ROOT / "scripts"))
 import export_env
 assert (ROOT / "site/large.env.json").read_text() == export_env.export(), "site/large.env.json: run scripts/export_env.py"
+# the Codex pair on the page and in the video (Frontier.jsx PAIR): calls, failed calls, calls to the two tools known to
+# fail on Relate, and seconds, as the run-6 rows say
+fr = (ROOT / "frontend/src/sections/Frontier.jsx").read_text()
+pair = {arm: dict(re.findall(r"(calls|failed|known|s): (\d+)", re.search(arm + r": \{([^}]*)\}", fr).group(1))) for arm in ("alone", "with")}
+KNOWN = {"neo4j-cypher.get_neo4j_schema", "neo4j-cypher.write_neo4j_cypher"}
+for l in (ROOT / "results/codex-agent506-run6.jsonl").read_text().splitlines():
+    r = json.loads(l)
+    if r["scenario"] == "email_index" and r["rep"] == 1:
+        bad = [c for c in r["calls"] if c["error"]]
+        got = {"calls": r["mcp_calls"], "failed": len(bad), "known": sum(c["tool"] in KNOWN for c in bad), "s": round(r["wall_s"])}
+        want = {k: int(v) for k, v in pair["alone" if r["arm"] == "all" else "with"].items()}
+        assert got == want, (r["arm"], got, want)
 print("acts: ok")
