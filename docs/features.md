@@ -201,9 +201,9 @@ open http://localhost:8066. Finding the steps for a task, the explorer's tool pa
 WebAssembly over an export of each store, keyless (word search; `tests/test_site.py` checks they answer as `app.py` does).
 The recorded runs, the scoreboard and the other data are saved from `app.py` when the site is built; the skill loop and
 the drift demo show a recorded run, labelled, with the command that runs them live. About 12 MB (Relate WASM 7.3 MB;
-the 1,003-tool store loads only when picked). The hosted link will be added at submission. To publish:
-`.github/workflows/pages.yml` builds and deploys it to GitHub Pages on each push to `main` once the repository is public
-and Settings > Pages > Source is "GitHub Actions" (until then the job is skipped); or put `dist-static/` on any static
+the 1,003-tool store loads only when picked). Hosted at https://yigitcankzl.github.io/toolgraph/:
+`.github/workflows/pages.yml` builds and deploys it to GitHub Pages on each push to `main` (Settings > Pages > Source
+is "GitHub Actions"; the job is skipped while a fork is private); or put `dist-static/` on any static
 host, e.g. `npx wrangler pages deploy dist-static` (Cloudflare Pages) or drag the folder onto Netlify Drop.
 
 ## Where each value comes from

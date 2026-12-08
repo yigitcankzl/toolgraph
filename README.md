@@ -4,8 +4,9 @@
 (which tools a task needs and in what order, which tables and folders are there, what each session did) and acts on it
 when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs the guards), plus a Claude Code
 plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks. Your agent sees the tables and
-folders before it writes; an INSERT into a table that isn't there is refused (once); a write is read back where the
-graph names a read (files, folders, commits; not SQL yet), and the read is compared with what was written. The agent's
+folders before it writes; an INSERT into a table that isn't there is refused (once; in the tests and the recording
+below, not yet in a measured run); a write is read back where the graph names a read (files, folders, commits, a new
+table; not inserted rows yet), and the read is compared with what was written. The agent's
 word is not the record: the proxy keeps each refusal and read-back in the graph, and one Cypher query shows them.
 It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
 have, and it works without an API key.
@@ -65,9 +66,9 @@ and 1 find_tools answer with 15 tools (~3.9k).` Tokens are characters / 4, a rou
 more than the schemas would ([details](docs/features.md#how-it-works-step-by-step)). The
 [explorer](#try-it-in-60-seconds-no-key) shows the three layers (tools, environment, memory) in one graph.
 
-<!-- HOSTED PAGE: at submission, replace "[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)" below with "[Live page](<GitHub Pages URL>)". -->
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
-**[Live page (local, 60 s)](#try-it-in-60-seconds-no-key)** · **[For judges](JUDGES.md)** ·
+**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser) ·
+[run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
 | At a glance | |
@@ -181,7 +182,7 @@ first session scripts the Graph Mug runs' mistake, an INSERT into a `products` t
 # what a guard refused, and why (1 row: the INSERT into products; the next call wrote into items)
 relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Tool) RETURN s.task, t.name, r.why"
 # what each session changed, and whether the read-back showed it (null: no read whose arguments come from the
-# write, so SQL writes are not read back yet; false: the read ran but did not show what was written)
+# write, so inserted rows are not read back yet; false: the read ran but did not show what was written)
 relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN s.task, c.tool, coalesce(x.name, x.path), c.verified_by, c.verified"
 ```
 
@@ -337,7 +338,7 @@ A wrong key, base URL or model name never breaks a request: the answer falls bac
 No server, no install for the reader: `.venv/bin/python scripts/export_static.py` (Node 18+, `npm ci` in `frontend/` once)
 builds `dist-static/`; `python3 -m http.server 8066 -d dist-static`, open http://localhost:8066. A task's steps, the
 explorer's tool panel and *why* run in the tab on Relate WebAssembly, keyless; the live demos show recorded runs,
-labelled. The explorer's Neo4j tab is local only (it reads `stores/neo4j3.rl` through app.py). The hosted link will be added at submission ([publishing](docs/features.md#static-site-build-and-publish)).
+labelled. The explorer's Neo4j tab is local only (it reads `stores/neo4j3.rl` through app.py). Hosted at https://yigitcankzl.github.io/toolgraph/, rebuilt on each push to `main` ([publishing](docs/features.md#static-site-build-and-publish)).
 
 ## Use it with your own agent
 
@@ -521,7 +522,10 @@ idea for Relate ("with tools as nodes, selection, sequencing, parallelism, and c
 [how each part maps](docs/features.md#the-idea-tools-as-graphs)), and adds drift checks when a tool changes and agent
 skills in the same graph. Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph)
 (a separate project with a similar name; none of its code is used here), routes tools with `SHORTEST` over their inputs
-and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers.
+and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers. [graph-tool-call](https://github.com/SonAIengine/graph-tool-call)
+(MIT, PyPI) retrieves a tool together with the tools that produce its inputs, with an MCP adapter; it stops at
+retrieval and leaves the call to the host, where Toolgraph's guards act at the call (the 46 vs 33 above came from
+there, not from the list).
 
 ## Built with, AI tools and third parties
 

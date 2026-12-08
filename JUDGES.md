@@ -2,7 +2,10 @@
 
 Everything here runs without an API key. Agent runs need a key; their committed logs are re-scored keyless.
 
-## 60 seconds in the browser
+**No install:** https://yigitcankzl.github.io/toolgraph/ is the same page; `find_tools` runs in your browser on Relate
+WebAssembly, and the live demos play as labelled recorded runs.
+
+## Run it locally, about a minute
 
 ```bash
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
@@ -18,15 +21,18 @@ Top to bottom, the page is four sections, then one fold:
    then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
    the file; with the edges, the guard lists the folder first and reads the file back. Under *The three edges, and the
    runs behind these numbers*: the edges with their reasons as stored in `stores/large.rl` (`tests/test_acts.py`
-   compares them) and the other A/B results.
+   compares them) and the other A/B results. Under it, one line on Neo4j's own MCP servers: `get_neo4j_schema` fails on
+   Relate (no APOC), and in front of the unmodified Codex CLI calls to tools measured failing there went 12 → 0.
 3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
-4. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
-   the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.
-5. **All results and details** (closed; any link into it opens it): type a task and see the tools it needs light up in
-   run order on 126 real tools (the Cypher and its time under the box); the Codex CLI logs on Neo4j's own MCP servers;
-   what your agent knows at every call; how `find_tools` and `call_tool` work; *The graph writes its own skills* (press
+4. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, then
+   *Ask the graph what the guards did*: the REFUSED and CHANGED queries with the rows of the committed recording
+   (scripted calls, no model; `tests/test_acts.py` compares them), and under the fold the three layers' graph model,
+   the Cypher `find_tools` ran and what Relate refuses.
+5. **All results and details** (closed; any link into it opens it): the full Codex panel; type a task and see the
+   tools it needs light up in run order on 126 real tools (the Cypher and its time under the box); what your agent
+   knows at every call; how `find_tools` and `call_tool` work; *The graph writes its own skills* (press
    *Run it live*: a run fails on the real git MCP server, recovers, and the graph turns the fix into a `SKILL.md`, under
    10 seconds, needs `uvx`); every kind of work against search and every tool; a renamed argument turning its edges
    stale; who wrote each edge.
@@ -34,10 +40,9 @@ Top to bottom, the page is four sections, then one fold:
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
 http://127.0.0.1:8000/explorer.
 
-No install: a static build of the same page runs `find_tools` in the browser on Relate WebAssembly and shows the live
-demos as labelled recorded runs (`.venv/bin/python scripts/export_static.py`, then `python3 -m http.server 8066 -d dist-static`
-and open http://localhost:8066; [README: Static site](README.md#static-site)). The hosted link will be added at
-submission.
+The hosted page is the static build of the same page (https://yigitcankzl.github.io/toolgraph/, built by
+`.github/workflows/pages.yml` on each push to `main`); to build it yourself: `.venv/bin/python scripts/export_static.py`,
+then `python3 -m http.server 8066 -d dist-static` and open http://localhost:8066 ([README: Static site](README.md#static-site)).
 
 ## One command for everything
 
@@ -66,7 +71,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1651` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1656` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:72` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:788` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:742` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
