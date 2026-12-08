@@ -32,17 +32,29 @@ function More() {
       // some sections draw nothing until their data is in (Domains; the 1,003-tool store can take seconds cold): wait for
       // the element, then jump; scroll anchoring keeps it in place as the sections above grow
       // ponytail: polls every 250 ms for up to 20 s; a MutationObserver if that ever shows
-      let n = 0;
-      const t = setInterval(() => {
+      // the browser's own smooth scroll to the hash and images loading above both move the target after one jump:
+      // keep it under the nav for 3 s after it appears, unless the reader scrolls first
+      const html = document.documentElement;
+      html.style.scrollBehavior = "auto";
+      let n = 0, held = 0, t;
+      const stop = () => { clearInterval(t); html.style.scrollBehavior = ""; for (const k of ["wheel", "touchstart", "keydown"]) removeEventListener(k, stop); };
+      for (const k of ["wheel", "touchstart", "keydown"]) addEventListener(k, stop, { passive: true });
+      t = setInterval(() => {
         const el = document.getElementById(id);
-        if (el || ++n > 80) clearInterval(t);
-        el?.scrollIntoView({ behavior: "instant" });
+        if (!el) { if (++n > 80) stop(); return; }
+        const top = el.getBoundingClientRect().top, want = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+        if (Math.abs(top - want) > 4) el.scrollIntoView({ behavior: "instant" });
+        if (++held > 12) stop();
       }, 250);
     };
-    // the same link twice (the fold closed in between) changes no hash: open it on the click as well
+    // a link into the fold: no browser smooth scroll racing the jump, and the same link twice (the fold closed in
+    // between) opens it again although the hash does not change
     const click = (e) => {
-      const a = e.target.closest?.('a[href^="#"]');
-      if (a && a.getAttribute("href") === location.hash) setTimeout(go, 0);
+      const a = e.target.closest?.('a[href^="#"]'), id = a && decodeURIComponent(a.getAttribute("href").slice(1));
+      if (!id || !(id === "more" || MORE.includes(id))) return;
+      e.preventDefault();
+      if (location.hash !== "#" + id) history.pushState(null, "", "#" + id);
+      go();
     };
     go();
     addEventListener("hashchange", go);

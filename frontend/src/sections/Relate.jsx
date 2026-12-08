@@ -86,12 +86,12 @@ function Decisions() {
         <div className="panel">
           <div className="panel-head">What a guard refused, and why</div>
           <pre className="log rl-code">{cypher(ASK_REFUSED)}</pre>
-          <table className="rl-rows"><tbody>{REFUSED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table>
+          <div className="rl-scroll"><table className="rl-rows"><thead><tr><th>t.name</th><th>r.why</th></tr></thead><tbody>{REFUSED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table></div>
         </div>
         <div className="panel">
           <div className="panel-head">What each session changed, and whether the read-back showed it</div>
           <pre className="log rl-code">{cypher(ASK_CHANGED)}</pre>
-          <table className="rl-rows"><tbody>{CHANGED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table>
+          <div className="rl-scroll"><table className="rl-rows"><thead><tr><th>c.tool</th><th>name or path</th><th>c.verified_by</th><th>c.verified</th></tr></thead><tbody>{CHANGED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table></div>
         </div>
       </div>
       <p className="rl-ask-note"><code>null</code>: no read takes the write's arguments, so inserted rows are not read back
@@ -129,7 +129,7 @@ export default function Relate() {
         <pre className="log rl-model" aria-label="The graph model">{MODEL}</pre>
         <div className="rl-pair">
           <div className="panel">
-            <div className="panel-head">Search, then walk: the first two statements for the Slack example above, as Relate ran them</div>
+            <div className="panel-head">Search, then walk: the first two statements for the Slack example (Try the tool graph), as Relate ran them</div>
             <pre className="log rl-code">{cypher(QUERY)}</pre>
           </div>
           <div className="rl-side">
