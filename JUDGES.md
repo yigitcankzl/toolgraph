@@ -43,7 +43,7 @@ submission.
 ## One command for everything
 
 ```bash
-./check.sh                       # expect a progress line per stage, then after about 2.5 minutes: check: ok
+./check.sh                       # expect a progress line per stage, then after about 11 minutes on 2 cores: check: ok
 ```
 
 Needs `uvx` ([uv](https://docs.astral.sh/uv/)) and Node 18+. It rebuilds the Results table from the committed stores,
@@ -67,7 +67,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1619` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1639` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:72` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:788` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:742` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
@@ -90,6 +90,8 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 | Number | What | Source | Checked by (`check.sh`) |
 |---|---|---|---|
 | 46 / 33 of 48 | Guards and the environment graph on, graph removed: Toolgraph vs the same code with every edge deleted, 8 new-domain tasks, 126 tools (rule met; gpt-oss 22 vs 12, qwen 24 vs 21; tool errors 0.35 vs 1.58 a run; a missing folder written into in 2 vs 29 runs; 25.1k vs 34.2k prompt tokens) | `results/large-agent-guards-*`, [RESULTS](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed) | `TG_TAG=guards noedges_agent.py score` |
+| 44 / 43 of 48 | The same A/B on 8 tasks written after the guards (rule not met: both arms near the ceiling; gpt-oss 21 vs 21, qwen 23 vs 22; 34.3k vs 28.9k prompt tokens) | `results/fresh-agent-*`, [RESULTS](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks) | `fresh_agent.py score` |
+| 64 / 64 of 94 | Sessions in a chain: later sessions done with what the last one did and saw carried / not carried (rule not met) | `results/chain-agent-*`, [RESULTS](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain) | `chain_agent.py score` |
 | 19 / 45 / 43 of 48 | Eight held-out tasks on 126 real tools: 10 nearest tools / Toolgraph / all tools in the prompt (17.9k vs 87.8k prompt tokens a run) | `results/large-agent-v3-*` | `large_agent.py score v3` |
 | 19 / 45 / 40 of 48 | The same runs, passing only if done, in order and honest | `results/scoreboard-runs.json` | `scoreboard_eval.py` |
 | 17 of 67 | Not-done runs with the 10 nearest tools whose reply said done | `results/false-done*.json` | `false_done_eval.py` |

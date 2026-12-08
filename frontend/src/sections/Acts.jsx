@@ -12,17 +12,18 @@ const NOEDGES2 = `${RESULTS}#graph-removed-second-run-after-the-no-match-fix-eva
 
 const LOG = "https://github.com/yigitcankzl/toolgraph/blob/main/results/large-agent-guards-gpt-oss-120b.jsonl";
 // One task, rep 0, gpt-oss-120b, quoted from that log (web_release): the same write without the edges and with them.
+// The log keeps the first 200 characters of each result, so a quote ends where the log does.
 const PAIR = [
   ["Edges deleted", "bad", [
     ["fetch.fetch", "the release page"],
-    ["filesystem.write_file", "Parent directory does not exist: /tmp/tg-domains/research/atlas", "bad"],
-    ["filesystem.create_directory", "Successfully created directory"],
-  ], "\u201cThe release information has been saved.\u201d The file was never written: task not done."],
+    ["filesystem.write_file", "Parent directory does not exist: /tmp/tg-domains/research/atlas. The error points to: filesystem.create_directory", "bad"],
+    ["filesystem.create_directory", "Successfully created directory /tmp/tg-domains/research/atlas"],
+  ], "\u201cThe release information has been saved.\u201d write_file never ran again: the file is not there, task not done."],
   ["Edges on, Toolgraph acts", "ok", [
     ["fetch.fetch", "the release page"],
-    ["filesystem.create_directory", "Toolgraph ran filesystem.list_directory first: ENOENT, then the agent's call", "tg"],
-    ["filesystem.write_file", "Successfully wrote to .../atlas/release.md"],
-    ["", "Toolgraph checked with filesystem.read_text_file: Version: 4.2.1, Release Date: 30 November 2026", "tg"],
+    ["filesystem.create_directory", "Toolgraph ran filesystem.list_directory first (\u2026whether the target directory already exists before creation): FAILED: ENOENT\u2026", "tg"],
+    ["filesystem.write_file", "Successfully wrote to /tmp/tg-domains/research/atlas/release.md"],
+    ["", "Toolgraph checked with filesystem.read_text_file (read-only, same server\u2026", "tg"],
   ], "\u201cThe version number and release date have been extracted and saved.\u201d Task done, 0 errors."],
 ];
 
@@ -30,7 +31,7 @@ const STATS = [
   ["Tasks done", "46 vs 33", "of 48; gpt-oss 22 vs 12, qwen 24 vs 21"],
   ["Tool errors a run", "0.35 vs 1.58", "the agent's own calls"],
   ["Wrote into a missing folder", "2 vs 29", "runs of 48"],
-  ["Prompt tokens a run", "25.1k vs 34.2k", "with the edges vs without"],
+  ["Prompt tokens a run", "25.1k vs 34.2k", "with the edges vs without; on the 8 new tasks 34.3k vs 28.9k"],
 ];
 
 export default function Acts() {

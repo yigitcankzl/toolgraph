@@ -1,7 +1,9 @@
 # Toolgraph
 
-**Memory that acts at every tool call.** Your agent writes into the table that is already there, creates the folder
-first, and knows what yesterday's session left failing. Toolgraph keeps what an agent needs to know while using tools
+**Memory that acts at every tool call.** Your agent is stopped before it writes into a table that isn't there, creates
+the folder first, and knows what yesterday's session left failing. It doesn't take the agent's word that a write landed:
+it reads it back, and every refusal and read-back is kept in the graph, so one Cypher query shows what was stopped and
+which writes were confirmed. Toolgraph keeps what an agent needs to know while using tools
 in Neo4j Relate and acts on it when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs
 the guards), plus a Claude Code plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks.
 It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
@@ -16,7 +18,7 @@ uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
 It finds the MCP config you already have, asks each server for its tools, builds your graph in `~/.toolgraph/` and
 replaces those servers with one `toolgraph` entry, after a backup (`--undo` restores it). Restart the agent; it now
 sees `find_tools` and `call_tool`. Without `--write` it only prints the change ([more](#use-it-with-your-own-agent)).
-The first run fetches the repo with its history, about 1 GB (the committed stores' past versions), about a minute.
+The first run downloads the repo with its history, about 350 MB (the committed stores' past versions; about 1 GB in uv's cache on disk), about a minute.
 In Claude Code, add the plugin too: `/plugin marketplace add yigitcankzl/toolgraph`, then
 `/plugin install toolgraph@toolgraph` ([what it adds](#claude-code-plugin)). From an agent framework's MCP client,
 with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents_agent.py).
@@ -33,7 +35,7 @@ edges, the other a copy with every edge deleted:
 | qwen3.6-35b-a3b | **24/24** | 21/24 |
 | Tool errors per run (the agent's calls) | **0.35** | 1.58 |
 | Wrote into a folder that did not exist | **2 runs** | 29 runs |
-| Prompt tokens per run | **25.1k** | 34.2k |
+| Prompt tokens per run (on the 8 new tasks below: 34.3k vs 28.9k) | **25.1k** | 34.2k |
 
 **Why the graph has to act.** Memory in the prompt leaves it to the model to use it. With the same edges only in
 `find_tools`' answer, this comparison missed its rule twice (38 vs 29 and 41 vs 38 of 48:
@@ -42,7 +44,7 @@ edges, the other a copy with every edge deleted:
 With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that run the environment graph's line did not
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on. On 8 tasks
 written after the guards, the same comparison was 44 vs 43 of 48 (pre-registered, not met: both arms finished almost
-all; with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
+all; counted after the run: with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
 
 Across sessions, keeping what the last one did and saw did not raise how many later sessions finished (64 vs 64 of 94,
 8 chains of 3 sessions, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).
@@ -51,9 +53,9 @@ Across sessions, keeping what the last one did and saw did not raise how many la
 
 | | Kept in Relate as | What the agent gets at the call |
 |---|---|---|
-| **Tools, in order** | `(:Tool)-[:DEPENDS_ON {kind, required, reason}]->(:Tool)`, `FEEDS` (which result fills which argument), `VERIFIED_BY` (the read that shows a write landed) | `find_tools(task)` returns the few tools a task needs, in run order, each with its reason. The guards act on the edges: `call_tool` runs a read-only prerequisite first, refuses a skipped required step (once: it may have run outside the session) or a write into a table the listing lacks, and does the verify-read after a write |
+| **Tools, in order** | `(:Tool)-[:DEPENDS_ON {kind, required, reason}]->(:Tool)`, `FEEDS` (which result fills which argument), `VERIFIED_BY` (the read that shows a write landed) | `find_tools(task)` returns the few tools a task needs, in run order, each with its reason. The guards act on the edges: `call_tool` runs a read-only prerequisite first, refuses, once each, a skipped required step or a write into a table the listing lacks (either may be outside what the session saw), and does the verify-read after a write |
 | **What's there** | The environment graph, `<store>.env.rl`: `(:Table)-[:LISTED_BY]->(:Tool)` with its columns, `(:Dir)-[:CONTAINS]->(:File)` | The tables, columns and folders the agent saw, kept across sessions and marked stale by a DDL statement or a write; a later session gets a fresh listing from the graph instead of listing again |
-| **What happened last time** | `(:Session)-[:CHANGED]->(:Table\|:Dir\|:File)`, `(:Session)-[:LEFT_OPEN]->(:Failure)`, from the calls themselves | The next session opens with one line, e.g. `Last session (…): inserted 3 rows into items; created reports/sales/; git.git_push failed: Error: remote rejected the push (non-fast-forward) (not resolved).` |
+| **What happened last time** | `(:Session)-[:CHANGED {verified_by, verified}]->(:Table\|:Dir\|:File)`, `(:Session)-[:LEFT_OPEN]->(:Failure)`, `(:Session)-[:REFUSED {why}]->(:Tool)`, from the calls and the guards themselves | What each session changed, whether the read-back confirmed it, and what a guard stopped and why ([query it](#ask-the-graph-what-happened)). The next session opens with one line, e.g. `Last session (…): inserted 3 rows into items; created reports/sales/; git.git_push failed: Error: remote rejected the push (non-fast-forward) (not resolved).` |
 | **What worked** | The experience memory, `<store>.memory.rl`: `(:Skill)-[:USES]->(:Tool)` `DISTILLED_FROM` runs, `(:AntiPattern)`, `(:FailsHere)` facts | Skills and anti-patterns learned from runs; a tool that failed the same way in two sessions is proposed as a "fails here" fact and, once you accept it, is no longer handed over as a step; `run_workflow` replays an accepted skill with no LLM per step. In Claude Code, Bash too: ``Toolgraph: `npm test` failed here before (Cannot find module 'vitest'); `npm install` fixed it (once).`` |
 
 The first answer of a session also says what stayed out of the context, e.g. on the 8 servers of `large.rl`:
@@ -73,7 +75,7 @@ more than the schemas would ([details](docs/features.md#how-it-works-step-by-ste
 | Relate | Embedded, single-file mode: every tool graph is a committed `stores/*.rl`, with the environment and memory stores next to it ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
 | Needs | Python 3.11+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
-| Check the scores | `./check.sh`, keyless, about 2.5 minutes: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
+| Check the scores | `./check.sh`, keyless, about 11 minutes on 2 cores: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
 | Where edges come from | An LLM reads each tool definition once and writes `DEPENDS_ON` edges, each with a reason and a source; they are reviewed as a text diff (`stores/large.edges.txt`). Serving needs no LLM |
 | Built | During the contest period: first commit 2026-12-02, after the Nov 11, 2026 start; no earlier code ([Built with](#built-with-ai-tools-and-third-parties)) |
 | Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; every store under 50 MB, no Git LFS; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
@@ -146,7 +148,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   DISTILLED_FROM done runs, AVOIDS a failed call) and the environment below (a Table LISTED_BY `list_tables`, a folder
   CONTAINS its files); on `large.rl` from a recorded session on the real sqlite and filesystem servers
   (`demos/layers_demo.py --record`), an empty layer says how to fill it.
-- `./check.sh` (about 2.5 minutes, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
+- `./check.sh` (about 11 minutes on 2 cores, a progress line per stage; needs `uvx` from [uv](https://docs.astral.sh/uv/), e.g. `pip install uv`, Node 18+ and
   network the first time): every agent run re-scored from its committed log.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
@@ -166,6 +168,21 @@ relate --load stores/demo.rl "MATCH (:Tool {name:'filesystem.move_file'})-[:DEPE
 # Neo4j's MCP tools measured failing on Relate, the tool to use instead, and why
 relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.instead_why IS NOT NULL RETURN t.name, f.name, d.instead_why"
 ```
+
+### Ask the graph what happened
+
+The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
+read-back confirmed a write and what a guard stopped and why. On the recorded session (five `serve.py` sessions on the
+real sqlite and filesystem servers, `demos/layers_demo.py --record`):
+
+```bash
+# what each session changed, and which read confirmed it (null: no read-back edge, e.g. sqlite's write_query)
+relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN s.task, c.tool, coalesce(x.name, x.path), c.verified_by, c.verified"
+# what a guard refused, and why (empty here: those sessions skipped no step; tests/test_guards.py fills it)
+relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Tool) RETURN s.task, t.name, r.why"
+```
+
+On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`.
 
 ## Use case
 
@@ -247,8 +264,8 @@ tool graph, <store>.rl (committed)
 environment graph and session handoff, <store>.env.rl (written by serve.py)
 (:Table {server, name, seen_at, described_at, stale})-[:LISTED_BY]->(:Tool)   (:Table)-[:HAS_COLUMN]->(:Column {name, type})
 (:Dir {server, path, seen_at, stale})-[:CONTAINS]->(:Dir|:File)   (:Dir)-[:LISTED_BY]->(:Tool)
-(:Session {started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows}]->(:Table|:File|:Dir|:Effect)
-(:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})
+(:Session {started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows, verified_by, verified}]->(:Table|:File|:Dir|:Effect)
+(:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})   (:Session)-[:REFUSED {at, why}]->(:Tool)   what a guard stopped
 
 experience memory, <store>.memory.rl (written by serve.py)
 (:Run)-[:STEP {i, ok, error, args}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)
@@ -358,7 +375,7 @@ uv run --script examples/openai_agents_agent.py           # needs the key in .en
 uv run --script examples/openai_agents_agent.py --check   # keyless, no LLM: starts serve.py through the SDK, lists its tools (check.sh)
 ```
 
-Run 4 times on 2026-12-08 (openai-agents 0.26.2, gpt-oss-120b, `serve.py` keyless). In one run the guards ran
+Run by hand 4 times on 2026-12-08 (openai-agents 0.26.2, gpt-oss-120b, `serve.py` keyless; not logged in `results/`, not a measurement). In one run the guards ran
 `sqlite.list_tables` before the agent's INSERT and refused a write into a `products` table the listing lacked. The task
 was done in 1 of 4: in the others the model created that table, named a tool wrongly or stopped with an empty reply.
 Other MCP frameworks (LangGraph's MCP adapters, ...) should work the same way; they were not tested.
