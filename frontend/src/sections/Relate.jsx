@@ -7,8 +7,8 @@ const ITEMS = [
     <>Cypher 25 <code>SEARCH</code> over a vector index with a key, a full-text index without; the filter to the servers you run sits inside the <code>SEARCH</code>.</>],
   ["Works out the run order inside the graph",
     <>Quantified path patterns walk back over the steps that run first and rank them in the same query; <code>SHORTEST</code> answers “why does A need B?”.</>],
-  ["Keeps what the agent saw and changed",
-    <>An environment store next to the tool graph: <code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code>, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, <code>(:Session)-[:CHANGED|LEFT_OPEN]-&gt;()</code>; a write sets <code>stale</code> on the listing it outdates.</>],
+  ["Keeps what the agent saw, changed and was refused",
+   <>An environment store next to the tool graph: <code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code>, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, <code>(:Session)-[:CHANGED {"{verified}"}]-&gt;()</code>, <code>(:Session)-[:REFUSED {"{why}"}]-&gt;(:Tool)</code>; a write sets <code>stale</code> on the listing it outdates.</>],
   ["Learns from runs, through review",
     <>A memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix into learned edges, skills and “fails here” facts. None enters the tool graph until someone accepts it.</>],
   ["Refuses broken maps",
@@ -17,11 +17,14 @@ const ITEMS = [
     <>Embedded single-file stores (<code>.rl</code>, <code>.env.rl</code>, <code>.memory.rl</code>), joined on the tool's name; also served over Bolt and MCP, and run in the browser via WebAssembly.</>],
 ];
 
+const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
+
 // The graph model, three layers joined on the tool's name (contracts.py, datagraph.py, memory.py GRAPH_TYPE)
 const MODEL = `tools     (:Tool)-[:DEPENDS_ON {kind, required, reason, source, stale}]->(:Tool)
           (:Tool)-[:FEEDS {from_field, to_param}]->(:Tool)   (:Tool)-[:VERIFIED_BY]->(:Tool)
 env       (:Table)-[:LISTED_BY]->(:Tool)   (:Table)-[:HAS_COLUMN]->(:Column)   (:Dir)-[:CONTAINS]->(:File)
-          (:Session)-[:CHANGED {tool, kind, rows}]->(:Table|:Dir|:File|:Effect)   (:Session)-[:LEFT_OPEN]->(:Failure)
+          (:Session)-[:CHANGED {tool, kind, rows, verified_by, verified}]->(:Table|:Dir|:File|:Effect)   (:Session)-[:LEFT_OPEN]->(:Failure)
+          (:Session)-[:REFUSED {at, why}]->(:Tool)
 memory    (:Run)-[:STEP {i, ok, error}]->(:Tool)   (:Tool)-[:LEARNED {support, contra, runs}]->(:Tool)
           (:Skill)-[:USES {i}]->(:Tool)   (:Skill)-[:DISTILLED_FROM]->(:Run)   (:Skill)-[:AVOIDS]->(:AntiPattern)-[:GROUNDED_IN]->(:Run)
           (:FailsHere {tool, error, count, instead, status})`;
@@ -54,6 +57,51 @@ const REFUSED = [
     "IntegrityError semantic error: ConstraintValidationFailed: `constraint_429da409` uniqueness"],
 ];
 
+// What the guards decided, as the environment graph keeps it: results/layers/large.env.rl (demos/layers_demo.py --record,
+// scripted calls on the real sqlite and filesystem servers, no LLM). One row per line, as JSON: tests/test_acts.py
+// checks each against the recording.
+const ASK_REFUSED = "MATCH (s:Session)-[r:REFUSED]->(t:Tool) RETURN t.name, r.why";
+const REFUSED_ROWS = [
+  ["sqlite.write_query", "table 'products' is not in sqlite.list_tables's result (items, orders) …"],
+];
+const ASK_CHANGED = "MATCH (s:Session)-[c:CHANGED]->(x) RETURN c.tool, coalesce(x.name, x.path), c.verified_by, c.verified";
+const CHANGED_ROWS = [
+  ["sqlite.write_query", "items", null, null],
+  ["sqlite.write_query", "orders", null, null],
+  ["filesystem.create_directory", "exports", "filesystem.directory_tree", true],
+  ["filesystem.write_file", "orders.csv", "filesystem.read_text_file", true],
+  ["filesystem.create_directory", "backup", "filesystem.directory_tree", true],
+  ["filesystem.write_file", "notes.txt", "filesystem.read_text_file", true],
+];
+const cell = (v) => (v === null ? <span className="rl-null">null</span> : v === true ? <span className="rl-ok">true</span> : String(v));
+
+function Decisions() {
+  return (
+    <div className="rl-ask">
+      <h3>Ask the graph what the guards did</h3>
+      <p>The agent saying “done” is not the record. Five sessions of scripted calls on the real sqlite and filesystem
+        servers (no model), the first one making the Graph Mug runs' mistake: an INSERT into a <code>products</code> table
+        the shop doesn't have.</p>
+      <div className="rl-ask-pair">
+        <div className="panel">
+          <div className="panel-head">What a guard refused, and why</div>
+          <pre className="log rl-code">{cypher(ASK_REFUSED)}</pre>
+          <table className="rl-rows"><tbody>{REFUSED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table>
+        </div>
+        <div className="panel">
+          <div className="panel-head">What each session changed, and whether the read-back showed it</div>
+          <pre className="log rl-code">{cypher(ASK_CHANGED)}</pre>
+          <table className="rl-rows"><tbody>{CHANGED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table>
+        </div>
+      </div>
+      <p className="rl-ask-note"><code>null</code>: no read takes the write's arguments, so inserted rows are not read back
+        yet; paths shortened to their last name, the reason to its first sentence. The next call wrote the mug into{" "}
+        <code>items</code>. In the measured agent runs no refusal fired. The
+        recording: <a href={`${BLOB}results/layers`}>results/layers</a>, with the queries in the README.</p>
+    </div>
+  );
+}
+
 const KEYWORDS = /\b(MATCH|OPTIONAL|SEARCH|IN|FULLTEXT|INDEX|FOR|LIMIT|SCORE|AS|WHERE|RETURN|ORDER|BY|DESC|UNWIND|CALL|WITH|CASE|WHEN|THEN|ELSE|END|AND|OR|IS|NULL|CREATE)\b/;
 const cypher = (src) => src.split(KEYWORDS).map((part, i) => (i % 2 ? <span key={i} className="rl-kw">{part}</span> : part));
 
@@ -63,10 +111,10 @@ export default function Relate() {
       <div className="wrap">
         <h2>How it works, on Neo4j Relate</h2>
         <p className="lead rl-lead">Toolgraph sits between your agent and your MCP servers. Three Relate stores open inside
-          it: the tools, the environment and the memory. Every line the agent gets, and every check at the call, comes from
-          Cypher over them.</p>
-        <img className="rl-arch" src={ARCH} width="1200" height="660" loading="lazy"
-             alt="Your agent calls find_tools and call_tool on Toolgraph, an MCP proxy whose guards act before and after each call on your unchanged MCP servers; Toolgraph reads and writes three Relate stores: the tools in order, what is there and what happened, and what worked." />
+          it: the tools, the environment and the memory. Every line the agent gets comes from Cypher over them, and every
+          check at the call reads them.</p>
+        <a href={ARCH} className="rl-arch-link" aria-label="Open the architecture diagram full size"><img className="rl-arch" src={ARCH} width="1200" height="660" loading="lazy"
+             alt="Your agent calls find_tools and call_tool on Toolgraph, an MCP proxy whose guards act before and after each call on your unchanged MCP servers; Toolgraph reads and writes three Relate stores: the tools in order, what is there and what happened, and what worked." /></a>
         <div className="rl-grid">
           {ITEMS.map(([plain, feature]) => (
             <div className="rl-cell" key={plain}>
@@ -75,6 +123,7 @@ export default function Relate() {
             </div>
           ))}
         </div>
+        <Decisions />
         <details className="rl-fold">
         <summary>The graph model, the Cypher Relate ran, and what it refuses</summary>
         <pre className="log rl-model" aria-label="The graph model">{MODEL}</pre>

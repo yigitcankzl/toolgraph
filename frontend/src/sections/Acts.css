@@ -53,3 +53,8 @@
 /* the edges and the runs behind the numbers: closed until asked for */
 .ac-more { margin-top: 20px; }
 .ac-more > summary { cursor: pointer; font-size: 15px; color: var(--text); }
+.ac-verdict { margin: 6px 0 0; font-size: 14px; }
+.ac-verdict-bad { color: var(--bad-hi); }
+.ac-verdict-ok { color: var(--ok); }
+/* a phone: the whole graph, scaled to fit (all four steps in view; the calls below say the same in text) */
+@media (max-width: 600px) { .ac-graph { min-width: 0; } }

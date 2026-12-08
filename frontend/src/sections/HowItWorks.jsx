@@ -148,7 +148,8 @@ export default function HowItWorks() {
             <h3 className="hw-title">One call for the steps, the graph at every call</h3>
             <p>Your agent asks once, in plain words, and gets the steps in run order, each with its reason. Then{" "}
               <code>call_tool</code> acts on the same edges: it runs a read-only step first, refuses a skipped required
-              step or a write into a table the listing lacks, and reads back after a write.</p>
+              step or an INSERT into a table the listing lacks (once each), and reads a write back where the graph names a
+              read.</p>
             <p className="hw-small"><code>call_tool</code> forwards each call to the real server and records it: what the
               listing tools returned, what the session changed and left failing, and the runs that become{" "}
               <a href="#skills">skills</a>. The first answer also says what stayed out of the context, e.g. on 8

@@ -26,10 +26,10 @@
   <text x="440" y="156" fill="#f2f2f4" font-size="19" font-weight="600">Toolgraph <tspan fill="#a0a0ab" font-size="14.5" font-weight="400">MCP proxy, serve.py, the guards</tspan></text>
   <text x="440" y="190" fill="#9d8cff" font-size="14.5" font-weight="600">Before the call</text>
   <text x="440" y="210" fill="#a0a0ab" font-size="13.5">runs the read-only step the graph says comes first;</text>
-  <text x="440" y="228" fill="#a0a0ab" font-size="13.5">refuses, once, a skipped required step or a write</text>
+  <text x="440" y="228" fill="#a0a0ab" font-size="13.5">refuses, once, a skipped required step or an INSERT</text>
   <text x="440" y="246" fill="#a0a0ab" font-size="13.5">into a table the listing doesn't show</text>
   <text x="440" y="278" fill="#9d8cff" font-size="14.5" font-weight="600">After the call</text>
-  <text x="440" y="298" fill="#a0a0ab" font-size="13.5">reads the write back (its VERIFIED_BY edge), and</text>
+  <text x="440" y="298" fill="#a0a0ab" font-size="13.5">reads the write back where the graph names a read;</text>
   <text x="440" y="316" fill="#a0a0ab" font-size="13.5">keeps what happened: the agent's word is not the record</text>
 
   <line x1="826" y1="230" x2="892" y2="230" stroke="#a0a0ab" stroke-width="2" marker-end="url(#ar)"/>

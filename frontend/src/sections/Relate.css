@@ -32,3 +32,16 @@
   .rl-cell h3 { font-size: 17px; margin-bottom: 4px; }
   .rl-cell p { font-size: 14px; line-height: 1.5; }
 }
+
+/* what the guards decided, from the recording (Relate.jsx Decisions) */
+.rl-ask { margin-top: 40px; }
+.rl-ask h3 { font-size: 22px; margin-bottom: 8px; }
+.rl-ask > p { max-width: 72ch; color: var(--mute); font-size: 15px; }
+.rl-ask-pair { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; margin-top: 16px; align-items: start; }
+.rl-ask-pair .rl-code { border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rl-rows { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+.rl-rows td { padding: 6px 10px; border-top: 1px solid var(--line); color: var(--text); vertical-align: top; overflow-wrap: anywhere; }
+.rl-null { color: var(--label); }
+.rl-ask-note { margin-top: 12px; font-size: 14px !important; }
+@media (max-width: 960px) { .rl-ask-pair { grid-template-columns: 1fr; } }
+.rl-rows td:first-child { white-space: nowrap; }

@@ -108,7 +108,7 @@ function scenarios(cold, all) {
   if (cold) {
     const { flat, toolgraph } = cold.runs;
     list.push({ key: "cold", label: LABELS.cold, request: flat.request, flat, tg: toolgraph, model: flat.model, graph: cold.graph,
-                tally: "One recorded run of each, the opening example." });
+                tally: "Two recorded runs of each, the same outcome both times; the first of each shown." });
   }
   const held = all?.find((e) => e.id === "held-out");
   if (held) Object.keys(held.tasks).forEach((k) => list.push(pair(held, k)));

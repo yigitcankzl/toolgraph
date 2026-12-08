@@ -50,6 +50,23 @@ function Log({ title, badge, ok, rows, file }) {
   );
 }
 
+// the same result in one strip on the opening page (App.jsx, between the Acts pair and the demo); the full panel is in
+// the results fold, which #frontier-client opens
+export function NeoStrip() {
+  return (
+    <section className="fr-strip" aria-label="Codex on Neo4j's own MCP servers">
+      <div className="wrap fr-strip-in">
+        <p className="fr-strip-err"><code>get_neo4j_schema</code> on Relate: “{ALONE[0].out.split(". ")[0]}.”</p>
+        <p className="fr-strip-line">
+          Neo4j's own MCP servers, in front of the unmodified Codex CLI: calls to tools measured failing on Relate went{" "}
+          <b>{CODEX.known} → 0</b>, input tokens fell {CODEX.input}, {CODEX.done} runs done either way.{" "}
+          <a href="#frontier-client">The logs</a>
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export default function Frontier() {
   return (
     <section id="frontier-client" className="section fr" aria-labelledby="fr-title">

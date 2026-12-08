@@ -445,8 +445,9 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
         <p className="hero-sub">
-          Your agent sees the tables and folders before it writes. An INSERT into a table that isn't there is refused,
-          a write is read back where the graph names a read, and Neo4j Relate keeps what was run, refused and checked.
+          Your agent sees the tables and folders before it writes. An INSERT into a table that isn't there is refused
+          once, a write is read back where the graph names a read, and Neo4j Relate keeps what was run, refused and
+          checked.
         </p>
         <Install />
         <div className="hero-claim">

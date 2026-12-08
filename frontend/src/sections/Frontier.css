@@ -33,3 +33,11 @@
   .fr-stats > div:nth-child(3) { border-left: 0; }
   .fr-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
+
+/* the one-line strip on the opening page (NeoStrip) */
+.fr-strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--raise); }
+.fr-strip-in { padding-top: 28px; padding-bottom: 28px; }
+.fr-strip-err { margin: 0; max-width: none; font: 13px var(--mono); color: var(--bad-hi); overflow-wrap: anywhere; }
+.fr-strip-err code { color: var(--text); }
+.fr-strip-line { margin: 10px 0 0; font-size: 18px; color: var(--text); max-width: 72ch; }
+.fr-strip-line b { color: var(--violet); font-weight: 500; }

@@ -142,3 +142,4 @@ details[open]::details-content { block-size: auto; }
 .more-list { display: block; margin-top: 8px; max-width: 70ch; color: var(--mute); font-size: 16px; }
 .more > summary:hover .more-title { color: var(--violet); }
 .more > summary:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+main [id] { scroll-margin-top: 72px; }  /* a jump to a section clears the fixed nav */

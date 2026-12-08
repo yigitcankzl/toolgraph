@@ -4,7 +4,7 @@ import Hero, { HeroTry } from "./sections/Hero.jsx";
 import Acts from "./sections/Acts.jsx";
 import Knows from "./sections/Knows.jsx";
 import Demo from "./sections/Demo.jsx";
-import Frontier from "./sections/Frontier.jsx";
+import Frontier, { NeoStrip } from "./sections/Frontier.jsx";
 import Domains from "./sections/Domains.jsx";
 import HowItWorks from "./sections/HowItWorks.jsx";
 import Relate from "./sections/Relate.jsx";
@@ -39,9 +39,15 @@ function More() {
         el?.scrollIntoView({ behavior: "instant" });
       }, 250);
     };
+    // the same link twice (the fold closed in between) changes no hash: open it on the click as well
+    const click = (e) => {
+      const a = e.target.closest?.('a[href^="#"]');
+      if (a && a.getAttribute("href") === location.hash) setTimeout(go, 0);
+    };
     go();
     addEventListener("hashchange", go);
-    return () => removeEventListener("hashchange", go);
+    document.addEventListener("click", click);
+    return () => { removeEventListener("hashchange", go); document.removeEventListener("click", click); };
   }, []);
   return (
     <details id="more" className="more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -53,7 +59,8 @@ function More() {
       <section id="try" className="section">
         <div className="wrap">
           <h2>Type a task, see the tools it needs in run order</h2>
-          <HeroTry />
+          {/* mounted on open: its catalog answers can take seconds and app.py answers one request at a time */}
+          {open && <HeroTry />}
         </div>
       </section>
       <div id="measured" />
@@ -75,6 +82,7 @@ export default function App() {
       <main>
         <Hero />
         <Acts />
+        <NeoStrip />
         <Demo />
         <Relate />
         <More />
