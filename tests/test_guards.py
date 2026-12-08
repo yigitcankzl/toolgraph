@@ -82,7 +82,7 @@ def main():
                                                                      ("git.git_commit", {"repo_path": "/tmp/r", "message": "m"})])
         assert not bad and text.startswith("Toolgraph ran sqlite.list_tables first (Read the list of existing tables to confirm "
                                            "the table referenced in the query): [{'name': 'items'}, {'name': 'orders'}]"), text
-        assert "[{'affected_rows': 1}]" in text and "read_query" not in text, text  # read_query: a hedged state_read, not run
+        assert "[{'affected_rows': 1}]" in text and "ran sqlite.read_query" not in text, text  # read_query: a hedged state_read, not run
         assert rbad and refused == ("Toolgraph: not called: git.git_add must run first (Changes must be staged before a commit "
                                     "can succeed). If it already ran outside this session, call again with the same arguments."), refused
         # the same call again goes through (git add may have run in a shell), said so
@@ -134,6 +134,9 @@ def main():
         # on by default (unset), off with TOOLGRAPH_GUARDS=0
         [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards=None)
         assert not bad and text.startswith(("Toolgraph ran", "Toolgraph, from the environment graph")), text
+        # the graph names a read (write_query VERIFIED_BY read_query) that the INSERT's arguments do not fill: said, not silent
+        assert text.rstrip().endswith("Toolgraph: not read back: sqlite.read_query needs arguments this call does not give; check the "
+                             "write yourself if it matters."), text
         served(d)
         [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards="0")
         assert not bad and not text.startswith("Toolgraph ran") and served(d) == [("write_query", {"query": mug})], text

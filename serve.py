@@ -1272,12 +1272,13 @@ def provenance(db, name, arguments):
 
 def verify_after(db, call, name, arguments, out):
     """Guard 3, after a successful call that changes state: its VERIFIED_BY read run once with arguments taken from the
-    call's own (derived; else nothing: an SQL write has none, so it is not read back) -> one line, or None. The
+    call's own (derived; when they do not fill it, one line saying the write was not read back; with no read named,
+    as an SQL write, None) -> one line, or None. The
     environment graph keeps whether the read showed the write (shows_write)."""
     v = verify_entry(db, name) if not out.get("isError") and changes_state(db, name) else None
     a = derived(v["input_schema"], arguments) if v else None
-    if a is None:
-        return None
+    if a is None:  # the graph names a read, but this call's arguments do not fill it: say so, not silence
+        return v and f"Toolgraph: not read back: {v['name']} needs arguments this call does not give; check the write yourself if it matters."
     AUTO[0] = True  # like a step run first: memory keeps the read, skills leave it out
     try:
         got = call(v["name"], a)
