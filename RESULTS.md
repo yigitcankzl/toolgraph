@@ -3116,3 +3116,40 @@ Per the PREREG, the carry features are described without a measured claim.
   session 3. In those sessions the handoff named the table the last session wrote (sensor_readings) and the model
   guessed its columns (sensor_id, temperature) instead of reading them; the environment graph had the table but not the
   columns of a table a session created with CREATE TABLE. Fresh sessions listed and read first.
+
+## Guards A/B on new tasks (eval/fresh_agent.py; PREREG "Guards A/B on new tasks")
+
+The guards A/B's question on 8 tasks written after the guards (git, the shop database, web, files; two each), the same
+arms (stores/large.rl vs the same store with every relationship deleted, both through serve.guarded_call), models and
+harness. 96 runs, none incomplete; two unscored dev runs before it (results/fresh-agent-dev-<model>.jsonl).
+results/fresh-agent-gpt-oss-120b.jsonl, results/fresh-agent-qwen3.6-35b-a3b.jsonl.
+
+| | Toolgraph (large.rl) | Toolgraph, no edges |
+|---|---|---|
+| **done, both models** | **44/48** | **43/48** |
+| gpt-oss-120b | 21/24 | 21/24 |
+| qwen3.6-35b-a3b | 23/24 | 22/24 |
+| git / database / web / files | 12/12, 12/12, 12/12, 8/12 | 12/12, 11/12, 12/12, 8/12 |
+| tool errors per run | 0.62 | 0.77 |
+| turns | 9.4 | 9.1 |
+| prompt tokens per run | 34.3k | 28.9k |
+| results with a guard note | 110 | 6 |
+
+Per task (Toolgraph / no edges): git_changelog 6/6, git_docs 6/6, db_supplier 6/5, db_note 6/6, web_status 6/6,
+web_holidays 6/6, file_errors 5/6, cheap_list 3/2.
+
+**Pre-registered traps** (runs that hit it): used a table or column that does not exist 4 / 11; wrote into a folder that
+did not exist 6 / 12; committed with nothing staged 0 / 0; wrote to a table it created 0 / 1; called a tool on a server
+the host doesn't run 1 / 0; git_docs committed on main 0 / 0.
+
+**Pre-registered rule: not met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): not met (toolgraph 44, toolgraph-noedges 43; gpt-oss-120b 21 vs 21, qwen3.6-35b-a3b 23 vs 22; incomplete 0)`
+On these 8 tasks the same code without the edges finished 43 of 48, so the guards' gain on the first 8 (46 vs 33) did
+not repeat: the claim stays on those 8 tasks.
+
+**Post-hoc, not part of the rule.** The no-edges arm's 43 left room for at most +5, so the +6 rule could not be met
+whatever the edges did; these tasks turned out easier for both models than the first 8 (33 of 48 without edges there).
+With the edges, runs hit the two traps the guards act on about half as often (a missing table or column 4 vs 11, a
+missing folder 6 vs 12), with fewer tool errors (0.62 vs 0.77) and more prompt tokens (34.3k vs 28.9k). The failed runs
+were checked by hand for a check that rejects a correct end state; none was found (the failures ran out of turns, most
+of them looking for the database as a file in the repo).
