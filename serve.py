@@ -1133,6 +1133,7 @@ RETURN p.name AS p, d.kind AS kind, d.required AS req, d.stale AS stale, d.reaso
 WRITE_INTO = re.compile(r"^\s*(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from|replace\s+into)\s+[`\"\[]?([\w.]+)", re.I)
 session_results = {}  # guarded_call: each tool's last successful result in this session, (call number, server wrote after it?, text)
 session_called = set()  # guarded_call: every tool called in this session, failed or not
+REFUSED = set()  # (tool, arguments) refused once for a missing required step: a second identical call runs
 AUTO = [False]  # guarded_call is running a prerequisite itself (ponytail: one flag, not per thread; run_code threads may mislabel a step)
 ENV = os.environ.get("TOOLGRAPH_ENV", "on") != "off"  # the environment graph (datagraph.Env, <store>.env.rl); off: not kept or read
 env_graph = None  # main(): the session's datagraph.Env, or None
@@ -1157,9 +1158,11 @@ def context_line(full, servers, meta, answers, tools, chars):
     answers / tools / chars = the find_tools answers so far, the tools they returned and their text."""
     loaded = (f"{answers} find_tools answer{'s' * (answers != 1)} with {tools} tool{'s' * (tools != 1)} (~{kilo(chars // 4)})"
               if answers else "no find_tools answer yet")
+    more = sum(meta) + chars // 4 >= sum(full.values())
     return (f"Toolgraph context: {len(full)} tools on {servers} running server{'s' * (servers != 1)} (~{kilo(sum(full.values()))} "
             f"tokens of schemas) stay out of your context; this session loaded {len(meta)} meta tools "
-            f"(~{kilo(sum(meta))}) and {loaded}.")
+            f"(~{kilo(sum(meta))}) and {loaded}." + (" That is more than the schemas themselves: with this few tools, "
+                                                     "connecting the servers directly costs less context." if more else ""))
 
 
 def changes_state(db, name):
@@ -1302,9 +1305,13 @@ def guarded_call(db, call, name, arguments, done, mem=None):
         return checked_call(db, call, name, arguments, done, mem)
     say = lambda note: {"content": [{"type": "text", "text": note}], "isError": True}
     run, block = guard_before(db, name, arguments, done)
+    pre, key = [], (name, json.dumps(arguments, sort_keys=True, default=str))
+    if block and key not in REFUSED:  # the graph only sees this session's calls: the same call again goes through
+        REFUSED.add(key)
+        return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) +
+                   ". If it already ran outside this session, call again with the same arguments.")
     if block:
-        return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) + ".")
-    pre = []
+        pre.append("Toolgraph: called on the second try, though " + ", ".join(p for p, _ in block) + " did not run in this session.")
     for p, why, a in run:
         if (seen := env_graph.known(p, a) if env_graph else None):  # a fresh answer in the environment graph: not run again
             session_results[p] = (max([i for i, *_ in session_results.values()], default=0) + 1, False, seen[0])

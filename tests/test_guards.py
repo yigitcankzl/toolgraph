@@ -77,14 +77,19 @@ def main():
                                   for s in ("sqlite", "git", "filesystem")}}, open(d / "servers.json", "w"))
         mug = "INSERT INTO items (name, price) VALUES ('Graph Mug', 12.5)"
         # 1. guard_before
-        [(text, bad), (refused, rbad)] = session(d, [("sqlite.write_query", {"query": mug}),
-                                                      ("git.git_commit", {"repo_path": "/tmp/r", "message": "m"})])
+        [(text, bad), (refused, rbad), (again, abad)] = session(d, [("sqlite.write_query", {"query": mug}),
+                                                                     ("git.git_commit", {"repo_path": "/tmp/r", "message": "m"}),
+                                                                     ("git.git_commit", {"repo_path": "/tmp/r", "message": "m"})])
         assert not bad and text.startswith("Toolgraph ran sqlite.list_tables first (Read the list of existing tables to confirm "
                                            "the table referenced in the query): [{'name': 'items'}, {'name': 'orders'}]"), text
         assert "[{'affected_rows': 1}]" in text and "read_query" not in text, text  # read_query: a hedged state_read, not run
         assert rbad and refused == ("Toolgraph: not called: git.git_add must run first (Changes must be staged before a commit "
-                                    "can succeed)."), refused
-        assert served(d) == [("list_tables", {}), ("write_query", {"query": mug})]  # git_commit never reached the server
+                                    "can succeed). If it already ran outside this session, call again with the same arguments."), refused
+        # the same call again goes through (git add may have run in a shell), said so
+        assert not abad and again.startswith("Toolgraph: called on the second try, though git.git_add did not run in this session."), again
+        got = served(d)
+        assert got == [("list_tables", {}), ("write_query", {"query": mug}),  # the first git_commit never reached the server
+                       ("git_commit", {"repo_path": "/tmp/r", "message": "m"}), ("git_log", {"repo_path": "/tmp/r"})], got  # its verify-read
         # 2. provenance
         [_, (note, bad), (refused, rbad)] = session(d, [("sqlite.list_tables", {}), ("sqlite.describe_table", {"table_name": "productz"}),
                                                        ("sqlite.write_query", {"query": mug.replace("items", "products")})])

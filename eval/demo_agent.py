@@ -112,7 +112,7 @@ def run_one(model, arm, scenario, db):
         import tempfile
         import datagraph
         serve.GUARDS = True
-        serve.session_results.clear(), serve.session_called.clear(), serve.last_arguments.clear()
+        serve.session_results.clear(), serve.session_called.clear(), serve.last_arguments.clear(), serve.REFUSED.clear()
         envdir = tempfile.mkdtemp(prefix="tg-ab-env-")
         serve.env_graph = datagraph.Env(f"{envdir}/env.rl")
         raw = call
