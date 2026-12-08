@@ -23,7 +23,7 @@ FAKE = r'''
 import json, sys
 ANSWERS = {"list_tables": "[{'name': 'items'}, {'name': 'orders'}]", "write_query": "[{'affected_rows': 1}]",
            "describe_table": "[{'name': 'id', 'type': 'INTEGER'}]", "read_text_file": "hello from the file",
-           "write_file": "Successfully wrote to /tmp/tg-guards/a.txt"}
+           "write_file": "Successfully wrote to /tmp/tg-guards/a.txt", "git_log": "commit 1a2b3c m"}
 log = open(sys.argv[2], "a")
 for line in sys.stdin:
     m = json.loads(line)
@@ -115,6 +115,10 @@ def main():
                                          "write_file's object (file); it takes the same path): hello from the file"), text
         assert served(d) == [("write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"}),
                              ("read_text_file", {"path": "/tmp/tg-guards/a.txt"})]
+        # a read-back that does not show what was written says so (the fake file still holds the old text)
+        [(text, bad)] = session(d, [("filesystem.write_file", {"path": "/tmp/tg-guards/a.txt", "content": "new text"})])
+        assert not bad and "it does not show what was written: hello from the file" in text, text
+        served(d)
         # the guards' decisions are kept in the environment graph: what was refused and why, which write was read back
         import datagraph
         env = datagraph.Env(d / "g.rl.env.rl")
@@ -124,6 +128,7 @@ def main():
         checked = {(r["t"], r["by"], r["ok"]) for r in env.db.execute("MATCH (:Session)-[r:CHANGED]->() RETURN r.tool AS t, "
                                                                      "r.verified_by AS by, r.verified AS ok")}
         assert ("filesystem.write_file", "filesystem.read_text_file", True) in checked and \
+               ("filesystem.write_file", "filesystem.read_text_file", False) in checked and \
                ("git.git_commit", "git.git_log", True) in checked, checked
         env.close()
         # on by default (unset), off with TOOLGRAPH_GUARDS=0

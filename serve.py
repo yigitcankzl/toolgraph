@@ -1272,7 +1272,8 @@ def provenance(db, name, arguments):
 
 def verify_after(db, call, name, arguments, out):
     """Guard 3, after a successful call that changes state: its VERIFIED_BY read run once with arguments taken from the
-    call's own (derived; else nothing) -> one line, or None."""
+    call's own (derived; else nothing: an SQL write has none, so it is not read back) -> one line, or None. The
+    environment graph keeps whether the read showed the write (shows_write)."""
     v = verify_entry(db, name) if not out.get("isError") and changes_state(db, name) else None
     a = derived(v["input_schema"], arguments) if v else None
     if a is None:
@@ -1285,8 +1286,19 @@ def verify_after(db, call, name, arguments, out):
     finally:
         AUTO[0] = False
     remember(db, v["name"], got)
-    kept("checked", name, v["name"], not got.get("isError"))
-    return f"Toolgraph checked with {v['name']} ({v['reason']}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:600]
+    ok = not got.get("isError") and shows_write(arguments, a, error_text(got))
+    kept("checked", name, v["name"], ok)
+    return (f"Toolgraph checked with {v['name']} ({v['reason']}): " + ("FAILED: " if got.get("isError") else "" if ok else
+            "it does not show what was written: ") + " ".join(error_text(got).split())[:600])
+
+
+def shows_write(arguments, read_args, text):
+    """Does the read's result show what the write wrote? Each string argument the read was not given (a file's content,
+    a commit message) must be in it, its first 200 characters, whitespace aside; with none (a path the read takes as
+    well), the read succeeding on that path is the check."""
+    flat = " ".join((text or "").split())
+    return all(" ".join(v.split())[:200] in flat for k, v in arguments.items()
+               if isinstance(v, str) and v.strip() and v not in read_args.values())
 
 
 def remember(db, name, out):
