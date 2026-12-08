@@ -40,7 +40,9 @@ edges, the other a copy with every edge deleted:
 [1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges),
 [2](RESULTS.md#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix)).
 With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that run the environment graph's line did not
-reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on.
+reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on. On 8 tasks
+written after the guards, the same comparison was 44 vs 43 of 48 (pre-registered, not met: both arms finished almost
+all; with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
 
 Across sessions, keeping what the last one did and saw did not raise how many later sessions finished (64 vs 64 of 94,
 8 chains of 3 sessions, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).

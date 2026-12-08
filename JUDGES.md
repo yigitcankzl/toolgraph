@@ -113,7 +113,8 @@ argument repair has no measured effect, the first two Neo4j runs lost to all too
 graph's edges missed its rule twice (Toolgraph 38 vs 29 and 41 vs 38 of 48; qwen did as well without the edges), and carrying
 what the last session did and saw across a chain of sessions missed both its rules (64 vs 64 of 94 later sessions done;
 gpt-oss 24 vs 30; a guessed table or column 10 vs 2, fixed since). The guards that met their rule (46 vs 33) were
-written after those two runs, on the same 8 tasks, and the no-edges arm moved between 29 and 38 across its three runs.
+written after those two runs, on the same 8 tasks, and the no-edges arm moved between 29 and 38 across its three runs;
+on 8 tasks written after the guards the same comparison missed its rule (44 vs 43 of 48, both arms near the ceiling).
 The guards are the proxy's (`serve.py`); the Claude Code plugin adds the same notes, store-fact denials and the
 unlisted-table denial at its hooks, but does not run prerequisites or read back, and it was not in the measured runs. See
 README [Limitations](README.md#limitations) and the [graph-removed runs](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges).
