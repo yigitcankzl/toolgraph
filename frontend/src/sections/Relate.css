@@ -48,3 +48,7 @@
 .rl-ask-note { margin-top: 12px; font-size: 14px !important; }
 @media (max-width: 960px) { .rl-ask-pair { grid-template-columns: minmax(0, 1fr); } }
 .rl-rows td:first-child, .rl-rows td:nth-child(3) { white-space: nowrap; }
+.rl-ask-run { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.rl-ask-run span { color: var(--mute); font-size: 14px; max-width: 70ch; }
+.rl-took { color: var(--violet); }
+[data-theme="light"] .rl-arch { filter: invert(1) hue-rotate(180deg); }  /* the diagram is drawn dark: light page, light diagram */

@@ -1,6 +1,7 @@
 """The page's Acts graph (frontend/src/sections/Acts.jsx EDGES) quotes three edges of stores/large.rl: each is there,
 with that relationship, kind and reason, keyless. The Relate section's decision rows (Relate.jsx REFUSED_ROWS,
-CHANGED_ROWS) are the committed recording's (results/layers/large.env.rl), row for row.
+CHANGED_ROWS) are the committed recording's (results/layers/large.env.rl), row for row, and site/large.env.json (the
+page runs the two queries on it in Relate WebAssembly) is that recording exported (scripts/export_env.py).
 .venv/bin/python tests/test_acts.py"""
 import re
 from pathlib import Path
@@ -37,4 +38,8 @@ with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to 
 page = quoted("REFUSED_ROWS")
 assert len(page) == len(refused) and all(t == rt and w.removesuffix(" …") in rw for (t, w), (rt, rw) in zip(page, refused)), (page, refused)
 assert sorted(quoted("CHANGED_ROWS"), key=str) == sorted(changed, key=str), (quoted("CHANGED_ROWS"), changed)
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+import export_env
+assert (ROOT / "site/large.env.json").read_text() == export_env.export(), "site/large.env.json: run scripts/export_env.py"
 print("acts: ok")

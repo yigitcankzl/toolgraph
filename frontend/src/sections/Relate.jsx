@@ -1,5 +1,7 @@
 // Built on Neo4j Relate: what Relate does for Toolgraph, plain words first, the feature second (see frontend/DESIGN.md).
+import { useState } from "react";
 import ARCH from "../../../docs/how-it-works.svg?url";
+import ENV from "../../../site/large.env.json";
 import "./Relate.css";
 
 const ITEMS = [
@@ -74,28 +76,72 @@ const CHANGED_ROWS = [
   ["filesystem.write_file", "notes.txt", "filesystem.read_text_file", true],
 ];
 const cell = (v) => (v === null ? <span className="rl-null">null</span> : v === true ? <span className="rl-ok">true</span> : String(v));
+const last = (v) => (typeof v === "string" && v.includes("/") ? v.replace(/\/+$/, "").split("/").pop() : v);
+
+// the recording (site/large.env.json, scripts/export_env.py) loaded into an empty Relate WebAssembly database in this
+// tab, then both queries run on it as written: rows and time are this tab's, not quoted
+async function askLive() {
+  const { newDb } = await import("../paste.js");
+  const db = await newDb();
+  const ex = (q, params) => {
+    const r = JSON.parse(db.execute(q, params ? JSON.stringify(params) : null));
+    if (r.error) throw new Error(`Relate: ${JSON.stringify(r.error)}`);
+    return r.rows;
+  };
+  try {
+    const group = (xs, key) => xs.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) || []), x]), new Map());
+    for (const [labels, l] of group(ENV.nodes, (n) => n.labels.join(":")))
+      ex(`UNWIND $l AS x CREATE (n:${labels}) SET n = x.p, n._eid = x.id`, { l });
+    for (const [t, l] of group(ENV.rels, (r) => r.t))
+      ex(`UNWIND $l AS e MATCH (a {_eid: e.a}), (b {_eid: e.b}) CREATE (a)-[r:${t}]->(b) SET r = e.p`, { l });
+    const run = (q) => { const t = performance.now(), rows = ex(q).map((r) => Object.values(r).map(last)); return { rows, ms: performance.now() - t }; };
+    return { refused: run(ASK_REFUSED), changed: run(ASK_CHANGED) };
+  } finally {
+    try { db.free(); } catch { /* already freed */ }
+  }
+}
+
+const Rows = ({ head, rows }) => (
+  <div className="rl-scroll"><table className="rl-rows">
+    <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+    <tbody>{rows.map((r, k) => <tr key={k}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody>
+  </table></div>
+);
+const took = (x) => x && <span className="rl-took"> · {x.rows.length} {x.rows.length === 1 ? "row" : "rows"}, {x.ms.toFixed(1)} ms on Relate in this tab</span>;
 
 function Decisions() {
+  const [live, setLive] = useState(null), [state, setState] = useState("idle");
+  const ask = async () => {
+    setState("running");
+    try { setLive(await askLive()); setState("done"); } catch (e) { console.error(e); setState("failed"); }
+  };
   return (
     <div className="rl-ask">
       <h3>Ask the graph what the guards did</h3>
       <p>The agent saying “done” is not the record. Five sessions of scripted calls on the real sqlite and filesystem
         servers (no model), the first one making the Graph Mug runs' mistake: an INSERT into a <code>products</code> table
         the shop doesn't have.</p>
+      <p className="rl-ask-run">
+        <button type="button" className="btn btn-primary" onClick={ask} disabled={state === "running"}>
+          {state === "running" ? "Running…" : state === "done" ? "Run them again" : "Run both queries on Relate, here"}</button>
+        <span>{state === "done" ? `Loaded the recording (${ENV.nodes.length} nodes, ${ENV.rels.length} relationships) into Relate WebAssembly in this tab and ran the two queries below; the rows are its answer.`
+          : state === "failed" ? "Relate WebAssembly did not load here; the rows below are the recording's, checked by tests/test_acts.py."
+          : `Loads the recording (${ENV.nodes.length} nodes, ${ENV.rels.length} relationships) into Relate WebAssembly in this tab, no server. Until then, the rows are the recording's.`}</span>
+      </p>
       <div className="rl-ask-pair">
         <div className="panel">
-          <div className="panel-head">What a guard refused, and why</div>
+          <div className="panel-head">What a guard refused, and why{took(live?.refused)}</div>
           <pre className="log rl-code">{cypher(ASK_REFUSED)}</pre>
-          <div className="rl-scroll"><table className="rl-rows"><thead><tr><th>t.name</th><th>r.why</th></tr></thead><tbody>{REFUSED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table></div>
+          <Rows head={["t.name", "r.why"]} rows={live ? live.refused.rows : REFUSED_ROWS} />
         </div>
         <div className="panel">
-          <div className="panel-head">What each session changed, and whether the read-back showed it</div>
+          <div className="panel-head">What each session changed, and whether the read-back showed it{took(live?.changed)}</div>
           <pre className="log rl-code">{cypher(ASK_CHANGED)}</pre>
-          <div className="rl-scroll"><table className="rl-rows"><thead><tr><th>c.tool</th><th>name or path</th><th>c.verified_by</th><th>c.verified</th></tr></thead><tbody>{CHANGED_ROWS.map((r) => <tr key={r[1]}>{r.map((v, i) => <td key={i}>{cell(v)}</td>)}</tr>)}</tbody></table></div>
+          <Rows head={["c.tool", "name or path", "c.verified_by", "c.verified"]} rows={live ? live.changed.rows : CHANGED_ROWS} />
         </div>
       </div>
       <p className="rl-ask-note"><code>null</code>: no read takes the write's arguments, so inserted rows are not read back
-        yet; paths shortened to their last name, the reason to its first sentence. The next call wrote the mug into{" "}
+        yet; paths shortened to their last name{live ? "" : ", the reason to its first sentence"}. The next call wrote the mug into{" "}
         <code>items</code>. In the measured agent runs no refusal fired. The
         recording: <a href={`${BLOB}results/layers`}>results/layers</a>, with the queries in the README.</p>
     </div>

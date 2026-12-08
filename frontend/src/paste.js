@@ -6,7 +6,7 @@ import { apiFind, loadStore } from "../../site/find.js";
 import { buildStore, loadBuilt, parseTools } from "../../site/build.js";
 
 let make = null, last = null;
-async function newDb() {
+export async function newDb() {
   make ||= (async () => {
     if (STATIC) return (await import("./static.js")).newDb;
     const m = await import(/* @vite-ignore */ new URL("/vendor/relate-wasm/relate.js", location.href).href);
