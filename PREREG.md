@@ -3684,3 +3684,38 @@ next session, on the same code with nothing carried.
 - **What follows:** if the primary is met, the README and the page may say the next session finishes more when Toolgraph
   carries what the last one did and saw, with the numbers. If not met, RESULTS says so and the carry features are
   described without a measured claim. One run; no second run of this rule.
+
+## Guards A/B on new tasks (2026-12-08, written before any run of it)
+
+**Confirmatory, a replication on tasks never run before.** "Guards and the environment graph on, graph removed" met its
+rule (46 vs 33 of 48), but the guards (ac27194) were written after two runs on the same 8 tasks, and the traps they act
+on are those tasks' traps (panel 18; RESULTS post-hoc note). This run asks the same question on 8 tasks written after
+the guards, which no agent and no guard has seen.
+- **Tasks (this commit):** `eval/fresh_agent.py`, 8 tasks on the same 8 running servers, in two each of four families:
+  git (a changelog committed on main; a file committed on a new branch, main left as it is), the shop database (a new
+  supplier set on one product; a dated note), web (services shown as down on a status page into the memory graph; one
+  year's dates from a JSON file into a file in a new folder), files (count the ERROR lines of a log into a file next to
+  it; products under a price into a file in a new repo folder, committed on main). Own sandbox /tmp/tg-fresh (the long
+  tasks' shop and git repo plus logs/app.log), own pages `data/fresh-web/` on 127.0.0.1:8789, own end-state checks
+  (`done`), checked keyless by `eval/fresh_agent.py selftest` (reset fails every check; a scripted end state passes
+  each). The tasks were written to be ordinary developer tasks; none was tried with an agent or a guard before this entry.
+- **Arms:** as the guards A/B: toolgraph on stores/large.rl and toolgraph-noedges on /tmp/tg-noedges/large-noedges.rl
+  (every relationship deleted), both through `serve.guarded_call` with a fresh environment graph per run (GUARDED). The
+  only difference is the edges. Interleaved per task.
+- **Code:** serve.py, toolgraph.py, the stores and the harness as at this commit. serve.py differs from the guards A/B's
+  run by the fixes since (5335e1b every listed table checked, 4d7a7ee no false "not in" note on paths, c9ad59b a CREATE
+  TABLE's columns kept, a17b741 a refused required step goes through on the second identical call, the context line).
+- **Models and size:** gpt-oss-120b and qwen3.6-35b-a3b, v2 harness, 15 turns, 3 reps: 96 runs.
+  `eval/fresh_agent.py run 3` -> results/fresh-agent-<model>.jsonl.
+- **Before it:** up to 2 dev runs (`dev`, results/fresh-agent-dev-<model>.jsonl, not scored) only to check the plumbing;
+  no change to the tasks, checks, harness, guards or stores after them except a crash fix or a check that rejects a
+  correct end state, each said in RESULTS.
+- **Rule:** toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of 96 incomplete
+  (`eval/fresh_agent.py score`, its "claim rule" line). The same rule as the guards A/B.
+- **Reported with it, not part of the rule:** per-family and per-task done, tool errors, turns, prompt tokens, the traps
+  (a table or column that does not exist; a write into a folder that did not exist; a commit with nothing staged; a
+  write into a table it created; a tool on a server the host doesn't run; git_docs committed on main), and results with
+  a guard note per arm.
+- **What follows:** if met, the README and the page may say the guards' result held on 8 new tasks, with the numbers. If
+  not met, RESULTS says so, the README and the page say it in one line next to 46 vs 33, and the claim narrows to the
+  first 8 tasks. One run; no second run of this rule.

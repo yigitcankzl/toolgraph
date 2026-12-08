@@ -1,0 +1,9 @@
+{"country": "Atlantis", "holidays": [
+  {"date": "2026-12-25", "name": "Winter Day"},
+  {"date": "2027-01-01", "name": "New Year"},
+  {"date": "2026-11-11", "name": "Harbour Day"},
+  {"date": "2027-04-23", "name": "Spring Festival"},
+  {"date": "2027-08-30", "name": "Harvest Day"},
+  {"date": "2026-05-19", "name": "Founders Day"},
+  {"date": "2027-10-29", "name": "Republic Day"}
+]}
