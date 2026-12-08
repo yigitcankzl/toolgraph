@@ -6,8 +6,8 @@
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
 **Memory that acts at every tool call.** With its tool graph's edges deleted, an open model (gpt-oss-120b) told the user a file was
-saved, and it was not there. With them, Toolgraph acted at the call: on 8 real MCP tasks, 46 of 48 done vs 33 of 48,
-tool errors 0.35 vs 1.58 a run, under a rule written before the run (the table below).
+saved, and it was not there. With them, Toolgraph acted at the call: on 8 real MCP tasks, 46 of 48 done vs 33 of 48
+under a rule written before the run, and tool errors 0.35 vs 1.58 a run (the table below).
 
 **How.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate (which tools a task needs and
 in what order, which tables and folders are there, what each session did) and acts on it at the call: an MCP proxy
@@ -150,7 +150,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Built and measured on `relate-db` 1.5.0 (pinned in `requirements.txt`). On 1.6.0 (released Dec 8, 2026) the committed
 stores open read-only with the same counts, and `tests/test_acts.py` and `tests/test_guards.py` pass (checked by hand on
-Dec 9, not part of `check.sh`); the agent runs were not repeated on it.
+Dec 8, not part of `check.sh`); the agent runs were not repeated on it.
 
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
   126-tool graph in run order, each with its reason, with the Cypher Relate ran. Below: the guards A/B, what the agent
@@ -188,8 +188,11 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 
 ### Ask the graph what happened
 
-The [live page](https://yigitcankzl.github.io/toolgraph/#ask) runs these queries in your browser, on Relate
-WebAssembly over this recording, and takes your own Cypher (*Ask Relate*). The agent saying "done" is not the record. Each session's effects and the guards' decisions are kept in the
+The [live page](https://yigitcankzl.github.io/toolgraph/#ask) runs queries like these in your browser, on Relate
+WebAssembly over this recording, and takes your own Cypher (*Ask Relate*). The tab also holds the tool graph's
+`DEPENDS_ON` and `VERIFIED_BY` edges among the tools the recording names (from `stores/large.rl`), so one query joins a
+refusal to the edge it acted on: `sqlite.write_query` refused, because it `DEPENDS_ON` `sqlite.list_tables` ("Read the
+list of existing tables to confirm the table referenced in the query"), which listed `items` and `orders`. The agent saying "done" is not the record. Each session's effects and the guards' decisions are kept in the
 environment graph: what was written, whether the read-back showed it, and what a guard refused and why (and, as
 `retried_at`, when the same call was let through after). On the committed recording (scripted `serve.py`
 sessions, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`: four `Session` nodes, a
@@ -213,7 +216,7 @@ From your own agent: Relate's MCP server hands it the same recording, read-only 
 relate serve -d results/layers/large.env.rl --mcp stdio --read-only   # from the repo folder; in an MCP config, the absolute path
 ```
 
-On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`. The plugin's denials are not kept there; the proxy's refusals are.
+On your own setup the same queries run on `~/.toolgraph/<name>.rl.env.rl` (next to the store `toolgraph init` made). The plugin's denials are not kept there; the proxy's refusals are.
 
 ## Use case
 

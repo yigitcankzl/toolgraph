@@ -31,10 +31,11 @@ Top to bottom, the page is five sections, then one fold:
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
 4. **Ask Relate.** The guards' own recording (scripted calls on the real servers, no model) in Relate WebAssembly in
-   your tab: pick a query (refused then written; what was refused and why; what each session changed and whether the
-   read-back showed it; the same as paths, drawn as nodes and edges) or type your own Cypher, press *Run*. The first
+   your tab: pick a query (refused then written; the refusal and the tool-graph edge behind it; each write and the read
+   the graph names for it; the same as paths, drawn as nodes and edges) or type your own Cypher, press *Run*. The first
    answers in one row: the INSERT into `products` refused, then the mug written into `items`, a table `list_tables`
-   listed. Each preset says whether Relate's rows are the recorded ones (`tests/test_acts.py` runs every preset on the
+   listed. The tab holds the recording plus the tool graph's `DEPENDS_ON` / `VERIFIED_BY` edges among its tools, so
+   the second joins the decision to the edge it acted on. Each preset says whether Relate's rows are the recorded ones (`tests/test_acts.py` runs every preset on the
    store); a write shows Relate's own counts.
 5. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
    the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.

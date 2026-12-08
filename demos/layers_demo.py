@@ -5,7 +5,7 @@ A copy of large.rl, a shop.db that already has items and orders, and a small pro
 (memory and the environment graph on, scripted calls, no LLM; the servers, their errors, the guards and the stores are
 real):
   1, 2. "Add the Graph Mug to the shop database", "Add an order of 2 Graph Mugs": list_tables, then the INSERT; done
-     when the row is in shop.db. Run 1 first scripts the Graph Mug runs' mistake, an INSERT into products, which the
+     when the row is in shop.db. Run 1 first scripts an INSERT into a products table the shop doesn't have, which the
      shop does not have: the guard refuses it ((:Session)-[:REFUSED]->(:Tool) in the environment graph), then the
      INSERT into items. list_tables puts items and orders in the environment graph (a Table LISTED_BY it).
   3, 4. "Save the orders to exports/orders.csv", "Back up notes.txt to backup/": run 3's write_file fails (the folder
@@ -89,7 +89,7 @@ def main(box=None, record=False):
     try:
         graph = setup(box)
         mug = "INSERT INTO items (sku, name, price) VALUES ('GRAPH-MUG-001', 'Graph Mug', 12.5)"
-        # run 1 scripts the Graph Mug runs' mistake, a write into a table the shop doesn't have: the guard refuses it
+        # run 1 scripts a write into a table the shop doesn't have: the guard refuses it
         # (a REFUSED edge in the environment graph), then the write into items
         session(box, graph, "run 1", "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", [
             ("sqlite.list_tables", {}),
