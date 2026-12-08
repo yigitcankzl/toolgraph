@@ -177,7 +177,8 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 
 ### Ask the graph what happened
 
-The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
+The [live page](https://yigitcankzl.github.io/toolgraph/#relate) runs the two queries below in your browser, on Relate
+WebAssembly over this recording (*Run both queries on Relate, here*). The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
 read-back showed what was written and what a guard refused and why. On the committed recording (five `serve.py`
 sessions of scripted calls, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`; the
 first session scripts the Graph Mug runs' mistake, an INSERT into a `products` table the shop doesn't have):

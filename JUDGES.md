@@ -13,6 +13,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py          # expect: a line with http://127.0.0.1:8000; open it
 ```
 
+The clone is about 640 MB on disk, most of it the committed stores behind every measured result (`stores/`, about 400
+MB); the hosted page above needs none of it.
+
 Top to bottom, the page is four sections, then one fold:
 
 1. **What it is and the install command.** Memory that acts at every tool call; one `uvx ... toolgraph init --write`
@@ -28,7 +31,8 @@ Top to bottom, the page is four sections, then one fold:
    table. Press *Play* to replay both.
 4. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, then
    *Ask the graph what the guards did*: the REFUSED and CHANGED queries with the rows of the committed recording
-   (scripted calls, no model; `tests/test_acts.py` compares them), and under the fold the three layers' graph model,
+   (scripted calls, no model; `tests/test_acts.py` compares them). *Run both queries on Relate, here* loads that
+   recording into Relate WebAssembly in your tab and runs them: the rows and times are your browser's. Under the fold the three layers' graph model,
    the Cypher `find_tools` ran and what Relate refuses.
 5. **All results and details** (closed; any link into it opens it): the full Codex panel; type a task and see the
    tools it needs light up in run order on 126 real tools (the Cypher and its time under the box); what your agent
@@ -71,7 +75,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1657` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1658` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:72` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:788` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:742` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
