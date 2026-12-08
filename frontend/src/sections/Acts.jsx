@@ -6,6 +6,7 @@ import "./Acts.css";
 const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
 export const GUARDS_AB = `${RESULTS}#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed`;
 const NOEDGES = `${RESULTS}#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges`;
+const CHAIN = `${RESULTS}#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain`;
 const NOEDGES2 = `${RESULTS}#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix`;
 
 const STATS = [
@@ -37,7 +38,8 @@ export default function Acts() {
         <p className="ac-small">With the edges in <code>find_tools</code>' answer alone, the same comparison missed its
           rule twice (<a href={NOEDGES}>38 vs 29</a>, <a href={NOEDGES2}>41 vs 38</a> of 48). The environment line did
           not reach the model in the run above, so the credit goes to the edges the guards acted on.</p>
-        {/* <!-- CHAIN RESULT --> one line goes here: the pre-registered multi-session chain test (PREREG "Sessions in a chain") */}
+        <p className="ac-small">Across sessions, keeping what the last one did and saw cut repeated listings (81 vs 135) but
+          did not raise how many later sessions finished (<a href={CHAIN}>64 vs 64 of 94</a>).</p>
       </div>
     </section>
   );

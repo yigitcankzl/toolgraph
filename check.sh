@@ -107,5 +107,6 @@ L=$(mktemp -d); $P demos/learn_demo.py "$L" > /dev/null; rm -rf "$L"  # on failu
 L=$(mktemp -d); $P demos/skill_loop_demo.py "$L" | grep -q '"failed_calls_after": 0'; rm -rf "$L"  # a run fails once, the graph writes a skill, the next agent follows it
 uv run -q --script examples/openai_agents_agent.py --check 2>/dev/null | grep -q "example --check: ok"  # an agent framework (OpenAI Agents SDK) starts serve.py over stdio through its own MCP client and lists its tools, no LLM (README "Use it from an agent framework")
 $P eval/chain_agent.py selftest | grep -q "chain selftest: ok"  # sessions in a chain (no LLM): scripted calls on the real servers pass each session's check, wrong ones hit its trap, carry keeps the environment graph and the memory across sessions and fresh starts empty
+$P eval/chain_agent.py score | grep -qF "proposed rule (carry later-session done >= fresh + 6, not fewer for either model, <= 5 of 48 chains incomplete): not met (carry 64, fresh 64 of 94; gpt-oss-120b 24 vs 30, qwen3.6-35b-a3b 40 vs 34; incomplete 1)"  # sessions in a chain, re-scored from its logs (RESULTS)
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"
 echo "check: ok"

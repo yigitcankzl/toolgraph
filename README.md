@@ -40,7 +40,8 @@ edges, the other a copy with every edge deleted:
 With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that run the environment graph's line did not
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on.
 
-<!-- CHAIN RESULT -->
+Across sessions, keeping what the last one did and saw (8 chains of 3 sessions, pre-registered) cut repeated listings
+(81 vs 135) but did not raise how many later sessions finished (64 vs 64 of 94): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).
 
 **What your agent knows at every call**, kept in Relate as three stores joined on the tool's name:
 

@@ -3065,3 +3065,48 @@ met again, alone and pooled.**
 77 s vs 32 s. Two causes were found after run 5 and fixed before run 6: run 5's store had no edge for neo4j-cypher's and
 Relate's tools, and serve.py ran with a key, where find_tools made model calls per action (about 25 s each on Codex's
 long queries). Rows and logs: results/codex-agent*.jsonl and the matching -logs folders.
+
+## Sessions in a chain: what carries from one session to the next (eval/chain_agent.py run 3; PREREG "Sessions in a chain")
+
+8 chains of 3 sessions in one sandbox, gpt-oss-120b and qwen3.6-35b-a3b, 3 reps, guards on in both arms. Carry keeps the
+environment graph, the session handoff and the experience memory across a chain's sessions; fresh starts all three
+empty every session. 47 of 48 chains complete (qwen3.6-35b-a3b branch rep 0: API timeouts, 4 tries), 94 later sessions
+per arm. results/chain-agent-gpt-oss-120b.jsonl, results/chain-agent-qwen3.6-35b-a3b.jsonl.
+
+| Sessions 2-3 | Carry | Fresh |
+|---|---|---|
+| **done, both models** | **64/94** | **64/94** |
+| gpt-oss-120b | 24/48 | 30/48 |
+| qwen3.6-35b-a3b | 40/46 | 34/46 |
+| chains with all three sessions done | 29/47 | 28/47 |
+| tool errors per session | 0.67 | 0.71 |
+| turns per session | 10.4 | 10.9 |
+| prompt tokens per session | 38.7k | 37.5k |
+| discovery calls per session | 3.72 | 5.21 |
+| listings repeated from an earlier session with the same answer | 81 | 135 |
+
+Per chain, later sessions done (carry/fresh): readings 12/12, stations 12/12, archive 10/10, branch 0/0, opening 7/9,
+monthly 6/6, release 11/3, exports 6/12.
+
+**Pre-registered traps** (sessions that hit it, carry / fresh): used a table or column that does not exist 10 / 2; wrote
+into a folder that did not exist 8 / 5; called a tool on a server the host doesn't run 17 / 17; listed again what an
+earlier session listed, with the same answer 52 / 50; wrote outside the folder an earlier session made 1 / 0; moved main
+0 / 1; created another branch 1 / 1; wrote into a new, a seed or a duplicate table instead of the earlier one 0 / 0.
+Carried at session start (carry, sessions 2-3): environment lines in 68 of 94, promoted learned edges in 32.
+
+**Pre-registered rules: not met.** The script's lines, verbatim:
+`proposed rule (carry later-session done >= fresh + 6, not fewer for either model, <= 5 of 48 chains incomplete): not met (carry 64, fresh 64 of 94; gpt-oss-120b 24 vs 30, qwen3.6-35b-a3b 40 vs 34; incomplete 1)`
+`proposed secondary (listings repeated with the same answer in sessions 2-3: carry <= half of fresh, not more for either model): not met (carry 81, fresh 135; gpt-oss-120b 49 vs 71, qwen3.6-35b-a3b 32 vs 64)`
+Carrying the last session's state does not, on this run, make the next session finish more often. It cut listings
+repeated with the same answer by 40% (81 vs 135) and discovery calls by 29%, short of the half the secondary rule asked.
+Per the PREREG, the carry features are described without a measured claim.
+
+**Post-hoc, not part of either rule.**
+- The run started at 00:19 on da9ef64's serve.py, before 4d7a7ee (00:30), which fixed a false provenance note: a path
+  under the root `filesystem.list_allowed_directories` returned was reported as "not in its result". That note appears
+  in 517 call results across the run (carry 225, fresh 227, session 1 65), in both arms alike. The run was not redone
+  (one run per the PREREG).
+- The "used a table or column that does not exist" trap went the wrong way (carry 10, fresh 2), 4 of the 10 in readings
+  session 3. In those sessions the handoff named the table the last session wrote (sensor_readings) and the model
+  guessed its columns (sensor_id, temperature) instead of reading them; the environment graph had the table but not the
+  columns of a table a session created with CREATE TABLE. Fresh sessions listed and read first.
