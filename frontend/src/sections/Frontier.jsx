@@ -73,7 +73,7 @@ export default function Frontier() {
       <div className="wrap">
         <h2 id="fr-title" className="fr-intro">A smarter model still can't know which tool fails on your database</h2>
         <p className="fr-lead">
-          Same task, same model: gpt-5.6-sol in the unmodified Codex CLI, with Neo4j's own MCP servers among 537 tools (12 servers running).
+          Same task, same model: gpt-5.6-sol in the unmodified Codex CLI, with Neo4j's own MCP servers among 537 tools from 59 servers (12 of them running).
           On Relate, <code>get_neo4j_schema</code> needs APOC and <code>write_neo4j_cypher</code> refuses <code>CREATE
           INDEX</code>. We measured that in our runs and wrote it onto the edge in Relate, so <code>find_tools</code> hands Codex the tool that
           works here, with the reason.

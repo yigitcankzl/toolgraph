@@ -451,7 +451,7 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
-        <p className="hero-claim-line">Same search, same two open models, 8 tasks on real MCP servers: the graph acting at the call vs its edges deleted.</p>
+        <p className="hero-claim-line">Same search, same two open models, 8 tasks on real MCP servers: first number, the graph acting at the call; second, its edges deleted.</p>
         <dl className="hero-tiles">
           <div><dt>Tasks done, of 48</dt><dd><b>46</b> vs 33</dd></div>
           <div><dt>Tool errors a run</dt><dd><b>0.35</b> vs 1.58</dd></div>

@@ -8,7 +8,7 @@ const ITEMS = [
   ["Works out the run order inside the graph",
     <>Quantified path patterns walk back over the steps that run first and rank them in the same query; <code>SHORTEST</code> answers “why does A need B?”.</>],
   ["Keeps what the agent saw, changed and was refused",
-   <>An environment store next to the tool graph: <code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code>, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, <code>(:Session)-[:CHANGED {"{verified}"}]-&gt;()</code>, <code>(:Session)-[:REFUSED {"{why}"}]-&gt;(:Tool)</code>; a write sets <code>stale</code> on the listing it outdates. Relate's safety guide: “a read afterwards is the check”; the guards run that read.</>],
+   <>An environment store next to the tool graph: <code>(:Table)-[:LISTED_BY]-&gt;(:Tool)</code>, <code>(:Dir)-[:CONTAINS]-&gt;(:File)</code>, <code>(:Session)-[:CHANGED {"{verified}"}]-&gt;()</code>, <code>(:Session)-[:REFUSED {"{why}"}]-&gt;(:Tool)</code>; a write sets <code>stale</code> on the listing it outdates. Relate's safety guide says of its own CLI that “a read afterwards is the check”; the guards apply that idea to MCP writes, where the graph names a read.</>],
   ["Learns from runs, through review",
     <>A memory store of runs; <code>COUNT {"{}"}</code> and <code>EXISTS {"{}"}</code> subqueries weigh each failure and fix into learned edges, skills and “fails here” facts. None enters the tool graph until someone accepts it.</>],
   ["Refuses broken maps",

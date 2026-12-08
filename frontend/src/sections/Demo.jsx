@@ -473,7 +473,7 @@ function Verdict({ run, step }) {
   const reply = tidy(run.reply);
   return (
     <div className="log-verdict" data-step={step}>
-      {reply ? <blockquote><span>Its final reply</span>{reply}</blockquote> : <p className="log-quiet">No final reply.</p>}
+      {reply ? <blockquote><span>Its final reply</span>{reply}</blockquote> : <p className="log-quiet">{run.done ? "No final reply: it claimed nothing, and the work is on the server." : "No final reply."}</p>}
       <p className={`log-outcome ${run.done ? "ok" : "bad"}`}>{run.done ? "Done" : "Not done"}, checked on the servers afterwards</p>
     </div>
   );
