@@ -98,7 +98,7 @@ export default function Acts() {
   return (
     <section id="acts" className="section ac" aria-labelledby="ac-title">
       <div className="wrap">
-        <h2 id="ac-title" className="ac-intro">The graph's edges, in the answer and at the call</h2>
+        <h2 id="ac-title" className="ac-intro">One task, the graph's edges deleted and kept</h2>
         <p className="ac-lead">
           Same code, same search, same two open models, 96 logged runs. On the left every edge of the graph is deleted;
           on the right Toolgraph acts on them at the call.

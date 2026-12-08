@@ -453,7 +453,7 @@ export default function Hero() {
         <div className="hero-claim">
           <p className="hero-claim-line">
             Same search, same two open models: 46 of 48 tasks done with the graph acting at the call, 33 of 48 with its
-            edges deleted.
+            edges deleted. Tool errors 0.35 vs 1.58 a run; writes into a folder that wasn't there, 2 runs vs 29.
           </p>
           <p className="hero-claim-proof">
             The rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>).

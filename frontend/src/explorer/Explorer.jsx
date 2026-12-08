@@ -358,15 +358,26 @@ function StorePanel({ graph, info, layers, counts }) {
   );
 }
 
+// a full name, or a short one (git_commit) when exactly one server has it
+const resolve = (names, x) => {
+  const v = x.trim();
+  if (!v || names.has(v)) return v || null;
+  const hits = [...names].filter((n) => n.endsWith("." + v));
+  return hits.length === 1 ? hits[0] : null;
+};
+
 function WhyForm({ names, a, setA, b, setB, onAsk }) {
+  const ra = resolve(names, a), rb = resolve(names, b);
+  const hint = (x, r) => x.trim() && !r && `“${x.trim()}” is not one tool here: pick one from the list (server.tool)`;
   return (
-    <form className="ex-whyform" onSubmit={(e) => { e.preventDefault(); onAsk(a, b); }}>
+    <form className="ex-whyform" onSubmit={(e) => { e.preventDefault(); onAsk(ra, rb); }}>
       <p className="ex-h">Why does one tool need another?</p>
       <div className="ex-whyrow">
         <label><span>Why does</span><input list="ex-tools" value={a} onChange={(e) => setA(e.target.value)} placeholder="a tool" autoComplete="off" spellCheck="false" /></label>
         <label><span>need</span><input list="ex-tools" value={b} onChange={(e) => setB(e.target.value)} placeholder="another tool" autoComplete="off" spellCheck="false" /></label>
-        <button className="btn btn-ghost" type="submit" disabled={!names.has(a) || !names.has(b) || a === b}>Show the path</button>
+        <button className="btn btn-ghost" type="submit" disabled={!ra || !rb || ra === rb}>Show the path</button>
       </div>
+      {(hint(a, ra) || hint(b, rb)) && <p className="ex-small">{hint(a, ra) || hint(b, rb)}</p>}
     </form>
   );
 }
