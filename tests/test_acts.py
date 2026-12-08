@@ -23,7 +23,7 @@ import json, shutil, tempfile
 ask = (ROOT / "frontend/src/sections/Ask.jsx").read_text()
 body = ask[ask.index("export const PRESETS = [") + len("export const PRESETS = ["):ask.index("\n];", ask.index("export const PRESETS = ["))]
 presets = [json.loads(l.strip().rstrip(",")) for l in body.split("\n") if l.strip().startswith("{")]
-assert len(presets) == 3, presets
+assert len(presets) == 4, presets
 short = lambda v: v.rstrip("/").split("/")[-1] if isinstance(v, str) and v.startswith("/") else v  # Ask.jsx short
 with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to read
     shutil.copy(ROOT / "results/layers/large.env.rl", f"{d}/e.rl")
@@ -31,7 +31,8 @@ with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to 
     for p in presets:
         rows = list(env.execute(p["query"]))
         assert rows and p["head"] == list(rows[0].keys()), (p["label"], rows)
-        assert p["rows"] == [[short(v) for v in r.values()] for r in rows], (p["label"], p["rows"], rows)
+        if p["rows"] is not None:  # null: drawn from Relate's answer only (paths), no recorded rows to compare
+            assert p["rows"] == [[short(v) for v in r.values()] for r in rows], (p["label"], p["rows"], rows)
     assert len(list(env.execute("MATCH (s:Session) RETURN s"))) == 4  # the page says four sessions
     env.close()
 import sys

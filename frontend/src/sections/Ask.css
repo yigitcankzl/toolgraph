@@ -25,3 +25,9 @@
 .ask-q { field-sizing: content; min-height: 5.5em; }
 .ask-hint { display: none; margin: 6px 0 0; font-size: 12px; color: var(--label); }
 @media (max-width: 700px) { .ask-hint { display: block; } .ask-presets button { flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--line); text-align: left; } }
+.ask-node { display: inline-block; padding: 1px 8px; border: 1px solid var(--violet); border-radius: 999px; white-space: nowrap; }
+.ask-node i { font-style: normal; color: var(--violet); }
+.ask-rel { color: var(--mute); padding: 0 4px; white-space: nowrap; }
+.ask-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.ask-empty { display: block; margin-top: 6px; font-size: 13px; color: var(--label); }
+.ask-refused { color: var(--bad); font-weight: 500; }

@@ -89,7 +89,7 @@ echo "check: 4/6 the page in the browser on Relate WASM; the static build covers
 $P tests/test_site.py > /dev/null  # site/find.js on Relate WASM: the old page, the static site's find (feeds included), why and tool on 4 stores, and the hero's pasted tools/list built keyless in the tab (site/build.js)
 $P scripts/export_static.py check | grep -q "static: ok"  # every /api path the pages call is in the static build, the recorded skill loop finished
 $P tests/test_layers.py | grep -q "layers: ok"  # the explorer's three layers (/api/layers, static api/layers.*): tools, environment and memory joined on the tool's name, the recorded session on large.rl, an empty layer says how to fill it
-$P tests/test_acts.py | grep -q "acts: ok"  # the page's Acts graph quotes three edges of large.rl as stored (relationship, kind, reason)
+$P tests/test_acts.py | grep -q "acts: ok"  # the page's Acts graph quotes three edges of large.rl as stored (relationship, kind, reason); Ask Relate's presets return their rows on the recording
 echo "check: 5/6 the stores: contracts, invariants, edges as committed, VERIFIED_BY"
 $P contracts.py check stores/demo.rl > /dev/null; $P contracts.py check stores/large.rl > /dev/null
 $P contracts.py check --invariants stores/demo.rl stores/large.rl stores/large1k.rl stores/large1k-checked.rl > /tmp/tg-invariants.txt || true  # exits 1: known violations (RESULTS)
