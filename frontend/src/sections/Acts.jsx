@@ -1,6 +1,6 @@
 // Why the graph acts at the call: the pre-registered A/B behind the headline (RESULTS "Guards and the environment graph on,
 // graph removed"), next to the two earlier graph-removed runs whose edges were in find_tools' answer alone. Every
-// number is RESULTS.md's, re-scored keyless by check.sh (eval/noedges_agent.py score, TG_TAG=guards).
+// number is RESULTS.md's; check.sh re-scores tasks done keyless (eval/noedges_agent.py score, TG_TAG=guards).
 import "./Acts.css";
 
 const RESULTS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md";
@@ -89,7 +89,7 @@ function RunGraph({ tone }) {
 
 const STATS = [
   ["Tasks done", "46 vs 33", "of 48; gpt-oss 22 vs 12, qwen 24 vs 21"],
-  ["Tool errors a run", "0.35 vs 1.58", "the agent's own calls"],
+  ["Tool errors per run", "0.35 vs 1.58", "the agent's own calls"],
   ["Wrote into a missing folder", "2 vs 29", "runs of 48"],
   ["Prompt tokens a run", "25.1k vs 34.2k", "with the edges vs without; on the 8 new tasks 34.3k vs 28.9k"],
 ];

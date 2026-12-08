@@ -454,7 +454,7 @@ export default function Hero() {
         <p className="hero-claim-line">Same search, same two open models, 8 tasks on real MCP servers: first number, the graph acting at the call; second, its edges deleted.</p>
         <dl className="hero-tiles">
           <div><dt>Tasks done, of 48</dt><dd><b>46</b> vs 33</dd></div>
-          <div><dt>Tool errors a run</dt><dd><b>0.35</b> vs 1.58</dd></div>
+          <div><dt>Tool errors per run</dt><dd><b>0.35</b> vs 1.58</dd></div>
           <div><dt>Wrote into a missing folder</dt><dd><b>2</b> vs 29 runs</dd></div>
         </dl>
         <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={GUARDS_AB}>RESULTS</a>); with the
