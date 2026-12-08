@@ -16,7 +16,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 The clone is about 640 MB on disk, most of it the committed stores behind every measured result (`stores/`, about 400
 MB); the hosted page above needs none of it.
 
-Top to bottom, the page is four sections, then one fold:
+Top to bottom, the page is five sections, then one fold:
 
 1. **What it is and the install command.** Memory that acts at every tool call; one `uvx ... toolgraph init --write`
    line and the Claude Code plugin; the headline (46 vs 33 of 48, the same code with every edge deleted).
@@ -29,12 +29,14 @@ Top to bottom, the page is four sections, then one fold:
 3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
-4. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, then
-   *Ask the graph what the guards did*: the REFUSED and CHANGED queries with the rows of the committed recording
-   (scripted calls, no model; `tests/test_acts.py` compares them). *Run both queries on Relate, here* loads that
-   recording into Relate WebAssembly in your tab and runs them: the rows and times are your browser's. Under the fold the three layers' graph model,
-   the Cypher `find_tools` ran and what Relate refuses.
-5. **All results and details** (closed; any link into it opens it): the full Codex panel; type a task and see the
+4. **Ask Relate.** The guards' own recording (scripted calls on the real servers, no model) in Relate WebAssembly in
+   your tab: pick a query (refused then written; what was refused and why; what each session changed and whether the
+   read-back showed it) or type your own Cypher, press *Run*. The first answers in one row: the INSERT into `products`
+   refused, the mug written into `items` 25 ms later. Each preset says whether Relate's rows are the recorded ones
+   (`tests/test_acts.py` runs every preset on the store).
+5. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
+   the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.
+6. **All results and details** (closed; any link into it opens it): the full Codex panel; type a task and see the
    tools it needs light up in run order on 126 real tools (the Cypher and its time under the box); what your agent
    knows at every call; how `find_tools` and `call_tool` work; *The graph writes its own skills* (press
    *Run it live*: a run fails on the real git MCP server, recovers, and the graph turns the fix into a `SKILL.md`, under

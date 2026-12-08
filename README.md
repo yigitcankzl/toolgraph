@@ -14,8 +14,8 @@ tool errors 0.35 vs 1.58 a run, under a rule written before the run (the table b
 when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs the guards), plus a Claude Code
 plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks. Your agent sees the tables and
 folders before it writes; an INSERT into a table that isn't there is refused (once; in the tests and the recording
-below, not yet in a measured run); a write is read back where the graph names a read (files, folders, commits, a new
-table; not inserted rows yet), and the read is compared with what was written. The agent's
+below, not yet in a measured run); a write is read back where the graph names a read (files, folders, commits; a new
+table in the tests; not inserted rows yet), and the read is compared with what was written. The agent's
 word is not the record: the proxy keeps each refusal and read-back in the graph, and one Cypher query shows them.
 It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
 have, and it works without an API key.
@@ -29,7 +29,7 @@ uvx --from git+https://github.com/yigitcankzl/toolgraph toolgraph init --write
 It finds the MCP config you already have, asks each server for its tools, builds your graph in `~/.toolgraph/` and
 replaces those servers with one `toolgraph` entry, after a backup (`--undo` restores it). Restart the agent; it now
 sees `find_tools` and `call_tool`. Without `--write` it only prints the change ([more](#use-it-with-your-own-agent)).
-The first run downloads the repo with its history, about 350 MB (the committed stores' past versions; about 1 GB in uv's cache on disk), about a minute.
+The first run downloads the repo with its history, about 430 MB by GitHub's count (the committed stores' past versions; about 1 GB in uv's cache on disk).
 In Claude Code, add the plugin too: `/plugin marketplace add yigitcankzl/toolgraph`, then
 `/plugin install toolgraph@toolgraph` ([what it adds](#claude-code-plugin)). From an agent framework's MCP client,
 with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents_agent.py).
@@ -56,6 +56,9 @@ With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that r
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on. On 8 tasks
 written after the guards, the same comparison was 44 vs 43 of 48 (pre-registered, not met: both arms finished almost
 all; counted after the run: with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
+Across the three runs on the first 8 tasks the arm with no edges finished 29, 38 and 33, so the spread between runs is
+large. The guards changed after the measured run (two read-back fixes, and the agent is now told when an INSERT is not
+read back); not measured again.
 
 Across sessions, keeping what the last one did and saw did not raise how many later sessions finished (64 vs 64 of 94,
 8 chains of 3 sessions, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).
@@ -177,11 +180,12 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 
 ### Ask the graph what happened
 
-The [live page](https://yigitcankzl.github.io/toolgraph/#relate) runs the two queries below in your browser, on Relate
-WebAssembly over this recording (*Run both queries on Relate, here*). The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
-read-back showed what was written and what a guard refused and why. On the committed recording (five `serve.py`
-sessions of scripted calls, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`; the
-first session scripts the Graph Mug runs' mistake, an INSERT into a `products` table the shop doesn't have):
+The [live page](https://yigitcankzl.github.io/toolgraph/#ask) runs these queries in your browser, on Relate
+WebAssembly over this recording, and takes your own Cypher (*Ask Relate*). The agent saying "done" is not the record. Each session's calls are kept in the environment graph, with whether the
+read-back showed what was written and what a guard refused and why. On the committed recording (scripted `serve.py`
+sessions, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`: four `Session` nodes, a
+fifth session only read and left none; the first sends an INSERT into a `products` table the shop doesn't have, the
+table the recorded Graph Mug run made up; that run created it first, which the guards allow):
 
 ```bash
 # what a guard refused, and why (1 row: the INSERT into products; the next call wrote into items)
@@ -431,7 +435,7 @@ and which command fixed them in the same session, and puts one line before the n
 | `stores/toollinkos-*.rl` | The ToolLinkOS benchmark graphs behind every Results row (`reproduce.py` opens them) |
 | `<store>.memory.rl`, `<store>.calls.jsonl` | Experience memory (runs, steps, learned edges, skills) and the call log, created by `serve.py` next to the store, git-ignored |
 | `<store>.env.rl` | The environment graph: tables, columns and directories the tools listed, with when (`TOOLGRAPH_ENV=off` turns it off), created by `serve.py`, git-ignored |
-| `results/layers/large.{env,memory}.rl` | One recorded session's environment graph and experience memory on `large.rl` (`demos/layers_demo.py --record`: five `serve.py` sessions on the real sqlite and filesystem servers): the explorer's layers when `stores/large.rl` has none of its own |
+| `results/layers/large.{env,memory}.rl` | One recorded session's environment graph and experience memory on `large.rl` (`demos/layers_demo.py --record`: scripted `serve.py` sessions on the real sqlite and filesystem servers, four of them leaving a `Session` node): the explorer's layers when `stores/large.rl` has none of its own |
 | `catalogs/` (`catalog.*.json`, `servers.*.json`), `data/`, `results/` | Tool definitions and how to start the servers; datasets (ToolLinkOS, MIT) and labelled requests; raw agent runs and saved model picks |
 
 All in single-file mode (above); every store and file: [docs/details.md](docs/details.md#where-the-data-lives). The
