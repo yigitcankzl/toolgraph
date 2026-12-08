@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["relate-db==1.5.0"]
+# dependencies = ["relate-db==1.5.0", "sqlglot==30.38.0"]
 # ///
 """Toolgraph hook for Claude Code: the graph on every MCP tool call, even when the agent never calls find_tools.
 
@@ -42,8 +42,11 @@ from pathlib import Path
 HOME = Path.home()
 SESSIONS = HOME / ".toolgraph" / "sessions"
 REPO = Path(__file__).resolve().parents[2]
+MARKET = HOME / ".claude/plugins/marketplaces/toolgraph"  # the marketplace's clone of the repo
+# the repo's code (datagraph.py): beside this file in a clone, else the marketplace's clone (an install copies plugin/ only)
+CODE = next((d for d in (REPO, MARKET) if (d / "datagraph.py").exists()), REPO)
 STORES = [HOME / ".toolgraph/claude-code.rl", HOME / ".toolgraph/claude-code-user.rl", REPO / "stores/large.rl",
-          HOME / ".claude/plugins/marketplaces/toolgraph/stores/large.rl"]  # the marketplace's clone of the repo
+          MARKET / "stores/large.rl"]
 
 TOOL = """MATCH (t:Tool) WHERE t.name = $n OR ($srv ENDS WITH '_' + t.server AND t.name = t.server + '.' + $tool)
 RETURN t.name AS t LIMIT 1"""  # plugin servers: mcp__plugin_<plugin>_<server>__<tool>
@@ -253,7 +256,7 @@ def observe(path, name, args, response):
     """PostToolUse on a direct MCP call (not through the toolgraph proxy, which observes for itself): the result goes
     into the environment graph as serve.py's would (datagraph.Env.observe: listings, described columns, a write marks
     what it touched stale), so a plugin without the proxy builds the same graph."""
-    sys.path.insert(0, str(REPO))
+    sys.path.insert(0, str(CODE))
     import datagraph
     out = response if isinstance(response, dict) and "content" in response else {
         "content": response if isinstance(response, list) else [{"type": "text", "text": response if isinstance(response, str) else json.dumps(response)}]}
@@ -329,7 +332,7 @@ def run(hook):
         with open(SESSIONS / f"{session}.jsonl", "a") as f:
             f.write(json.dumps({"tool": name, "ok": not bad}) + "\n")
         direct = not str(hook.get("tool_name") or "").startswith("mcp__toolgraph__")
-        mine = path and Path(path).parent.resolve() != (REPO / "stores").resolve()  # not the repo's committed stores
+        mine = path and Path(path).parent.resolve() not in {(REPO / "stores").resolve(), (MARKET / "stores").resolve()}  # not the repo's committed stores
         if direct and not bad and mine and os.environ.get("TOOLGRAPH_ENV", "on") != "off":
             try:
                 observe(f"{path}.env.rl", name, args, hook.get("tool_response"))
