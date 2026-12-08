@@ -35,13 +35,13 @@ def main():
     assert all(c["cypher"] and c["file"] for c in got["large"]["cypher"])
     if env["recorded"]:
         assert {(r["key"], r["tool"]) for r in env["listed"] if r["rel"] == "LISTED_BY"} >= {
-            ("products", "sqlite.list_tables"), ("orders", "sqlite.list_tables")}, env["listed"]
-        assert next(t for t in env["tables"] if t["name"] == "products")["columns"] == ["id INTEGER", "name TEXT", "price REAL"]
+            ("items", "sqlite.list_tables"), ("orders", "sqlite.list_tables")}, env["listed"]
+        assert next(t for t in env["tables"] if t["name"] == "items")["columns"] == ["id INTEGER", "sku TEXT", "name TEXT", "price REAL"]
         assert any(r["label"] == "Dir" and r["tool"] == "filesystem.list_directory" for r in env["listed"]) and env["files"]
         assert ("sqlite.write_query", "sqlite.list_tables") in deps and ("sqlite.create_table", "sqlite.list_tables") in deps
     if mem["recorded"]:
-        skill = "list-tables-then-create-table-then-write-query"
-        assert [r["tool"] for r in mem["uses"] if r["skill"] == skill] == ["sqlite.list_tables", "sqlite.create_table", "sqlite.write_query"]
+        skill = "list-tables-then-write-query"
+        assert [r["tool"] for r in mem["uses"] if r["skill"] == skill] == ["sqlite.list_tables", "sqlite.write_query"]
         runs = {r["id"] for r in mem["runs"] if r["skill"] == "create-directory-then-write-file"}
         assert len(runs) == 2 and all(r["done"] for r in mem["runs"])
         [a] = mem["avoids"]

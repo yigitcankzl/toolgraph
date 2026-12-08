@@ -1,11 +1,13 @@
 """The explorer's three layers from one real session set: tools (large.rl), environment (<store>.env.rl) and memory
 (<store>.memory.rl), filled by serve.py on the real sqlite and filesystem MCP servers, keyless, about half a minute.
 
-A copy of large.rl, a fresh shop.db and a small project folder. Five serve.py sessions (memory and the environment
-graph on, scripted calls, no LLM; the servers, their errors and the stores are real):
-  1, 2. "Add the Graph Mug to the shop database", "Add an order of 2 Graph Mugs": list_tables, create_table, the
-     INSERT; done when the row is in shop.db. Run 2's list_tables puts products in the environment graph (a Table
-     LISTED_BY sqlite.list_tables); each CREATE TABLE marks the listing stale.
+A copy of large.rl, a shop.db that already has items and orders, and a small project folder. Five serve.py sessions
+(memory and the environment graph on, scripted calls, no LLM; the servers, their errors, the guards and the stores are
+real):
+  1, 2. "Add the Graph Mug to the shop database", "Add an order of 2 Graph Mugs": list_tables, then the INSERT; done
+     when the row is in shop.db. Run 1 first scripts the Graph Mug runs' mistake, an INSERT into products, which the
+     shop does not have: the guard refuses it ((:Session)-[:REFUSED]->(:Tool) in the environment graph), then the
+     INSERT into items. list_tables puts items and orders in the environment graph (a Table LISTED_BY it).
   3, 4. "Save the orders to exports/orders.csv", "Back up notes.txt to backup/": run 3's write_file fails (the folder
      is not there), create_directory, write_file again; run 4 creates the folder first. Done when the file exists.
   5. A look around: list_tables, describe_table on both tables (their columns), list_directory on the folder.
@@ -42,6 +44,10 @@ def setup(box):
     (box / "project/README.md").write_text("# shop\n")
     (box / "project/notes.txt").write_text("prices in EUR\n")
     (box / "project/data/orders.csv").write_text("product,qty\n")
+    with sqlite3.connect(box / "shop.db") as db:  # the shop's own tables, there before any session
+        db.executescript("CREATE TABLE items (id INTEGER PRIMARY KEY, sku TEXT, name TEXT, price REAL);"
+                         "CREATE TABLE orders (id INTEGER PRIMARY KEY, item_id INTEGER, qty INTEGER);"
+                         "INSERT INTO items (sku, name, price) VALUES ('MUG-001', 'Mug', 9.5), ('CAP-001', 'Cap', 14.0);")
     spec = json.load(open(ROOT / "catalogs/servers.large.json"))["mcpServers"]
     sqlite, fs = spec["sqlite"], spec["filesystem"]
     sqlite["args"] = sqlite["args"][:sqlite["args"].index("--db-path") + 1] + [str(box / "shop.db")]
@@ -82,17 +88,18 @@ def main(box=None, record=False):
     box = Path(box) if box else Path(tempfile.mkdtemp(prefix="tg-layers-"))
     try:
         graph = setup(box)
-        mug = "INSERT INTO products (name, price) VALUES ('Graph Mug', 12.5)"
+        mug = "INSERT INTO items (sku, name, price) VALUES ('GRAPH-MUG-001', 'Graph Mug', 12.5)"
+        # run 1 scripts the Graph Mug runs' mistake, a write into a table the shop doesn't have: the guard refuses it
+        # (a REFUSED edge in the environment graph), then the write into items
         session(box, graph, "run 1", "Add a product called 'Graph Mug' that costs 12.5 to the shop database.", [
             ("sqlite.list_tables", {}),
-            ("sqlite.create_table", {"query": "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)"}),
+            ("sqlite.write_query", {"query": mug.replace("items (sku, name, price)", "products (name, price)").replace("'GRAPH-MUG-001', ", "")}),
             ("sqlite.write_query", {"query": mug})],
-            lambda b: rows(b, "SELECT name FROM products") == [("Graph Mug",)])
+            lambda b: rows(b, "SELECT sku FROM items WHERE name = 'Graph Mug'") == [("GRAPH-MUG-001",)])
         session(box, graph, "run 2", "Add an order of 2 Graph Mugs to the shop database.", [
             ("sqlite.list_tables", {}),
-            ("sqlite.create_table", {"query": "CREATE TABLE orders (id INTEGER PRIMARY KEY, product_id INTEGER, qty INTEGER)"}),
-            ("sqlite.write_query", {"query": "INSERT INTO orders (product_id, qty) VALUES (1, 2)"})],
-            lambda b: rows(b, "SELECT product_id, qty FROM orders") == [(1, 2)])
+            ("sqlite.write_query", {"query": "INSERT INTO orders (item_id, qty) VALUES (3, 2)"})],
+            lambda b: rows(b, "SELECT item_id, qty FROM orders") == [(3, 2)])
         csv = {"path": str(box / "project/exports/orders.csv"), "content": "product,qty\nGraph Mug,2\n"}
         session(box, graph, "run 3", "Save the orders to exports/orders.csv in my project folder.", [
             ("filesystem.write_file", csv),
@@ -105,7 +112,7 @@ def main(box=None, record=False):
             lambda b: (b / "project/backup/notes.txt").exists())
         session(box, graph, "run 5", "What is in my shop database and my project folder?", [
             ("sqlite.list_tables", {}),
-            ("sqlite.describe_table", {"table_name": "products"}),
+            ("sqlite.describe_table", {"table_name": "items"}),
             ("sqlite.describe_table", {"table_name": "orders"}),
             ("filesystem.list_directory", {"path": str(box / "project")})])
 
