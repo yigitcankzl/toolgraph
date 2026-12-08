@@ -438,19 +438,30 @@ function Install() {
   );
 }
 
+// scroll to Ask Relate and run its first query there (Ask.jsx listens)
+function askRelate() {
+  history.pushState(null, "", "#ask");
+  document.getElementById("ask")?.scrollIntoView({ behavior: "smooth" });
+  dispatchEvent(new Event("tg-ask-run"));
+}
+
 export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">Memory that acts at every tool call.</h1>
-        <p className="hero-claim-line">
-          Same search, same two open models: 46 of 48 tasks done with the graph acting at the call, 33 of 48 with its
-          edges deleted. Tool errors 0.35 vs 1.58 a run; writes into a folder that wasn't there, 2 runs vs 29.
-        </p>
-        <p className="hero-claim-proof">The rule was written before the run (<a href={GUARDS_AB}>RESULTS</a>).</p>
+        <p className="hero-claim-line">Same search, same two open models, 8 tasks on real MCP servers: the graph acting at the call vs its edges deleted.</p>
+        <dl className="hero-tiles">
+          <div><dt>Tasks done, of 48</dt><dd><b>46</b> vs 33</dd></div>
+          <div><dt>Tool errors a run</dt><dd><b>0.35</b> vs 1.58</dd></div>
+          <div><dt>Wrote into a missing folder</dt><dd><b>2</b> vs 29 runs</dd></div>
+        </dl>
+        <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={GUARDS_AB}>RESULTS</a>); with the
+          edges only in the search answer, two earlier runs missed theirs (38 vs 29, 41 vs 38).</p>
         <p className="hero-sub">
-          With the edges deleted, an agent told the user a file was saved, and it was not there. Toolgraph shows your agent
+          With the edges deleted, an agent replied “The release information has been saved.” The file was not there.
+          Toolgraph shows your agent
           the tables and folders before it writes, reads a write back where the graph names a read, and keeps in Neo4j
           Relate what was run, refused and checked.
         </p>
@@ -459,7 +470,7 @@ export default function Hero() {
           <button type="button" className="hero-mug" onClick={watchMug}>
             <PlayIcon />Watch an agent say it added a product — and not do it
           </button>
-          <a className="hero-mug" href="#ask"><PlayIcon />Ask Relate what the guard refused, in this tab</a>
+          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate what the guard refused, in this tab</button>
         </div>
       </div>
     </section>

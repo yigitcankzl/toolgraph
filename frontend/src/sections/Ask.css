@@ -22,3 +22,6 @@
 .ask-rows td { color: var(--text); min-width: 9ch; }
 .ask-null { color: var(--label); } .ask-ok { color: var(--ok); } .ask-bad { color: var(--bad); }
 .ask-note { margin-top: 12px; max-width: 80ch; font-size: 14px; color: var(--mute); }
+.ask-q { field-sizing: content; min-height: 5.5em; }
+.ask-hint { display: none; margin: 6px 0 0; font-size: 12px; color: var(--label); }
+@media (max-width: 700px) { .ask-hint { display: block; } .ask-presets button { flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--line); text-align: left; } }

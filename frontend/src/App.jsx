@@ -27,11 +27,14 @@ function More() {
   const [open, setOpen] = useState(() => !!inMore());
   useEffect(() => {
     let stop = () => {};
-    const go = () => {
+    // any = the page load: a link from outside to any section (#ask, #relate, ...) lands there too; the browser's own
+    // jump runs before the sections are drawn, so it stays at the top
+    const go = (any) => {
       stop();  // a newer link wins: the hold of the last one ends here
-      const id = inMore();
+      const hash = decodeURIComponent(location.hash.slice(1));
+      const id = inMore() || (any === true && /^[\w-]+$/.test(hash) ? hash : null);
       if (!id) return;
-      setOpen(true);
+      if (inMore()) setOpen(true);
       // some sections draw nothing until their data is in (Domains; the 1,003-tool store can take seconds cold): wait for
       // the element, then jump; scroll anchoring keeps it in place as the sections above grow
       // ponytail: polls every 250 ms for up to 20 s; a MutationObserver if that ever shows
@@ -60,7 +63,7 @@ function More() {
       if (location.hash !== "#" + id) history.pushState(null, "", "#" + id);
       go();
     };
-    go();
+    go(true);
     addEventListener("hashchange", go);
     document.addEventListener("click", click);
     return () => { stop(); removeEventListener("hashchange", go); document.removeEventListener("click", click); };
