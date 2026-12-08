@@ -147,7 +147,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
   network the first time): every agent run re-scored from its committed log.
 
 Without a key, search matches words: the main tool is right 25 of 40 times on our wordings, among the five shown 34 of
-40 (one click); with a key an LLM picks (35-36 of 40). No Python at all: the [static site](#static-site).
+40 (one click); with a key an LLM picks (35-36 of 40). Word matching misses tasks that name a value instead of the
+action: on large.rl the Graph Mug request matches "graph" and "product" to the memory server's tools, so keyless
+`find_tools` returns no steps for it; with a key it returns `list_tables` then `write_query`. No Python at all: the
+[static site](#static-site).
 
 **Ask the committed graph yourself** with the [Relate CLI](https://relatedb.ai) (`curl -sSfL https://relatedb.ai/install.sh | bash`), no key.
 `--load` reads the store into memory, so it works while `app.py` has the file open:
