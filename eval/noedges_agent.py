@@ -27,17 +27,17 @@ ARMS = ("toolgraph", "toolgraph-noedges")
 TAG = os.environ.get("TG_TAG", "noedges")
 
 
-def build():
+def build(src="large.rl", store=STORE):
     import relate
-    STORE.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "stores/large.rl", STORE)  # a .rl store is one file
-    db = relate.connect(str(STORE))
+    store.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "stores" / src, store)  # a .rl store is one file
+    db = relate.connect(str(store))
     nodes = list(db.execute("MATCH (n) RETURN count(n) AS n", {}))[0]["n"]
     db.execute("MATCH ()-[r]->() DELETE r", {})
     left = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n", {}))[0]["n"]
     assert left == 0 and list(db.execute("MATCH (n) RETURN count(n) AS n", {}))[0]["n"] == nodes
     db.close()
-    print(f"{STORE}: large.rl, {nodes} nodes, no relationships")
+    print(f"{store}: {src}, {nodes} nodes, no relationships")
 
 
 def score():

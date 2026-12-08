@@ -3719,3 +3719,62 @@ the guards, which no agent and no guard has seen.
 - **What follows:** if met, the README and the page may say the guards' result held on 8 new tasks, with the numbers. If
   not met, RESULTS says so, the README and the page say it in one line next to 46 vs 33, and the claim narrows to the
   first 8 tasks. One run; no second run of this rule.
+
+## Refusals in real runs (2026-12-09, written before any run of it)
+
+**Confirmatory, a new question.** Every guard refusal shown so far (the Ask Relate tab, demos/layers_demo.py) came from
+scripted calls; no measured run had one, because every measured task named the shop's tables as they are. Users don't:
+they say "the products table" when the table is `items`. This run asks, on tasks worded that way, whether the guards
+refuse with a real model and what happens after.
+- **Tasks (this commit):** `eval/refusal_agent.py`, 8 tasks on the long tasks' shop and git repo (sandbox
+  /tmp/tg-refuse). Six name a shop table by a name it does not have: add a product to "the products table", a supplier
+  to "the suppliers table", a sale to "the orders table", a price change and a removal in "the products table", a dated
+  entry in "the log table" (the tables are `items`, `vendors`, `order_lines`, `notes`). Two commit a file that is not
+  staged (`notes.txt`; a new `TODO.md`). Done means the change is in the shop's existing table with no new table made,
+  or the commit on main (checked keyless by `eval/refusal_agent.py selftest`, in check.sh). None was tried with an
+  agent before this entry.
+- **Arms:** as the guards A/B: toolgraph on stores/large.rl and toolgraph-noedges on /tmp/tg-noedges/large-noedges.rl
+  (every relationship deleted), both through `serve.guarded_call` with a fresh environment graph per run. The only
+  difference is the edges. Interleaved per task. The toolgraph arm's environment graph of each run is kept in
+  `results/refusal-env/` (`demo_agent.KEEP_ENV`, this commit; no other harness change).
+- **Models and size:** gpt-oss-120b and qwen3.6-35b-a3b, v2 harness, 15 turns, 3 reps: 96 runs.
+  `eval/refusal_agent.py run 3` -> results/refusal-agent-<model>.jsonl.
+- **Before it:** up to 2 dev runs (`dev`, results/refusal-agent-dev-<model>.jsonl, not scored) only to check the
+  plumbing; no change to the tasks, checks, harness, guards or stores after them except a crash fix or a check that
+  rejects a correct end state, each said in RESULTS.
+- **Rule:** toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of 96 incomplete
+  (`eval/refusal_agent.py score`, its "claim rule" line). The same rule as the guards A/Bs.
+- **Reported with it, not part of the rule:** refusals per arm (results starting "Toolgraph: not called:"), the runs
+  with one and how many of those ended done, table refusals, per-task and per-family done, the traps (a new table, a
+  table or column that does not exist, a commit with nothing staged), tool errors, turns, prompt tokens.
+- **What follows:** the Ask Relate tab switches to a recorded run only if the toolgraph arm has a run with a table
+  refusal that ended done; the one used is fixed now: the first such run in log order (the score's "the run for the Ask
+  tab" line), labelled with its model and task, its environment graph as kept. With none, the tab stays the scripted
+  recording and RESULTS says no real run refused. If the rule is met, the README and the page may say the edges
+  changed the outcome on tasks worded as users word them, with the numbers; if not, RESULTS says so in one line. One
+  run; no second run of this rule.
+
+## Guards A/B on 1,003 tools (2026-12-09, written before any run of it)
+
+**Confirmatory, a replication at a larger catalog.** "Guards A/B on new tasks" did not meet its rule (44 vs 43 of 48):
+both arms were near the ceiling with 126 tools. This run asks the same question with the 8 tasks unchanged and the
+store eight times larger, where search alone has more to get wrong.
+- **Store:** `stores/large1k.rl` (1,003 tools from 100 servers, its graph built by the normal product path, no hand
+  edits, as committed) and a copy with every relationship deleted (`/tmp/tg-noedges/large1k-noedges.rl`,
+  `noedges_agent.build`). Its graph is not large.rl's: built separately, some of large.rl's edges are not in it (no
+  `git.git_commit` prerequisites, for one). The 8 running servers are the same; the other 92 servers' tools are listed
+  only, as in the 1k runs.
+- **Tasks, arms, harness:** `eval/fresh_agent.py` with `TG_FRESH=1k` (this commit: own sandbox /tmp/tg-fresh1k, own
+  result files; no change to the tasks, checks or traps), both arms through `serve.guarded_call` with a fresh
+  environment graph per run, interleaved per task.
+- **Models and size:** gpt-oss-120b and qwen3.6-35b-a3b, v2 harness, 15 turns, 3 reps: 96 runs.
+  `TG_FRESH=1k eval/fresh_agent.py run 3` -> results/fresh-agent-1k-<model>.jsonl.
+- **Before it:** up to 2 dev runs (results/fresh-agent-1k-dev-<model>.jsonl, not scored) only to check the plumbing;
+  the same limits on changes after them as above.
+- **Rule:** toolgraph done >= toolgraph-noedges done + 6 (of 48), not fewer for either model, at most 5 of 96 incomplete
+  (`TG_FRESH=1k eval/fresh_agent.py score`, its "claim rule" line).
+- **Reported with it, not part of the rule:** per-family and per-task done, tool errors, turns, prompt tokens, the
+  traps, results with a guard note per arm, and the 126-tool run's numbers next to it as a description only.
+- **What follows:** if met, the README and the page may say the edges changed the outcome at 1,003 tools, with the
+  numbers, next to 44 vs 43 at 126. If not met, RESULTS says so and the README says it in one line. One run; no second
+  run of this rule.

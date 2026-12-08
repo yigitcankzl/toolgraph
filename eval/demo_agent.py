@@ -35,6 +35,7 @@ ARMS = ("flat", "all", "toolgraph")
 SYSTEM = "You are an agent that completes the user's request with tools. Do it, don't ask questions. {extra}"
 TURNS = 15  # model turns a run may take (large_agent.py long: 30)
 GUARDED = False  # True (PREREG "Guards and the environment graph on"): call_tool runs through serve.guarded_call, a fresh environment graph per run
+KEEP_ENV = None  # a directory (PREREG "Refusals in real runs"): the run's environment graph is copied there before it is deleted
 TOLERANT = False  # True: call_tool resolves names and argument types as serve.py does since the runtime fix (large_agent.py v2)
 TG_NOTE = ("call find_tools(task) to get the tools for a task, in run order (step 1 first) with why each is needed, "
            "then run each one with call_tool(name, arguments). Call find_tools again for another part of the request.")
@@ -137,7 +138,7 @@ def run_one(model, arm, scenario, db):
     if arm == "toolgraph":
         extra += f" The sandbox directory is {BOX}."
     msgs = [{"role": "system", "content": SYSTEM.format(extra=extra)}, {"role": "user", "content": task}]
-    log, turns, prompt_tokens = [], 0, 0
+    log, turns, prompt_tokens, kept_env = [], 0, 0, None
     try:
         for turns in range(1, TURNS + 1):
             r = tg.api("/chat/completions", {"model": model, "temperature": 0, "messages": msgs, "tools": tools})
@@ -189,6 +190,10 @@ def run_one(model, arm, scenario, db):
         if envdir:
             serve.env_graph.close()
             serve.env_graph = None
+            if KEEP_ENV:
+                KEEP_ENV.mkdir(parents=True, exist_ok=True)
+                kept_env = KEEP_ENV / f"{model}-{arm}-{scenario}-{len(list(KEEP_ENV.glob(f'{model}-{arm}-{scenario}-*.rl')))}.rl"
+                shutil.copyfile(f"{envdir}/env.rl", kept_env)
             shutil.rmtree(envdir, ignore_errors=True)
         for s in sessions.values():  # servers exit when stdin closes
             s.p.stdin.close()
@@ -197,7 +202,8 @@ def run_one(model, arm, scenario, db):
             except subprocess.TimeoutExpired:
                 s.close()
     return {"model": model, "arm": arm, "scenario": scenario, "turns": turns, "errors": sum(x["error"] for x in log),
-            "done": done(scenario), "prompt_tokens": prompt_tokens, "calls": log, "reply": (m.get("content") or "")[:300]}
+            "done": done(scenario), "prompt_tokens": prompt_tokens, "calls": log, "reply": (m.get("content") or "")[:300],
+            **({"env": str(kept_env.relative_to(KEEP_ENV.parents[1]))} if kept_env else {})}
 
 
 def score():

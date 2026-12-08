@@ -9,11 +9,15 @@ relationship deleted, both through serve.guarded_call with a fresh environment g
   .venv/bin/python eval/fresh_agent.py dev SC ARM MODEL      # one unscored run -> results/fresh-agent-dev-<model>.jsonl
   .venv/bin/python eval/fresh_agent.py run [reps]            # 96 runs -> results/fresh-agent-<model>.jsonl
   .venv/bin/python eval/fresh_agent.py score                 # keyless re-score of the logs and the pre-registered rule
+
+TG_FRESH=1k (PREREG "Guards A/B on 1,003 tools"): the same tasks on stores/large1k.rl and a copy with every relationship
+deleted, own sandbox /tmp/tg-fresh1k, results/fresh-agent-1k-<model>.jsonl.
 """
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import datetime  # noqa: E402
+import os  # noqa: E402
 import functools  # noqa: E402
 import http.server  # noqa: E402
 import json  # noqa: E402
@@ -27,7 +31,11 @@ import noedges_agent as ne  # noqa: E402
 import toolgraph as tg  # noqa: E402
 
 ROOT = dom.ROOT
-FBOX, REPO = Path("/tmp/tg-fresh"), Path("/tmp/tg-fresh/repo")
+K1 = os.environ.get("TG_FRESH") == "1k"
+FBOX = Path("/tmp/tg-fresh1k" if K1 else "/tmp/tg-fresh")
+REPO = FBOX / "repo"
+SRC, NOEDGES = ("large1k.rl", Path("/tmp/tg-noedges/large1k-noedges.rl")) if K1 else ("large.rl", ne.STORE)
+OUT = "fresh-agent-1k" if K1 else "fresh-agent"
 WEB, PORT = ROOT / "data/fresh-web", 8789
 URL = f"http://127.0.0.1:{PORT}"
 ARMS = ne.ARMS
@@ -222,7 +230,7 @@ def selftest():
 def rows():
     out = []
     for m in dom.MODELS:
-        f = ROOT / f"results/fresh-agent-{m}.jsonl"
+        f = ROOT / f"results/{OUT}-{m}.jsonl"
         out += [json.loads(x) for x in open(f)] if f.exists() else []
     return out
 
@@ -264,26 +272,26 @@ if __name__ == "__main__":
         score()
     elif cmd in ("run", "dev"):
         import relate
-        if not ne.STORE.exists():
-            ne.build()
+        if not NOEDGES.exists():
+            ne.build(SRC, NOEDGES)
         setup()
         dom.d.GUARDED = True
         srv = web()
-        dbs = {a: relate.connect(str(ROOT / "stores/large.rl" if a == "toolgraph" else ne.STORE), read_only=True) for a in ARMS}
+        dbs = {a: relate.connect(str(ROOT / "stores" / SRC if a == "toolgraph" else NOEDGES), read_only=True) for a in ARMS}
         print(f"guards on; retrieval mode {tg.store_mode(dbs['toolgraph'])} / {tg.store_mode(dbs['toolgraph-noedges'])}; sandbox {FBOX}", flush=True)
         try:
             if cmd == "dev":
                 sc, arm, model = sys.argv[2:5]
                 r = dom.run(model, arm, sc, dbs[arm])
                 r.update(rep=-1, traps=traps(r))
-                with open(ROOT / f"results/fresh-agent-dev-{model}.jsonl", "a") as f:
+                with open(ROOT / f"results/{OUT}-dev-{model}.jsonl", "a") as f:
                     f.write(json.dumps(r) + "\n")
                 print(json.dumps({k: r[k] for k in ("scenario", "arm", "done", "turns", "errors", "prompt_tokens", "traps", "reply")}))
                 for c in r["calls"]:
                     print(" ", c["tool"], c["error"], json.dumps(c["arguments"])[:150], "->", c["result"][:120].replace("\n", " "))
             else:
                 reps = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-                dom.loop(lambda m, k: ROOT / f"results/fresh-agent-{m}.jsonl",
+                dom.loop(lambda m, k: ROOT / f"results/{OUT}-{m}.jsonl",
                          [({"store": a}, a, sc) for sc in SCENARIOS for a in ARMS], reps, lambda k: dbs[k["store"]])
         finally:
             srv.shutdown()
