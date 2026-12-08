@@ -2,9 +2,10 @@
 
 **Memory that acts at every tool call.** Your agent writes into the table that is already there, creates the folder
 first, and knows what yesterday's session left failing. Toolgraph keeps what an agent needs to know while using tools
-in Neo4j Relate and acts on it when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers, plus a
-Claude Code plugin (`plugin/`). It runs on your machine: Relate is embedded (no database server), `toolgraph init`
-reads the MCP config you already have, and it works without an API key.
+in Neo4j Relate and acts on it when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs
+the guards), plus a Claude Code plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks.
+It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
+have, and it works without an API key.
 
 **Install** (Claude Code, Codex, Cursor, Claude Desktop, VS Code; needs [uv](https://docs.astral.sh/uv/)):
 
@@ -40,14 +41,14 @@ edges, the other a copy with every edge deleted:
 With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that run the environment graph's line did not
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on.
 
-Across sessions, keeping what the last one did and saw (8 chains of 3 sessions, pre-registered) cut repeated listings
-(81 vs 135) but did not raise how many later sessions finished (64 vs 64 of 94): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).
+Across sessions, keeping what the last one did and saw did not raise how many later sessions finished (64 vs 64 of 94,
+8 chains of 3 sessions, pre-registered; gpt-oss 24 vs 30, qwen 40 vs 34): [sessions in a chain](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain).
 
 **What your agent knows at every call**, kept in Relate as three stores joined on the tool's name:
 
 | | Kept in Relate as | What the agent gets at the call |
 |---|---|---|
-| **Tools, in order** | `(:Tool)-[:DEPENDS_ON {kind, required, reason}]->(:Tool)`, `FEEDS` (which result fills which argument), `VERIFIED_BY` (the read that shows a write landed) | `find_tools(task)` returns the few tools a task needs, in run order, each with its reason. The guards act on the edges: `call_tool` runs a read-only prerequisite first, refuses a skipped required step or a write into a table the listing lacks, and does the verify-read after a write |
+| **Tools, in order** | `(:Tool)-[:DEPENDS_ON {kind, required, reason}]->(:Tool)`, `FEEDS` (which result fills which argument), `VERIFIED_BY` (the read that shows a write landed) | `find_tools(task)` returns the few tools a task needs, in run order, each with its reason. The guards act on the edges: `call_tool` runs a read-only prerequisite first, refuses a skipped required step (once: it may have run outside the session) or a write into a table the listing lacks, and does the verify-read after a write |
 | **What's there** | The environment graph, `<store>.env.rl`: `(:Table)-[:LISTED_BY]->(:Tool)` with its columns, `(:Dir)-[:CONTAINS]->(:File)` | The tables, columns and folders the agent saw, kept across sessions and marked stale by a DDL statement or a write; a later session gets a fresh listing from the graph instead of listing again |
 | **What happened last time** | `(:Session)-[:CHANGED]->(:Table\|:Dir\|:File)`, `(:Session)-[:LEFT_OPEN]->(:Failure)`, from the calls themselves | The next session opens with one line, e.g. `Last session (…): inserted 3 rows into items; created reports/sales/; git.git_push failed: Error: remote rejected the push (non-fast-forward) (not resolved).` |
 | **What worked** | The experience memory, `<store>.memory.rl`: `(:Skill)-[:USES]->(:Tool)` `DISTILLED_FROM` runs, `(:AntiPattern)`, `(:FailsHere)` facts | Skills and anti-patterns learned from runs; a tool that failed the same way in two sessions is proposed as a "fails here" fact and, once you accept it, is no longer handed over as a step; `run_workflow` replays an accepted skill with no LLM per step. In Claude Code, Bash too: ``Toolgraph: `npm test` failed here before (Cannot find module 'vitest'); `npm install` fixed it (once).`` |
@@ -168,7 +169,8 @@ costs 12.5 to the shop database"* with the 10 nearest tools, the same model made
 there and said it had added it; `items` was unchanged. Given `find_tools`, it listed the tables, read the schema and
 inserted into `items` ([both runs](results/coldopen/), replayed by `./check.sh`;
 [side by side](docs/results-table.md#the-cold-open-and-the-real-server-summary)). With the guards on, `call_tool` now
-runs `list_tables` before that write itself and refuses an INSERT into a table the listing lacks. On the 8 tasks of
+runs `list_tables` before that write itself and refuses an INSERT into a table the listing lacks (a CREATE TABLE is
+not refused: the task may ask for a new table). On the 8 tasks of
 the result above, runs without the edges wrote into a folder that did not exist in 29 of 48. **It forgets what is
 there**, so every session lists the tables again or guesses; the environment graph keeps them. **It forgets what
 happened**: yesterday's session inserted rows and left a push failing; the next session opens with that line.

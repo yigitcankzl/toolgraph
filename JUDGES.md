@@ -67,7 +67,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 | Relate feature | Where Toolgraph uses it (file:line) | What it does there |
 |---|---|---|
-| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1612` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
+| Embedded Python binding `relate-db` 1.5.0, single-file store | `requirements.txt:1`; `serve.py:1619` (`relate.connect(store, read_only=True)`) | every graph is one `.rl` file opened in process; the MCP server opens it read-only |
 | Graph type with typed properties and `KEY` constraints | `contracts.py:37` (tool store), applied at `contracts.py:215`; `memory.py:72` (experience memory); `site/find.js:6` (the browser) | Relate refuses a tool or edge without its name, server, kind, `required` or reason; `memory.py:788` checks that a duplicate run id is refused |
 | Vector index and Cypher 25 `SEARCH`, filtered before the `LIMIT` | `toolgraph.py:313` (`CREATE VECTOR INDEX tool_emb`); `toolgraph.py:1231` (`SEARCH ... WHERE node.server IN $s`); `skills.py:277` | the main tool's candidates, only from servers the host runs |
 | Full-text index and `SEARCH` | `toolgraph.py:1129`, `toolgraph.py:1237` (keyless search); `memory.py:742` (skills); `fsindex.py:89` (file lines, `TOOLGRAPH_FSINDEX`) | search with no API key; `grep_files` over the file server's text |
@@ -110,5 +110,10 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 
 Weak results are in the same files: the guard did not predict failure, the scope fence broke 153 of 288 done runs,
 argument repair has no measured effect, the first two Neo4j runs lost to all tools, MCPMark's tie with all tools rests on one repetition, AppWorld end to end trails AppWorld's own setup (57 vs 70 of 120), BFCL trails search (66 vs 136 of 300), and removing the
-graph's edges missed its rule twice (Toolgraph 38 vs 29 and 41 vs 38 of 48; qwen did as well without the edges). See
+graph's edges missed its rule twice (Toolgraph 38 vs 29 and 41 vs 38 of 48; qwen did as well without the edges), and carrying
+what the last session did and saw across a chain of sessions missed both its rules (64 vs 64 of 94 later sessions done;
+gpt-oss 24 vs 30; a guessed table or column 10 vs 2, fixed since). The guards that met their rule (46 vs 33) were
+written after those two runs, on the same 8 tasks, and the no-edges arm moved between 29 and 38 across its three runs.
+The guards are the proxy's (`serve.py`); the Claude Code plugin adds the same notes and store-fact denials at its hooks
+but does not run prerequisites, refuse a write or read back. See
 README [Limitations](README.md#limitations) and the [graph-removed runs](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges).

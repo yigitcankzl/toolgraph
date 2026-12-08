@@ -1926,6 +1926,12 @@ after the answer never reached the model in this run. The environment graph stil
 known from earlier in the run, the table check), and the guard notes go before a call's result, so they were seen.
 The 46 vs 33 therefore credits the edges acted on by the guards, not the environment line. serve.py now puts the
 environment and handoff lines before the answer; the run is not repeated.
+Post hoc (2026-12-08, panel 18): the guards (ac27194) were written after the two runs above, on the same 8 tasks, and
+the traps they act on (a missing folder, a table the agent made) are those tasks' traps. The no-edges arm finished 29,
+38 and 33 of 48 across the three runs, so a run moves by several tasks; "the edges matter when call_tool acts on them"
+is a reading across separate runs, not one run with both. Two guard bugs were fixed after this run (5335e1b: a write
+into the 6th listed table was refused; 4d7a7ee: a false "not in" note on file writes).
+
 ## Verify before done: VERIFIED_BY edges (eval/verify_agent.py; PREREG "Verify before done")
 
 `verify.py` adds `(m:Tool)-[:VERIFIED_BY {reason, source}]->(r:Tool)` from each state-changing tool to a read-only tool
