@@ -3,7 +3,8 @@
 Everything here runs without an API key. Agent runs need a key; their committed logs are re-scored keyless.
 
 **No install:** https://yigitcankzl.github.io/toolgraph/ is the same page; `find_tools` runs in your browser on Relate
-WebAssembly, and the live demos play as labelled recorded runs.
+WebAssembly, *Ask Relate* takes your own Cypher over the guards' recording in the tab, and the live demos play as
+labelled recorded runs. Locally: `relate-db` 1.5.0 as pinned (on 1.6.0 the stores open and the guard tests pass).
 
 ## Run it locally, about a minute
 

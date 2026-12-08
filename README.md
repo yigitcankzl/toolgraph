@@ -16,7 +16,10 @@ plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own 
 folders before it writes; an INSERT into a table that isn't there is refused (once; in the tests and the recording
 below, not yet in a measured run); a write is read back where the graph names a read (files, folders, commits; a new
 table in the tests; not inserted rows yet), and the read is compared with what was written. The agent's
-word is not the record: the proxy keeps each refusal and read-back in the graph, and one Cypher query shows them.
+word is not the record: each refusal and read-back is kept in the graph as a decision trace (what the guard stopped,
+and why), and one Cypher query shows them. Relate's own [safety guide](https://relatedb.ai/docs/guides/agents/agent-safety.md) puts it as "a read afterwards is the
+check": Toolgraph runs that read after an MCP write where the graph names one, and where Relate's safe mode judges the
+shape of a statement, the guards judge the call against the tables and folders the agent saw.
 It runs on your machine: Relate is embedded (no database server), `toolgraph init` reads the MCP config you already
 have, and it works without an API key.
 
@@ -121,7 +124,9 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was
   unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP tools behind its own search; Toolgraph ran
   keyless. A smarter model still cannot know in advance which tool fails on your database: we measured it in our
-  runs and wrote it onto the edge in Relate, with the reason (`eval/neo4j3_agent.py facts`).
+  runs and wrote it onto the edge in Relate, with the reason (`eval/neo4j3_agent.py facts`). The method, the same
+  unmodified client with and without the graph, is close to the one in William Lyon's
+  [Relate post on coding agents](https://neo4j.com/blog/developer/your-coding-agent-can-read-the-code-give-it-the-history-with-relate-by-neo4j/).
   <!-- CODEX RUN 6, END -->
 - **[Held-out tasks, 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):** 45/48 at 17.9k prompt tokens a run, against 43/48 at 87.8k for every
   tool (4.9x fewer).
@@ -143,6 +148,10 @@ git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py      # open http://127.0.0.1:8000 (another port: app.py 8011; a store too: app.py stores/demo.rl 8011)
 ```
+
+Built and measured on `relate-db` 1.5.0 (pinned in `requirements.txt`). On 1.6.0 (released Dec 8, 2026) the committed
+stores open read-only with the same counts, and `tests/test_acts.py` and `tests/test_guards.py` pass; the agent runs
+were not repeated on it.
 
 - **The landing page.** Type a task (try "Reply to the latest message in a Slack thread"): its steps light up on the
   126-tool graph in run order, each with its reason, with the Cypher Relate ran. Below: the guards A/B, what the agent
@@ -195,6 +204,13 @@ relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Too
 # what each session changed, and whether the read-back showed it (null: no read whose arguments come from the
 # write, so inserted rows are not read back yet; false: the read ran but did not show what was written)
 relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN c.tool, coalesce(x.name, x.path) AS target, c.verified_by, c.verified ORDER BY c.at"
+```
+
+From your own agent: Relate's MCP server hands it the same recording, read-only (tools `read_cypher` and
+`get_schema`), so you can ask it "which calls did the guards refuse, and why?" or "which writes were not read back?":
+
+```bash
+relate serve -d results/layers/large.env.rl --mcp stdio --read-only
 ```
 
 On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`. The plugin's denials are not kept there; the proxy's refusals are.
@@ -531,7 +547,11 @@ a graph-backed tool registry on Neo4j Aura with usage weights, co-occurrence edg
 relevant tools first and improves with every call. Toolgraph builds Michael Hunger's [Tools as Graphs](https://github.com/jexp/relate-ideas/blob/main/Project/tools-as-graphs.md)
 idea for Relate ("with tools as nodes, selection, sequencing, parallelism, and code-mode composition become queries";
 [how each part maps](docs/features.md#the-idea-tools-as-graphs)), and adds drift checks when a tool changes and agent
-skills in the same graph. Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph)
+skills in the same graph. The skills follow William Lyon's [From Agent Memory to Portable Skills](https://neo4j.com/blog/genai/from-agent-memory-to-portable-skills/)
+(distilled from recorded tool calls, reviewed before use), and the `Session` graph extends Relate's cookbook recipes
+for [tool-call provenance](https://relatedb.ai/cookbook/tool-call-provenance/) and the
+[agent trajectory timeline](https://relatedb.ai/cookbook/agent-trajectory-timeline/) with the guards' decisions
+(`REFUSED {why}`, `CHANGED {verified}`). Another project on Relate, [Praveen23-kk/toolgraph](https://github.com/Praveen23-kk/toolgraph)
 (a separate project with a similar name; none of its code is used here), routes tools with `SHORTEST` over their inputs
 and outputs; what Toolgraph adds there is the measured agent runs on real MCP servers. [graph-tool-call](https://github.com/SonAIengine/graph-tool-call)
 (MIT, PyPI) retrieves a tool together with the tools that produce its inputs, with an MCP adapter; it stops at
