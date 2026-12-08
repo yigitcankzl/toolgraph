@@ -421,7 +421,7 @@ def check():
     env.record("git.git_push", {"repo_path": "/w"}, {**reply("Error: rejected"), "isError": True}, True)
     env.close()
     got = pre(hook("SessionStart", None, "s6", source="startup")).splitlines()
-    assert got[-2] == folder and re.fullmatch(r'Last session \(.{16}, task "Add a mug"\): inserted 1 row into items; '
+    assert got[-2] == folder and re.fullmatch(r'Last session \(.{16}, task "Add a mug"\): inserted 1 row into items \(cost, label, sku\); '
                                               r'git.git_push failed: Error: rejected \(not resolved\)\.', got[-1]), got
     os.environ["TOOLGRAPH_ENV"] = "off"
     assert "Last session" not in json.dumps(hook("SessionStart", None, "s6", source="startup"))
