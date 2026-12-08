@@ -463,6 +463,7 @@ class Env:
     The session handoff (record, handoff): each serve.py process that changed something or left a call failing is a
       (:Session {id, started_at, ended_at, task, handoff})-[:CHANGED {tool, at, kind, rows}]->(:Table|:File|:Dir|:Effect)
       (:Session)-[:LEFT_OPEN]->(:Failure {tool, error, at})   (deleted when the same tool succeeds later in the session)
+      (:Session)-[:REFUSED {at, why}]->(:Tool)   (a guard stopped the call), CHANGED {verified_by, verified} (the read-back)
     and the next session's first find_tools gets the most recent one's line (s.handoff, rendered from those edges)."""
 
     def __init__(self, path):
@@ -522,8 +523,12 @@ class Env:
             elif label in ("File", "Dir"):
                 self.db.execute("MATCH (d:Dir {server: $s}) WHERE d.path IN $d SET d.stale = true",
                                 {**p, "d": [os.path.normpath(key), os.path.dirname(os.path.normpath(key))]})
-        for table, cols in created_tables(next((v for k, v in args.items() if k in facts.SQL_ARGS and isinstance(v, str)), "")):
-            # the CREATE TABLE's own columns: a later session gets them instead of guessing (chain run, RESULTS)
+        for table, cols, if_new in created_tables(next((v for k, v in args.items() if k in facts.SQL_ARGS and isinstance(v, str)), "")):
+            # the CREATE TABLE's own columns: a later session gets them instead of guessing (chain run, RESULTS); an IF NOT
+            # EXISTS on a table the graph already holds changed nothing, so its known columns stay (stale: listed again)
+            if if_new and next(iter(self.db.execute("MATCH (x:Table {server: $s}) WHERE x.name = $x OR x.short = $x RETURN 1 AS y",
+                                                    {**p, "x": table})), None):
+                continue
             self.db.execute("MERGE (x:Table {server: $s, name: $x}) SET x.short = split($x, '.')[-1], x.described_at = $now, "
                             "x.stale = false WITH x OPTIONAL MATCH (x)-[:HAS_COLUMN]->(c:Column) DETACH DELETE c", {**p, "x": table})
             self.db.execute("MATCH (x:Table {server: $s, name: $x}) UNWIND $c AS c CREATE (x)-[:HAS_COLUMN]->(:Column {server: $s, "
@@ -615,6 +620,19 @@ class Env:
         if bad or writes:
             self._render(now)
 
+    def refused(self, name, why):
+        """A guard refused this call: (:Session)-[:REFUSED {at, why}]->(:Tool), so a later query sees what was stopped and why."""
+        self._open()
+        self.db.execute("MATCH (s:Session {id: $id}) MERGE (t:Tool {name: $t}) SET t.server = $s "
+                        "CREATE (s)-[:REFUSED {at: $at, why: $w}]->(t)",
+                        {"id": self.sid, "t": name, "s": name.split(".")[0], "at": stamp(), "w": " ".join(why.split())[:300]})
+
+    def checked(self, name, by, ok):
+        """verify_after read the write back with `by`: this session's CHANGED edges of that tool not checked yet get
+        verified_by and verified (false: the read-back failed), so the agent's word is not the only record."""
+        self.db.execute("MATCH (:Session {id: $id})-[r:CHANGED]->() WHERE r.tool = $t AND r.verified_by IS NULL "
+                        "SET r.verified_by = $by, r.verified = $ok", {"id": self.sid, "t": name, "by": by, "ok": ok})
+
     def _open(self):
         if not self.opened:
             self.db.execute("CREATE (s:Session {id: $id, started_at: $st, ended_at: $st}) SET s.task = $task",
@@ -664,13 +682,14 @@ def stamp():
 
 
 def created_tables(sql):
-    """[(table, [{name, type}])] for each CREATE TABLE with a column list in sql; [] without sqlglot or on a parse error."""
+    """[(table, [{name, type}], IF NOT EXISTS)] for each CREATE TABLE with a column list in sql; [] without sqlglot or on a
+    parse error."""
     try:
         trees = sqlglot.parse(sql, read="sqlite") if sql and "create" in sql.lower() else []
     except Exception:
         return []
     return [(t.this.this.name, [{"name": c.name, "type": c.args["kind"].sql("sqlite") if c.args.get("kind") else ""}
-                                for c in t.this.expressions if isinstance(c, exp.ColumnDef)])
+                                for c in t.this.expressions if isinstance(c, exp.ColumnDef)], bool(t.args.get("exists")))
             for t in trees if isinstance(t, exp.Create) and t.kind == "TABLE" and isinstance(t.this, exp.Schema)]
 
 

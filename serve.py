@@ -1233,7 +1233,8 @@ def provenance(db, name, arguments):
     """Guard 2, before a call: (notes, refusal or None). An argument an earlier tool's result supplies (FEEDS edges,
     else contracts.feeds: by type or by the source's noun) whose value is not in that tool's last result in this session
     -> a note, and the call still runs. A state-changing SQL statement that writes into a table the last table listing of
-    this server does not show (nothing written on that server since) -> refused with that listing's names."""
+    this server does not show (nothing written on that server since) -> refused with that listing's names (guarded_call:
+    once; the same call again goes through)."""
     ran = {t: v for t, v in session_results.items() if t != name}
     for t, (text_, _) in (env_graph.listers(name.split(".")[0]) if env_graph else {}).items():  # earlier sessions' listings
         ran.setdefault(t, (0, False, text_))
@@ -1276,11 +1277,15 @@ def verify_after(db, call, name, arguments, out):
     a = derived(v["input_schema"], arguments) if v else None
     if a is None:
         return None
+    AUTO[0] = True  # like a step run first: memory keeps the read, skills leave it out
     try:
         got = call(v["name"], a)
     except Exception as e:
         got = {"content": [{"type": "text", "text": str(e)[:300]}], "isError": True}
+    finally:
+        AUTO[0] = False
     remember(db, v["name"], got)
+    kept("checked", name, v["name"], not got.get("isError"))
     return f"Toolgraph checked with {v['name']} ({v['reason']}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:600]
 
 
@@ -1296,6 +1301,15 @@ def remember(db, name, out):
     session_results[name] = (max([i for i, *_ in session_results.values()], default=0) + 1, False, error_text(out))
 
 
+def kept(what, *args):
+    """A guard's decision into the environment graph (Env.refused / Env.checked); a failure there never stops the call."""
+    if env_graph is not None:
+        try:
+            getattr(env_graph, what)(*args)
+        except Exception as e:
+            print(f"environment graph: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
+
+
 def guarded_call(db, call, name, arguments, done, mem=None):
     """checked_call with the guards (on by default; TOOLGRAPH_GUARDS=0 turns them off): guard_before (run read-only prerequisites first,
     refuse when a required one that changes state has not run), provenance (an argument not in its source's result: a
@@ -1308,6 +1322,7 @@ def guarded_call(db, call, name, arguments, done, mem=None):
     pre, key = [], (name, json.dumps(arguments, sort_keys=True, default=str))
     if block and key not in REFUSED:  # the graph only sees this session's calls: the same call again goes through
         REFUSED.add(key)
+        kept("refused", name, "; ".join(f"{p} must run first ({why})" for p, why in block))
         return say("Toolgraph: not called: " + "; ".join(f"{p} must run first ({why})" for p, why in block) +
                    ". If it already ran outside this session, call again with the same arguments.")
     if block:
@@ -1328,8 +1343,13 @@ def guarded_call(db, call, name, arguments, done, mem=None):
         remember(db, p, got)
         pre.append(f"Toolgraph ran {p} first ({why}): " + ("FAILED: " if got.get("isError") else "") + " ".join(error_text(got).split())[:800])
     notes, refused = provenance(db, name, arguments)
-    if refused:
+    if refused and key not in REFUSED:  # once, as for a skipped step: the table may exist outside what was listed
+        REFUSED.add(key)
+        kept("refused", name, refused.removeprefix("Toolgraph: not called: "))
+        refused += " If it is there already, call again with the same arguments."
         return {**say(refused), "content": [{"type": "text", "text": t} for t in pre + [refused]]}
+    if refused:
+        pre.append("Toolgraph: called on the second try, though " + refused.removeprefix("Toolgraph: not called: ").split(". ")[0] + ".")
     out = checked_call(db, call, name, arguments, done, mem)
     remember(db, name, out)
     check = verify_after(db, call, name, arguments, out)

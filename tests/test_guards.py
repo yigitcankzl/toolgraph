@@ -91,11 +91,17 @@ def main():
         assert got == [("list_tables", {}), ("write_query", {"query": mug}),  # the first git_commit never reached the server
                        ("git_commit", {"repo_path": "/tmp/r", "message": "m"}), ("git_log", {"repo_path": "/tmp/r"})], got  # its verify-read
         # 2. provenance
-        [_, (note, bad), (refused, rbad)] = session(d, [("sqlite.list_tables", {}), ("sqlite.describe_table", {"table_name": "productz"}),
+        [_, (note, bad), (refused, rbad), (again, abad)] = session(d, [("sqlite.list_tables", {}), ("sqlite.describe_table", {"table_name": "productz"}),
+                                                       ("sqlite.write_query", {"query": mug.replace("items", "products")}),
                                                        ("sqlite.write_query", {"query": mug.replace("items", "products")})])
         assert not bad and note.startswith("Toolgraph: 'productz' is not in sqlite.list_tables's result (items, orders).") and "INTEGER" in note, note
         assert rbad and refused.startswith("Toolgraph: not called: table 'products' is not in sqlite.list_tables's result (items, orders)."), refused
-        assert served(d) == [("list_tables", {}), ("describe_table", {"table_name": "productz"})]
+        assert refused.endswith("If it is there already, call again with the same arguments."), refused
+        # once: the same write again goes through (the table may exist outside the listing), said so
+        assert not abad and again.startswith("Toolgraph: called on the second try, though table 'products' is not in "
+                                             "sqlite.list_tables's result (items, orders)."), again
+        assert served(d) == [("list_tables", {}), ("describe_table", {"table_name": "productz"}),
+                             ("write_query", {"query": mug.replace("items", "products")})]
         # the table check reads every listed table, not the 5 a note shows (a write into the 6th was refused)
         import serve
         seven = str([{"name": f"t{i}"} for i in range(7)])
@@ -109,6 +115,17 @@ def main():
                                          "write_file's object (file); it takes the same path): hello from the file"), text
         assert served(d) == [("write_file", {"path": "/tmp/tg-guards/a.txt", "content": "hello from the file"}),
                              ("read_text_file", {"path": "/tmp/tg-guards/a.txt"})]
+        # the guards' decisions are kept in the environment graph: what was refused and why, which write was read back
+        import datagraph
+        env = datagraph.Env(d / "g.rl.env.rl")
+        refused = sorted((r["t"], r["w"][:30]) for r in env.db.execute("MATCH (:Session)-[r:REFUSED]->(t:Tool) RETURN t.name AS t, r.why AS w"))
+        assert refused == [("git.git_commit", "git.git_add must run first (Ch"),
+                           ("sqlite.write_query", "table 'products' is not in sql")], refused
+        checked = {(r["t"], r["by"], r["ok"]) for r in env.db.execute("MATCH (:Session)-[r:CHANGED]->() RETURN r.tool AS t, "
+                                                                     "r.verified_by AS by, r.verified AS ok")}
+        assert ("filesystem.write_file", "filesystem.read_text_file", True) in checked and \
+               ("git.git_commit", "git.git_log", True) in checked, checked
+        env.close()
         # on by default (unset), off with TOOLGRAPH_GUARDS=0
         [(text, bad)] = session(d, [("sqlite.write_query", {"query": mug})], guards=None)
         assert not bad and text.startswith(("Toolgraph ran", "Toolgraph, from the environment graph")), text

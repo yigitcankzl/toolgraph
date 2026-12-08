@@ -129,6 +129,10 @@ def main():
         h = next(iter(e.db.execute("MATCH (s:Session) RETURN s.handoff AS h")))["h"]
         assert h.endswith("created table readings (celsius, sensor, taken_on); inserted 1 row into readings."), h
         assert e.context("sqlite").endswith("readings(celsius, sensor, taken_on)"), e.context("sqlite")
+        # CREATE TABLE IF NOT EXISTS on a table the graph holds changes nothing there: its known columns stay
+        e.observe("sqlite.write_query", {"query": "CREATE TABLE IF NOT EXISTS readings (id INTEGER, name TEXT)"}, ok("ok"))
+        cols = sorted(r["c"] for r in e.db.execute("MATCH (:Table {name: 'readings'})-[:HAS_COLUMN]->(c:Column) RETURN c.name AS c"))
+        assert cols == ["celsius", "sensor", "taken_on"], cols
         e.close()
     print("handoff: ok")
 
