@@ -73,7 +73,8 @@ export default function Ask() {
     <section id="ask" className="section ask" aria-labelledby="ask-title">
       <div className="wrap">
         <h2 id="ask-title">An INSERT into a table that isn't there, with the guard on. Ask Relate.</h2>
-        <p className="ask-lead">The agent saying “done” is not the record: the graph is. Below, the guards' own recording
+        <p className="ask-lead">The agent saying “done” is not the record: the graph is. Each refusal and read-back is a
+          decision trace, what the guard stopped and why. Below, the guards' own recording
           (scripted calls on the real servers, no model), queried with Cypher in Relate in this tab. Its first session
           sends an INSERT into a <code>products</code> table the shop doesn't have; the guard refuses it once, and the
           script's next call writes the mug into <code>items</code>. (The recorded agent run above made that table
