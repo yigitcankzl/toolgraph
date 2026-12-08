@@ -1,7 +1,7 @@
 # Toolgraph
 
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
-**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser) ·
+**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser; [Ask Relate](https://yigitcankzl.github.io/toolgraph/#ask) takes your Cypher) ·
 [run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
@@ -188,11 +188,13 @@ fifth session only read and left none; the first sends an INSERT into a `product
 table the recorded Graph Mug run made up; that run created it first, which the guards allow):
 
 ```bash
-# what a guard refused, and why (1 row: the INSERT into products; the next call wrote into items)
+# refused, then written, in one row: the INSERT into products refused, the script's next call wrote into items, 25 ms later
+relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Tool) MATCH (s)-[c:CHANGED]->(x) WITH t, r, x, duration.between(datetime(replace(r.at, ' ', 'T')), datetime(replace(c.at, ' ', 'T'))) AS d RETURN t.name AS refused, split(r.why, '. ')[0] AS because, coalesce(x.name, x.path) AS then_wrote_into, d.milliseconds AS ms_later"
+# what a guard refused, and why
 relate --load results/layers/large.env.rl "MATCH (s:Session)-[r:REFUSED]->(t:Tool) RETURN s.task, t.name, r.why"
 # what each session changed, and whether the read-back showed it (null: no read whose arguments come from the
 # write, so inserted rows are not read back yet; false: the read ran but did not show what was written)
-relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN s.task, c.tool, coalesce(x.name, x.path), c.verified_by, c.verified"
+relate --load results/layers/large.env.rl "MATCH (s:Session)-[c:CHANGED]->(x) RETURN c.tool, coalesce(x.name, x.path) AS target, c.verified_by, c.verified ORDER BY c.at"
 ```
 
 On your own setup the same queries run on `~/.toolgraph/<store>.env.rl`. The plugin's denials are not kept there; the proxy's refusals are.
