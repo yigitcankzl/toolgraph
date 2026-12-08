@@ -1,4 +1,4 @@
-// Why the graph has to act: the pre-registered A/B behind the headline (RESULTS "Guards and the environment graph on,
+// Why the graph acts at the call: the pre-registered A/B behind the headline (RESULTS "Guards and the environment graph on,
 // graph removed"), next to the two earlier graph-removed runs whose edges were in find_tools' answer alone. Every
 // number is RESULTS.md's, re-scored keyless by check.sh (eval/noedges_agent.py score, TG_TAG=guards).
 import "./Acts.css";
@@ -27,6 +27,65 @@ const PAIR = [
   ], "\u201cThe version number and release date have been extracted and saved.\u201d Task done, 0 errors."],
 ];
 
+// The three edges of stores/large.rl behind that run, with their reasons as stored (tests/test_acts.py compares them).
+export const EDGES = [
+  ["filesystem.write_file", "DEPENDS_ON precondition", "filesystem.create_directory",
+    "Ensures the parent directory of the target path exists before attempting to write the file",
+    "find_tools put create_directory first; the agent called it"],
+  ["filesystem.create_directory", "DEPENDS_ON state_read", "filesystem.list_directory",
+    "reads the current contents of a directory to determine whether the target directory already exists before creation",
+    "the guard ran list_directory before the call"],
+  ["filesystem.write_file", "VERIFIED_BY", "filesystem.read_text_file",
+    "read-only, same server: its name holds write_file's object (file); it takes the same path",
+    "the guard read the file back after the write"],
+];
+// Nodes in a 2x2 grid; per arm: what happened to each tool in the logged run (step: call order, who: agent or guard).
+const NODES = { "filesystem.create_directory": [10, 30], "filesystem.write_file": [350, 30],
+  "filesystem.list_directory": [10, 130], "filesystem.read_text_file": [350, 130] };
+const RAN = {
+  bad: { "filesystem.write_file": [1, "bad", "failed: no folder"], "filesystem.create_directory": [2, "ok", "after the failure"],
+    "filesystem.list_directory": [0, "off", "not run"], "filesystem.read_text_file": [0, "off", "not run"] },
+  ok: { "filesystem.list_directory": [1, "tg", "guard: ENOENT"], "filesystem.create_directory": [2, "ok", "agent"],
+    "filesystem.write_file": [3, "ok", "agent: wrote"], "filesystem.read_text_file": [4, "tg", "guard: read back"] },
+};
+
+const cypher = (kind) => { const [rel, k] = kind.split(" "); return k ? `${rel} {kind: '${k}'}` : rel; };
+
+function RunGraph({ tone }) {
+  const W = 180, H = 52, on = tone === "ok";
+  const mid = (n) => [NODES[n][0] + W / 2, NODES[n][1] + H / 2];
+  return (
+    <svg className="ac-graph" viewBox="0 0 540 200" role="img"
+      aria-label={on ? "The three edges on: the guard ran list_directory, the agent created the folder and wrote, the guard read the file back"
+        : "The same three edges deleted: write_file failed on a missing folder, create_directory ran after, nothing was read back"}>
+      <defs><marker id={`ah-${tone}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L8,4 L0,8 z" className={on ? "ac-head" : "ac-head-off"} /></marker></defs>
+      {EDGES.map(([a, kind, b]) => {
+        const [x1, y1] = mid(a), [x2, y2] = mid(b), across = y1 === y2;
+        const [sx, sy, ex, ey] = across ? [x1 - W / 2, y1, x2 + W / 2 + 2, y2] : [x1, y1 + H / 2, x2, y2 - H / 2 - 2];
+        return (
+          <g key={kind + a} className={on ? "ac-edge" : "ac-edge-off"}>
+            <line x1={sx} y1={sy} x2={ex} y2={ey} markerEnd={`url(#ah-${tone})`} />
+            {across ? (on ? kind : "deleted").split(" ").map((w, i) => (
+              <text key={w} x={(sx + ex) / 2} y={sy + (i ? 16 : -8)} textAnchor="middle">{w}</text>))
+              : <text x={sx + 8} y={(sy + ey) / 2 + 4}>{on ? kind : "deleted"}</text>}
+          </g>
+        );
+      })}
+      {Object.entries(NODES).map(([n, [x, y]]) => {
+        const [step, state, note] = RAN[tone][n];
+        return (
+          <g key={n} className={`ac-node ac-n-${state}`}>
+            <rect x={x} y={y} width={W} height={H} rx="4" />
+            <text x={x + 12} y={y + 21} className="ac-n-name">{step ? `${step}. ` : ""}{n.split(".")[1]}</text>
+            <text x={x + 12} y={y + 39} className="ac-n-note">{note}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 const STATS = [
   ["Tasks done", "46 vs 33", "of 48; gpt-oss 22 vs 12, qwen 24 vs 21"],
   ["Tool errors a run", "0.35 vs 1.58", "the agent's own calls"],
@@ -54,6 +113,7 @@ export default function Acts() {
           {PAIR.map(([title, tone, calls, reply]) => (
             <figure key={title} className={`ac-run ac-${tone}`}>
               <figcaption>{title}</figcaption>
+              <RunGraph tone={tone} />
               <ol>
                 {calls.map(([tool, out, kind], i) => (
                   <li key={i} className={kind ? `ac-${kind}` : undefined}>{tool && <code>{tool}</code>} {out}</li>
@@ -63,6 +123,12 @@ export default function Acts() {
             </figure>
           ))}
         </div>
+        <dl className="ac-edges" aria-label="The three edges of stores/large.rl behind this run">
+          {EDGES.map(([a, kind, b, why, did]) => (
+            <div key={kind + a}><dt><code>{`${a.split(".")[1]} -[:${cypher(kind)}]-> ${b.split(".")[1]}`}</code></dt>
+              <dd>{`\u201c${why}\u201d`} <span>In the run: {did}.</span></dd></div>
+          ))}
+        </dl>
         <p className="ac-src">Above: the release-notes task, gpt-oss-120b, run 1 of 3 in each arm, quoted from <a href={LOG}>the
           A/B log</a>. Below: all 96 runs.</p>
         <p className="ac-src">8 tasks on real MCP servers (web research, reports from a database, importing web data), 126

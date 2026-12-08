@@ -27,3 +27,23 @@
 .ac-run li.ac-tg { color: var(--violet-hi); }
 .ac-reply { margin: 10px 0 0; font-size: 14px; color: var(--text); }
 @media (max-width: 860px) { .ac-pair { grid-template-columns: 1fr; } }
+.ac-graph { display: block; width: 100%; height: auto; margin: 0 0 12px; font-family: var(--mono); }
+.ac-graph .ac-node rect { fill: var(--raise); stroke: var(--line); stroke-width: 1.5; }
+.ac-graph .ac-n-ok rect { stroke: var(--ok); }
+.ac-graph .ac-n-bad rect { stroke: var(--bad); }
+.ac-graph .ac-n-tg rect { stroke: var(--violet); }
+.ac-graph .ac-n-off rect { stroke: var(--line); stroke-dasharray: 4 3; fill: none; }
+.ac-graph .ac-n-name { font-size: 14px; fill: var(--text); }
+.ac-graph .ac-n-off .ac-n-name { fill: var(--label); }
+.ac-graph .ac-n-note { font-size: 12px; fill: var(--mute); }
+.ac-graph .ac-n-bad .ac-n-note { fill: var(--bad-hi); }
+.ac-graph .ac-n-tg .ac-n-note { fill: var(--violet-hi); }
+.ac-graph .ac-edge line { stroke: var(--violet); stroke-width: 1.5; }
+.ac-graph .ac-edge-off line { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.ac-graph .ac-edge text, .ac-graph .ac-edge-off text { font-size: 11px; fill: var(--label); }
+.ac-graph .ac-head { fill: var(--violet); }
+.ac-graph .ac-head-off { fill: var(--faint); }
+.ac-edges { margin: 16px 0 0; display: grid; gap: 8px; }
+.ac-edges dt code { font-size: 13px; color: var(--text); }
+.ac-edges dd { margin: 2px 0 0; font-size: 14px; color: var(--mute); }
+.ac-edges dd span { color: var(--label); }
