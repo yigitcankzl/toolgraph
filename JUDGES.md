@@ -10,30 +10,26 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py          # expect: a line with http://127.0.0.1:8000; open it
 ```
 
-Top to bottom, the page is:
+Top to bottom, the page is four sections, then one fold:
 
 1. **What it is and the install command.** Memory that acts at every tool call; one `uvx ... toolgraph init --write`
-   line and the Claude Code plugin; the headline (46 vs 33 of 48, the same code with every edge deleted). Then the
-   graph: 126 real tools from 15 official MCP servers. Type a task ("Reply to the latest message in a Slack thread")
-   and the tools it needs light up in run order. The Cypher that ran and its time are under the box.
+   line and the Claude Code plugin; the headline (46 vs 33 of 48, the same code with every edge deleted).
 2. **Why it acts.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
    then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
-   the file; with the edges, the guard lists the folder first and reads the file back. The three edges are listed with
-   their reasons as stored in `stores/large.rl` (`tests/test_acts.py` compares them).
-3. **Results:** the Codex CLI logs side by side on Neo4j's own MCP servers (`get_neo4j_schema` needs APOC on Relate).
-4. **What your agent knows at every call.** Tools in order, what's there, what happened last time, what worked: what
-   Relate keeps for each and a line the agent gets.
-5. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
+   the file; with the edges, the guard lists the folder first and reads the file back. Under *The three edges, and the
+   runs behind these numbers*: the edges with their reasons as stored in `stores/large.rl` (`tests/test_acts.py`
+   compares them) and the other A/B results.
+3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
-6. **How it works**, with what Relate stores (`(:Tool)-[:DEPENDS_ON {kind, required, reason, source}]->(:Tool)`), the
-   walk `find_tools` runs, and what `call_tool` does with it.
-7. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
-   graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (scripted calls, under 10
-   seconds, needs `uvx`).
-8. **Every kind of work** against search and every tool, then **built on Neo4j Relate** (the three layers' graph
-   model), **it notices when a tool changes** (a renamed argument turns its edges stale and the check exits 1), and
-   **who wrote each edge**.
+4. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
+   the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.
+5. **All results and details** (closed; any link into it opens it): type a task and see the tools it needs light up in
+   run order on 126 real tools (the Cypher and its time under the box); the Codex CLI logs on Neo4j's own MCP servers;
+   what your agent knows at every call; how `find_tools` and `call_tool` work; *The graph writes its own skills* (press
+   *Run it live*: a run fails on the real git MCP server, recovers, and the graph turns the fix into a `SKILL.md`, under
+   10 seconds, needs `uvx`); every kind of work against search and every tool; a renamed argument turning its edges
+   stale; who wrote each edge.
 
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
 http://127.0.0.1:8000/explorer.
