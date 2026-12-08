@@ -17,20 +17,23 @@ Top to bottom, the page is:
    graph: 126 real tools from 15 official MCP servers. Type a task ("Reply to the latest message in a Slack thread")
    and the tools it needs light up in run order. The Cypher that ran and its time are under the box.
 2. **Why it acts.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
-   next to the two earlier graph-removed runs whose edges were in the answer alone and missed their rule.
-3. **What your agent knows at every call.** Tools in order, what's there, what happened last time, what worked: what
+   then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
+   the file; with the edges, the guard lists the folder first and reads the file back. The three edges are listed with
+   their reasons as stored in `stores/large.rl` (`tests/test_acts.py` compares them).
+3. **Results:** the Codex CLI logs side by side on Neo4j's own MCP servers (`get_neo4j_schema` needs APOC on Relate).
+4. **What your agent knows at every call.** Tools in order, what's there, what happened last time, what worked: what
    Relate keeps for each and a line the agent gets.
-4. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
+5. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
-5. **How it works**, with what Relate stores (`(:Tool)-[:DEPENDS_ON {kind, required, reason, source}]->(:Tool)`), the
+6. **How it works**, with what Relate stores (`(:Tool)-[:DEPENDS_ON {kind, required, reason, source}]->(:Tool)`), the
    walk `find_tools` runs, and what `call_tool` does with it.
-6. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
+7. **The graph writes its own skills.** Press *Run it live*: a run fails on the real git MCP server, recovers, and the
    graph turns the fix into a `SKILL.md` that the next session follows with 0 failed calls (scripted calls, under 10
    seconds, needs `uvx`).
-7. **Results:** the Codex CLI logs side by side, then every kind of work against search and every tool.
-8. **Built on Neo4j Relate** (the three layers' graph model), **it notices when a tool changes** (a renamed argument
-   turns its edges stale and the check exits 1), and **who wrote each edge**.
+8. **Every kind of work** against search and every tool, then **built on Neo4j Relate** (the three layers' graph
+   model), **it notices when a tool changes** (a renamed argument turns its edges stale and the check exits 1), and
+   **who wrote each edge**.
 
 The graph itself (every tool, each line's reason and source, why one tool needs another, the Cypher) is at
 http://127.0.0.1:8000/explorer.

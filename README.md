@@ -37,7 +37,7 @@ edges, the other a copy with every edge deleted:
 | Wrote into a folder that did not exist | **2 runs** | 29 runs |
 | Prompt tokens per run (on the 8 new tasks below: 34.3k vs 28.9k) | **25.1k** | 34.2k |
 
-**Why the graph has to act.** Memory in the prompt leaves it to the model to use it. With the same edges only in
+**Why the graph acts at the call.** Memory in the prompt leaves it to the model to use it. With the same edges only in
 `find_tools`' answer, this comparison missed its rule twice (38 vs 29 and 41 vs 38 of 48:
 [1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges),
 [2](RESULTS.md#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix)).
@@ -111,8 +111,8 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   front, none, at 38% fewer input tokens (103,113 vs 165,118 a run; uncached 10,385 vs 18,086, 43% fewer). Same
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was
   unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP tools behind its own search; Toolgraph ran
-  keyless. A smarter model still cannot know in advance which tool fails on your database: the graph measured it
-  once and keeps it.
+  keyless. A smarter model still cannot know in advance which tool fails on your database: our runs measured it
+  once, and Relate keeps it on the edge (with the reason).
   <!-- CODEX RUN 6, END -->
 - **[Held-out tasks, 126 tools](RESULTS.md#large-real-catalog-held-out-tasks-large_agentpy-v3-prereg-large-real-catalog-held-out-tasks):** 45/48 at 17.9k prompt tokens a run, against 43/48 at 87.8k for every
   tool (4.9x fewer).
@@ -211,7 +211,7 @@ and hosts** choosing which tools to expose per request; **platform teams with hu
 
 ## How it works
 
-![How Toolgraph works: 1. your MCP servers (1,003 real tools), 2. the map of what each tool needs first, stored in Neo4j Relate, 3. your agent asks once and gets the steps in order; the map learns from mistakes and notices when a tool changes](docs/how-it-works.svg)
+![How Toolgraph works: your agent calls find_tools and call_tool; the Toolgraph proxy runs the guards before and after each call to your MCP servers; it reads the tool graph and reads and writes the environment graph and the experience memory, three single-file Neo4j Relate stores joined on the tool's name](docs/how-it-works.svg)
 
 1. **Build.** An LLM reads each tool definition (any MCP server) and writes `DEPENDS_ON` edges into a Relate store,
    each with a kind (parameter, precondition, state read, fix), a one-line reason and its source. Keyless,
@@ -219,10 +219,11 @@ and hosts** choosing which tools to expose per request; **platform teams with hu
 2. **Serve and act.** One MCP server gives the agent `find_tools` and `call_tool` in place of every tool of every
    server. `find_tools(task)` finds the main tool, walks its prerequisites and returns them in run steps. `call_tool`
    forwards each call to the real server and, with the guards (on by default; `TOOLGRAPH_GUARDS=0` turns them off),
-   acts on the edges: it runs a read-only prerequisite first, refuses a call whose required state-changing step has
-   not run or an SQL write into a table the last listing lacks, and runs the `VERIFIED_BY` read after a write.
+   acts on the edges: it runs a read-only prerequisite first, refuses (once) a call whose required state-changing step
+   has not run or an SQL write into a table the last listing lacks, and runs the `VERIFIED_BY` read after a write.
 3. **Remember.** Next to the tool graph, `serve.py` keeps the environment graph (what the listing tools returned,
-   marked stale by a write) and the session handoff (what each session changed and left failing) in `<store>.env.rl`,
+   marked stale by a write) and the session handoff (what each session changed, which writes the read-back confirmed,
+   what a guard refused and why, and what it left failing) in `<store>.env.rl`,
    and the experience memory in `<store>.memory.rl`: failed-then-fixed calls become learned edges, chains that worked
    become skills, repeated failures become "fails here" proposals, each entering the graph only through review. A
    changed tool definition marks its edges stale. More (code mode, `feeds`, the impact report, Skills over MCP,
@@ -466,6 +467,8 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 
 Every pre-registered run, with its rule and its outcome, is in [RESULTS.md](RESULTS.md) and [PREREG.md](PREREG.md);
 the ones that missed are listed in [JUDGES.md](JUDGES.md#receipts) under the receipts table.
+Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the
+environment graph (its stderr says so; the tool graph is read-only and shared).
 
 ## Prior work
 
