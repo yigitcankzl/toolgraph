@@ -1,6 +1,15 @@
 # Toolgraph
 
-**Memory that acts at every tool call.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate
+<!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
+**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser) ·
+[run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
+**[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
+
+**Memory that acts at every tool call.** With its tool graph's edges deleted, an open model (gpt-oss-120b) told the user a file was
+saved, and it was not there. With them, Toolgraph acted at the call: on 8 real MCP tasks, 46 of 48 done vs 33 of 48,
+tool errors 0.35 vs 1.58 a run, under a rule written before the run (the table below).
+
+**How.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate
 (which tools a task needs and in what order, which tables and folders are there, what each session did) and acts on it
 when the call is made: an MCP proxy (`serve.py`) in front of your MCP servers (it runs the guards), plus a Claude Code
 plugin (`plugin/`) that adds the graph's notes and denials at Claude Code's own hooks. Your agent sees the tables and
@@ -27,7 +36,7 @@ with no Toolgraph code: [examples/openai_agents_agent.py](examples/openai_agents
 
 **The result** ([pre-registered, rule met](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed)).
 8 tasks on real MCP servers (web research, reports from a database, importing web data), 126 tools, two open models x
-3 runs per arm. Both arms run the same code, the same search and the same pick of the main tool; one has the graph's
+3 runs per arm. Both arms run the same code, the same search and the same procedure to pick the main tool; one has the graph's
 edges, the other a copy with every edge deleted (the guards were written after two earlier runs on these 8 tasks):
 
 | | **Toolgraph** | Same code, no edges |
@@ -65,11 +74,6 @@ The first answer of a session also says what stayed out of the context, e.g. on 
 and 1 find_tools answer with 15 tools (~3.9k).` Tokens are characters / 4, a rough figure, and a long session can load
 more than the schemas would ([details](docs/features.md#how-it-works-step-by-step)). The
 [explorer](#try-it-in-60-seconds-no-key) shows the three layers (tools, environment, memory) in one graph.
-
-<!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
-**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser) ·
-[run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
-**[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
 | At a glance | |
 |---|---|
