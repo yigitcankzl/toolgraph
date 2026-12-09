@@ -20,7 +20,7 @@ MB); the hosted page above needs none of it.
 
 Top to bottom, the page is five sections, then one fold:
 
-1. **What it is and the install command.** The graph checks every tool call. First one real run, twice: asked to add a
+1. **What it is and the install command.** Your agent's tools, as a graph. First one real run, twice: asked to add a
    product to "the products table" of a shop whose table is `items`, gpt-oss-120b with the graph's edges deleted makes
    a new `products` table and says it is done; with the edges kept, `find_tools` hands it `list_tables` first (the
    `DEPENDS_ON` edge is drawn on the card), and the row goes into `items` (each side links its log line; the clearest

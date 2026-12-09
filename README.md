@@ -5,8 +5,10 @@
 [run it locally](#try-it-in-3-minutes-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
-**The graph checks every tool call.** Asked to add a product to "the products table" of a shop whose table is
-called `items`, open models with the graph's edges deleted made a new `products` table, wrote the row there and said
+**Your agent's tools, as a graph.** Toolgraph keeps your agent's MCP tools in Neo4j Relate, with what must run first
+and what each tool found, hands the agent the right tools in run order, and checks each call before it runs.
+
+Asked to add a product to "the products table" of a shop whose table is called `items`, open models with the graph's edges deleted made a new `products` table, wrote the row there and said
 they were done, in 5 of 6 runs. With the edges kept, `find_tools` handed the model `list_tables` as its first step
 (`sqlite.write_query -[DEPENDS_ON]-> sqlite.list_tables`), it saw `items`, and the row went there, 6 of 6
 ([logs](results/refusal-agent-gpt-oss-120b.jsonl), [qwen](results/refusal-agent-qwen3.6-35b-a3b.jsonl)).

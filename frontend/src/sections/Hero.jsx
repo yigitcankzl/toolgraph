@@ -481,9 +481,9 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">The graph checks every tool call.</h1>
-        <p className="hero-lead">Users name tables the way they think of them. Toolgraph keeps your agent's tools and what they
-          listed as a graph in Neo4j Relate: it hands the agent the listing first, and refuses a write into a table that isn't there.</p>
+        <h1 id="hero-title">Your agent's tools, as a graph.</h1>
+        <p className="hero-lead">Toolgraph keeps your agent's MCP tools as a graph in Neo4j Relate: what a task needs, what must
+          run first, and what the tools found. It hands the agent the right tools in run order, and checks each call before it runs.</p>
         <ShopPair />
         <div className="hero-actions">
           <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
