@@ -2153,6 +2153,7 @@ unchanged):
 - One documented hand edge on neo4j.rl, `get_neo4j_schema -[fix]-> relate.get_schema` (only if `get_neo4j_schema`
   reports a problem). The builder's fix pass, a refine pass over each server's own state reads and the experience
   memory over the first run's 141 runs all left it out (PREREG), so it is labelled as a hand edge.
+  Added 2026-12-09: reported as [relatedb/relate#1500](https://github.com/relatedb/relate/issues/1500); Relate added `apoc.meta.schema` in [#1515](https://github.com/relatedb/relate/pull/1515) (merged 2026-12-09, after 1.6.0), so from the next release `get_neo4j_schema` works on Relate and this edge is no longer needed.
 - Applied by `eval/neo4j2_agent.py fix-store`. On the first run's 199 logged find_tools requests (dev): chain length
   8.6 -> 3.1 tools, data-modeling tools per chain 5.5 -> 0.4, chains holding a Cypher write tool and
   `relate.get_schema` 1 -> 109 of 111.

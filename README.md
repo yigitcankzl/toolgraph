@@ -142,7 +142,7 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was
   unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP tools behind its own search; Toolgraph ran
   keyless. The edge that pointed Codex to `relate.get_schema`, the schema tool of Relate's own MCP endpoint
-  (`relate serve --mcp`), was written by hand after our builder missed it, and is labelled so in RESULTS.md. The method, the same
+  (`relate serve --mcp`), was written by hand after our builder missed it, and is labelled so in RESULTS.md. Reported as [relatedb/relate#1500](https://github.com/relatedb/relate/issues/1500); Relate added `apoc.meta.schema` in [#1515](https://github.com/relatedb/relate/pull/1515) (merged 2026-12-09, after 1.6.0), so from the next release `get_neo4j_schema` works on Relate and this edge is no longer needed. The method, the same
   unmodified client with and without the graph, is close to the one in William Lyon's
   [Relate post on coding agents](https://neo4j.com/blog/developer/your-coding-agent-can-read-the-code-give-it-the-history-with-relate-by-neo4j/).
   <!-- CODEX RUN 6, END -->
