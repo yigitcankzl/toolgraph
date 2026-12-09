@@ -1,8 +1,11 @@
-"""results/layers/large.env.rl as JSON for the page's "Ask Relate" (site/large.env.json): every node with its labels
-and properties, every relationship; plus, from the tool graph (stores/large.rl), the DEPENDS_ON and VERIFIED_BY edges
-of the tools the recording names (a refused tool, a tool that wrote, a tool that read back, a listing tool), with
-those tools as Tool nodes. The page loads it into Relate WebAssembly, so one query joins a guard's decision to the
-edge it acted on. tests/test_acts.py checks the file against the stores. .venv/bin/python scripts/export_env.py"""
+"""A kept environment graph as JSON for the page's "Ask Relate" (site/large.env.json): every node with its labels and
+properties, every relationship; plus, from the tool graph (stores/large.rl), the DEPENDS_ON and VERIFIED_BY edges of
+the tools it names (a refused tool, a tool that wrote, a tool that read back, a listing tool), with those tools as Tool
+nodes. The page loads it into Relate WebAssembly, so one query joins a guard's decision to the edge it acted on.
+The graph is the run PREREG "Refusals in real runs" fixed for the tab (RESULTS): gpt-oss-120b, db_price, rep 1. Its
+row in the run's log goes with it ("run": the task, the model's calls and whether it was done), since the harness keeps
+listings and refusals in the graph but not the writes that followed (RESULTS). tests/test_acts.py checks the file
+against the stores and the log. .venv/bin/python scripts/export_env.py"""
 import json, shutil, sys, tempfile
 from pathlib import Path
 
@@ -10,9 +13,22 @@ import relate
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "site/large.env.json"
+STORE = ROOT / "results/refusal-env/gpt-oss-120b-toolgraph-db_price-1.rl"
+LOG = ROOT / "results/refusal-agent-gpt-oss-120b.jsonl"
 
 
-def export(store=ROOT / "results/layers/large.env.rl", tools=ROOT / "stores/large.rl"):
+def run_row(store=STORE, log=LOG):
+    """The log row whose kept graph is store: the task, each call (tool, its SQL or arguments, failed or not) and done."""
+    sys.path.insert(0, str(ROOT / "eval"))
+    import refusal_agent
+    r = next(json.loads(x) for x in open(log) if json.loads(x).get("env") == str(store.relative_to(ROOT)))
+    arg = lambda a: a.get("query") or a.get("task") or json.dumps(a) if isinstance(a, dict) else str(a)
+    return {"model": r["model"], "scenario": r["scenario"], "rep": r["rep"], "task": refusal_agent.SCENARIOS[r["scenario"]],
+            "log": str(log.relative_to(ROOT)), "done": r["done"],
+            "calls": [{"tool": c["tool"], "input": arg(c.get("arguments") or {}), "failed": c["error"]} for c in r["calls"]]}
+
+
+def export(store=STORE, tools=ROOT / "stores/large.rl"):
     with tempfile.TemporaryDirectory() as d:  # copies: Relate takes a lock even to read
         shutil.copy(store, f"{d}/e.rl")
         shutil.copy(tools, f"{d}/t.rl")
@@ -34,7 +50,8 @@ def export(store=ROOT / "results/layers/large.env.rl", tools=ROOT / "stores/larg
             ids[name] = f"tg:{name}"
             nodes.append({"id": ids[name], "labels": ["Tool"], "p": {"name": name, "server": name.split(".")[0]}})
     rels += [{"a": ids[e["a"]], "t": e["t"], "p": e["p"], "b": ids[e["b"]]} for e in edges]
-    return json.dumps({"source": "results/layers/large.env.rl", "tool_edges": "stores/large.rl", "nodes": nodes, "rels": rels},
+    return json.dumps({"source": str(store.relative_to(ROOT)), "tool_edges": "stores/large.rl", "run": run_row(store),
+                       "nodes": nodes, "rels": rels},
                       ensure_ascii=False, separators=(",", ":"), default=str) + "\n"
 
 

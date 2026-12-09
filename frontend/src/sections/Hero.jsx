@@ -487,7 +487,7 @@ export default function Hero() {
         <Install />
         <div className="hero-actions">
           <a className="hero-mug" href="#frontier-client"><PlayIcon />See the two Codex runs, call by call</a>
-          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate what the guard refused, in this tab</button>
+          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
         </div>
       </div>
     </section>

@@ -3,16 +3,17 @@ import ENV from "../../../site/large.env.json";
 import "./Ask.css";
 
 const BLOB = "https://github.com/yigitcankzl/toolgraph/blob/main/";
+const RUN = ENV.run;  // the run's log row: task, model, calls, done
 
-// Queries over the guards' recording: results/layers/large.env.rl (demos/layers_demo.py --record: scripted calls on the
-// real sqlite and filesystem servers, no LLM), exported to site/large.env.json (scripts/export_env.py). Each preset's
-// rows are what Relate returns for it, paths shortened to their last name: tests/test_acts.py runs every query on the
-// store and compares, one JSON object per line.
+// Queries over a real run's environment graph: the one PREREG "Refusals in real runs" fixed for this tab (gpt-oss-120b,
+// db_price, rep 1; results/refusal-env/), with the tool graph's edges of the tools it names, exported to
+// site/large.env.json with the run's log row (scripts/export_env.py). Each preset's rows are what Relate returns for it:
+// tests/test_acts.py runs every query on what the tab loads and compares, one JSON object per line.
 export const PRESETS = [
-  {"label": "Refused, then written", "query": "MATCH (s:Session)-[r:REFUSED]->(t:Tool)\nMATCH (s)-[c:CHANGED]->(x:Table)-[:LISTED_BY]->(l:Tool)\nWHERE c.at > r.at\nRETURN t.name AS refused, x.name AS then_wrote_into, l.name AS listed_by, split(r.why, '. ')[0] AS because", "head": ["refused", "then_wrote_into", "listed_by", "because"], "rows": [["sqlite.write_query", "items", "sqlite.list_tables", "table 'products' is not in sqlite.list_tables's result (items, orders)"]]},
-  {"label": "The refusal, and the tool-graph edge behind it", "query": "MATCH (s:Session)-[r:REFUSED]->(t:Tool)-[d:DEPENDS_ON]->(l:Tool)<-[:LISTED_BY]-(x:Table)\nRETURN t.name AS refused, l.name AS depends_on, d.reason AS the_edge_says, collect(x.name) AS listed", "head": ["refused", "depends_on", "the_edge_says", "listed"], "rows": [["sqlite.write_query", "sqlite.list_tables", "Read the list of existing tables to confirm the table referenced in the query", ["items", "orders"]]]},
-  {"label": "Each write, and the read the graph names for it", "query": "MATCH (s:Session)-[c:CHANGED]->(x)\nOPTIONAL MATCH (:Tool {name: c.tool})-[:VERIFIED_BY]->(v:Tool)\nRETURN c.tool, coalesce(x.name, x.path) AS target, v.name AS graph_names_read, c.verified_by AS read_back_by, c.verified\nORDER BY c.at", "head": ["c.tool", "target", "graph_names_read", "read_back_by", "c.verified"], "rows": [["sqlite.write_query", "items", "sqlite.read_query", null, null], ["sqlite.write_query", "orders", "sqlite.read_query", null, null], ["filesystem.create_directory", "exports", "filesystem.directory_tree", "filesystem.directory_tree", true], ["filesystem.write_file", "orders.csv", "filesystem.read_text_file", "filesystem.read_text_file", true], ["filesystem.create_directory", "backup", "filesystem.directory_tree", "filesystem.directory_tree", true], ["filesystem.write_file", "notes.txt", "filesystem.read_text_file", "filesystem.read_text_file", true]]},
-  {"label": "The same, as paths", "query": "MATCH p = (s:Session)-[:REFUSED]->(:Tool)-[:DEPENDS_ON]->(l:Tool)\nMATCH q = (s)-[:CHANGED]->(:Table)-[:LISTED_BY]->(l)\nRETURN p, q", "head": ["p", "q"], "rows": null}
+  {"label": "The refusal, and why", "query": "MATCH (s:Session)-[r:REFUSED]->(t:Tool)\nRETURN t.name AS refused, split(r.why, '. ')[0] AS because", "head": ["refused", "because"], "rows": [["sqlite.write_query", "table 'products' is not in sqlite.list_tables's result (items, notes, vendors, order_lines)"]]},
+  {"label": "The refusal, and the tool-graph edge behind it", "query": "MATCH (s:Session)-[r:REFUSED]->(t:Tool)-[d:DEPENDS_ON]->(l:Tool)<-[:LISTED_BY]-(x:Table)\nRETURN t.name AS refused, l.name AS depends_on, d.reason AS the_edge_says, collect(x.name) AS listed", "head": ["refused", "depends_on", "the_edge_says", "listed"], "rows": [["sqlite.write_query", "sqlite.list_tables", "Read the list of existing tables to confirm the table referenced in the query", ["items", "notes", "vendors", "order_lines"]]]},
+  {"label": "What the graph knows about the refused tool", "query": "MATCH (:Session)-[:REFUSED]->(t:Tool)-[e:DEPENDS_ON|VERIFIED_BY]->(x:Tool)\nRETURN type(e) AS edge, x.name AS tool, e.kind AS kind, e.reason AS reason\nORDER BY edge, tool", "head": ["edge", "tool", "kind", "reason"], "rows": [["DEPENDS_ON", "sqlite.create_table", "precondition", "The target table must exist before an INSERT/UPDATE/DELETE can succeed"], ["DEPENDS_ON", "sqlite.list_tables", "state_read", "Read the list of existing tables to confirm the table referenced in the query"], ["DEPENDS_ON", "sqlite.read_query", "state_read", "Optionally fetch current rows to decide how to modify them"], ["VERIFIED_BY", "sqlite.read_query", null, "read-only, same server: its name holds write_query's object (query); it takes the same query"]]},
+  {"label": "The same, as a path", "query": "MATCH p = (:Session)-[:REFUSED]->(:Tool)-[:DEPENDS_ON]->(l:Tool)<-[:LISTED_BY]-(:Table {name: 'items'})\nRETURN p", "head": ["p"], "rows": null}
 ];
 
 // a path to its last name; inside a sentence (a session's handoff), the recording's scratch folder dropped
@@ -34,7 +35,7 @@ const cell = (v) => (v === null ? <span className="ask-null">null</span> : v ===
 const STATS = (s) => Object.entries(s || {}).filter(([, n]) => n).map(([k, n]) => `${k.replace(/_/g, " ")} ${n}`).join(", ");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// one Relate WebAssembly database per tab, holding the recording: built on the first run, then reused
+// one Relate WebAssembly database per tab, holding the run's graph: built on the first run, then reused
 let opened = null;
 function openRecording() {
   opened ||= (async () => {
@@ -90,10 +91,10 @@ export default function Ask() {
   return (
     <section id="ask" className="section ask" aria-labelledby="ask-title">
       <div className="wrap">
-        <h2 id="ask-title">An INSERT into a table that isn't there, with the guard on. Ask Relate.</h2>
-        <p className="ask-lead">The agent saying “done” is not the record: the graph is. Each refusal and read-back is a
-          decision trace. Below, the guards' own recording (scripted calls, no model) and the tool-graph edges they acted on,
-          in Relate, in this tab: an INSERT into a <code>products</code> table the shop doesn't have is refused, and the next call writes into <code>items</code>.</p>
+        <h2 id="ask-title">A real model tried to write to a table that isn't there. The guard refused. Ask Relate why.</h2>
+        <p className="ask-lead">Each refusal is a decision trace, kept in Relate. Asked “{RUN.task}”, {RUN.model} sent{" "}
+          <code>{RUN.calls[1].input}</code>. The shop has no <code>products</code> table, so the guard refused before the
+          call ran. Below, that run's graph and the tool-graph edges it acted on, in Relate, in this tab.</p>
         <div className="ask-box">
           <div className="ask-presets" role="tablist" aria-label="Queries">
             {PRESETS.map((p, i) => (
@@ -109,12 +110,12 @@ export default function Ask() {
           <div ref={out} key={flash} className={live ? "ask-out ask-live" : "ask-out"}>
             <p className="ask-status">{res?.error && res.query === query ? <span className="ask-err">{res.error}</span>
               : live ? <><b>Relate WebAssembly, in this tab: {n} {n === 1 ? "row" : "rows"} in {res.ms.toFixed(1)} ms</b>
-                {preset?.rows ? (same(res.rows, preset.rows) ? " · the same rows as the recording" : " · not the recorded rows") : ""}
+                {preset?.rows ? (same(res.rows, preset.rows) ? " · the same rows as recorded" : " · not the recorded rows") : ""}
                 {res.stats ? ` · ${res.stats}` : ""}
-                {n === 0 && !res.stats && size[0] === ENV.nodes.length && size[1] === ENV.rels.length ? <span className="ask-empty">This tab holds the guards' recording (Session, Table, Column, Dir, File;
-                  CHANGED, REFUSED, LISTED_BY, HAS_COLUMN, CONTAINS, DESCRIBED_BY) and the tool graph's DEPENDS_ON and
-                  VERIFIED_BY edges among the tools it names. The whole tool graph is in the explorer.</span> : null}</>
-              : preset?.rows ? "The recorded answer. Press Run: Relate loads the recording in this tab and answers it itself."
+                {n === 0 && !res.stats && size[0] === ENV.nodes.length && size[1] === ENV.rels.length ? <span className="ask-empty">This tab holds one run's graph (Session, Table, Tool; REFUSED, LISTED_BY)
+                  and the tool graph's DEPENDS_ON and VERIFIED_BY edges among the tools it names. The whole tool graph is
+                  in the explorer.</span> : null}</>
+              : preset?.rows ? "The recorded answer. Press Run: Relate loads the run's graph in this tab and answers it itself."
               : "Press Run to ask Relate."}</p>
             {shown && shown.rows.length > 0 && (
               <div className="ask-scroll" tabIndex={0} aria-label="Result rows, scrolls sideways"><table className="ask-rows">
@@ -125,16 +126,18 @@ export default function Ask() {
             {shown && shown.rows.length > 0 && <p className="ask-hint">The table scrolls sideways.</p>}
           </div>
         </div>
-        <p className="ask-note">This recording has its own small shop (items, orders), not the demo's; the recorded agent
-          run above made its <code>products</code> table first, and a CREATE is not refused. Scripted calls on the real
-          sqlite and filesystem servers, no model: four sessions, each a
-          <code> Session</code> node (a fifth only read, and left none). In the measured agent runs no refusal fired; the
-          refusal is shown in the tests and this recording. A refused call sent again goes through once, and its
-          REFUSED edge gets <code>retried_at</code>. <code>null</code>: the read the graph names for a sqlite write
-          (<code>read_query</code>) does not take the write's arguments, so inserted rows are not read back yet. The tool-graph
-          edges come from <code>stores/large.rl</code>. Paths are shortened to their last name. The
-          recording: <a href={`${BLOB}results/layers`}>results/layers</a>; the README runs the recording-only queries with the{" "}
-          <code>relate</code> CLI.</p>
+        <div className="ask-next">
+          <p>What the model did next, from the run's log: {RUN.done ? "done, by the check on the real database" : "not done"}.</p>
+          <ol>{RUN.calls.map((c, i) => <li key={i} className={c.failed ? "ask-next-bad" : undefined}><code>{c.tool}</code> <span>{c.input}</span>{i === 1 ? " · refused" : ""}</li>)}</ol>
+        </div>
+        <p className="ask-note">One of 96 measured runs on tasks that name tables the way users do (PREREG “Refusals in real
+          runs”): with the edges, 40 of 48 done against 32 with them deleted; the guard refused twice, both runs done. This
+          tab shows the run chosen for it before the run. The harness keeps listings and refusals in the graph, not the
+          writes that followed, so those come from the log above. The tool-graph edges come from{" "}
+          <code>stores/large.rl</code>. The graph: <a href={`${BLOB}${ENV.source}`}>{ENV.source.split("/").pop()}</a>; the
+          log: <a href={`${BLOB}${RUN.log}`}>{RUN.log.split("/").pop()}</a>; <a href={`${BLOB}RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs`}>RESULTS</a>.
+          A scripted recording with writes and read-backs is in <a href={`${BLOB}results/layers`}>results/layers</a>; the
+          README queries it with the <code>relate</code> CLI.</p>
       </div>
     </section>
   );

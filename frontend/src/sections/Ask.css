@@ -31,3 +31,10 @@
 .ask-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
 .ask-empty { display: block; margin-top: 6px; font-size: 13px; color: var(--label); }
 .ask-refused { color: var(--bad); font-weight: 500; }
+/* the run's next calls, from its log: one line each, the refused one in red */
+.ask-next { margin-top: 14px; font-size: 14px; color: var(--mute); }
+.ask-next p { margin: 0 0 6px; }
+.ask-next ol { margin: 0; padding-left: 22px; }
+.ask-next li { margin: 2px 0; overflow-wrap: anywhere; }
+.ask-next li span { font-family: var(--mono); font-size: 13px; color: var(--text); }
+.ask-next .ask-next-bad, .ask-next .ask-next-bad span { color: var(--bad); }

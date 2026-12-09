@@ -1,8 +1,9 @@
 """The page's Acts graph (frontend/src/sections/Acts.jsx EDGES) quotes three edges of stores/large.rl: each is there,
 with that relationship, kind and reason, keyless. The Ask section's presets (Ask.jsx PRESETS) return
-those rows on what the tab loads: site/large.env.json, the committed recording (results/layers/large.env.rl) with the
-tool graph's DEPENDS_ON and VERIFIED_BY edges of the tools it names (stores/large.rl), as scripts/export_env.py writes
-it; the README's CLI queries run on the recording alone.
+those rows on what the tab loads: site/large.env.json, the real run PREREG "Refusals in real runs" fixed for the tab
+(results/refusal-env/) with the tool graph's DEPENDS_ON and VERIFIED_BY edges of the tools it names (stores/large.rl)
+and the run's log row, as scripts/export_env.py writes it; the README's CLI queries run on the scripted recording
+(results/layers/large.env.rl).
 .venv/bin/python tests/test_acts.py"""
 import re
 import sys
@@ -49,6 +50,10 @@ with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to 
 sys.path.insert(0, str(ROOT / "scripts"))
 import export_env
 assert (ROOT / "site/large.env.json").read_text() == export_env.export(), "site/large.env.json: run scripts/export_env.py"
+# the tab's run is the one the rule fixed: the first toolgraph run in log order with a table refusal that ended done
+import refusal_agent  # noqa: E402  (eval/ is on the path through export_env)
+first = next(r for r in refusal_agent.rows() if r["arm"] == "toolgraph" and refusal_agent.table_refusal(r) and r["done"] and r.get("env"))
+assert ROOT / first["env"] == export_env.STORE, (first["env"], export_env.STORE)
 # the Codex pair on the page and in the video (Frontier.jsx PAIR): calls, failed calls, calls to the two tools known to
 # fail on Relate, and seconds, as the run-6 rows say
 fr = (ROOT / "frontend/src/sections/Frontier.jsx").read_text()
