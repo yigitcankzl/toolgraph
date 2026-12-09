@@ -2,7 +2,7 @@
 
 <!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
 **[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser; [Ask Relate](https://yigitcankzl.github.io/toolgraph/#ask) takes your Cypher) ·
-[run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
+[run it locally](#try-it-in-3-minutes-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
 **The graph checks every tool call.** Asked to add a product to "the products table" of a shop whose table is
@@ -17,12 +17,15 @@ Building it, we found Neo4j's `get_neo4j_schema` failing on Relate (no APOC), re
 
 | Measured, first number with Toolgraph | Result |
 |---|---|
-| Edges kept vs deleted, same code and search: [8 tasks that name tables the way users do](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs), rule written before the run | **40 vs 32** of 48 done |
-| Runs that used a table or column that does not exist | **1 vs 20** |
+| Edges kept vs deleted, same code and search: [8 tasks, 6 naming tables the way users do](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs), rule written before the run | **40 vs 32** of 48 done |
+| Runs where the server said a table or column does not exist | **1 vs 20** |
 | Runs that still made a table the shop did not have | 8 vs 15 |
 | The 8 tasks the guards were written on (table below) | 46 vs 33 done, writes into a missing folder 2 vs 29 |
 | 8 new tasks · 1,003 tools | 44 vs 43 · 26 vs 32 |
 | [Codex CLI, 537 tools, 32 runs](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (our sixth Codex A/B, after fixes), against every server connected | 16/16 both, 38% fewer input tokens |
+
+For anyone running an agent on MCP servers whose names differ from what users say. Not compared: an agent told in its
+prompt to list the tables first.
 
 Mostly the plan was enough: the model ran `list_tables` itself in 34 of the 36 database runs; in the other 2 the guard
 ran it, refused `UPDATE products`, and the model wrote into `items`. Each listing and each refusal is kept in Neo4j
@@ -111,12 +114,12 @@ The first answer of a session also says what stayed out of the context, e.g. on 
 `66 tools on 8 running servers (~11k tokens of schemas) stay out of your context; this session loaded 2 meta tools (~335)
 and 1 find_tools answer with 15 tools (~3.9k).` Tokens are characters / 4, a rough figure, and a long session can load
 more than the schemas would ([details](docs/features.md#how-it-works-step-by-step)). The
-[explorer](#try-it-in-60-seconds-no-key) shows the three layers (tools, environment, memory) in one graph.
+[explorer](#try-it-in-3-minutes-no-key) shows the three layers (tools, environment, memory) in one graph.
 
 | At a glance | |
 |---|---|
-| Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-60-seconds-no-key)) |
-| Relate | Embedded, single-file mode: every tool graph is a committed `stores/*.rl`, with the environment and memory stores next to it ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-60-seconds-no-key) with the Relate CLI |
+| Run it, no key | `git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`, then open http://127.0.0.1:8000 ([more](#try-it-in-3-minutes-no-key)) |
+| Relate | Embedded, single-file mode: every tool graph is a committed `stores/*.rl`, with the environment and memory stores next to it ([why](#how-it-uses-relate)); Cypher 25 vector and full-text `SEARCH`, quantified path walks, `SHORTEST`, graph types with `KEY` constraints, Relate WebAssembly in the page; [query it yourself](#try-it-in-3-minutes-no-key) with the Relate CLI |
 | API key | Optional. Provider, models and where the key goes: [Setup and run](#setup-and-run), `.env.example` |
 | Needs | Python 3.11+ is all the page, the explorer and the MCP server need. Only `./check.sh` also uses [uv](https://docs.astral.sh/uv/) (`uvx`) and Node 18+ |
 | Check the scores | `./check.sh`, keyless, about 12 minutes on 2 cores: it re-scores every agent run from the committed logs (`results/*.jsonl`), so no MCP servers or key are needed except one git server for the live demo; each run's rule was written before it in `PREREG.md` |
@@ -175,7 +178,7 @@ frontier-client run; each scored run's rule was written before it
 [Results](#results). `./check.sh` re-scores every agent run keyless from the committed logs and stores; AppWorld's
 are committed as counts only, because its data rule keeps the catalog and store out of git.
 
-## Try it in 60 seconds, no key
+## Try it in 3 minutes, no key
 
 ```bash
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
@@ -377,7 +380,7 @@ opens it in Neo4j Browser ([how, with a screenshot](docs/details.md#open-the-gra
 
 ## Setup and run
 
-Needs Python 3.11+. **Without a key:** the [60-second steps](#try-it-in-60-seconds-no-key) above cover the page, the
+Needs Python 3.11+. **Without a key:** the [3-minute steps](#try-it-in-3-minutes-no-key) above cover the page, the
 explorer, the MCP server (full-text search in Relate), `reproduce.py` and `./check.sh`. Every command:
 [docs/details.md](docs/details.md#setup-and-run).
 

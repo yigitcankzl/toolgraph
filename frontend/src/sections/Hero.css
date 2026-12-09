@@ -202,6 +202,8 @@
 .hp-bad .hp-line { color: var(--bad); }
 .hp-num { font-size: 15px; color: var(--mute); }
 .hp-num b { font-size: 24px; font-weight: 500; color: var(--text); }
+.hp-bad .hp-verdict { color: var(--bad); }
+.hp-ok .hp-verdict { color: var(--ok); }
 .hp-same { margin: 0 auto 10px; font-size: 14px; color: var(--text); }
 .hp-edge { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 8px; margin: 12px auto 0;
            padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--raise); color: var(--text);

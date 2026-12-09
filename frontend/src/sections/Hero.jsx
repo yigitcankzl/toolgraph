@@ -454,7 +454,7 @@ function ShopPair() {
       <span className="hp-who">{who}</span>
       <code className="hp-line">{first}</code>
       <code className="hp-line">{p.write}</code>
-      <span className="hp-num"><b>{p.calls}</b> calls · says “{p.reply.replace(/`/g, "")}” · <b>{p.done ? "done" : "not done"}</b></span>
+      <span className="hp-num"><b>{p.calls}</b> calls · says “{p.reply.replace(/`/g, "")}” · <b className="hp-verdict">{p.done ? "done" : "not done"}</b></span>
     </a>
   );
   return (
@@ -468,7 +468,7 @@ function ShopPair() {
       </div>
       <a className="hp-edge" href="#ask">
         <code>sqlite.write_query</code> <span className="hp-rel">-[DEPENDS_ON]-&gt;</span> <code>sqlite.list_tables</code>
-        <span className="hp-why">“Read the list of existing tables to confirm the table referenced in the query”, the edge in Relate that put the listing first</span>
+        <span className="hp-why">“Read the list of existing tables to confirm the table referenced in the query”, the edge in Relate that put the listing first, written by the LLM builder from the tools' definitions (source <code>llm:gpt-oss-120b</code>)</span>
       </a>
       <p className="hp-foot">The clearest of the 8 tasks: in 6 runs, two models, a new <code>products</code> table 5 times without the
         edges, the real table 6 of 6 with them.{" "}<a href="#ask">Ask Relate about a refusal from this experiment</a></p>
@@ -489,11 +489,11 @@ export default function Hero() {
           <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
           <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
         </div>
-        <p className="hero-claim-line">8 tasks that name tables the way users do, two open models, 96 runs: first number
+        <p className="hero-claim-line">8 tasks, 6 naming tables the way users do, two open models, 96 runs: first number
           with the graph's edges, second with them deleted.</p>
         <dl className="hero-tiles">
           <div><dt>Tasks done, of 48</dt><dd><b>40</b> vs 32</dd></div>
-          <div><dt>Used a table or column that does not exist</dt><dd><b>1</b> vs 20 runs</dd></div>
+          <div><dt>Server said: no such table or column</dt><dd><b>1</b> vs 20 runs</dd></div>
           <div><dt>Tool errors per run, flagged by the server</dt><dd><b>0.04</b> vs 0.23</dd></div>
         </dl>
         <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={REFUSALS}>RESULTS</a>). Mostly the

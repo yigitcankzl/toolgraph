@@ -125,7 +125,7 @@ export default function Acts() {
             </figure>
           ))}
         </div>
-        <p className="ac-src">On 8 tasks that name tables the way users do (“the products table” for <code>items</code>):{" "}
+        <p className="ac-src">On 8 tasks, 6 of them naming tables the way users do (“the products table” for <code>items</code>):{" "}
           <a href={WORDED}>40 vs 32</a> of 48, the rule met. The guards were written on an earlier set of 8 tasks (46 vs 33 there);
           on 8 new tasks both arms finished almost all (<a href={FRESH}>44 vs 43</a>) and at 1,003 tools the edges did worse
           (<a href={K1}>26 vs 32</a>), the rules not met.</p>
