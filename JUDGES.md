@@ -22,10 +22,12 @@ Top to bottom, the page is five sections, then one fold:
 
 1. **What it is and the install command.** The graph checks every tool call. First one real run, twice: asked to add a
    product to "the products table" of a shop whose table is `items`, gpt-oss-120b with the graph's edges deleted makes
-   a new `products` table and says it is done; with Toolgraph, `list_tables` runs first and the row goes into `items`
-   (each side links its log line). Then the experiment it comes from: 8 tasks that name tables the way users do, 40 vs
-   32 of 48 under a rule written before the run, a missing table or column used in 1 run vs 20; one line with the first
-   8 tasks (46 vs 33); one `uvx ... toolgraph init --write` line and the Claude Code plugin.
+   a new `products` table and says it is done; with the edges kept, `find_tools` hands it `list_tables` first (the
+   `DEPENDS_ON` edge is drawn on the card), and the row goes into `items` (each side links its log line; the clearest
+   of the 8 tasks). Then the experiment it comes from: 8 tasks that name tables the way users do, 40 vs 32 of 48 under a
+   rule written before the run, a missing table or column used in 1 run vs 20; one line with the 8 tasks the guards were
+   written on (46 vs 33) and the upstream fix (relatedb/relate#1500, #1515); one `uvx ... toolgraph init --write` line
+   and the Claude Code plugin.
 2. **Why it acts.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
    then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
    the file; with the edges, the guard lists the folder first and reads the file back. Under *The three edges, and the

@@ -77,4 +77,18 @@ for arm in ("noedges", "toolgraph"):
     writes = [c["arguments"]["query"] for c in r["calls"] if c["tool"] in ("sqlite.create_table", "sqlite.write_query")]
     assert writes[0].startswith(m.group(4).replace("(…)", "").replace("…", "").rstrip()), (arm, writes[0])
     assert f"`{m.group(5)}` table" in r["reply"], (arm, r["reply"])
+# the hero's foot: over both models, db_products made a new products table in 5 of 6 runs without the edges, wrote into items in 6 of 6 with them
+foot = {"toolgraph-noedges": 0, "toolgraph": 0}
+for f in ("results/refusal-agent-gpt-oss-120b.jsonl", "results/refusal-agent-qwen3.6-35b-a3b.jsonl"):
+    for l in (ROOT / f).read_text().splitlines():
+        r = json.loads(l)
+        if r["scenario"] != "db_products":
+            continue
+        qs = [c["arguments"].get("query", "") for c in r["calls"] if c["tool"] in ("sqlite.create_table", "sqlite.write_query")]
+        if r["arm"] == "toolgraph-noedges" and any(q.startswith("CREATE TABLE") and " products " in q + " " for q in qs):
+            foot["toolgraph-noedges"] += 1
+        if r["arm"] == "toolgraph" and r["done"] and any(q.startswith("INSERT INTO items") for q in qs):
+            foot["toolgraph"] += 1
+assert foot == {"toolgraph-noedges": 5, "toolgraph": 6}, foot
+assert "a new <code>products</code> table 5 times without the" in hero and "the real table 6 of 6 with them" in hero.replace("\n        ", " ")
 print("acts: ok")

@@ -3206,7 +3206,9 @@ graph. This was so in the guards A/Bs as well; it does not touch done, which is 
 
 **Post-hoc, not part of the rule.** Most of the gap is the two tasks that add a row (db_products 6 vs 1, db_suppliers 5
 vs 1): without the edges the model wrote to the name it was given, got "no such table" (20 runs) and made the table
-(15 runs); with them the guard ran `list_tables` before the first write, and the model wrote into `items` or `vendors`.
+(15 runs); with them `find_tools` put `list_tables` first and the model ran it itself before the first write (34 of
+the 36 database runs; the guard ran it in the other 2, the refusals), and the model wrote into `items` or `vendors`
+(corrected 2026-12-09, panel 28: this sentence first said the guard ran it; no number changed).
 The guards rarely had to refuse because the listing came first: the model saw the real tables and mostly used them. All
 8 failed Toolgraph runs made a new table instead (`log` 5, `orders` 2, `suppliers` 1, with the listing in front of
 them); the guards let a CREATE TABLE through, as the refusal's own text allows ("or create the table first if the task
