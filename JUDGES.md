@@ -19,7 +19,7 @@ MB); the hosted page above needs none of it.
 
 Top to bottom, the page is five sections, then one fold:
 
-1. **What it is and the install command.** Memory that acts at every tool call. First the Codex pair: the unmodified
+1. **What it is and the install command.** The graph checks every tool call. First the Codex pair: the unmodified
    Codex CLI with Neo4j's own MCP servers on Relate, one task, 13 calls with 4 failed vs 5 with none (each side links
    its log); then the open-model headline (46 vs 33 of 48, the same code with every edge deleted); one
    `uvx ... toolgraph init --write` line and the Claude Code plugin.

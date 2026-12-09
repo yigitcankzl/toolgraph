@@ -5,7 +5,7 @@
 [run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
-**Memory that acts at every tool call.** Even a frontier model can't know which tool fails on your database. Toolgraph
+**The graph checks every tool call.** Even a frontier model can't know which tool fails on your database. Toolgraph
 writes it on an edge in Neo4j Relate, with the reason, and acts on it before the call. Asked to add an index, the
 unmodified Codex CLI (gpt-5.6-sol) with Neo4j's own MCP servers on Relate made 13 calls, 4 failed, in 74 s; with
 Toolgraph in front, 5 calls, 0 failed, in 28 s ([logs](results/codex-agent506-run6-logs/run-email_index-all-rep1.jsonl),

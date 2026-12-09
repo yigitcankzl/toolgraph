@@ -467,7 +467,7 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
-        <h1 id="hero-title">Memory that acts at every tool call.</h1>
+        <h1 id="hero-title">The graph checks every tool call.</h1>
         <p className="hero-lead">Even a frontier model can't know which tool fails on your database. Toolgraph writes it on
           an edge in Neo4j Relate, with the reason, and acts on it before the call.</p>
         <CodexPair />
