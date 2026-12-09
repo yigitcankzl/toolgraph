@@ -131,8 +131,8 @@ export default function Ask() {
           <ol>{RUN.calls.map((c, i) => <li key={i} className={c.failed ? "ask-next-bad" : undefined}><code>{c.tool}</code> <span>{c.input}</span>{i === 1 ? " · refused" : ""}</li>)}</ol>
         </div>
         <p className="ask-note">One of 96 measured runs on tasks that name tables the way users do (PREREG “Refusals in real
-          runs”): with the edges, 40 of 48 done against 32 with them deleted; the guard refused twice, both runs done. This
-          tab shows the run chosen for it before the run. The harness keeps listings and refusals in the graph, not the
+          runs”): with the edges, 40 of 48 done against 32 with them deleted; the guard refused twice, both runs done. Without the
+          edges this task was done 6 of 6 too: SQLite's own “no such table” led the model to the same fix. This tab shows the run chosen for it before the run. The harness keeps listings and refusals in the graph, not the
           writes that followed, so those come from the log above. The tool-graph edges come from{" "}
           <code>stores/large.rl</code>. The graph: <a href={`${BLOB}${ENV.source}`}>{ENV.source.split("/").pop()}</a>; the
           log: <a href={`${BLOB}${RUN.log}`}>{RUN.log.split("/").pop()}</a>; <a href={`${BLOB}RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs`}>RESULTS</a>.

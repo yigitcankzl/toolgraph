@@ -450,13 +450,14 @@ function CodexPair() {
   );
   return (
     <div className="hero-pair">
-      <p className="hp-task">gpt-5.6-sol in the unmodified Codex CLI, 537 tools with Neo4j's own MCP servers, on Relate:
+      <p className="hp-task">The clearest of 16 paired runs. gpt-5.6-sol in the unmodified Codex CLI, 537 tools with Neo4j's own MCP servers, on Relate:
         “Looking up members by email address in the Neo4j graph database is slow. Add an index for it.”</p>
       <div className="hp-grid">
         {side("Codex alone", PAIR.alone, "get_neo4j_schema → This instance of Neo4j does not have the APOC plugin installed.", false)}
         {side("Codex + Toolgraph", PAIR.with, "find_tools → not a step: get_neo4j_schema … measured on Relate … Relate has no APOC", true)}
       </div>
-      <p className="hp-foot">Both added the index. Over 32 runs, calls to the two tools measured failing on Relate went 12 → 0.{" "}
+      <p className="hp-foot">Both added the index. Over all 32 runs: every task done either way, failed calls 1.12 → 0.88 a run, and calls to
+        the two tools measured failing on Relate 12 → 0.{" "}
         <a href="#frontier-client">The logs</a></p>
     </div>
   );
@@ -468,8 +469,8 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">The graph checks every tool call.</h1>
-        <p className="hero-lead">Even a frontier model can't know which tool fails on your database. Toolgraph writes it on
-          an edge in Neo4j Relate, with the reason, and acts on it before the call.</p>
+        <p className="hero-lead">Even a frontier model can't know which tool fails on your database. We measured it and
+          wrote it on an edge in Neo4j Relate, with the reason, and Toolgraph acts on it before the call.</p>
         <CodexPair />
         <p className="hero-claim-line">With open models, the edges change the outcome. Same search, 8 tasks on real MCP
           servers: first number, the graph acting at the call; second, its edges deleted.</p>

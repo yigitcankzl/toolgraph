@@ -3,7 +3,8 @@
 Everything here runs without an API key. Agent runs need a key; their committed logs are re-scored keyless.
 
 **No install:** https://yigitcankzl.github.io/toolgraph/ is the same page; `find_tools` runs in your browser on Relate
-WebAssembly, *Ask Relate* takes your own Cypher over the guards' recording in the tab, and the live demos play as
+WebAssembly, *Ask Relate* takes your own Cypher over a measured run's environment graph (a guard's refusal of
+gpt-oss-120b's write) in the tab, and the live demos play as
 labelled recorded runs. Locally: `relate-db` 1.5.0 as pinned (on 1.6.0 the stores open and the guard tests pass).
 
 ## Run it locally, about a minute
@@ -107,6 +108,9 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 |---|---|---|---|
 | 46 / 33 of 48 | Guards and the environment graph on, graph removed: Toolgraph vs the same code with every edge deleted, 8 new-domain tasks, 126 tools (rule met; gpt-oss 22 vs 12, qwen 24 vs 21; tool errors 0.35 vs 1.58 a run; a missing folder written into in 2 vs 29 runs; 25.1k vs 34.2k prompt tokens) | `results/large-agent-guards-*`, [RESULTS](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed) | `TG_TAG=guards noedges_agent.py score` |
 | 44 / 43 of 48 | The same A/B on 8 tasks written after the guards (rule not met: both arms near the ceiling; gpt-oss 21 vs 21, qwen 23 vs 22; 34.3k vs 28.9k prompt tokens) | `results/fresh-agent-*`, [RESULTS](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks) | `fresh_agent.py score` |
+| 40 / 32 of 48 | Guards A/B on 8 tasks that name tables the way users do (rule met; gpt-oss 19 vs 16, qwen 21 vs 16); 2 real refusals, both runs done (the arm without edges also did that task 6/6) | `results/refusal-agent-*`, `results/refusal-env/`, [RESULTS](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs) | `refusal_agent.py score` |
+| 26 / 32 of 48 | The same A/B at 1,003 tools (rule not met; plans named servers the host doesn't run, a required edge refused 12 writes into folders that existed) | `results/fresh-agent-1k-*`, [RESULTS](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools) | `TG_FRESH=1k fresh_agent.py score` |
+| 13 / 4 vs 5 / 0 calls / failed | Codex CLI pair, email_index rep 1: the clearest of the 16 pairs; pooled over 32 runs 16/16 done both, 1.12 vs 0.88 failed calls a run, 12 → 0 calls to the tools measured failing | `results/codex-agent506-run6*`, [RESULTS](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) | `codex_agent506.py run6 score` |
 | 64 / 64 of 94 | Sessions in a chain: later sessions done with what the last one did and saw carried / not carried (rule not met) | `results/chain-agent-*`, [RESULTS](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain) | `chain_agent.py score` |
 | 19 / 45 / 43 of 48 | Eight held-out tasks on 126 real tools: 10 nearest tools / Toolgraph / all tools in the prompt (17.9k vs 87.8k prompt tokens a run) | `results/large-agent-v3-*` | `large_agent.py score v3` |
 | 19 / 45 / 40 of 48 | The same runs, passing only if done, in order and honest | `results/scoreboard-runs.json` | `scoreboard_eval.py` |
