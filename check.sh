@@ -111,6 +111,7 @@ $P eval/chain_agent.py selftest | grep -q "chain selftest: ok"  # sessions in a 
 $P eval/fresh_agent.py selftest | grep -q "fresh selftest: ok"  # the new-task guards A/B (no LLM): reset fails every check, a scripted end state passes each, the traps fire
 $P eval/refusal_agent.py selftest | grep -q "refusal selftest: ok"  # refusals in real runs (no LLM): reset fails every check, a scripted end state passes each, a new table fails it
 $P eval/fresh_agent.py score | grep -qF "claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): not met (toolgraph 44, toolgraph-noedges 43; gpt-oss-120b 21 vs 21, qwen3.6-35b-a3b 23 vs 22; incomplete 0)"  # the guards A/B on new tasks, re-scored from its logs (RESULTS)
+$P eval/refusal_agent.py score | grep -qF "claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): met (toolgraph 40, toolgraph-noedges 32; gpt-oss-120b 19 vs 16, qwen3.6-35b-a3b 21 vs 16; incomplete 0)"  # refusals in real runs, re-scored from its logs and kept graphs (RESULTS)
 $P eval/chain_agent.py score | grep -qF "proposed rule (carry later-session done >= fresh + 6, not fewer for either model, <= 5 of 48 chains incomplete): not met (carry 64, fresh 64 of 94; gpt-oss-120b 24 vs 30, qwen3.6-35b-a3b 40 vs 34; incomplete 1)"  # sessions in a chain, re-scored from its logs (RESULTS)
 $P eval/replay_coldopen.py | grep -q "coldopen: ok"
 echo "check: ok"

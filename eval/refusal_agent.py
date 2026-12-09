@@ -87,7 +87,19 @@ REFUSED = "Toolgraph: not called:"  # serve.guarded_call's two refusals (a missi
 
 
 def refusals(r):
-    """The run's refused calls: (tool, reason) for each result that starts with a guard's refusal."""
+    """The run's refused calls, (tool, reason). From the kept environment graph's REFUSED edges when the run has one (the
+    toolgraph arm): the log cuts each result at 200 characters, and a refusal that follows a prerequisite the guard ran
+    first ("Toolgraph ran sqlite.list_tables first ...") falls past the cut. Else from the log (the other arm: with no
+    edges no prerequisite runs first, so a refusal starts the result)."""
+    env = ROOT / r["env"] if r.get("env") else None
+    if env and env.exists():
+        import shutil, tempfile, relate
+        with tempfile.TemporaryDirectory() as d:  # a copy: Relate takes a lock even to read
+            shutil.copy(env, f"{d}/e.rl")
+            db = relate.connect(f"{d}/e.rl", read_only=True)
+            out = [(x["t"], x["why"]) for x in db.execute("MATCH (:Session)-[r:REFUSED]->(t:Tool) RETURN t.name AS t, r.why AS why ORDER BY r.at")]
+            db.close()
+        return out
     return [(c["tool"], c["result"]) for c in r["calls"] if REFUSED in c["result"]]
 
 
@@ -190,6 +202,7 @@ def score():
         print(f"refusals {a}: {sum(len(refusals(r)) for r in ref)} in {len(ref)} runs, {sum(r['done'] for r in ref)} of those runs done; "
               f"a table refusal in {sum(table_refusal(r) for r in ref)} runs, {sum(r['done'] for r in ref if table_refusal(r))} done")
     first = next((r for r in rs if r["arm"] == "toolgraph" and table_refusal(r) and r["done"] and r.get("env")), None)
+    print("refusals are read from the kept environment graph where a run has one (RESULTS: the log cuts results at 200 characters)")
     print("the run for the Ask tab (the first toolgraph run in log order with a table refusal that ended done): "
           + (f"{first['model']} {first['scenario']} rep {first['rep']} {first['env']}" if first else "none"))
     done_ = {a: sum(r["done"] for r in rs if r["arm"] == a) for a in ARMS}

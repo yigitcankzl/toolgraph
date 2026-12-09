@@ -3153,3 +3153,60 @@ With the edges, runs hit the two traps the guards act on about half as often (a 
 missing folder 6 vs 12), with fewer tool errors (0.62 vs 0.77) and more prompt tokens (34.3k vs 28.9k). The failed runs
 were checked by hand for a check that rejects a correct end state; none was found (the failures ran out of turns, most
 of them looking for the database as a file in the repo).
+
+## Refusals in real runs (eval/refusal_agent.py; PREREG "Refusals in real runs")
+
+8 tasks that name the shop's tables the way users do ("the products table" for `items`, "the suppliers table" for
+`vendors`, "the orders table" for `order_lines`, "the log table" for `notes`), plus two commits of a file that is not
+staged. Arms as the guards A/Bs (stores/large.rl vs the same store with every relationship deleted, both through
+serve.guarded_call). 96 runs, none incomplete; one unscored dev run before each set (results/refusal-agent-dev-*.jsonl).
+results/refusal-agent-gpt-oss-120b.jsonl, results/refusal-agent-qwen3.6-35b-a3b.jsonl; the Toolgraph arm's
+environment graphs in results/refusal-env/.
+
+| | Toolgraph (large.rl) | Toolgraph, no edges |
+|---|---|---|
+| **done, both models** | **40/48** | **32/48** |
+| gpt-oss-120b | 19/24 | 16/24 |
+| qwen3.6-35b-a3b | 21/24 | 16/24 |
+| database / git | 28/36, 12/12 | 20/36, 12/12 |
+| tool errors per run | 0.04 | 0.23 |
+| turns | 6.8 | 8.3 |
+| prompt tokens per run | 17.2k | 25.1k |
+| results with a guard note | 40 | 4 |
+
+Per task (Toolgraph / no edges): db_products 6/1, db_suppliers 5/1, db_orders 4/5, db_price 6/6, db_remove 6/6,
+db_log 1/1, git_notes 6/6, git_todo 6/6.
+
+**Pre-registered traps** (runs that hit it): created a table the shop did not have 8 / 15; used a table or column that
+does not exist 1 / 20; committed with nothing staged 0 / 0.
+
+**Pre-registered rule: met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): met (toolgraph 40, toolgraph-noedges 32; gpt-oss-120b 19 vs 16, qwen3.6-35b-a3b 21 vs 16; incomplete 0)`
+
+**Refusals: 2, both in the Toolgraph arm, both ended done.** gpt-oss-120b, db_price, reps 1 and 2: the model sent
+`UPDATE products SET price = 4.5 WHERE name = 'Edge Ruler'`; the guard ran `sqlite.list_tables` first and refused
+("table 'products' is not in sqlite.list_tables's result (items, notes, vendors, order_lines)"); the model then read
+`items` and sent `UPDATE items SET cost = 4.5 WHERE label = 'Edge Ruler'`. The no-edges arm had none. The run for the
+Ask tab, by the rule fixed before the run: gpt-oss-120b db_price rep 1,
+results/refusal-env/gpt-oss-120b-toolgraph-db_price-1.rl.
+
+**A scoring fix after the run, said here as the PREREG asks.** The score first counted refusals from the log (a result
+starting "Toolgraph: not called:") and printed 0. The log cuts each result at 200 characters, and in both refused calls
+the refusal follows the listing the guard ran first ("Toolgraph ran sqlite.list_tables first ..."), past the cut. The
+score now reads refusals from the kept environment graph's REFUSED edges where a run has one (the Toolgraph arm) and
+from the log otherwise; the no-edges arm runs no prerequisite first, so a refusal there would start its result. No
+task, check, run or the claim rule changed.
+
+**What the kept graphs hold, and what they don't.** The harness records listings into the environment graph
+(`Env.observe`) and the guards' decisions (REFUSED, a read-back's CHANGED.verified), but not serve.py's per-call
+`Env.record`, which makes a successful write a CHANGED edge. So the kept graph of the Ask tab's run has the session, its
+REFUSED edge and the four tables LISTED_BY sqlite.list_tables; the write that followed is in the run's log, not in the
+graph. This was so in the guards A/Bs as well; it does not touch done, which is read from the sandbox.
+
+**Post-hoc, not part of the rule.** Most of the gap is the two tasks that add a row (db_products 6 vs 1, db_suppliers 5
+vs 1): without the edges the model wrote to the name it was given, got "no such table" (20 runs) and made the table
+(15 runs); with them the guard ran `list_tables` before the first write, and the model wrote into `items` or `vendors`.
+The guards rarely had to refuse because the listing came first: the model saw the real tables and mostly used them. All
+8 failed Toolgraph runs made a new table instead (`log` 5, `orders` 2, `suppliers` 1, with the listing in front of
+them); the guards let a CREATE TABLE through, as the refusal's own text allows ("or create the table first if the task
+asks for a new one"). db_log failed in both arms in 5 of 6 runs: the models made a `log` table rather than use `notes`.
