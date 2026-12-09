@@ -70,6 +70,8 @@ With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that r
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on. On 8 tasks
 written after the guards, the same comparison was 44 vs 43 of 48 (pre-registered, not met: both arms finished almost
 all; counted after the run: with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
+The same 8 tasks at 1,003 tools went the other way, 26 vs 32 (not met; that graph's plans sent agents to servers the
+host doesn't run): [1,003 tools](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools).
 Across the three runs on the first 8 tasks the arm with no edges finished 29, 38 and 33, so the spread between runs is
 large. The guards changed after the measured run (two read-back fixes, and the agent is now told when an INSERT is not
 read back); not measured again.
@@ -515,11 +517,12 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 ## Limitations
 
 - Not met, each pre-registered: the edges in `find_tools`' answer alone (38 vs 29, 41 vs 38 of 48); the guards on 8
-  tasks written after them (44 vs 43); carrying a session's record across a chain of sessions (64 vs 64 of 94); long
+  tasks written after them (44 vs 43) and at 1,003 tools (26 vs 32); carrying a session's record across a chain of sessions (64 vs 64 of 94); long
   tasks across four servers (2 of 12). Every run, with its rule: [RESULTS.md](RESULTS.md), [PREREG.md](PREREG.md),
   [JUDGES.md](JUDGES.md#receipts).
 - A guard refused a real model's call in 2 of 96 runs, both in [one test](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs): the listing usually comes first, so
-  the model sees the real tables. No read-back caught a failed write in a measured run (shown by tests and the
+  the model sees the real tables. At 1,003 tools that store's required edge (`write_file` needs `create_directory`)
+  refused 12 writes into folders that existed ([1,003 tools](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools)). No read-back caught a failed write in a measured run (shown by tests and the
   scripted recording). SQL writes are not read back yet (no read takes the write's arguments), the eval harness keeps
   refusals but not the writes in the environment graph it saves, and the plugin's denials are not kept in it.
 - Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the

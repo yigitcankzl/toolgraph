@@ -8,6 +8,8 @@ export const GUARDS_AB = `${RESULTS}#guards-and-the-environment-graph-on-graph-r
 const NOEDGES = `${RESULTS}#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges`;
 const CHAIN = `${RESULTS}#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain`;
 const FRESH = `${RESULTS}#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks`;
+const WORDED = `${RESULTS}#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs`;
+const K1 = `${RESULTS}#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools`;
 const NOEDGES2 = `${RESULTS}#graph-removed-second-run-after-the-no-match-fix-evalnoedges_agentpy-tg_tagnoedges2-prereg-graph-removed-second-run-after-the-no-match-fix`;
 
 const LOG = "https://github.com/yigitcankzl/toolgraph/blob/main/results/large-agent-guards-gpt-oss-120b.jsonl";
@@ -123,8 +125,10 @@ export default function Acts() {
             </figure>
           ))}
         </div>
-        <p className="ac-src">The guards were written after two earlier runs on these 8 tasks; on 8 new tasks both arms finished
-          almost all (<a href={FRESH}>44 vs 43</a> of 48, the rule not met).</p>
+        <p className="ac-src">On 8 tasks that name tables the way users do (“the products table” for <code>items</code>):{" "}
+          <a href={WORDED}>40 vs 32</a> of 48, the rule met. The guards were written after two earlier runs on these 8 tasks;
+          on 8 new tasks both arms finished almost all (<a href={FRESH}>44 vs 43</a>) and at 1,003 tools the edges did worse
+          (<a href={K1}>26 vs 32</a>), the rules not met.</p>
         <details className="ac-more">
           <summary>The three edges, and the runs behind these numbers</summary>
           <dl className="ac-edges" aria-label="The three edges of stores/large.rl behind this run">

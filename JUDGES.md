@@ -133,7 +133,9 @@ what the last session did and saw across a chain of sessions missed both its rul
 gpt-oss 24 vs 30; a guessed table or column 10 vs 2; its cause, guessed columns, was changed since (a CREATE TABLE's
 columns are kept), not re-measured). The guards that met their rule (46 vs 33) were
 written after those two runs, on the same 8 tasks, and the no-edges arm moved between 29 and 38 across its three runs;
-on 8 tasks written after the guards the same comparison missed its rule (44 vs 43 of 48, both arms near the ceiling).
+on 8 tasks written after the guards the same comparison missed its rule (44 vs 43 of 48, both arms near the ceiling),
+and at 1,003 tools it went the other way (26 vs 32). On 8 tasks that name tables the way users do it met its rule
+(40 vs 32), with the guard refusing a real model's write twice, both runs done.
 The guards are the proxy's (`serve.py`); the Claude Code plugin adds the same notes, store-fact denials and the
 unlisted-table denial at its hooks, but does not run prerequisites or read back, and it was not in the measured runs. See
 README [Limitations](README.md#limitations) and the [graph-removed runs](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges).
