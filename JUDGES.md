@@ -7,7 +7,7 @@ WebAssembly, *Ask Relate* takes your own Cypher over a measured run's environmen
 gpt-oss-120b's write) in the tab, and the live demos play as
 labelled recorded runs. Locally: `relate-db` 1.5.0 as pinned (on 1.6.0 the stores open and the guard tests pass).
 
-## Run it locally, about a minute
+## Run it locally, about 3 minutes
 
 ```bash
 git clone --depth 1 https://github.com/yigitcankzl/toolgraph && cd toolgraph
@@ -24,11 +24,11 @@ Top to bottom, the page is five sections, then one fold:
    product to "the products table" of a shop whose table is `items`, gpt-oss-120b with the graph's edges deleted makes
    a new `products` table and says it is done; with the edges kept, `find_tools` hands it `list_tables` first (the
    `DEPENDS_ON` edge is drawn on the card), and the row goes into `items` (each side links its log line; the clearest
-   of the 8 tasks). Then the experiment it comes from: 8 tasks that name tables the way users do, 40 vs 32 of 48 under a
-   rule written before the run, a missing table or column used in 1 run vs 20; one line with the 8 tasks the guards were
+   of the 8 tasks). Then the experiment it comes from: 8 tasks, 6 naming tables the way users do, 40 vs 32 of 48 under a
+   rule written before the run, the server saying a table or column does not exist in 1 run vs 20; one line with the 8 tasks the guards were
    written on (46 vs 33) and the upstream fix (relatedb/relate#1500, #1515); one `uvx ... toolgraph init --write` line
    and the Claude Code plugin.
-2. **Why it acts.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
+2. **Edges kept vs deleted.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
    then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
    the file; with the edges, the guard lists the folder first and reads the file back. Under *The three edges, and the
    runs behind these numbers*: the edges with their reasons as stored in `stores/large.rl` (`tests/test_acts.py`
@@ -113,7 +113,7 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 |---|---|---|---|
 | 46 / 33 of 48 | Guards and the environment graph on, graph removed: Toolgraph vs the same code with every edge deleted, 8 new-domain tasks, 126 tools (rule met; gpt-oss 22 vs 12, qwen 24 vs 21; tool errors 0.35 vs 1.58 a run; a missing folder written into in 2 vs 29 runs; 25.1k vs 34.2k prompt tokens) | `results/large-agent-guards-*`, [RESULTS](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed) | `TG_TAG=guards noedges_agent.py score` |
 | 44 / 43 of 48 | The same A/B on 8 tasks written after the guards (rule not met: both arms near the ceiling; gpt-oss 21 vs 21, qwen 23 vs 22; 34.3k vs 28.9k prompt tokens) | `results/fresh-agent-*`, [RESULTS](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks) | `fresh_agent.py score` |
-| 40 / 32 of 48 | Guards A/B on 8 tasks that name tables the way users do (rule met; gpt-oss 19 vs 16, qwen 21 vs 16); 2 real refusals, both runs done (the arm without edges also did that task 6/6); a missing table or column used in 1 vs 20 runs; the hero's pair is db_products rep 0, log lines 1 and 2 (a new `products` table in 5 of 6 runs without the edges, `items` 6 of 6 with them) | `results/refusal-agent-*`, `results/refusal-env/`, [RESULTS](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs) | `refusal_agent.py score` |
+| 40 / 32 of 48 | Guards A/B on 8 tasks, 6 naming tables the way users do (rule met; gpt-oss 19 vs 16, qwen 21 vs 16); 2 real refusals, both runs done (the arm without edges also did that task 6/6); a missing table or column used in 1 vs 20 runs; the hero's pair is db_products rep 0, log lines 1 and 2 (a new `products` table in 5 of 6 runs without the edges, `items` 6 of 6 with them) | `results/refusal-agent-*`, `results/refusal-env/`, [RESULTS](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs) | `refusal_agent.py score` |
 | 26 / 32 of 48 | The same A/B at 1,003 tools (rule not met; plans named servers the host doesn't run, a required edge refused 12 writes into folders that existed) | `results/fresh-agent-1k-*`, [RESULTS](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools) | `TG_FRESH=1k fresh_agent.py score` |
 | 13 / 4 vs 5 / 0 calls / failed | Codex CLI pair, email_index rep 1: the clearest of the 16 pairs; pooled over 32 runs 16/16 done both, 1.12 vs 0.88 failed calls a run, 12 → 0 calls to the tools measured failing; the edge to `relate.get_schema` is a hand edge | `results/codex-agent506-run6*`, [RESULTS](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) | `codex_agent506.py run6 score` |
 | 64 / 64 of 94 | Sessions in a chain: later sessions done with what the last one did and saw carried / not carried (rule not met) | `results/chain-agent-*`, [RESULTS](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain) | `chain_agent.py score` |
@@ -143,7 +143,7 @@ gpt-oss 24 vs 30; a guessed table or column 10 vs 2; its cause, guessed columns,
 columns are kept), not re-measured). The guards that met their rule (46 vs 33) were
 written after those two runs, on the same 8 tasks, and the no-edges arm moved between 29 and 38 across its three runs;
 on 8 tasks written after the guards the same comparison missed its rule (44 vs 43 of 48, both arms near the ceiling),
-and at 1,003 tools it went the other way (26 vs 32). On 8 tasks that name tables the way users do it met its rule
+and at 1,003 tools it went the other way (26 vs 32). On 8 tasks, 6 naming tables the way users do, it met its rule
 (40 vs 32), with the guard refusing a real model's write twice, both runs done.
 The guards are the proxy's (`serve.py`); the Claude Code plugin adds the same notes, store-fact denials and the
 unlisted-table denial at its hooks, but does not run prerequisites or read back, and it was not in the measured runs. See

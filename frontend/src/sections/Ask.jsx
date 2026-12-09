@@ -130,7 +130,7 @@ export default function Ask() {
           <p>What the model did next, from the run's log: {RUN.done ? "done, by the check on the real database" : "not done"}.</p>
           <ol>{RUN.calls.map((c, i) => <li key={i} className={c.failed ? "ask-next-bad" : undefined}><code>{c.tool}</code> <span>{c.input}</span>{i === 1 ? " · refused" : ""}</li>)}</ol>
         </div>
-        <p className="ask-note">One of 96 measured runs on tasks that name tables the way users do (PREREG “Refusals in real
+        <p className="ask-note">One of 96 measured runs on 8 tasks, 6 of them naming tables the way users do (PREREG “Refusals in real
           runs”): with the edges, 40 of 48 done against 32 with them deleted; the guard refused twice, both runs done. Without the
           edges this task was done 6 of 6 too: SQLite's own “no such table” led the model to the same fix. This tab shows the run chosen for it before the run. The harness keeps listings and refusals in the graph, not the
           writes that followed, so those come from the log above. The tool-graph edges come from{" "}

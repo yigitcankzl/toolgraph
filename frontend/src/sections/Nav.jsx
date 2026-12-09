@@ -4,7 +4,7 @@ import "./Nav.css";
 
 const REPO = "https://github.com/yigitcankzl/toolgraph";
 const LINKS = [
-  ["Why it acts", "#acts"],
+  ["Edges kept vs deleted", "#acts"],
   ["Demo", "#demo"],
   ["Ask Relate", "#ask"],
   ["How it works", "#relate"],

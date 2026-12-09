@@ -483,11 +483,11 @@ export default function Hero() {
       <div className="wrap hero-inner">
         <h1 id="hero-title">Your agent's tools, as a graph.</h1>
         <p className="hero-lead">Toolgraph keeps your agent's MCP tools as a graph in Neo4j Relate: what a task needs, what must
-          run first, and what the tools found. It hands the agent the right tools in run order, and checks each call before it runs.</p>
+          run first, and the tables and folders its tools listed. It hands the agent the tools a task needs, in run order, and checks each call before it runs.</p>
         <ShopPair />
         <div className="hero-actions">
           <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
-          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
+          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate in this tab: one query joins a refusal to its edge</button>
         </div>
         <p className="hero-claim-line">8 tasks, 6 naming tables the way users do, two open models, 96 runs: first number
           with the graph's edges, second with them deleted.</p>

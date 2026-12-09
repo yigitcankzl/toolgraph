@@ -9,7 +9,7 @@
   catch { document.documentElement.dataset.theme = "dark"; }
 </script>
 <title>Toolgraph: your agent's tools, as a graph</title>
-<meta name="description" content="Toolgraph keeps your agent's MCP tools as a graph in Neo4j Relate and hands the agent the right tools in run order; at each call it runs the step that comes first, refuses a write into a table that is not there, and reads a write back where the graph names a read.">
+<meta name="description" content="Toolgraph keeps your agent's MCP tools as a graph in Neo4j Relate and hands the agent the tools a task needs, in run order; at each call it runs the step that comes first, refuses a write into a table that is not there, and reads a write back where the graph names a read.">
 </head>
 <body>
 <div id="root"></div>

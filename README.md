@@ -6,7 +6,8 @@
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
 **Your agent's tools, as a graph.** Toolgraph keeps your agent's MCP tools in Neo4j Relate, with what must run first
-and what each tool found, hands the agent the right tools in run order, and checks each call before it runs.
+and the tables and folders its tools listed, hands the agent the tools a task needs in run order, and checks each
+call before it runs.
 
 Asked to add a product to "the products table" of a shop whose table is called `items`, open models with the graph's edges deleted made a new `products` table, wrote the row there and said
 they were done, in 5 of 6 runs. With the edges kept, `find_tools` handed the model `list_tables` as its first step
@@ -548,7 +549,9 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
   [JUDGES.md](JUDGES.md#receipts).
 - A guard refused a real model's call in 2 of 96 runs, both in [one test](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs): `find_tools` puts the listing first, the model
   usually runs it, and so sees the real tables. Other tools gate a call the agent already picked; Toolgraph also picks
-  which tools run first, from the catalog's edges. The baseline is the same code with the edges deleted; we did not run
+  which tools run first, from the catalog's edges. The same answer also offers `sqlite.create_table` as a step only if
+  needed (its builder edge says the table must exist before a write); all 8 runs that made a table the shop did not have
+  called it after listing the tables, and the guard let them through. The baseline is the same code with the edges deleted; we did not run
   an agent told in its prompt to list the tables first. At 1,003 tools that store's required edge (`write_file` needs `create_directory`)
   refused 12 writes into folders that existed ([1,003 tools](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools)). No read-back caught a failed write in a measured run (shown by tests and the
   scripted recording). SQL writes are not read back yet (no read takes the write's arguments), the eval harness keeps
