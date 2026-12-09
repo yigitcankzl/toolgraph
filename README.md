@@ -15,14 +15,14 @@ Building it, we found Neo4j's `get_neo4j_schema` failing on Relate (no APOC), re
 [relatedb/relate#1500](https://github.com/relatedb/relate/issues/1500), and Relate added `apoc.meta.schema` in
 [#1515](https://github.com/relatedb/relate/pull/1515).
 
-| Edges kept vs deleted, same code and search | Result |
+| Measured, first number with Toolgraph | Result |
 |---|---|
-| [8 tasks that name tables the way users do](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs), rule written before the run | **40 vs 32** of 48 done |
+| Edges kept vs deleted, same code and search: [8 tasks that name tables the way users do](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs), rule written before the run | **40 vs 32** of 48 done |
 | Runs that used a table or column that does not exist | **1 vs 20** |
 | Runs that still made a table the shop did not have | 8 vs 15 |
 | The 8 tasks the guards were written on (table below) | 46 vs 33 done, writes into a missing folder 2 vs 29 |
 | 8 new tasks · 1,003 tools | 44 vs 43 · 26 vs 32 |
-| [Codex CLI, 537 tools, 32 runs](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (our sixth Codex A/B, after fixes) | 16/16 both, 38% fewer input tokens |
+| [Codex CLI, 537 tools, 32 runs](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (our sixth Codex A/B, after fixes), against every server connected | 16/16 both, 38% fewer input tokens |
 
 Mostly the plan was enough: the model ran `list_tables` itself in 34 of the 36 database runs; in the other 2 the guard
 ran it, refused `UPDATE products`, and the model wrote into `items`. Each listing and each refusal is kept in Neo4j
@@ -125,6 +125,8 @@ more than the schemas would ([details](docs/features.md#how-it-works-step-by-ste
 | Repo | Topics `relate`, `relate-neo4j-hackathon`, `relatedb`; every store under 50 MB, no Git LFS; MIT license; AI tools and third parties: [Built with](#built-with-ai-tools-and-third-parties) |
 
 ![The recorded Graph Mug runs on the page, opening on the end frame, then replayed: with the 10 nearest tools the agent skips list_tables, a step the store marks required, makes a new table, inserts the mug there and says it added it; with Toolgraph it asks find_tools once, lists the tables, reads the schema and inserts into the shop's real table](docs/demo.gif)
+*An earlier recording than the opening, with a different baseline (the 10 nearest tools from search, not the graph
+with its edges deleted), made before the guards existed.*
 
 **More results on real MCP servers, by kind of work** (two open models, three runs a task, checked on the servers
 afterwards; runs done):
