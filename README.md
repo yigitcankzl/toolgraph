@@ -55,6 +55,13 @@ edges, the other a copy with every edge deleted (the guards were written after t
 | Wrote into a folder that did not exist | **2 runs** | 29 runs |
 | Prompt tokens per run (on the 8 new tasks below: 34.3k vs 28.9k) | **25.1k** | 34.2k |
 
+**On tasks worded the way users word them** ([pre-registered, rule met](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs)): "the products table" when the
+shop's table is `items`, "the suppliers table" for `vendors`, and so on, 8 tasks, the same two arms. With the edges
+**40/48** done, without them 32/48; a table or column that does not exist 1 run against 20. The guard ran
+`list_tables` before the first write, so the model mostly saw the real tables and used them; twice it still sent
+`UPDATE products ...`, the guard refused, and the model wrote into `items` instead. Both runs ended done, and one of
+them is what the page's *Ask Relate* tab holds.
+
 **Why the graph acts at the call.** Memory in the prompt leaves it to the model to use it. With the same edges only in
 `find_tools`' answer, this comparison missed its rule twice (38 vs 29 and 41 vs 38 of 48:
 [1](RESULTS.md#graph-removed-the-same-search-no-edges-evalnoedges_agentpy-prereg-graph-removed-the-same-search-no-edges),
@@ -193,11 +200,14 @@ relate --load stores/neo4j3.rl "MATCH (t:Tool)-[d:DEPENDS_ON]->(f:Tool) WHERE d.
 
 ### Ask the graph what happened
 
-The [live page](https://yigitcankzl.github.io/toolgraph/#ask) runs queries like these in your browser, on Relate
-WebAssembly over this recording, and takes your own Cypher (*Ask Relate*). The tab also holds the tool graph's
-`DEPENDS_ON` and `VERIFIED_BY` edges among the tools the recording names (from `stores/large.rl`), so one query joins a
-refusal to the edge it acted on: `sqlite.write_query` refused, because it `DEPENDS_ON` `sqlite.list_tables` ("Read the
-list of existing tables to confirm the table referenced in the query"), which listed `items` and `orders`. The agent saying "done" is not the record. Each session's effects and the guards' decisions are kept in the
+The [live page](https://yigitcankzl.github.io/toolgraph/#ask) runs queries in your browser, on Relate WebAssembly,
+over a real run's environment graph (*Ask Relate*): gpt-oss-120b, asked to set a price "in the products table", sent
+`UPDATE products ...`, and the guard refused it (`results/refusal-env/gpt-oss-120b-toolgraph-db_price-1.rl`, the run
+the pre-registered rule picked). The tab also holds the tool graph's `DEPENDS_ON` and `VERIFIED_BY` edges among the
+tools that run names (from `stores/large.rl`), so one query joins the refusal to the edge it acted on:
+`sqlite.write_query` refused, because it `DEPENDS_ON` `sqlite.list_tables` ("Read the list of existing tables to
+confirm the table referenced in the query"), which listed `items`, `notes`, `vendors` and `order_lines`. It takes your
+own Cypher too. The model's next calls come from the run's log, shown under the answer. The agent saying "done" is not the record. Each session's effects and the guards' decisions are kept in the
 environment graph: what was written, whether the read-back showed it, and what a guard refused and why (and, as
 `retried_at`, when the same call was let through after). On the committed recording (scripted `serve.py`
 sessions, no LLM, on the real sqlite and filesystem servers, `demos/layers_demo.py --record`: four `Session` nodes, a
@@ -508,9 +518,10 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
   tasks written after them (44 vs 43); carrying a session's record across a chain of sessions (64 vs 64 of 94); long
   tasks across four servers (2 of 12). Every run, with its rule: [RESULTS.md](RESULTS.md), [PREREG.md](PREREG.md),
   [JUDGES.md](JUDGES.md#receipts).
-- In the measured agent runs no guard refusal fired and no read-back caught a failed write; the refusal and the
-  mismatch are shown by tests and the scripted recording. SQL writes are not read back yet (no read takes the write's
-  arguments), and the plugin's denials are not kept in the environment graph.
+- A guard refused a real model's call in 2 of 96 runs, both in [one test](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs): the listing usually comes first, so
+  the model sees the real tables. No read-back caught a failed write in a measured run (shown by tests and the
+  scripted recording). SQL writes are not read back yet (no read takes the write's arguments), the eval harness keeps
+  refusals but not the writes in the environment graph it saves, and the plugin's denials are not kept in it.
 - Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the
   environment graph (its stderr says so; the tool graph is read-only and shared). Keyless search matches words and
   misses a task that names a value instead of the action (the Graph Mug request on `large.rl`).

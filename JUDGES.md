@@ -32,12 +32,13 @@ Top to bottom, the page is five sections, then one fold:
 3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
-4. **Ask Relate.** The guards' own recording (scripted calls on the real servers, no model) in Relate WebAssembly in
-   your tab: pick a query (refused then written; the refusal and the tool-graph edge behind it; each write and the read
-   the graph names for it; the same as paths, drawn as nodes and edges) or type your own Cypher, press *Run*. The first
-   answers in one row: the INSERT into `products` refused, then the mug written into `items`, a table `list_tables`
-   listed. The tab holds the recording plus the tool graph's `DEPENDS_ON` / `VERIFIED_BY` edges among its tools, so
-   the second joins the decision to the edge it acted on. Each preset says whether Relate's rows are the recorded ones (`tests/test_acts.py` runs every preset on the
+4. **Ask Relate.** A real run's environment graph (gpt-oss-120b, a measured run picked by a rule written before it)
+   in Relate WebAssembly in your tab: asked to set a price "in the products table", the model sent `UPDATE products`,
+   and the guard refused it. Pick a query (the refusal and why; the refusal and the tool-graph edge behind it; what
+   the graph knows about the refused tool; the same as a path, drawn as nodes and edges) or type your own Cypher,
+   press *Run*. The tab holds the run's graph plus the tool graph's `DEPENDS_ON` / `VERIFIED_BY` edges among its
+   tools, so the second joins the decision to the edge it acted on; the model's next calls (it read `items` and wrote
+   there, done) come from the run's log, listed under the answer. Each preset says whether Relate's rows are the recorded ones (`tests/test_acts.py` runs every preset on the
    store); a write shows Relate's own counts.
 5. **How it works, on Neo4j Relate.** The architecture diagram, what each Relate feature does for Toolgraph, and under
    the fold the three layers' graph model, the Cypher `find_tools` ran and what Relate refuses.
