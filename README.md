@@ -82,6 +82,8 @@ With `call_tool` acting on them (the guards, on by default), 46 vs 33. In that r
 reach the model (the harness cut long tool results), so the credit goes to the edges the guards acted on. On 8 tasks
 written after the guards, the same comparison was 44 vs 43 of 48 (pre-registered, not met: both arms finished almost
 all; counted after the run: with the edges, half as many runs hit a missing table or folder): [new tasks](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks).
+On the tasks that name tables the way users do (the opening), the plan's order did most of it: the model ran the
+listing itself in 34 of the 36 database runs, and the guard acted in the other 2.
 The same 8 tasks at 1,003 tools went the other way, 26 vs 32 (not met; that graph's plans sent agents to servers the
 host doesn't run): [1,003 tools](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools).
 Across the three runs on the first 8 tasks the arm with no edges finished 29, 38 and 33, so the spread between runs is
@@ -141,7 +143,7 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
   prompt tokens than every tool. That run was on an older `serve.py`; the same tasks on later code are the three
   graph-removed runs above: Toolgraph 38/48, 41/48 and, with the guards, 46/48.
-- <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). The opening paragraph repeats the 32-run accuracy and token figures; to drop the claim, delete this bullet and that sentence. -->
+- <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). The opening paragraph repeats the 32-run accuracy and token figures. -->
   **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 12 running and 47 listed only, 32 runs):** with
   every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
   APOC, which Relate lacks; `write_neo4j_cypher` refuses `CREATE INDEX` and `CREATE CONSTRAINT`); with Toolgraph in
@@ -255,7 +257,7 @@ costs 12.5 to the shop database"* with the 10 nearest tools, the same model made
 there and said it had added it; `items` was unchanged. Given `find_tools`, it listed the tables, read the schema and
 inserted into `items` ([both runs](results/coldopen/), replayed by `./check.sh`;
 [side by side](docs/results-table.md#the-cold-open-and-the-real-server-summary)). With the guards on, `call_tool` now
-runs `list_tables` before that write itself and refuses an INSERT into a table the listing lacks (a CREATE TABLE is
+runs `list_tables` before that write itself if the agent skipped it, and refuses a write into a table the listing lacks (a CREATE TABLE is
 not refused: the task may ask for a new table). On the 8 tasks of
 the result above, runs without the edges wrote into a folder that did not exist in 29 of 48. **It forgets what is
 there**, so every session lists the tables again or guesses; the environment graph keeps them. **It forgets what
@@ -541,7 +543,8 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
 - Relate opens a store for one writer, so a second `serve.py` on the same store at the same time runs without the
   environment graph (its stderr says so; the tool graph is read-only and shared). Keyless search matches words and
   misses a task that names a value instead of the action (the Graph Mug request on `large.rl`); for the opening's shop
-  task it plans `create_table` as a step on the page, where the measured runs searched with a key.
+  task keyless `find_tools` gives no step order and labels `create_table` a main tool (the page asks you to pick one),
+  where the measured runs picked the main tool with a key.
 
 ## Prior work
 

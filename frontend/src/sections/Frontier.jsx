@@ -67,7 +67,7 @@ export default function Frontier() {
           INDEX</code>. We measured that in our runs and wrote it onto the edge in Relate, so <code>find_tools</code> hands Codex the tool that
           works here, with the reason: <code>relate.get_schema</code>, from Relate's own MCP endpoint (<code>relate serve --mcp</code>).
           That one edge was written by hand after our builder missed it, and RESULTS.md labels it so. This is our sixth Codex A/B,
-          run after fixes found in the fifth; earlier runs did no better or worse than loading every tool (RESULTS.md).
+          run after fixes found in the fifth; in three of the five earlier runs Toolgraph finished fewer tasks (10 vs 13, 13 vs 16, 15 vs 16 of 16; RESULTS.md).
           We reported it (<a href="https://github.com/relatedb/relate/issues/1500">relatedb/relate#1500</a>) and Relate added <code>apoc.meta.schema</code> in{" "}
           <a href="https://github.com/relatedb/relate/pull/1515">#1515</a>, so from the next release the edge is no longer needed.
         </p>
