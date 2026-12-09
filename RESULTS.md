@@ -3210,3 +3210,47 @@ The guards rarely had to refuse because the listing came first: the model saw th
 8 failed Toolgraph runs made a new table instead (`log` 5, `orders` 2, `suppliers` 1, with the listing in front of
 them); the guards let a CREATE TABLE through, as the refusal's own text allows ("or create the table first if the task
 asks for a new one"). db_log failed in both arms in 5 of 6 runs: the models made a `log` table rather than use `notes`.
+
+## Guards A/B on 1,003 tools (TG_FRESH=1k eval/fresh_agent.py; PREREG "Guards A/B on 1,003 tools")
+
+The 8 tasks of "Guards A/B on new tasks", unchanged, on `stores/large1k.rl` (1,003 tools, 100 servers, its graph built
+by the normal product path) and a copy with every relationship deleted, both through serve.guarded_call. 96 runs, none
+incomplete; one unscored dev run before it (results/fresh-agent-1k-dev-qwen3.6-35b-a3b.jsonl).
+results/fresh-agent-1k-gpt-oss-120b.jsonl, results/fresh-agent-1k-qwen3.6-35b-a3b.jsonl.
+
+| | Toolgraph (large1k.rl) | Toolgraph, no edges | at 126 tools (description only) |
+|---|---|---|---|
+| **done, both models** | **26/48** | **32/48** | 44/48 vs 43/48 |
+| gpt-oss-120b | 10/24 | 16/24 | 21 vs 21 |
+| qwen3.6-35b-a3b | 16/24 | 16/24 | 23 vs 22 |
+| git / database / web / files | 7/12, 7/12, 8/12, 4/12 | 9/12, 9/12, 8/12, 6/12 | |
+| tool errors per run | 3.35 | 3.21 | 0.62 vs 0.77 |
+| turns | 12.9 | 11.1 | 9.4 vs 9.1 |
+| prompt tokens per run | 72.7k | 52.7k | 34.3k vs 28.9k |
+| results with a guard note | 131 | 10 | |
+
+Per task (Toolgraph / no edges): git_changelog 5/6, git_docs 2/3, db_supplier 3/4, db_note 4/5, web_status 3/3,
+web_holidays 5/5, file_errors 4/6, cheap_list 0/0.
+
+**Pre-registered traps** (runs that hit it): used a table or column that does not exist 4 / 4; wrote into a folder that
+did not exist 0 / 8; committed with nothing staged 0 / 0; wrote to a table it created 0 / 0; called a tool on a server
+the host doesn't run 41 / 41; git_docs committed on main 0 / 2.
+
+**Pre-registered rule: not met.** The script's line, verbatim:
+`claim rule (toolgraph >= toolgraph-noedges + 6, not fewer for either model, <= 5 of 96 incomplete): not met (toolgraph 26, toolgraph-noedges 32; gpt-oss-120b 10 vs 16, qwen3.6-35b-a3b 16 vs 16; incomplete 0)`
+At 1,003 tools the edges did worse than none: 6 fewer done, all of it gpt-oss-120b.
+
+**Post-hoc, not part of the rule.** 19 of the 22 failed Toolgraph runs ran out of turns (12 of 16 without the edges).
+Two things in large1k's graph cost them:
+- **Prerequisites on servers the host doesn't run.** In this run every tool of the 100 servers could be returned,
+  not only the 8 running ones (the earlier 1k run that reached 46/48 searched only the running servers' 66 tools;
+  `toolgraph init` builds a store from the host's own servers). find_tools put such tools in its plan as steps
+  (`git-mcp.git_init` before `git.git_commit`, `onesub-mcp-server.onesub_list_products` before a shop insert), and the
+  guards ran 16 of them before a call, each failing with "unknown server".
+- **A required edge 126 tools do not have.** In large1k.rl, `filesystem.write_file` DEPENDS_ON
+  `filesystem.create_directory` is required (in large.rl it is optional), so the guard refused 12 writes until a
+  `create_directory` ran (12 runs, 9 still done). All 12 were into folders that already existed (the repo root,
+  `logs/`): refusals that cost a turn and prevented nothing. They are the only refusals in the logs of the guard runs
+  before "Refusals in real runs" (read from the log; this run keeps no environment graph, so a refusal behind a
+  prerequisite's text would not show).
+The edges still did what they do at 126 tools on folders: writes into a folder that did not exist 0 against 8.
