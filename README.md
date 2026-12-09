@@ -9,20 +9,25 @@
 called `items`, open models with the graph's edges deleted made a new `products` table, wrote the row there and said
 they were done, in 5 of 6 runs. With the edges kept, `find_tools` handed the model `list_tables` as its first step
 (`sqlite.write_query -[DEPENDS_ON]-> sqlite.list_tables`), it saw `items`, and the row went there, 6 of 6
-([logs](results/refusal-agent-gpt-oss-120b.jsonl), [qwen](results/refusal-agent-qwen3.6-35b-a3b.jsonl); the clearest
-of the 8 tasks). Over 8 tasks that name tables the way users do, under a rule written before the run, 40 of 48 were
-done against 32 of 48 with the edges deleted, and runs used a table or column that does not exist 1 time against 20
-([real runs](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs)). Mostly the plan was
-enough: the model ran `list_tables` itself in 34 of the 36 database runs; in the other 2 it skipped it, the guard ran it,
-refused `UPDATE products`, and the model wrote into `items`. It does not stop everything: with the edges, runs still
-made a table the shop did not have 8 times, against 15 without. On the 8 tasks the guards were written on it was 46 vs
-33, with writes into a missing folder 2 vs 29 (the table below); on new tasks 44 vs 43, and 26 vs 32 at 1,003 tools.
-Each listing and each refusal is kept in Neo4j Relate, and one Cypher query joins a refusal to the edge it acted on, in
-[your browser tab](https://yigitcankzl.github.io/toolgraph/#ask). Neo4j's `get_neo4j_schema` failed on Relate (no
-APOC); we reported [relatedb/relate#1500](https://github.com/relatedb/relate/issues/1500) and Relate added
-`apoc.meta.schema` in [#1515](https://github.com/relatedb/relate/pull/1515). In front of the unmodified Codex CLI (537
-tools, 32 runs, our sixth Codex A/B, after fixes), both arms finished every task and Toolgraph used 38% fewer input
-tokens ([Codex run 6](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6)).
+([logs](results/refusal-agent-gpt-oss-120b.jsonl), [qwen](results/refusal-agent-qwen3.6-35b-a3b.jsonl)).
+
+Building it, we found Neo4j's `get_neo4j_schema` failing on Relate (no APOC), reported it as
+[relatedb/relate#1500](https://github.com/relatedb/relate/issues/1500), and Relate added `apoc.meta.schema` in
+[#1515](https://github.com/relatedb/relate/pull/1515).
+
+| Edges kept vs deleted, same code and search | Result |
+|---|---|
+| [8 tasks that name tables the way users do](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs), rule written before the run | **40 vs 32** of 48 done |
+| Runs that used a table or column that does not exist | **1 vs 20** |
+| Runs that still made a table the shop did not have | 8 vs 15 |
+| The 8 tasks the guards were written on (table below) | 46 vs 33 done, writes into a missing folder 2 vs 29 |
+| 8 new tasks · 1,003 tools | 44 vs 43 · 26 vs 32 |
+| [Codex CLI, 537 tools, 32 runs](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (our sixth Codex A/B, after fixes) | 16/16 both, 38% fewer input tokens |
+
+Mostly the plan was enough: the model ran `list_tables` itself in 34 of the 36 database runs; in the other 2 the guard
+ran it, refused `UPDATE products`, and the model wrote into `items`. Each listing and each refusal is kept in Neo4j
+Relate, and one Cypher query joins a refusal to the edge behind it, in
+[your browser tab](https://yigitcankzl.github.io/toolgraph/#ask).
 
 **How.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate (which tools a task needs and
 in what order, which tables and folders are there, what each session did) and acts on it at the call: an MCP proxy
@@ -143,7 +148,7 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   every tool in the prompt 36/48 (61.2-85.1%), the 10 nearest tools by search 6/44 (6.4-26.7%), at 5.1x fewer
   prompt tokens than every tool. That run was on an older `serve.py`; the same tasks on later code are the three
   graph-removed runs above: Toolgraph 38/48, 41/48 and, with the guards, 46/48.
-- <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). The opening paragraph repeats the 32-run accuracy and token figures. -->
+- <!-- CODEX RUN 6, BEGIN: pooled numbers, 2 reps, 32 runs (16 per arm). The opening table repeats the 32-run accuracy and token figures. -->
   **[A frontier client, the Codex CLI, on 8 new Neo4j tasks](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) (537 tools from 59 servers, 12 running and 47 listed only, 32 runs):** with
   every server connected, Codex made 12 calls to tools measured failing on Relate, in 7 of its 16 runs (`get_neo4j_schema` needs
   APOC, which Relate lacks; `write_neo4j_cypher` refuses `CREATE INDEX` and `CREATE CONSTRAINT`); with Toolgraph in
@@ -536,7 +541,8 @@ Every row, the first-run numbers, said-done-when-not, verify-before-done and wha
   [JUDGES.md](JUDGES.md#receipts).
 - A guard refused a real model's call in 2 of 96 runs, both in [one test](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs): `find_tools` puts the listing first, the model
   usually runs it, and so sees the real tables. Other tools gate a call the agent already picked; Toolgraph also picks
-  which tools run first, from the catalog's edges. At 1,003 tools that store's required edge (`write_file` needs `create_directory`)
+  which tools run first, from the catalog's edges. The baseline is the same code with the edges deleted; we did not run
+  an agent told in its prompt to list the tables first. At 1,003 tools that store's required edge (`write_file` needs `create_directory`)
   refused 12 writes into folders that existed ([1,003 tools](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools)). No read-back caught a failed write in a measured run (shown by tests and the
   scripted recording). SQL writes are not read back yet (no read takes the write's arguments), the eval harness keeps
   refusals but not the writes in the environment graph it saves, and the plugin's denials are not kept in it.
