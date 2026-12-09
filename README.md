@@ -5,23 +5,25 @@
 [run it locally](#try-it-in-60-seconds-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 
-**The graph checks every tool call.** Even a frontier model can't know which tool fails on your database. We measured
-it and wrote it on an edge in Neo4j Relate, with the reason, and Toolgraph acts on it before the call. In the clearest
-of 16 paired runs, asked to add an index, the unmodified Codex CLI (gpt-5.6-sol) with Neo4j's own MCP servers on Relate made 13 calls, 4 failed, in 74 s; with
-Toolgraph in front, 5 calls, 0 failed, in 28 s ([logs](results/codex-agent506-run6-logs/run-email_index-all-rep1.jsonl),
-[with Toolgraph](results/codex-agent506-run6-logs/run-email_index-toolgraph-rep1.jsonl)). Both added it. Over all 32 runs
-both arms finished every task, failed calls fell from 1.12 to 0.88 a run, and calls to the two tools measured failing
-on Relate went 12 → 0 ([Codex run 6](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6)).  With open models the edges change the outcome: on 8
-real MCP tasks, 46 of 48 done vs 33 of 48 with the edges deleted, under a rule written before the run, and tool errors
-0.35 vs 1.58 a run (the table below).
+**The graph checks every tool call.** Asked to add a product to "the products table" of a shop whose table is
+called `items`, open models without the graph's edges made a new `products` table, wrote the row there and said they
+were done, in 5 of 6 runs. With Toolgraph in front, `list_tables` ran first and the row went into `items`, 6 of 6
+([logs](results/refusal-agent-gpt-oss-120b.jsonl), [qwen](results/refusal-agent-qwen3.6-35b-a3b.jsonl)). Over 8 tasks
+that name tables the way users do, under a rule written before the run, 40 of 48 were done against 32 of 48 with the
+edges deleted, and runs used a table or column that does not exist 1 time against 20
+([real runs](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs)). Mostly the listing it
+ran first was enough; a write into a missing table was refused twice. On the first 8 real MCP tasks it was 46 vs 33,
+with writes into a missing folder 2 vs 29 (the table below). Each step it ran and each refusal is an edge in Neo4j
+Relate, and one Cypher query joins a refusal to the edge it acted on, in [your browser tab](https://yigitcankzl.github.io/toolgraph/#ask).
+In front of the unmodified Codex CLI (537 tools, 32 runs), both arms finished every task and Toolgraph used 38% fewer
+input tokens ([Codex run 6](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6)).
 
 **How.** Toolgraph keeps what an agent needs to know while using tools in Neo4j Relate (which tools a task needs and
 in what order, which tables and folders are there, what each session did) and acts on it at the call: an MCP proxy
 (`serve.py`) in front of your MCP servers runs the guards on every call that passes through it (`run_code`, off by
 default, gets a lighter check), and a Claude Code plugin (`plugin/`) adds the same notes and
 denials at Claude Code's own hooks. The agent sees the tables and folders before it writes; an INSERT into a table that
-isn't there is refused once (in 2 of 96 measured runs, both then done; there SQLite's own error led the arm without
-edges to the same fix, [real runs](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs)); a write is read back
+isn't there is refused once (in 2 of 96 measured runs, both then done); a write is read back
 where the graph names a read (files, folders, commits; a new table in the tests; not inserted rows yet). Each refusal
 and read-back is kept as a decision trace, so the agent's word is not the record. It runs on your machine: Relate is
 embedded, `toolgraph init` reads the MCP config you have, no API key needed. It builds on Michael Hunger's
@@ -139,8 +141,8 @@ and Toolgraph did so at about a fifth of the prompt of every tool. Split by kind
   front, none, at 38% fewer input tokens (103,113 vs 165,118 a run; uncached 10,385 vs 18,086, 43% fewer). Same
   accuracy, 16/16 either way, fewer failed calls in all (0.88 vs 1.12 a run), 35 s vs 38 s a run. The client was
   unmodified: gpt-5.6-sol in Codex's own harness, which already defers MCP tools behind its own search; Toolgraph ran
-  keyless. A smarter model still cannot know in advance which tool fails on your database: we measured it in our
-  runs and wrote it onto the edge in Relate, with the reason (`eval/neo4j3_agent.py facts`). The method, the same
+  keyless. The edge that pointed Codex to `relate.get_schema`, the schema tool of Relate's own MCP endpoint
+  (`relate serve --mcp`), was written by hand after our builder missed it, and is labelled so in RESULTS.md. The method, the same
   unmodified client with and without the graph, is close to the one in William Lyon's
   [Relate post on coding agents](https://neo4j.com/blog/developer/your-coding-agent-can-read-the-code-give-it-the-history-with-relate-by-neo4j/).
   <!-- CODEX RUN 6, END -->

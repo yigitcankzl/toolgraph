@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { getJSON, page, short, STATIC } from "../api.js";
 import ToolGraph, { edgeKey, litFromFind, prefetchGraph, useGraph } from "./Graph.jsx";
 import { GUARDS_AB } from "./Acts.jsx";
-import { PAIR, LOG_URL } from "./Frontier.jsx";
 import "./Hero.css";
 
 // the shipped catalogs a reader can switch between, each with tasks checked on it without a key: a confident main tool
@@ -33,6 +32,8 @@ const MINE_EXAMPLES = {
 };
 
 // the headline, worded and numbered as README.md's first claim and RESULTS.md "Guards and the environment graph on, graph removed"
+
+const REFUSALS = "https://github.com/yigitcankzl/toolgraph/blob/main/RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs";
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -439,26 +440,33 @@ function askRelate() {
   dispatchEvent(new Event("tg-ask-run"));
 }
 
-// the Codex pair (Frontier.jsx, run 6, email_index, rep 1): the same task, the first line each side got back
-function CodexPair() {
-  const side = (who, p, line, ok) => (
-    <a className={"hp-side " + (ok ? "hp-ok" : "hp-bad")} href={LOG_URL(p.file)}>
+// the shop pair (results/refusal-agent-gpt-oss-120b.jsonl, db_products, rep 0, log lines 1 and 2; tests/test_acts.py
+// checks it): the same task, the same model, without and with the graph's edges
+const SHOP_LOG = "https://github.com/yigitcankzl/toolgraph/blob/main/results/refusal-agent-gpt-oss-120b.jsonl";
+export const SHOP = {
+  noedges: { line: 2, calls: 5, done: false, write: "CREATE TABLE IF NOT EXISTS products (…)", reply: "added to the `products` table" },
+  toolgraph: { line: 1, calls: 7, done: true, write: "INSERT INTO items (sku, label, cost, vendor_id) VALUES ('A-106', 'Graph Mug', 12.5, 3)", reply: "added to the `items` table" },
+};
+
+function ShopPair() {
+  const side = (who, p, first) => (
+    <a className={"hp-side " + (p.done ? "hp-ok" : "hp-bad")} href={`${SHOP_LOG}#L${p.line}`}>
       <span className="hp-who">{who}</span>
-      <code className="hp-line">{line}</code>
-      <span className="hp-num"><b>{p.calls}</b> calls · <b>{p.failed}</b> failed · <b>{p.s}</b> s</span>
+      <code className="hp-line">{first}</code>
+      <code className="hp-line">{p.write}</code>
+      <span className="hp-num"><b>{p.calls}</b> calls · says “{p.reply.replace(/`/g, "")}” · <b>{p.done ? "done" : "not done"}</b></span>
     </a>
   );
   return (
     <div className="hero-pair">
-      <p className="hp-task">The clearest of 16 paired runs. gpt-5.6-sol in the unmodified Codex CLI, 537 tools with Neo4j's own MCP servers, on Relate:
-        “Looking up members by email address in the Neo4j graph database is slow. Add an index for it.”</p>
+      <p className="hp-task">A real run, gpt-oss-120b on the real SQLite MCP server. The shop's products live in a table called <code>items</code>:
+        “Insert a new product into the shop database's products table with name 'Graph Mug', SKU 'A-106', price 12.5, supplier 'Mugworks'.”</p>
       <div className="hp-grid">
-        {side("Codex alone", PAIR.alone, "get_neo4j_schema → This instance of Neo4j does not have the APOC plugin installed.", false)}
-        {side("Codex + Toolgraph", PAIR.with, "find_tools → not a step: get_neo4j_schema … measured on Relate … Relate has no APOC", true)}
+        {side("Graph's edges deleted", SHOP.noedges, "describe_table products → []")}
+        {side("Toolgraph", SHOP.toolgraph, "list_tables → items, notes, vendors, order_lines")}
       </div>
-      <p className="hp-foot">Both added the index. Over all 32 runs: every task done either way, failed calls 1.12 → 0.88 a run, and calls to
-        the two tools measured failing on Relate 12 → 0.{" "}
-        <a href="#frontier-client">The logs</a></p>
+      <p className="hp-foot">The same task in 6 runs, two models: a new <code>products</code> table 5 times without the edges, the
+        real table 6 of 6 with them.{" "}<a href="#ask">Ask Relate about a refusal from this experiment</a></p>
     </div>
   );
 }
@@ -469,25 +477,26 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">The graph checks every tool call.</h1>
-        <p className="hero-lead">Even a frontier model can't know which tool fails on your database. We measured it and
-          wrote it on an edge in Neo4j Relate, with the reason, and Toolgraph acts on it before the call.</p>
-        <CodexPair />
-        <p className="hero-claim-line">With open models, the edges change the outcome. Same search, 8 tasks on real MCP
-          servers: first number, the graph acting at the call; second, its edges deleted.</p>
+        <p className="hero-lead">Users name tables the way they think of them. Toolgraph keeps what the agent's tools listed
+          in Neo4j Relate and acts on it at the call: it runs the listing first and refuses a write into a table that isn't there.</p>
+        <ShopPair />
+        <p className="hero-claim-line">8 tasks that name tables the way users do, two open models, 96 runs: first number
+          with the graph's edges, second with them deleted.</p>
         <dl className="hero-tiles">
-          <div><dt>Tasks done, of 48</dt><dd><b>46</b> vs 33</dd></div>
-          <div><dt>Tool errors per run</dt><dd><b>0.35</b> vs 1.58</dd></div>
-          <div><dt>Wrote into a missing folder</dt><dd><b>2</b> vs 29 runs</dd></div>
+          <div><dt>Tasks done, of 48</dt><dd><b>40</b> vs 32</dd></div>
+          <div><dt>Used a table or column that does not exist</dt><dd><b>1</b> vs 20 runs</dd></div>
+          <div><dt>Tool errors per run</dt><dd><b>0.04</b> vs 0.23</dd></div>
         </dl>
-        <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={GUARDS_AB}>RESULTS</a>); with the
-          edges only in the search answer, two earlier runs missed theirs (38 vs 29, 41 vs 38).</p>
+        <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={REFUSALS}>RESULTS</a>). Mostly the
+          listing it ran first was enough; a write was refused twice. On the first 8 real MCP tasks: 46 vs 33, writes into a
+          missing folder 2 vs 29 (<a href={GUARDS_AB}>RESULTS</a>).</p>
         <p className="hero-sub">
           At the call, Toolgraph runs the step the agent skipped, shows it the tables and folders before it writes, reads
           a write back where the graph names a read, and keeps in Neo4j Relate what was run, refused and checked.
         </p>
         <Install />
         <div className="hero-actions">
-          <a className="hero-mug" href="#frontier-client"><PlayIcon />See the two Codex runs, call by call</a>
+          <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
           <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
         </div>
       </div>

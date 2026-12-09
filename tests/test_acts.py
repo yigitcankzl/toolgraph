@@ -66,4 +66,15 @@ for l in (ROOT / "results/codex-agent506-run6.jsonl").read_text().splitlines():
         got = {"calls": r["mcp_calls"], "failed": len(bad), "known": sum(c["tool"] in KNOWN for c in bad), "s": round(r["wall_s"])}
         want = {k: int(v) for k, v in pair["alone" if r["arm"] == "all" else "with"].items()}
         assert got == want, (r["arm"], got, want)
+# the shop pair in the hero (Hero.jsx SHOP): the log line, call count, done, the write and the reply's table, as the rows say
+hero = (ROOT / "frontend/src/sections/Hero.jsx").read_text()
+rows = (ROOT / "results/refusal-agent-gpt-oss-120b.jsonl").read_text().splitlines()
+for arm in ("noedges", "toolgraph"):
+    m = re.search(arm + r': \{ line: (\d+), calls: (\d+), done: (true|false), write: "([^"]*)", reply: "added to the `(\w+)` table" \}', hero)
+    r = json.loads(rows[int(m.group(1)) - 1])
+    assert r["scenario"] == "db_products" and r["arm"] == ("toolgraph-noedges" if arm == "noedges" else "toolgraph"), (arm, r["arm"])
+    assert len(r["calls"]) == int(m.group(2)) and r["done"] == (m.group(3) == "true"), (arm, len(r["calls"]), r["done"])
+    writes = [c["arguments"]["query"] for c in r["calls"] if c["tool"] in ("sqlite.create_table", "sqlite.write_query")]
+    assert writes[0].startswith(m.group(4).replace("(…)", "").replace("…", "").rstrip()), (arm, writes[0])
+    assert f"`{m.group(5)}` table" in r["reply"], (arm, r["reply"])
 print("acts: ok")

@@ -65,7 +65,8 @@ export default function Frontier() {
           Same task, same model: gpt-5.6-sol in the unmodified Codex CLI, with Neo4j's own MCP servers among 537 tools from 59 servers (12 of them running).
           On Relate, <code>get_neo4j_schema</code> needs APOC and <code>write_neo4j_cypher</code> refuses <code>CREATE
           INDEX</code>. We measured that in our runs and wrote it onto the edge in Relate, so <code>find_tools</code> hands Codex the tool that
-          works here, with the reason.
+          works here, with the reason: <code>relate.get_schema</code>, from Relate's own MCP endpoint (<code>relate serve --mcp</code>).
+          That one edge was written by hand after our builder missed it, and RESULTS.md labels it so.
         </p>
         <dl className="fr-stats" aria-label={`Codex run 6, ${CODEX.runs} runs`}>
           <div><dt>Calls to tools measured failing on Relate</dt><dd>{CODEX.known} → 0</dd><dd className="fr-note">in {CODEX.failRuns} of {CODEX.armRuns} runs without</dd></div>

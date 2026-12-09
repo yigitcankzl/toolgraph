@@ -20,16 +20,19 @@ MB); the hosted page above needs none of it.
 
 Top to bottom, the page is five sections, then one fold:
 
-1. **What it is and the install command.** The graph checks every tool call. First the Codex pair: the unmodified
-   Codex CLI with Neo4j's own MCP servers on Relate, one task, 13 calls with 4 failed vs 5 with none (each side links
-   its log); then the open-model headline (46 vs 33 of 48, the same code with every edge deleted); one
-   `uvx ... toolgraph init --write` line and the Claude Code plugin.
+1. **What it is and the install command.** The graph checks every tool call. First one real run, twice: asked to add a
+   product to "the products table" of a shop whose table is `items`, gpt-oss-120b with the graph's edges deleted makes
+   a new `products` table and says it is done; with Toolgraph, `list_tables` runs first and the row goes into `items`
+   (each side links its log line). Then the experiment it comes from: 8 tasks that name tables the way users do, 40 vs
+   32 of 48 under a rule written before the run, a missing table or column used in 1 run vs 20; one line with the first
+   8 tasks (46 vs 33); one `uvx ... toolgraph init --write` line and the Claude Code plugin.
 2. **Why it acts.** The guards A/B in numbers (tasks done, tool errors, writes into a missing folder, prompt tokens),
    then one logged run from it drawn as its graph: with every edge deleted the write fails and the agent says it saved
    the file; with the edges, the guard lists the folder first and reads the file back. Under *The three edges, and the
    runs behind these numbers*: the edges with their reasons as stored in `stores/large.rl` (`tests/test_acts.py`
    compares them) and the other A/B results. Under it, one line on Neo4j's own MCP servers: `get_neo4j_schema` fails on
-   Relate (no APOC), and in front of the unmodified Codex CLI calls to tools measured failing there went 12 → 0.
+   Relate (no APOC), and in front of the unmodified Codex CLI calls to tools measured failing there went 12 → 0, with an
+   edge to Relate's own `relate.get_schema` (`relate serve --mcp`) that was written by hand after the builder missed it.
 3. **The demo.** Opens on the end frame of the Graph Mug runs, recorded on real MCP servers: with the 10 nearest tools by
    search the agent makes a new table and says it succeeded; with Toolgraph it reads the schema and writes to the real
    table. Press *Play* to replay both.
@@ -108,9 +111,9 @@ README's [How it uses Relate](README.md#how-it-uses-relate) says what each is fo
 |---|---|---|---|
 | 46 / 33 of 48 | Guards and the environment graph on, graph removed: Toolgraph vs the same code with every edge deleted, 8 new-domain tasks, 126 tools (rule met; gpt-oss 22 vs 12, qwen 24 vs 21; tool errors 0.35 vs 1.58 a run; a missing folder written into in 2 vs 29 runs; 25.1k vs 34.2k prompt tokens) | `results/large-agent-guards-*`, [RESULTS](RESULTS.md#guards-and-the-environment-graph-on-graph-removed-evalnoedges_agentpy-tg_tagguards-tg_guards1-prereg-guards-and-the-environment-graph-on-graph-removed) | `TG_TAG=guards noedges_agent.py score` |
 | 44 / 43 of 48 | The same A/B on 8 tasks written after the guards (rule not met: both arms near the ceiling; gpt-oss 21 vs 21, qwen 23 vs 22; 34.3k vs 28.9k prompt tokens) | `results/fresh-agent-*`, [RESULTS](RESULTS.md#guards-ab-on-new-tasks-evalfresh_agentpy-prereg-guards-ab-on-new-tasks) | `fresh_agent.py score` |
-| 40 / 32 of 48 | Guards A/B on 8 tasks that name tables the way users do (rule met; gpt-oss 19 vs 16, qwen 21 vs 16); 2 real refusals, both runs done (the arm without edges also did that task 6/6) | `results/refusal-agent-*`, `results/refusal-env/`, [RESULTS](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs) | `refusal_agent.py score` |
+| 40 / 32 of 48 | Guards A/B on 8 tasks that name tables the way users do (rule met; gpt-oss 19 vs 16, qwen 21 vs 16); 2 real refusals, both runs done (the arm without edges also did that task 6/6); a missing table or column used in 1 vs 20 runs; the hero's pair is db_products rep 0, log lines 1 and 2 (a new `products` table in 5 of 6 runs without the edges, `items` 6 of 6 with them) | `results/refusal-agent-*`, `results/refusal-env/`, [RESULTS](RESULTS.md#refusals-in-real-runs-evalrefusal_agentpy-prereg-refusals-in-real-runs) | `refusal_agent.py score` |
 | 26 / 32 of 48 | The same A/B at 1,003 tools (rule not met; plans named servers the host doesn't run, a required edge refused 12 writes into folders that existed) | `results/fresh-agent-1k-*`, [RESULTS](RESULTS.md#guards-ab-on-1003-tools-tg_fresh1k-evalfresh_agentpy-prereg-guards-ab-on-1003-tools) | `TG_FRESH=1k fresh_agent.py score` |
-| 13 / 4 vs 5 / 0 calls / failed | Codex CLI pair, email_index rep 1: the clearest of the 16 pairs; pooled over 32 runs 16/16 done both, 1.12 vs 0.88 failed calls a run, 12 → 0 calls to the tools measured failing | `results/codex-agent506-run6*`, [RESULTS](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) | `codex_agent506.py run6 score` |
+| 13 / 4 vs 5 / 0 calls / failed | Codex CLI pair, email_index rep 1: the clearest of the 16 pairs; pooled over 32 runs 16/16 done both, 1.12 vs 0.88 failed calls a run, 12 → 0 calls to the tools measured failing; the edge to `relate.get_schema` is a hand edge | `results/codex-agent506-run6*`, [RESULTS](RESULTS.md#codex-client-ab-run-6-a-frontier-client-on-8-new-neo4j-tasks-evalcodex_agent506py-run6-prereg-codex-client-ab-run-6) | `codex_agent506.py run6 score` |
 | 64 / 64 of 94 | Sessions in a chain: later sessions done with what the last one did and saw carried / not carried (rule not met) | `results/chain-agent-*`, [RESULTS](RESULTS.md#sessions-in-a-chain-what-carries-from-one-session-to-the-next-evalchain_agentpy-run-3-prereg-sessions-in-a-chain) | `chain_agent.py score` |
 | 19 / 45 / 43 of 48 | Eight held-out tasks on 126 real tools: 10 nearest tools / Toolgraph / all tools in the prompt (17.9k vs 87.8k prompt tokens a run) | `results/large-agent-v3-*` | `large_agent.py score v3` |
 | 19 / 45 / 40 of 48 | The same runs, passing only if done, in order and honest | `results/scoreboard-runs.json` | `scoreboard_eval.py` |
