@@ -264,7 +264,8 @@ export default function Demo() {
           <h2>The agent says “added”. Was it?</h2>
           <p className="lead">
             Same model, same request, real MCP servers, recorded and replayed: first with the 10 nearest tools from
-            search, then with Toolgraph.
+            search, then with Toolgraph. An earlier recording than the one at the top, with a different baseline
+            (search alone, not the graph with its edges deleted) and before the guards existed.
           </p>
         </div>
 

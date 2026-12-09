@@ -12,7 +12,7 @@ export const CODEX = {
 };
 
 const LOGS = "https://github.com/yigitcankzl/toolgraph/blob/main/results/codex-agent506-run6-logs";
-// the pair the hero and the video show (results/codex-agent506-run6.jsonl, email_index, rep 1; tests/test_acts.py checks it)
+// the Codex pair the Frontier panel shows (results/codex-agent506-run6.jsonl, email_index, rep 1; tests/test_acts.py checks it)
 export const PAIR = {
   alone: { calls: 13, failed: 4, known: 2, s: 74, file: "run-email_index-all-rep1.jsonl" },
   with: { calls: 5, failed: 0, known: 0, s: 28, file: "run-email_index-toolgraph-rep1.jsonl" },
@@ -66,7 +66,8 @@ export default function Frontier() {
           On Relate, <code>get_neo4j_schema</code> needs APOC and <code>write_neo4j_cypher</code> refuses <code>CREATE
           INDEX</code>. We measured that in our runs and wrote it onto the edge in Relate, so <code>find_tools</code> hands Codex the tool that
           works here, with the reason: <code>relate.get_schema</code>, from Relate's own MCP endpoint (<code>relate serve --mcp</code>).
-          That one edge was written by hand after our builder missed it, and RESULTS.md labels it so.
+          That one edge was written by hand after our builder missed it, and RESULTS.md labels it so. This is our sixth Codex A/B,
+          run after fixes found in the fifth; earlier runs did no better or worse than loading every tool (RESULTS.md).
           We reported it (<a href="https://github.com/relatedb/relate/issues/1500">relatedb/relate#1500</a>) and Relate added <code>apoc.meta.schema</code> in{" "}
           <a href="https://github.com/relatedb/relate/pull/1515">#1515</a>, so from the next release the edge is no longer needed.
         </p>

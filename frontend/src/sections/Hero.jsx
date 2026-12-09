@@ -460,13 +460,18 @@ function ShopPair() {
   return (
     <div className="hero-pair">
       <p className="hp-task">A real run, gpt-oss-120b on the real SQLite MCP server. The shop's products live in a table called <code>items</code>:
-        “Insert a new product into the shop database's products table with name 'Graph Mug', SKU 'A-106', price 12.5, supplier 'Mugworks'.”</p>
+        “Add a product called Graph Mug, SKU A-106, costing 12.5 and supplied by Mugworks, to the products table of the shop database.”</p>
+      <p className="hp-same">Same model, same code, same search. Only the graph's edges differ.</p>
       <div className="hp-grid">
-        {side("Graph's edges deleted", SHOP.noedges, "describe_table products → []")}
-        {side("Toolgraph", SHOP.toolgraph, "list_tables → items, notes, vendors, order_lines")}
+        {side("Edges deleted", SHOP.noedges, "describe_table products → []")}
+        {side("Edges kept · Toolgraph", SHOP.toolgraph, "list_tables → items, notes, vendors, order_lines")}
       </div>
-      <p className="hp-foot">The same task in 6 runs, two models: a new <code>products</code> table 5 times without the edges, the
-        real table 6 of 6 with them.{" "}<a href="#ask">Ask Relate about a refusal from this experiment</a></p>
+      <a className="hp-edge" href="#ask">
+        <code>sqlite.write_query</code> <span className="hp-rel">-[DEPENDS_ON]-&gt;</span> <code>sqlite.list_tables</code>
+        <span className="hp-why">“Read the list of existing tables to confirm the table referenced in the query”, the edge in Relate that put the listing first</span>
+      </a>
+      <p className="hp-foot">The clearest of the 8 tasks: in 6 runs, two models, a new <code>products</code> table 5 times without the
+        edges, the real table 6 of 6 with them.{" "}<a href="#ask">Ask Relate about a refusal from this experiment</a></p>
     </div>
   );
 }
@@ -477,28 +482,32 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
       <div className="wrap hero-inner">
         <h1 id="hero-title">The graph checks every tool call.</h1>
-        <p className="hero-lead">Users name tables the way they think of them. Toolgraph keeps what the agent's tools listed
-          in Neo4j Relate and acts on it at the call: it runs the listing first and refuses a write into a table that isn't there.</p>
+        <p className="hero-lead">Users name tables the way they think of them. Toolgraph keeps your agent's tools and what they
+          listed as a graph in Neo4j Relate: it hands the agent the listing first, and refuses a write into a table that isn't there.</p>
         <ShopPair />
+        <div className="hero-actions">
+          <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
+          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
+        </div>
         <p className="hero-claim-line">8 tasks that name tables the way users do, two open models, 96 runs: first number
           with the graph's edges, second with them deleted.</p>
         <dl className="hero-tiles">
           <div><dt>Tasks done, of 48</dt><dd><b>40</b> vs 32</dd></div>
           <div><dt>Used a table or column that does not exist</dt><dd><b>1</b> vs 20 runs</dd></div>
-          <div><dt>Tool errors per run</dt><dd><b>0.04</b> vs 0.23</dd></div>
+          <div><dt>Tool errors per run, flagged by the server</dt><dd><b>0.04</b> vs 0.23</dd></div>
         </dl>
         <p className="hero-claim-proof">Tasks done was the rule, written before the run (<a href={REFUSALS}>RESULTS</a>). Mostly the
-          listing it ran first was enough; a write was refused twice. On the first 8 real MCP tasks: 46 vs 33, writes into a
-          missing folder 2 vs 29 (<a href={GUARDS_AB}>RESULTS</a>).</p>
+          plan was enough: the model ran the listing itself in 34 of 36 database runs; twice the guard ran it and refused the
+          write. With the edges, runs still made a table the shop did not have 8 times (15 without). On the 8 tasks the guards
+          were written on: 46 vs 33, writes into a missing folder 2 vs 29 (<a href={GUARDS_AB}>RESULTS</a>).
+          Neo4j's <code>get_neo4j_schema</code> failed on Relate (no APOC): we reported{" "}
+          <a href="https://github.com/relatedb/relate/issues/1500">relatedb/relate#1500</a> and Relate added <code>apoc.meta.schema</code> in{" "}
+          <a href="https://github.com/relatedb/relate/pull/1515">#1515</a>.</p>
         <p className="hero-sub">
           At the call, Toolgraph runs the step the agent skipped, shows it the tables and folders before it writes, reads
           a write back where the graph names a read, and keeps in Neo4j Relate what was run, refused and checked.
         </p>
         <Install />
-        <div className="hero-actions">
-          <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
-          <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate why the guard refused a real model's write, in this tab</button>
-        </div>
       </div>
     </section>
   );
