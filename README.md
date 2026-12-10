@@ -1,7 +1,6 @@
 # Toolgraph
 
-<!-- TODO(video): when the video is uploaded, add " · **[Video (2 min)](<YouTube URL>)**" after the live page link. -->
-**[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser; [Ask Relate](https://yigitcankzl.github.io/toolgraph/#ask) takes your Cypher) ·
+**[Video (2 min)](https://youtu.be/QzLgYN4vT98)** · **[Live page](https://yigitcankzl.github.io/toolgraph/)** (no install, runs in your browser; [Ask Relate](https://yigitcankzl.github.io/toolgraph/#ask) takes your Cypher) ·
 [run it locally](#try-it-in-3-minutes-no-key) · **[For judges](JUDGES.md)** ·
 **[Results](RESULTS.md)** · **[Pre-registration](PREREG.md)** · [In depth](docs/features.md)
 

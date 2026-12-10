@@ -486,6 +486,7 @@ export default function Hero() {
           run first, and the tables and folders its tools listed. It hands the agent the tools a task needs, in run order, and checks each call before it runs.</p>
         <ShopPair />
         <div className="hero-actions">
+          <a className="hero-mug" href="https://youtu.be/QzLgYN4vT98" target="_blank" rel="noreferrer"><PlayIcon />Watch the 2-minute video</a>
           <a className="hero-mug" href="#frontier-client"><PlayIcon />In front of the Codex CLI: same accuracy, 38% fewer tokens</a>
           <button type="button" className="hero-mug" onClick={askRelate}><PlayIcon />Ask Relate in this tab: one query joins a refusal to its edge</button>
         </div>
